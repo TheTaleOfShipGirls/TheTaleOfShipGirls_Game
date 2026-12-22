@@ -91,6 +91,8 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
     resume = ("resume", root / "samples/harbor.json", saves)
     check("500", 0, result, *resume)
     check("99", 1, "REPLAY_TIME", *resume)
+    blank = subprocess.run([*host_args[:-1], ""], capture_output=True, text=True, timeout=15)
+    assert blank.returncode == 2 and blank.stderr.startswith("Usage"), blank
     file = saves / "replay.json"
     assert file.read_bytes() == (root / "tests/fixtures/voyage-100.json").read_bytes()
     file.write_bytes(file.read_bytes().replace(b'"now":100', b'"now":101'))

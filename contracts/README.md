@@ -21,4 +21,4 @@ A developer format for tests and comparisons, not for published data. It has no 
 | orders | In time order. Each has `atMinute`, `issuer`, `escort` and `destination`. An order takes effect in the minute after `atMinute` |
 | untilMinute | Minute to stop at, later than the last `atMinute` |
 
-Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
+Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.

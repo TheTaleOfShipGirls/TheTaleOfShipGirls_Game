@@ -22,7 +22,7 @@ A save must resume exactly, on another platform too. Files can be truncated, edi
 
 - After restoring, the state is encoded again and must equal the original bytes.
 - Loading never changes the file and never falls back to other content.
-- Writing goes to a temporary file, which is flushed, read back and compared before it replaces the slot. The save it replaces is kept as the previous one.
+- Writing goes to a temporary file, which is flushed, read back and compared before it replaces the slot. Only then does the replaced save become the previous one, so a write that stops at any step leaves a good save.
 - Simulation encodes and decodes bytes. An adapter stores them behind a port, so rules stay free of file access.
 - Until a release promises compatibility, a format or rules change raises its number and older saves are refused. After that, each change needs a migration and a stored example.
 
