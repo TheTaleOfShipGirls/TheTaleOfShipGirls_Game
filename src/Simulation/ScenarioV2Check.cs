@@ -18,7 +18,7 @@ internal static class ScenarioV2Check
             Require(id is { Length: > 0 and <= 64 }
                 && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') && ids.Add(id), "ID");
         Require(file.Names.All(name => ids.Contains(name.Key) && !string.IsNullOrWhiteSpace(name.Value)
-            && name.Value == name.Value.Trim() && PlainText.CanBeSaved(name.Value)), "NAME");
+            && name.Value == name.Value.Trim() && !name.Value.Any(char.IsControl) && PlainText.CanBeSaved(name.Value)), "NAME");
     }
 
     public static string Inspect(ScenarioV2 file)

@@ -74,6 +74,8 @@ with tempfile.TemporaryDirectory() as directory:
     check(root / "samples/convoy.json", 1, "FIXTURE")
     check(root / "samples/voyage.json", 1, "FIXTURE", "replay", root / "samples/convoy.json")
     published = {key: value for key, value in convoy.items() if key != "fixture"}
+    path.write_text(json.dumps(published | {"fixture": None}))
+    check(path, 1, "FIXTURE")
     path.write_text(json.dumps(published))
     check(path, 0, counts)
     check(root / "samples/voyage.json", 1, "RULES", "replay", path)
@@ -100,6 +102,9 @@ with tempfile.TemporaryDirectory() as directory:
         (["names", "gov-x"], "Nobody", "NAME"),
         (["names", "gov-a"], " Amber", "NAME"),
         (["names", "gov-a"], None, "NAME"),
+        (["names", "gov-a"], " ", "NAME"),
+        (["names", "gov-a"], "", "NAME"),
+        (["names", "gov-a"], "Amber\nLeague", "NAME"),
         (["factions", 0, "government"], "fl-a", "GOVERNMENT"),
         (["stations", 0, "government"], "gov-x", "GOVERNMENT"),
         (["fleets", 0, "government"], "gov-x", "GOVERNMENT"),
@@ -132,6 +137,8 @@ with tempfile.TemporaryDirectory() as directory:
         (["posts", 0, "holder"], "ch-x", "HOLDER"),
         (["posts", 0, "holder"], "ch-b2", "HOLDER"),
         (["posts", 0, "holder"], "ch-a0", "HOLDER"),
+        (["posts", 2, "holder"], "ch-b4", "HOLDER"),
+        (["routes"], convoy["routes"][1:], "CONVOY"),
         (["fixture", "convoys", 0, "fleet"], "fl-b", "CONVOY"),
         (["fixture", "convoys", 0, "to"], "st-c1", "CONVOY"),
         (["fixture", "convoys", 0, "escorts"], [], "CONVOY"),
@@ -164,7 +171,8 @@ with tempfile.TemporaryDirectory() as directory:
         check(path, 1, error, "--fixture")
     path.write_text(json.dumps(convoy).replace('"gov-a": ', '"gov-a": "Twice", "gov-a": ', 1))
     check(path, 1, "INVALID_JSON", "--fixture")
-    # Allowed: a leader who is a ship, no leader, an empty post, no names, no fuel, a ship visiting another station.
+    # Allowed: a leader who is a ship, no leader, an empty post, no names, no fuel, a ship visiting
+    # another station, fuel at the reserve, the longest identifier, a promise that cannot be kept, null for no station.
     for place, value in [
         (["governments", 0, "leader"], "ch-a1"),
         (["governments", 0, "leader"], None),
@@ -172,6 +180,10 @@ with tempfile.TemporaryDirectory() as directory:
         (["names"], {}),
         (["stations", 0], dict(convoy["stations"][0], fuel=0, fuelReserve=0)),
         (["escorts", 2, "station"], "st-b1"),
+        (["stations", 0, "fuel"], 60),
+        (["fixture", "disruptions", 0, "id"], "a" * 64),
+        (["fixture", "promises", 0, "escorts"], 3),
+        (["characters", 1, "station"], None),
     ]:
         data = copy.deepcopy(convoy)
         target = data

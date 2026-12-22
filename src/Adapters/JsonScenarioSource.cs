@@ -38,7 +38,9 @@ public sealed class JsonScenarioSource(bool allowFixture = false) : IScenarioSou
                 return new(first.SchemaVersion, first.Stations, first.Routes, first.Escorts);
             }
             var second = document.Deserialize<ScenarioV2>(Options) ?? throw new InvalidDataException("INVALID_JSON");
-            if (second.Fixture is not null && !allowFixture) throw new InvalidDataException("FIXTURE");
+            // Refuse the section itself, even an empty one.
+            if (!allowFixture && document.RootElement.TryGetProperty("fixture", out _))
+                throw new InvalidDataException("FIXTURE");
             return Scenario.From(second);
         }
         // The parser reports malformed text in a property name as an invalid operation.

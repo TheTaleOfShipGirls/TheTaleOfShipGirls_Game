@@ -1,7 +1,7 @@
 # ADR-0004 — Scenario v2 beside v1
 
 ## Status
-Proposed, 2026-12-22. The fields are not yet confirmed by the producers of scenario data.
+Proposed, 2026-12-22. A producer of scenario data confirmed the identifier form, the name table, whole knots and the fuel unit. No rules use v2 yet.
 
 ## Context
 Voyages that cost fuel, and orders that come from an office, need facts v1 does not have: who governs a station, which fleet a ship belongs to, who holds a post. v1 also uses one string as identifier and display name. Files and saves that use v1 must keep working.
@@ -20,4 +20,6 @@ Voyages that cost fuel, and orders that come from an office, need facts v1 does 
 - One identifier for an officer and her ship: a hull and a person can outlive each other.
 
 ## Consequences
-Two shapes to maintain. If the producers ask for changes, v2 changes in place until it is accepted. After that, a change raises the version.
+Two shapes to maintain. v2 can change in place until it is accepted. After that, a change raises the version.
+
+A ship has one speed and one rate of fuel use at that speed. A source that gives a higher maximum speed must convert first. Separate maximum and cruising speeds need a later version.

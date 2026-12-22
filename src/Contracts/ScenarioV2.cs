@@ -1,6 +1,6 @@
 namespace Maritime;
 
-/// <summary>The second file shape, as written. Proposed, see contracts/README.md.</summary>
+/// <summary>The second file shape, as written. See contracts/README.md.</summary>
 public sealed record ScenarioV2(
     int SchemaVersion,
     IReadOnlyDictionary<string, string> Names,
@@ -25,7 +25,7 @@ public sealed record Faction(string Id, string Government);
 public sealed record Station(string Id, string Government, int Fuel, int FuelReserve);
 public sealed record FleetEntry(string Id, string Government);
 
-/// <summary>Fuel use in thousandths of a tonne per nautical mile.</summary>
+/// <summary>One speed, and the fuel use at that speed in thousandths of a tonne per nautical mile.</summary>
 public sealed record Ship(string Id, string Fleet, string Station, int SpeedKnots, int BurnMilliPerNm);
 
 /// <summary>Exactly one of Escort and Station is present. With Escort, the character is that ship.</summary>
