@@ -73,12 +73,20 @@ public sealed class Campaign
     /// <summary>The next number this issuer must use.</summary>
     public long NextNumber(string issuer) => (state.LastOrders.GetValueOrDefault(issuer)?.Number ?? 0) + 1;
 
-    /// <summary>The code that would refuse this command now, or null. Ignores orders still pending.</summary>
-    public string? Preview(Command command) => command switch
+    /// <summary>
+    /// The code that would refuse this command if it were given now, or null. An order acts in the next
+    /// minute, after its escort may have arrived. Orders still waiting are ignored.
+    /// </summary>
+    public string? Preview(Command command)
     {
-        DispatchEscort dispatch => state.Fleet.Refusal(map, dispatch.Escort, dispatch.Destination),
-        _ => throw new NotSupportedException(command?.GetType().Name)
-    };
+        if (command is not DispatchEscort { Escort: var escort, Destination: var destination })
+            throw new NotSupportedException(command?.GetType().Name);
+        var next = Now.Plus(1);
+        var fleet = escort.Value is not null && state.Fleet.Escorts.TryGetValue(escort, out var found) && found.Voyage?.Arrives == next
+            ? state.Fleet.Arrive(escort, next)
+            : state.Fleet;
+        return fleet.Refusal(map, escort, destination);
+    }
 
     /// <summary>Finish every minute up to the target. On an unexpected error nothing changes.</summary>
     public void AdvanceTo(SimTime target)

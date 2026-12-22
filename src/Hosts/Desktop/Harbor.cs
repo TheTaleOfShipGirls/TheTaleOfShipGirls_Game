@@ -7,19 +7,21 @@ namespace Maritime.Desktop;
 public partial class Harbor : Control
 {
     private const string Player = "player";
+    internal const string Slot = "harbor";
     private const string OrderGiven = "Order given. It takes effect in the next minute.";
     private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120)];
     private readonly Dictionary<int, Button> speedButtons = [];
     private Scenario scenario = null!;
     private Campaign campaign = null!;
     private Replay? replay;
-    private ICampaignStore store = null!;
     private Label clock = null!, status = null!, log = null!, hint = null!, notice = null!;
     private OptionButton escorts = null!, stations = null!;
 
     internal Pacer Pacer { get; } = new();
-    internal string Slot { get; set; } = "harbor";
+    internal ICampaignStore Store { get; set; } = null!;
     internal Campaign Campaign => campaign;
+    internal string Clock => clock.Text;
+    internal string Log => log.Text;
     internal string Status => status.Text;
     internal string Notice => notice.Text;
     internal Button Dispatch { get; private set; } = null!;
@@ -33,7 +35,7 @@ public partial class Harbor : Control
             ?? throw new InvalidDataException("MISSING_SAMPLE"))
             scenario = new JsonScenarioSource().Load(input);
         campaign = Campaign.Start(scenario, seed: 1);
-        store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
+        Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         FitToScreen();
         Build();
         Refresh();
@@ -72,12 +74,12 @@ public partial class Harbor : Control
     {
         Pick(escorts, escort);
         Pick(stations, station);
-        Refresh();
     }
 
     private void SetSpeed(int index)
     {
         Pacer.Rate = Speeds[index].Rate;
+        notice.Text = ""; // It may describe the state before this change.
         Refresh();
     }
 
@@ -90,9 +92,9 @@ public partial class Harbor : Control
         Refresh();
     }
 
-    private void SaveCampaign() => Try("Saved.", () => store.Write(Slot, campaign.Save()));
+    private void SaveCampaign() => Try("Saved.", () => Store.Write(Slot, campaign.Save()));
 
-    private void LoadCampaign() => Try("Loaded and paused.", () => Replace(Campaign.Load(scenario, store.Read(Slot))));
+    private void LoadCampaign() => Try("Loaded and paused.", () => Replace(Campaign.Load(scenario, Store.Read(Slot))));
 
     private void Replace(Campaign next)
     {
@@ -223,8 +225,13 @@ public partial class Harbor : Control
         return choice;
     }
 
-    private static void Pick(OptionButton choice, string text) =>
-        choice.Select(Enumerable.Range(0, choice.ItemCount).First(index => choice.GetItemText(index) == text));
+    /// <summary>Select an item the way a player does. Selecting it from code alone sends no signal.</summary>
+    private static void Pick(OptionButton choice, string text)
+    {
+        var index = Enumerable.Range(0, choice.ItemCount).First(item => choice.GetItemText(item) == text);
+        choice.Select(index);
+        choice.EmitSignal(OptionButton.SignalName.ItemSelected, index);
+    }
 
     /// <summary>Keep text readable on high-density displays.</summary>
     private void FitToScreen()

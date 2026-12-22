@@ -13,54 +13,87 @@ internal static class UiCheck
 
     public static async void Run(Harbor scene)
     {
+        // A new folder each time, so an old save can neither help nor be overwritten.
+        var folder = Directory.CreateTempSubdirectory("harbor-check-");
+        string? failure = null;
         try
         {
+            scene.Store = new FileCampaignStore(folder.FullName);
             await Play(scene);
-            GD.Print("UI_CHECK_OK");
-            scene.GetTree().Quit();
         }
         catch (Exception error)
         {
-            Fail(scene, error.Message);
+            failure = error.Message;
         }
+        folder.Delete(recursive: true);
+        if (failure is not null)
+        {
+            Fail(scene, failure);
+            return;
+        }
+        GD.Print("UI_CHECK_OK");
+        scene.GetTree().Quit();
     }
 
     private static async Task Play(Harbor scene)
     {
-        scene.Slot = "ui-check";
         await Frames(scene, 5);
         Expect(scene.Campaign.Now.Minutes == 0, "starts paused");
+        var start = scene.Clock;
 
         scene.Choose("Kestrel", "Driftbank");
         Expect(scene.Dispatch.Disabled, "cannot dispatch to the current station");
         scene.Choose("Kestrel", "Lantern Bay");
         Press(scene.Dispatch);
         Expect(scene.Status.Contains("Waiting: player") && scene.Status.Contains("in port"), "shows the order as waiting while paused");
-
         Expect(scene.Dispatch.Disabled && scene.Notice != "", "does not offer the same order twice");
 
-        Press(scene.SpeedButton(3));
-        await Until(scene, () => scene.Campaign.Now.Minutes >= 20);
+        await EachSpeed(scene, index => Press(scene.SpeedButton(index)));
+        await EachSpeed(scene, index => Key(scene, index == 0 ? Godot.Key.P : Godot.Key.Key0 + index));
+        Expect(scene.Clock != start && scene.Clock == scene.Campaign.Now.ToString(), "shows the time");
         Expect(scene.Status.Contains("at sea") && scene.Dispatch.Disabled && scene.Notice == "", "shows the voyage");
-        Key(scene, Godot.Key.P);
+        Expect(scene.Log.Contains("Kestrel sails for Lantern Bay"), "shows the log");
+
+        var saved = scene.Campaign.Checksum();
+        Press(scene.Load);
+        Expect(scene.Notice == "There is no save yet." && scene.Campaign.Checksum() == saved, "a missing save changes nothing");
+        Press(scene.Save);
+        Expect(scene.Notice == "Saved.", "saves");
+        var first = await Finish(scene);
+
+        Press(scene.SpeedButton(3));
+        Press(scene.Load);
+        Expect(scene.Notice == "Loaded and paused." && scene.Campaign.Checksum() == saved && scene.Pacer.Rate == 0, "loads the saved campaign and pauses");
+        scene.Store.Write(Harbor.Slot, [1]);
+        Press(scene.Load);
+        Expect(scene.Notice.Contains(SaveCodes.Unreadable) && scene.Campaign.Checksum() == saved, "a damaged save changes nothing");
+        Press(scene.SpeedButton(1));
+        Expect(scene.Notice == "", "an old notice goes away");
+        Expect(await Finish(scene) == first, "ends the same after loading");
+
+        Press(scene.SpeedButton(3));
+        Press(scene.Restart);
+        Expect(scene.Campaign.Now.Minutes == 0 && scene.Pacer.Rate == 0 && scene.Status.Contains("in port at Driftbank"), "starts again");
+    }
+
+    /// <summary>Choose every speed, then pause. Each must be faster than the one before.</summary>
+    private static async Task EachSpeed(Harbor scene, Action<int> choose)
+    {
+        var slower = 0;
+        for (var index = 1; index <= 3; index++)
+        {
+            choose(index);
+            await Frames(scene, 1); // Keys arrive with the next frame.
+            Expect(scene.Pacer.Rate > slower && scene.SpeedButton(index).ButtonPressed, $"speed {index} is faster and shown");
+            slower = scene.Pacer.Rate;
+            var before = scene.Campaign.Now;
+            await Until(scene, () => scene.Campaign.Now > before);
+        }
+        choose(0);
         await Frames(scene, 2);
         var paused = scene.Campaign.Now;
         await Frames(scene, 10);
-        Expect(scene.Campaign.Now == paused && scene.Pacer.Rate == 0, "stays paused");
-
-        Press(scene.Save);
-        Expect(scene.Notice == "Saved.", "saves");
-        var saved = scene.Campaign.Checksum();
-        var first = await Finish(scene);
-        Press(scene.Load);
-        Expect(scene.Campaign.Checksum() == saved && scene.Pacer.Rate == 0, "loads the saved campaign and pauses");
-        Expect(await Finish(scene) == first, "ends the same after loading");
-
-        Press(scene.Restart);
-        Expect(scene.Campaign.Now.Minutes == 0 && scene.Status.Contains("Driftbank"), "starts again");
-        scene.Slot = "ui-check-empty";
-        Press(scene.Load);
-        Expect(scene.Notice == "There is no save yet." && scene.Campaign.Now.Minutes == 0, "explains a missing save");
+        Expect(scene.Campaign.Now == paused && scene.Pacer.Rate == 0 && scene.SpeedButton(0).ButtonPressed, "stays paused");
     }
 
     /// <summary>Run past the arrival, then to a fixed minute, and return the checksum.</summary>
