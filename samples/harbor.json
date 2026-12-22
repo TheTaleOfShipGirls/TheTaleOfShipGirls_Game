@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "stations": ["Driftbank", "Lantern Bay"],
+  "routes": [{"from": "Driftbank", "to": "Lantern Bay", "distanceNm": 120}],
+  "escorts": [{"id": "Kestrel", "station": "Driftbank", "speedKnots": 20}]
+}

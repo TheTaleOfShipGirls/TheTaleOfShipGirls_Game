@@ -1,0 +1,7 @@
+# Engineering guide
+
+Work on one outcome in an isolated branch. Check existing edits and agree on file ownership. Keep public examples synthetic and self-contained. Never include credentials, unrelated source data, machine paths, local exports or restricted links in changes, logs or discussions.
+
+Contracts defines records and ports. Adapters reads files. Simulation owns rules. Each depends only on Contracts. The desktop and headless hosts compose them. Keep Godot dependencies in Desktop. Shared libraries and Desktop target net10.0. The standalone CLI targets net11.0 to run with the SDK 11 runtime.
+
+Document changes to identifiers, units and compatibility before changing the contract. Provide valid and failing fixtures. Run bash tools/check.sh with GODOT configured. Report revisions, commands, results, skipped checks and remaining risks. Attach a screenshot for visual changes. A reviewer should reproduce the result before integration.

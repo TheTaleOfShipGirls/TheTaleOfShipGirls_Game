@@ -1,0 +1,48 @@
+"""Run after dotnet build. Use only generated data and the public sample."""
+import copy
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+host = root / "src/Hosts/Headless/bin/Debug/net11.0/Headless.dll"
+sample = json.loads((root / "samples/harbor.json").read_text())
+
+
+def check(path, code, message):
+    p = subprocess.run(["dotnet", host, path], capture_output=True, text=True, timeout=15)
+    result = (p.returncode, p.stdout.strip(), p.stderr.strip())
+    expected = (code, "" if code else message, message if code else "")
+    if result != expected:
+        raise RuntimeError((result, expected))
+    print("PASS", message)
+
+
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "test.json"
+    check(path, 2, "INPUT_UNAVAILABLE")
+    path.write_text("{")
+    check(path, 1, "INVALID_JSON")
+    check(root / "samples/harbor.json", 0, "Stations=2 Routes=1 Escorts=1")
+    for field, value, error in [
+        ("schemaVersion", 2, "VERSION"),
+        ("stations", ["Pier", "Pier"], "STATION_ID"),
+        ("routes", [], "INCOMPLETE"),
+        ("routes", [dict(sample["routes"][0], to="Unknown")], "ROUTE"),
+        ("routes", [dict(sample["routes"][0], distanceNm=0)], "DISTANCE"),
+        ("escorts", sample["escorts"] * 2, "ESCORT_ID"),
+        ("escorts", [dict(sample["escorts"][0], station="Unknown")], "LOCATION"),
+        ("escorts", [dict(sample["escorts"][0], speedKnots=-1)], "SPEED"),
+        ("escorts", [None], "ESCORT_ID"),
+        ("extra", True, "INVALID_JSON"),
+        ("stations", None, "INVALID_JSON"),
+    ]:
+        data = copy.deepcopy(sample)
+        data[field] = value
+        path.write_text(json.dumps(data))
+        check(path, 1, error)
+    sample["stations"].append("Spindle")
+    sample["routes"].append(dict(sample["routes"][0], to="Spindle"))
+    path.write_text(json.dumps(sample))
+    check(path, 0, "Stations=3 Routes=2 Escorts=1")
