@@ -52,6 +52,13 @@ public sealed record Schedule<T>
         return this with { LastSequence = key.Sequence, Pending = Pending.Add(key, item) };
     }
 
+    /// <summary>Give the one event equal to this item another time. It keeps its phase and source.</summary>
+    public Schedule<T> Move(T item, SimTime time)
+    {
+        var key = Pending.Single(pair => Equals(pair.Value, item)).Key;
+        return (this with { Pending = Pending.Remove(key) }).Add(time, key.Phase, key.Source, item);
+    }
+
     /// <summary>Take the next event due by the limit.</summary>
     public (Schedule<T> Remaining, EventKey Key, T Item)? Take(SimTime limit)
     {

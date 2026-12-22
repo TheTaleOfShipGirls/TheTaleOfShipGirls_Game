@@ -10,6 +10,18 @@ host = root / "src/Hosts/Headless/bin/Debug/net11.0/Headless.dll"
 sample = json.loads((root / "samples/harbor.json").read_text())
 
 
+MIXED = """Day 1 00:01  po-a1 orders: st-a1 keeps 188 t
+Day 1 00:01  Lots decide who takes fuel first: po-ad, po-af
+Day 1 00:01  sh-a3 sails for st-a2, ordered by po-ad
+Day 1 00:01  sh-a3 leaves st-a1 for st-a2 with 12 t, due Day 1 20:01
+Day 1 00:01  po-af on instruction could not send sh-a1 to st-a2: FUEL_RESERVE
+Day 1 00:01  po-af replaced order 1 by order 2
+Day 1 00:01  po-af could not send sh-a2 to st-b1: FUEL_RESERVE
+Day 1 00:02  di-1 has no effect
+Day 1 00:02  leader:gov-a orders: fl-d has priority 2
+CHECKSUM bf412f52d22982bc908c0712b1de7071810658d0731d8f9b2eda6ff255268b2b at minute 5"""
+
+
 def check(path, code, message, *before):
     p = subprocess.run(["dotnet", host, *before, path], capture_output=True, text=True, encoding="utf-8", timeout=15)
     result = (p.returncode, p.stdout.strip(), p.stderr.strip())
@@ -78,7 +90,7 @@ with tempfile.TemporaryDirectory() as directory:
     check(path, 1, "FIXTURE")
     path.write_text(json.dumps(published))
     check(path, 0, counts)
-    check(root / "samples/voyage.json", 1, "RULES", "replay", path)
+    check(root / "samples/voyage.json", 1, "ORDER_ISSUER", "replay", path)
     for place, value, error in [
         (["schemaVersion"], 1, "INVALID_JSON"),
         (["posts"], None, "INVALID_JSON"),
@@ -126,6 +138,9 @@ with tempfile.TemporaryDirectory() as directory:
         (["characters", 1, "escort"], "sh-x", "PRESENCE"),
         (["characters", 1, "escort"], "sh-a3", "SHIP"),
         (["characters", 1, "escort"], "sh-b2", "SHIP"),
+        (["characters", 1, "escort"], ..., "PRESENCE"),
+        (["characters", 1], dict(convoy["characters"][0], id="ch-a1"), "SHIPLESS"),
+        (["governments", 0, "leader"], None, "SHIPLESS"),
         (["characters", 1, "factions"], ["fa-b1"], "FACTION"),
         (["characters", 1, "factions"], ["fa-a1", "fa-a1"], "FACTION"),
         (["characters", 1, "factions"], [None], "FACTION"),
@@ -171,11 +186,9 @@ with tempfile.TemporaryDirectory() as directory:
         check(path, 1, error, "--fixture")
     path.write_text(json.dumps(convoy).replace('"gov-a": ', '"gov-a": "Twice", "gov-a": ', 1))
     check(path, 1, "INVALID_JSON", "--fixture")
-    # Allowed: a leader who is a ship, no leader, an empty post, no names, no fuel, a ship visiting
+    # Allowed: an empty post, no names, no fuel, a ship visiting
     # another station, fuel at the reserve, the longest identifier, a promise that cannot be kept, null for no station.
     for place, value in [
-        (["governments", 0, "leader"], "ch-a1"),
-        (["governments", 0, "leader"], None),
         (["posts", 0, "holder"], None),
         (["names"], {}),
         (["stations", 0], dict(convoy["stations"][0], fuel=0, fuelReserve=0)),
@@ -193,6 +206,16 @@ with tempfile.TemporaryDirectory() as directory:
         path.write_text(json.dumps(data))
         check(path, 0, counts, "--fixture")
 
+    # Also allowed, once nobody is left without a ship: a leader who is a ship, and no leader.
+    data = copy.deepcopy(convoy)
+    data["characters"] = [person for person in data["characters"] if person["id"] != "ch-a0"]
+    data["names"].pop("ch-a0")
+    data["fixture"]["meetings"] = []
+    for leader in "ch-a1", None:
+        data["governments"][0]["leader"] = leader
+        path.write_text(json.dumps(data))
+        check(path, 0, counts.replace("Characters=15", "Characters=14"), "--fixture")
+
     # The same orders must give this result on every platform. Change it only with the rules.
     voyage = json.loads((root / "samples/voyage.json").read_text())
     replay = ("replay", root / "samples/harbor.json")
@@ -202,6 +225,46 @@ Day 1 06:01  Kestrel arrives at Lantern Bay
 CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at minute 500"""
     check(root / "samples/voyage.json", 0, result, *replay)
 
+    # Three runs of one convoy: on time, one escort ordered to stay, and interrupted. Then with a save on the way.
+    convoy_path = root / "samples/convoy.json"
+    leaves = "Day 11 00:00  {} leaves st-a1 for st-a2 with 12 t, due Day 11 20:00\n"
+    sails = "Day 11 00:00  po-af on instruction orders: cv-1 with {}\n"
+    both = sails.format("sh-a1, sh-a2") + leaves.format("sh-a1") + leaves.format("sh-a2")
+    for name, run in {
+        "on-time": both + """Day 11 20:00  sh-a1 arrives at st-a2
+Day 11 20:00  sh-a2 arrives at st-a2
+CHECKSUM d36aed6b7c250f11b5bffd2f7acfc1e4cfec14d84f3de71ac503891ad0fdb1c7 at minute 43200""",
+        "at-home": sails.format("sh-a2") + leaves.format("sh-a2") + """Day 11 20:00  sh-a2 arrives at st-a2
+CHECKSUM 4cf8dfbe63a85765ae560d0abac523e45d607a29928421582df9ecae9e267ae7 at minute 43200""",
+        "interrupted": both + """Day 11 10:00  cv-1 is delayed by di-1, now due Day 12 08:00
+Day 12 08:00  sh-a1 arrives at st-a2
+Day 12 08:00  sh-a2 arrives at st-a2
+CHECKSUM 7b39aaa4d3278a360e47ed0e604564b5c27551f75f3fce23d04bc3fa4554a189 at minute 43200""",
+    }.items():
+        script = root / f"samples/convoy-{name}.json"
+        check(script, 0, run, "--fixture", "replay", convoy_path)
+        for minute in "14399", "15000":
+            check(Path(directory) / name, 0, run, "--fixture", "replay", convoy_path, script, "--via-save", minute)
+        check("43200", 0, run, "--fixture", "resume", convoy_path, Path(directory) / name)
+
+    # Every other kind of order and log line. Two fleets of one government want the last fuel.
+    data = copy.deepcopy(convoy)
+    data["fleets"].append({"id": "fl-d", "government": "gov-a"})
+    data["posts"].append({"id": "po-ad", "kind": "fleet", "of": "fl-d", "holder": None})
+    data["escorts"][2]["fleet"] = "fl-d"
+    mixed = Path(directory) / "mixed.json"
+    mixed.write_text(json.dumps(data))
+    path.write_text(json.dumps({"seed": 7, "untilMinute": 5, "orders": [
+        {"atMinute": 0, "issuer": "po-a1", "station": "st-a1", "fuelReserve": 188},
+        {"atMinute": 0, "issuer": "po-af", "escort": "sh-a2", "destination": "st-a2"},
+        {"atMinute": 0, "issuer": "po-af", "escort": "sh-a2", "destination": "st-b1"},
+        {"atMinute": 0, "issuer": "po-af", "escort": "sh-a1", "destination": "st-a2", "instruction": True, "decidedBy": "ai"},
+        {"atMinute": 0, "issuer": "po-ad", "escort": "sh-a3", "destination": "st-a2"},
+        {"atMinute": 1, "issuer": "leader:gov-a", "fleet": "fl-d", "priority": 2},
+        {"atMinute": 1, "disruption": "di-1"},
+    ]}))
+    check(path, 0, MIXED, "--fixture", "replay", mixed)
+
     # Names outside plain ASCII, and characters that JSON writers often escape, must not change the bytes.
     names = ("replay", root / "samples/names.json", root / "samples/names-voyage.json")
     unusual = """Day 1 00:01  Möwe <1> sails for 灯台 <北>, ordered by Zoë & "Li" <+>
@@ -210,7 +273,7 @@ Day 1 00:31  港務 ⚓' could not send Möwe <1> to Île d'Été: ESCORT_UNDER_
 Day 1 03:01  Möwe <1> arrives at 灯台 <北>
 Day 1 03:01  カモメ 🐦 arrives at Dock 🚢 & "Co" + 1
 Day 1 03:21  Möwe <1> sails for Dock 🚢 & "Co" + 1, ordered by Zoë & "Li" <+>
-CHECKSUM 5dd585234056a9f4e957f88094b19b9733acc3bfd65afff3b6a1c5478363c33f at minute 260"""
+CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at minute 260"""
     check(names[2], 0, unusual, *names[:2])
     check(Path(directory) / "names", 0, unusual, *names, "--via-save", "31")
     for change, error in [

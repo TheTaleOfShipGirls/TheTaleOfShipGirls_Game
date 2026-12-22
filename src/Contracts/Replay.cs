@@ -2,4 +2,13 @@ namespace Maritime;
 
 /// <summary>Orders to give at stated minutes, then a minute to stop at.</summary>
 public sealed record ReplayScript(ulong Seed, ReplayOrder[] Orders, long UntilMinute);
-public sealed record ReplayOrder(long AtMinute, string Issuer, string Escort, string Destination);
+
+/// <summary>One command from an issuer, or the start of one disruption. See contracts/README.md.</summary>
+public sealed record ReplayOrder(
+    long AtMinute, string? Issuer = null,
+    string? Escort = null, string? Destination = null,
+    string? Convoy = null, string[]? Escorts = null,
+    string? Station = null, int? FuelReserve = null,
+    string? Fleet = null, int? Priority = null,
+    bool Instruction = false, string? DecidedBy = null,
+    string? Disruption = null);

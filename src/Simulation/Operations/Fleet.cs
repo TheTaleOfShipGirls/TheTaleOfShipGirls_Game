@@ -3,7 +3,7 @@ using Maritime.Simulation.World;
 
 namespace Maritime.Simulation.Operations;
 
-public sealed record Voyage(StationId From, StationId To, SimTime Departed, SimTime Arrives);
+public sealed record Voyage(StationId From, StationId To, SimTime Departed, SimTime Arrives, ConvoyId? Convoy = null);
 
 /// <summary>Where one escort is. Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortState
@@ -27,8 +27,15 @@ public sealed record Fleet
     private ImmutableSortedDictionary<EscortId, int> SpeedKnots { get; init; } =
         ImmutableSortedDictionary<EscortId, int>.Empty;
 
+    private ImmutableSortedSet<FleetId> Fleets { get; init; } = [];
+
+    /// <summary>Empty for a v1 world.</summary>
+    private ImmutableSortedDictionary<EscortId, Ship> Ships { get; init; } = ImmutableSortedDictionary<EscortId, Ship>.Empty;
+
     public static Fleet From(Scenario scenario) => new()
     {
+        Fleets = [.. (scenario.Details?.Fleets ?? []).Select(fleet => new FleetId(fleet.Id))],
+        Ships = (scenario.Details?.Escorts ?? []).ToImmutableSortedDictionary(ship => new EscortId(ship.Id), ship => ship),
         Escorts = scenario.Escorts.ToImmutableSortedDictionary(
             escort => new EscortId(escort.Id), escort => EscortState.DockedAt(new StationId(escort.Station))),
         SpeedKnots = scenario.Escorts.ToImmutableSortedDictionary(
@@ -47,7 +54,8 @@ public sealed record Fleet
         bool Fits(EscortId id, EscortState escort) => escort.Voyage is { } voyage
             ? map.Distance(voyage.From, voyage.To) is { } miles
                 && voyage.Departed.Minutes >= 0 && voyage.Departed <= now && voyage.Arrives > now
-                && voyage.Arrives == voyage.Departed.Plus(TravelMinutes(miles, fleet.SpeedKnots[id]))
+                // The voyage of a convoy is checked with the convoy.
+                && (voyage.Convoy is not null || voyage.Arrives == voyage.Departed.Plus(TravelMinutes(miles, fleet.SpeedKnots[id])))
             : escort.Station is { } station && map.Contains(station);
     }
 
@@ -69,6 +77,24 @@ public sealed record Fleet
         var voyage = new Voyage(origin, destination, now, now.Plus(minutes));
         return (this with { Escorts = Escorts.SetItem(id, EscortState.On(voyage)) }, voyage);
     }
+
+    /// <summary>Give ships a voyage that the convoy rules have checked.</summary>
+    public Fleet PutToSea(IEnumerable<EscortId> ships, Voyage voyage) =>
+        this with { Escorts = Escorts.SetItems(ships.Select(id => KeyValuePair.Create(id, EscortState.On(voyage)))) };
+
+    /// <summary>Whether these are different ships of this fleet, in ordinal order, and at least one.</summary>
+    public bool CanFormConvoy(FleetId fleet, ImmutableArray<EscortId> ships) => ships.Length > 0
+        && ships.All(id => Ships.TryGetValue(id, out var ship) && ship.Fleet == fleet.Value)
+        && ships.Zip(ships.Skip(1)).All(pair => pair.First.CompareTo(pair.Second) < 0);
+
+    public bool HasFleet(FleetId fleet) => Fleets.Contains(fleet);
+    public int Speed(EscortId id) => SpeedKnots[id];
+    public FleetId FleetOf(EscortId id) => new(Ships[id].Fleet);
+
+    /// <summary>
+    /// Whole tonnes, rounded up. Capped just above the largest possible stock, so that a sum cannot overflow.
+    /// </summary>
+    public long FuelFor(EscortId id, int miles) => Math.Min(int.MaxValue + 1L, ((long)miles * Ships[id].BurnMilliPerNm + 999) / 1000);
 
     public Fleet Arrive(EscortId id, SimTime now)
     {

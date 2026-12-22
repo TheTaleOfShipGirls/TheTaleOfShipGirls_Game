@@ -22,7 +22,8 @@ Orders of one minute were handled by issuer name, so a name could decide who got
 **One minute.** Orders of a minute are handled together: leaders, then stations, then fleets. Within an office, instructions come first, then order numbers.
 
 - Several orders of one office on one subject: one acts. An instruction beats other orders. Otherwise the newest wins. The rest are logged as replaced, even if the winner is then refused.
-- Fleets of one government that draw on the same station's fuel act by priority. Equal priority uses a recorded random draw.
+- If a station cannot supply every fleet that wants its fuel, they act by priority. Equal priority uses a recorded random draw.
+- A ship wanted by two orders goes with the first in this sequence. The other is refused.
 - Identifiers order only orders that cannot affect each other.
 
 **Fuel.** Each ship uses distance × its rate, rounded up to whole tonnes, taken once at departure. The station releases fuel only above its reserve and only to its own government. If the whole convoy cannot be supplied, nobody sails and nothing is taken.
@@ -31,7 +32,7 @@ Orders of one minute were handled by issuer name, so a name could decide who got
 
 **Interruptions.** An interruption affects a convoy that is already at sea when losses are handled. It moves the one arrival event. The voyage keeps its planned time and its delay, so nothing departs or is charged twice.
 
-**v1 worlds** have no offices or fuel. Their orders act in the sequence they were given.
+**v1 worlds** have no offices or fuel. Their orders act in the sequence they were given. Until now the name of the issuer decided, so a v1 contest between two issuers in one minute can end differently.
 
 ## Alternatives
 - Handle orders one by one as they arrive in the schedule: a later order could not replace an earlier one, and names decided ties.

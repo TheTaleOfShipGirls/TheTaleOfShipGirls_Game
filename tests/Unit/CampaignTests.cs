@@ -89,15 +89,15 @@ public class CampaignTests
     }
 
     [Fact]
-    public void Two_issuers_wanting_one_escort_give_one_voyage()
+    public void The_order_given_first_gets_the_escort_whatever_the_issuers_are_called()
     {
         var campaign = New();
         campaign.Submit(new("rival", 1, Sail));
         campaign.Submit(new("player", 1, Sail));
         campaign.AdvanceTo(new(1));
         Assert.Collection(campaign.View().Log,
-            first => Assert.Equal("player", Assert.IsType<OrderCarriedOut>(first).Order.Issuer),
-            second => Assert.Equal((OrderCodes.UnderWay, "rival"),
+            first => Assert.Equal("rival", Assert.IsType<OrderCarriedOut>(first).Order.Issuer),
+            second => Assert.Equal((OrderCodes.UnderWay, "player"),
                 (Assert.IsType<OrderRefused>(second).Code, ((OrderRefused)second).Order.Issuer)));
     }
 
@@ -170,6 +170,7 @@ public class CampaignTests
         campaign.AdvanceTo(new(10));
         var state = campaign.State;
         var map = new WorldMap(Harbor());
+        var convoy = VoyageTests.AtSea().State;
         var parts = new Dictionary<string, CampaignState>
         {
             ["unchanged"] = state,
@@ -178,7 +179,12 @@ public class CampaignTests
             ["voyage time"] = state with { Fleet = Fleet.From(Harbor()).Depart(map, Kestrel, Lantern, new(2)).Next },
             ["location"] = state with { Fleet = Fleet.From(Harbor()) },
             ["last orders"] = state with { LastOrders = state.LastOrders.Clear() },
-            ["log"] = state with { Log = state.Log.Clear() }
+            ["log"] = state with { Log = state.Log.Clear() },
+            ["waiting orders"] = state with { Waiting = [new("player", 1, Sail)] },
+            ["fuel"] = state with { Fuel = convoy.Fuel },
+            ["convoys"] = state with { Convoys = convoy.Convoys },
+            ["priorities"] = state with { Priorities = state.Priorities.Add("fl-a", 1) },
+            ["disruptions"] = state with { Disruptions = state.Disruptions.Add("di-1") }
         };
         var checksums = parts.Values.Select(part => StateCodec.Checksum(StateCodec.Encode("", part)));
         Assert.Equal(parts.Count, checksums.Distinct().Count());

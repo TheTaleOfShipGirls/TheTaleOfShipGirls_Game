@@ -1,7 +1,7 @@
 # ADR-0002 — Simulation time and event order
 
 ## Status
-Accepted, 2026-12-22.
+Accepted, 2026-12-22. The tie rule was amended on 2026-12-22 by [ADR-0005](0005-offices-and-voyages.md): identifiers may order only what cannot affect each other.
 
 ## Context
 Movement, orders and deadlines can fall on the same instant. The result must not depend on playback speed, frame rate or how advancement is divided.

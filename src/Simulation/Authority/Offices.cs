@@ -1,0 +1,65 @@
+using System.Collections.Immutable;
+
+namespace Maritime.Simulation.Authority;
+
+/// <summary>The numbers give the order of work within one minute.</summary>
+public enum OfficeKind { Leader = 1, Station = 2, Fleet = 3 }
+
+/// <param name="Of">The government, station or fleet it directs.</param>
+public sealed record Office(string Id, OfficeKind Kind, string Of, string Government);
+
+/// <summary>Who may order what. Fixed facts of the scenario. Empty for a v1 world.</summary>
+public sealed class Offices
+{
+    private readonly ImmutableSortedDictionary<string, Office> offices;
+    private readonly ImmutableSortedDictionary<string, string> fleets, governments;
+
+    public Offices(ScenarioV2? file)
+    {
+        // Stations and fleets have a government. Ships and convoys have a fleet.
+        governments = Sorted(file is null ? [] : file.Stations.Select(x => (x.Id, x.Government))
+            .Concat(file.Fleets.Select(x => (x.Id, x.Government))));
+        fleets = Sorted(file is null ? [] : file.Escorts.Select(x => (x.Id, x.Fleet))
+            .Concat(file.Fixture?.Convoys.Select(x => (x.Id, x.Fleet)) ?? []));
+        offices = Sorted(file is null ? [] : file.Governments
+            .Select(x => new Office(LeaderOf(x.Id), OfficeKind.Leader, x.Id, x.Id))
+            .Concat(file.Posts.Select(x => new Office(x.Id,
+                x.Kind == Post.StationKind ? OfficeKind.Station : OfficeKind.Fleet, x.Of, governments[x.Of])))
+            .Select(office => (office.Id, office)));
+    }
+
+    public bool Exist => !offices.IsEmpty;
+
+    /// <summary>A colon never appears in an identifier, so this cannot be anything else.</summary>
+    public static string LeaderOf(string government) => $"leader:{government}";
+
+    public Office? Find(string id) => offices.GetValueOrDefault(id);
+    public string GovernmentOf(StationId station) => governments[station.Value];
+    public string GovernmentOf(FleetId fleet) => governments[fleet.Value];
+
+    /// <summary>What an order is about. Two orders of one office about the same subject exclude each other.</summary>
+    public static string Subject(Command command) => command switch
+    {
+        SailConvoy sail => sail.Convoy.Value,
+        DispatchEscort dispatch => dispatch.Escort.Value,
+        SetFuelReserve reserve => reserve.Station.Value,
+        SetFleetPriority priority => priority.Fleet.Value,
+        _ => throw new NotSupportedException(command.GetType().Name)
+    };
+
+    /// <summary>The subject must exist.</summary>
+    public bool MayOrder(string id, Command command)
+    {
+        var subject = Subject(command);
+        return Find(id) is { } office && command switch
+        {
+            SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],
+            SetFuelReserve => office.Kind == OfficeKind.Station && office.Of == subject,
+            SetFleetPriority => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
+            _ => false
+        };
+    }
+
+    private static ImmutableSortedDictionary<string, T> Sorted<T>(IEnumerable<(string Id, T Value)> items) =>
+        items.ToImmutableSortedDictionary(x => x.Id, x => x.Value, StringComparer.Ordinal);
+}

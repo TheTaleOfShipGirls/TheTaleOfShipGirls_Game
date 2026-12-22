@@ -8,11 +8,21 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
 - Views are not yet filtered by what an observer knows. There is one observer so far.
-- Scenario v2 is read and checked, but no rules use it yet. Speeds are whole knots, so close speeds can round apart.
+- Speeds are whole knots, so close speeds can round apart.
+- A ship in another government's port cannot refuel, so she cannot leave. Nothing refills a station.
+- A vacant post can still give orders. That ends with the rules for people.
+
+## 2026-12-22 · Offices, fuel and convoys proposed
+
+v2 worlds are playable for voyages. Offices give orders, a convoy sails with named escorts, fuel is taken once and an interruption delays a convoy at sea. See [ADR-0005](adr/0005-offices-and-voyages.md).
+
+- `RulesVersion` is 2, so older saves are refused. The stored v1 save differs only in that number, and its replay still ends at the same checksum.
+- `samples/names-voyage.json` has a new checksum with an unchanged log. Orders of one minute now share one event, so fewer sequence numbers are used.
+- The three convoy samples pin on time, one escort at home and interrupted.
 
 ## 2026-12-22 · Scenario v2 proposed
 
-Voyages that cost fuel and orders that come from an office need facts v1 does not have. v2 adds them beside v1, which keeps its results. See [ADR-0004](adr/0004-scenario-v2.md). The reader and checks exist. A campaign refuses v2 until its rules do.
+Voyages that cost fuel and orders that come from an office need facts v1 does not have. v2 adds them beside v1, which keeps its results. See [ADR-0004](adr/0004-scenario-v2.md). The reader and checks came first.
 
 ## 2026-12-22 · First playable version started
 

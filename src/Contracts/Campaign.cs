@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Maritime;
 
 /// <summary>Whole minutes since the campaign began. A minute shown by the clock is finished.</summary>
@@ -27,11 +29,52 @@ public readonly record struct EscortId(string Value) : IComparable<EscortId>
     public override string ToString() => Value;
 }
 
+public readonly record struct ConvoyId(string Value) : IComparable<ConvoyId>
+{
+    public int CompareTo(ConvoyId other) => string.CompareOrdinal(Value, other.Value);
+    public override string ToString() => Value;
+}
+
+public readonly record struct FleetId(string Value) : IComparable<FleetId>
+{
+    public int CompareTo(FleetId other) => string.CompareOrdinal(Value, other.Value);
+    public override string ToString() => Value;
+}
+
 public abstract record Command;
 public sealed record DispatchEscort(EscortId Escort, StationId Destination) : Command;
 
-/// <summary>An instruction from one issuer. Each issuer numbers its orders 1, 2, 3 and so on.</summary>
-public sealed record Order(string Issuer, long Number, Command Command);
+/// <summary>Send a convoy with exactly these escorts. Their sequence does not matter.</summary>
+public sealed record SailConvoy : Command
+{
+    public SailConvoy(ConvoyId convoy, IEnumerable<EscortId> escorts) => (Convoy, Escorts) = (convoy, [.. escorts.Order()]);
+
+    public ConvoyId Convoy { get; }
+    public ImmutableArray<EscortId> Escorts { get; }
+
+    public bool Equals(SailConvoy? other) => other is not null && Convoy == other.Convoy && Escorts.SequenceEqual(other.Escorts);
+    public override int GetHashCode() => Convoy.GetHashCode();
+}
+
+/// <summary>Fuel the station keeps back from departing ships, in whole tonnes.</summary>
+public sealed record SetFuelReserve(StationId Station, int Tonnes) : Command;
+
+/// <summary>A higher number goes first when fleets of one government want the same fuel. The default is 0.</summary>
+public sealed record SetFleetPriority(FleetId Fleet, int Priority) : Command;
+
+/// <summary>For the record only. No rule may read it.</summary>
+public enum Decider { Unstated, Player, Ai }
+
+/// <summary>
+/// Each issuer numbers its orders 1, 2, 3 and so on. In a v2 world the issuer is an office: a post, or
+/// "leader:" and a government.
+/// </summary>
+public sealed record Order(string Issuer, long Number, Command Command)
+{
+    /// <summary>The leader told this office to give the order.</summary>
+    public bool IsInstruction { get; init; }
+    public Decider DecidedBy { get; init; }
+}
 
 /// <summary>Whether an order was queued. A queued order can still be refused when it takes effect.</summary>
 public readonly record struct Submission(string? Rejection)
@@ -44,6 +87,8 @@ public static class OrderCodes
     public const string Issuer = "ORDER_ISSUER";
     public const string Command = "ORDER_COMMAND";
     public const string Text = "ORDER_TEXT";
+    public const string Instruction = "ORDER_INSTRUCTION";
+    public const string Amount = "ORDER_AMOUNT";
     public const string Duplicate = "ORDER_DUPLICATE";
     public const string Conflict = "ORDER_CONFLICT";
     public const string Stale = "ORDER_STALE";
@@ -53,11 +98,40 @@ public static class OrderCodes
     public const string UnderWay = "ESCORT_UNDER_WAY";
     public const string AlreadyThere = "ALREADY_THERE";
     public const string NoRoute = "NO_ROUTE";
+    public const string NotAuthorized = "NOT_AUTHORIZED";
+    public const string UnknownConvoy = "UNKNOWN_CONVOY";
+    public const string UnknownFleet = "UNKNOWN_FLEET";
+    public const string UnknownDisruption = "UNKNOWN_DISRUPTION";
+    public const string DisruptionUsed = "DISRUPTION_USED";
+    public const string ConvoySailed = "CONVOY_SAILED";
+    public const string ConvoyEscorts = "CONVOY_ESCORTS";
+    public const string Committed = "SHIP_COMMITTED";
+    public const string Elsewhere = "ESCORT_ELSEWHERE";
+    public const string FuelReserve = "FUEL_RESERVE";
+    public const string ForeignPort = "FOREIGN_PORT";
 }
 
 public abstract record CampaignEntry(SimTime Time);
 public sealed record OrderCarriedOut(SimTime Time, Order Order) : CampaignEntry(Time);
 public sealed record OrderRefused(SimTime Time, Order Order, string Code) : CampaignEntry(Time);
+
+/// <summary>Another order of the same office on the same subject acted instead.</summary>
+public sealed record OrderReplaced(SimTime Time, Order Order, long By) : CampaignEntry(Time);
+
+/// <summary>Only in worlds that track fuel.</summary>
+public sealed record EscortDeparted(SimTime Time, EscortId Escort, StationId From, StationId To, SimTime Planned,
+    long Fuel, ConvoyId? Convoy) : CampaignEntry(Time);
+public sealed record ConvoyDelayed(SimTime Time, ConvoyId Convoy, string Disruption, SimTime Arrives) : CampaignEntry(Time);
+
+/// <summary>The convoy was not at sea.</summary>
+public sealed record DisruptionIgnored(SimTime Time, string Disruption) : CampaignEntry(Time);
+
+/// <summary>Fleets of equal priority wanted the same fuel. They act in this sequence.</summary>
+public sealed record LotsDrawn(SimTime Time, ImmutableArray<string> Offices) : CampaignEntry(Time)
+{
+    public bool Equals(LotsDrawn? other) => other is not null && Time == other.Time && Offices.SequenceEqual(other.Offices);
+    public override int GetHashCode() => Time.GetHashCode();
+}
 public sealed record EscortArrived(SimTime Time, EscortId Escort, StationId Station) : CampaignEntry(Time);
 
 public sealed record VoyageView(StationId From, StationId To, SimTime Departed, SimTime Arrives);
@@ -65,8 +139,17 @@ public sealed record VoyageView(StationId From, StationId To, SimTime Departed, 
 /// <summary>Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voyage);
 
+public sealed record StationView(StationId Id, int Fuel, int Reserve);
+
+/// <summary>Departed and later values are null until the convoy sails. The planned arrival never changes.</summary>
+public sealed record ConvoyView(ConvoyId Id, StationId From, StationId To, IReadOnlyList<EscortId> Escorts,
+    SimTime? Departed, SimTime? Planned, SimTime? Arrives);
+
+/// <summary>Stations and convoys are empty in a v1 world.</summary>
 public sealed record CampaignView(
     SimTime Now,
     IReadOnlyList<EscortView> Escorts,
     IReadOnlyList<Order> Pending,
-    IReadOnlyList<CampaignEntry> Log);
+    IReadOnlyList<CampaignEntry> Log,
+    IReadOnlyList<StationView> Stations,
+    IReadOnlyList<ConvoyView> Convoys);

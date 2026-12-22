@@ -2,6 +2,8 @@ using Maritime;
 using Maritime.Headless;
 using Maritime.Simulation;
 
+var allowFixture = args is ["--fixture", ..];
+if (allowFixture) args = args[1..];
 try
 {
     switch (args)
@@ -22,17 +24,14 @@ try
         case [var path] when path is not ("replay" or "resume" or "bench"):
             Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path)));
             return 0;
-        case ["--fixture", var path]:
-            Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path, allowFixture: true)));
-            return 0;
         default:
             Console.Error.WriteLine("""
                 Usage: Headless <scenario.json>
-                       Headless --fixture <scenario.json>
                        Headless replay <scenario.json> <script.json>
                        Headless replay <scenario.json> <script.json> --via-save <minute> <folder>
                        Headless resume <scenario.json> <folder> <until minute>
                        Headless bench <escorts> <days>
+                Put --fixture first to allow scripted test data in the scenario.
                 """);
             return 2;
     }
@@ -48,7 +47,7 @@ catch (Exception error) when (error is IOException or UnauthorizedAccessExceptio
     return 2;
 }
 
-static void Play(string scenarioPath, string scriptPath, long? saveAt = null, string folder = "")
+void Play(string scenarioPath, string scriptPath, long? saveAt = null, string folder = "")
 {
     using var scriptFile = File.OpenRead(scriptPath);
     var script = JsonReplaySource.Load(scriptFile);
@@ -65,7 +64,7 @@ static void Play(string scenarioPath, string scriptPath, long? saveAt = null, st
     Print(replay.Campaign);
 }
 
-static void Resume(string scenarioPath, string folder, long until)
+void Resume(string scenarioPath, string folder, long until)
 {
     var campaign = Campaign.Load(LoadScenario(scenarioPath), new FileCampaignStore(folder).Read("replay"));
     if (until < campaign.Now.Minutes || until > SimTime.Limit.Minutes) throw new InvalidDataException("REPLAY_TIME");
@@ -73,7 +72,7 @@ static void Resume(string scenarioPath, string folder, long until)
     Print(campaign);
 }
 
-static Scenario LoadScenario(string path, bool allowFixture = false)
+Scenario LoadScenario(string path)
 {
     using var file = File.OpenRead(path);
     return new JsonScenarioSource(allowFixture).Load(file);
