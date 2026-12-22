@@ -47,6 +47,8 @@ internal static class ScenarioV2Check
                 : person.Station is null && ships.ContainsKey(person.Escort), "PRESENCE");
             Require(person.Escort is null || bound.Add(person.Escort)
                 && fleets[ships[person.Escort].Fleet].Government == person.Government, "SHIP");
+            // An officer comes from a hull. No rule gives anyone else without a ship a meaning yet.
+            Require(person.Escort is not null || governments[person.Government].Leader == person.Id, "SHIPLESS");
             Require(AreDistinct(person.Factions) && person.Factions.All(id => id is not null
                 && factions.TryGetValue(id, out var faction) && faction.Government == person.Government), "FACTION");
         }

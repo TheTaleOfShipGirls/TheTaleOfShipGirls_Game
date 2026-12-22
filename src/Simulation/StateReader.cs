@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
+using Maritime.Simulation.Supply;
 using Maritime.Simulation.World;
 
 namespace Maritime.Simulation;
@@ -10,7 +11,7 @@ namespace Maritime.Simulation;
 internal static partial class StateCodec
 {
     private const int FormatVersion = 1;
-    private const int RulesVersion = 1;
+    private const int RulesVersion = 2;
 
     /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
     private const long LargestCounter = long.MaxValue / 2;
@@ -72,7 +73,8 @@ internal static partial class StateCodec
     {
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
-            || Array.Exists(saved.Log, item => item is null)) throw Invalid();
+            || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
+            || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Disruptions)) throw Invalid();
 
         var now = new SimTime(saved.Now);
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(
@@ -81,53 +83,115 @@ internal static partial class StateCodec
             new EventKey(new(item.Time), (Phase)item.Phase, item.Source, item.Sequence), Event(item))));
         var lastOrders = saved.LastOrders.ToImmutableSortedDictionary(order => order.Issuer, Order, StringComparer.Ordinal);
 
-        // Each voyage has exactly one arrival, and each waiting order is due in the next minute.
-        var arrivals = fleet.Escorts.Where(pair => pair.Value.Voyage is not null)
-            .Select(pair => (pair.Key, pair.Value.Voyage!.Arrives)).ToHashSet();
+        var convoys = Convoys.Restore(scenario, map, fleet, now, (saved.Convoys ?? []).Select(item => KeyValuePair.Create(
+            new ConvoyId(item.Id), new ConvoyVoyage([.. item.Escorts.Select(ship => new EscortId(ship))],
+                new(item.Departed), new(item.Arrives), item.Delay))));
+        var fuel = FuelStores.Restore(scenario, (saved.Fuel ?? []).Select(
+            item => KeyValuePair.Create(new StationId(item.Station), new FuelStock(item.Tonnes, item.Reserve))));
+        var priorities = (saved.Priorities ?? []).ToImmutableSortedDictionary(item => item.Fleet, item => item.Priority, StringComparer.Ordinal);
+        var disruptions = (saved.Disruptions ?? []).ToImmutableSortedSet(StringComparer.Ordinal);
+        var strikes = schedule.Pending.Values.OfType<DisruptionDue>().Select(due => due.Disruption).ToList();
+        var struck = disruptions.Except(strikes);
+        var known = (scenario.Details?.Fixture?.Disruptions ?? []).ToDictionary(item => item.Id, StringComparer.Ordinal);
+        if (!disruptions.All(known.ContainsKey) || strikes.Distinct().Count() != strikes.Count
+            || priorities.Any(item => item.Value == 0 || !fleet.HasFleet(new(item.Key)))
+            // A delay needs a cause that has struck.
+            || convoys.Voyages.Any(pair => pair.Value.Delay > struck.Where(id => known[id].Convoy == pair.Key.Value).Sum(id => (long)known[id].Delay)))
+            throw Invalid();
+        var waiting = (saved.Waiting ?? []).Select(Order).ToImmutableList();
+        if (!waiting.All(order => lastOrders.TryGetValue(order.Issuer, out var last) && order.Number >= 1
+                && (order.Number < last.Number || order == last))
+            // Orders of one issuer wait in the sequence of their numbers.
+            || waiting.GroupBy(order => order.Issuer).Any(group => group.Zip(group.Skip(1)).Any(pair => pair.First.Number >= pair.Second.Number)))
+            throw Invalid();
+
+        var rules = new OrderRules(map, new(scenario.Details));
+        if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
+
+        // Each voyage has exactly one arrival, and waiting orders are due in the next minute.
+        var arrivals = fleet.Escorts.Where(pair => pair.Value.Voyage is { Convoy: null })
+            .Select(pair => (pair.Key.Value, pair.Value.Voyage!.Arrives))
+            .Concat(convoys.Voyages.Where(pair => pair.Value.Arrives > now).Select(pair => (pair.Key.Value, pair.Value.Arrives))).ToHashSet();
+        var orders = waiting.IsEmpty ? 0 : 1;
         foreach (var (key, item) in schedule.Pending)
         {
             var fits = item switch
             {
-                EscortDue due => key.Phase == Phase.Completion && key.Source == due.Escort.Value && arrivals.Remove((due.Escort, key.Time)),
-                OrderDue due => key.Phase == Phase.Command && key.Source == due.Order.Issuer && key.Time == now.Plus(1)
-                    && lastOrders.TryGetValue(key.Source, out var last) && (due.Order.Number < last.Number || due.Order == last),
+                EscortDue due => key.Phase == Phase.Completion && key.Source == due.Escort.Value
+                    && !convoys.Voyages.ContainsKey(new(key.Source)) && arrivals.Remove((key.Source, key.Time)),
+                ConvoyDue due => key.Phase == Phase.Completion && key.Source == due.Convoy.Value
+                    && convoys.Voyages.ContainsKey(due.Convoy) && arrivals.Remove((key.Source, key.Time)),
+                DisruptionDue due => key.Phase == Phase.Loss && key.Source == due.Disruption && key.Time == now.Plus(1)
+                    && disruptions.Contains(due.Disruption),
+                OrdersDue => key.Phase == Phase.Command && key.Source == "" && key.Time == now.Plus(1) && orders-- == 1,
                 _ => false
             };
             if (!fits) throw Invalid();
         }
         var log = saved.Log.Select(Entry).ToImmutableList();
-        if (arrivals.Count > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
+        // An order in the log has been handled and cannot wait again.
+        var firstWaiting = waiting.GroupBy(order => order.Issuer).ToDictionary(group => group.Key, group => group.First().Number);
+        if (firstWaiting.Count > 0 && log.Any(entry => entry switch
+        {
+            OrderCarriedOut done => done.Order,
+            OrderRefused refused => refused.Order,
+            OrderReplaced replaced => replaced.Order,
+            _ => null
+        } is { } order && firstWaiting.TryGetValue(order.Issuer, out var first) && order.Number >= first)) throw Invalid();
+        if (arrivals.Count > 0 || orders > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
             || saved.LastSequence > LargestCounter || log.Any(entry => entry.Time.Minutes < 0 || entry.Time > now)
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
         return new(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
-            stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log);
+            stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log,
+            waiting, convoys, fuel, priorities, disruptions);
     }
+
+    private static bool HasGap<T>(T[]? items) => items is not null && Array.Exists(items, item => item is null);
 
     private static EscortState Location(SavedEscort escort) => escort switch
     {
         { Station: { } station, Voyage: null } => EscortState.DockedAt(new(station)),
-        { Station: null, Voyage: { } v } => EscortState.On(new(new(v.From), new(v.To), new(v.Departed), new(v.Arrives))),
+        { Station: null, Voyage: { } v } => EscortState.On(new(new(v.From), new(v.To), new(v.Departed), new(v.Arrives),
+            v.Convoy is null ? null : new ConvoyId(v.Convoy))),
         _ => throw Invalid()
     };
 
     private static CampaignEvent Event(SavedEvent item) => item switch
     {
-        { Order: { } order, Escort: null } => new OrderDue(Order(order)),
-        { Order: null, Escort: { } escort } => new EscortDue(new(escort)),
-        _ => throw Invalid()
+        { Escort: { } escort } => new EscortDue(new(escort)),
+        { Convoy: { } convoy } => new ConvoyDue(new(convoy)),
+        { Disruption: { } disruption } => new DisruptionDue(disruption),
+        _ => new OrdersDue()
     };
 
-    private static Order Order(SavedOrder order) =>
-        new(order.Issuer, order.Number, new DispatchEscort(new(order.Escort), new(order.Destination)));
+    // Fields that do not belong together are lost here. The comparison with the original bytes notices.
+    private static Order Order(SavedOrder order) => new(order.Issuer, order.Number, order switch
+    {
+        { Escort: { } escort, Destination: { } destination } => new DispatchEscort(new(escort), new(destination)),
+        { Convoy: { } convoy, Escorts: { } escorts } => new SailConvoy(new(convoy), escorts.Select(ship => new EscortId(ship))),
+        { Station: { } station, Reserve: { } reserve } => new SetFuelReserve(new(station), reserve),
+        { Fleet: { } fleet, Priority: { } priority } => new SetFleetPriority(new(fleet), priority),
+        _ => throw Invalid()
+    })
+    {
+        IsInstruction = order.Instruction ?? false,
+        DecidedBy = order.DecidedBy is { } decider ? Enum.IsDefined((Decider)decider) ? (Decider)decider : throw Invalid() : default
+    };
 
     private static CampaignEntry Entry(SavedEntry entry)
     {
         var time = new SimTime(entry.Time);
         return entry switch
         {
-            { Order: { } order, Refusal: null, Escort: null, Station: null } => new OrderCarriedOut(time, Order(order)),
-            { Order: { } order, Refusal: { } code, Escort: null, Station: null } => new OrderRefused(time, Order(order), code),
-            { Order: null, Refusal: null, Escort: { } escort, Station: { } station } => new EscortArrived(time, new(escort), new(station)),
+            { Order: { } order, Refusal: { } code } => new OrderRefused(time, Order(order), code),
+            { Order: { } order, By: { } by } => new OrderReplaced(time, Order(order), by),
+            { Order: { } order } => new OrderCarriedOut(time, Order(order)),
+            { Escort: { } escort, Station: { } from, To: { } to, Arrives: { } planned, Fuel: { } fuel } => new EscortDeparted(
+                time, new(escort), new(from), new(to), new(planned), fuel, entry.Convoy is null ? null : new ConvoyId(entry.Convoy)),
+            { Escort: { } escort, Station: { } station } => new EscortArrived(time, new(escort), new(station)),
+            { Convoy: { } convoy, Disruption: { } disruption, Arrives: { } arrives } => new ConvoyDelayed(time, new(convoy), disruption, new(arrives)),
+            { Disruption: { } disruption } => new DisruptionIgnored(time, disruption),
+            { Lots: { } lots } => new LotsDrawn(time, [.. lots]),
             _ => throw Invalid()
         };
     }

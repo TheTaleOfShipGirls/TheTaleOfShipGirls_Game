@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -30,50 +31,111 @@ internal static partial class StateCodec
             state.Random.Seed,
             [.. state.Random.Positions.Select(pair => new SavedStream(pair.Key, pair.Value))],
             [.. state.Fleet.Escorts.Select(pair => new SavedEscort(pair.Key.Value, pair.Value.Station?.Value,
-                pair.Value.Voyage is { } v ? new(v.From.Value, v.To.Value, v.Departed.Minutes, v.Arrives.Minutes) : null))],
+                pair.Value.Voyage is { } v ? new(v.From.Value, v.To.Value, v.Departed.Minutes, v.Arrives.Minutes, v.Convoy?.Value) : null))],
             [.. state.Schedule.Pending.Select(pair => Save(pair.Key, pair.Value))],
             [.. state.LastOrders.Values.Select(Save)],
-            [.. state.Log.Select(Save)]), Options);
+            [.. state.Log.Select(Save)],
+            // Left out when empty, so a v1 world is written as before.
+            List(state.Waiting.Select(Save)),
+            List(state.Convoys.Voyages.Select(pair => new SavedConvoy(pair.Key.Value, [.. pair.Value.Escorts.Select(ship => ship.Value)],
+                pair.Value.Departed.Minutes, pair.Value.Arrives.Minutes, pair.Value.Delay))),
+            List(state.Fuel.Stations.Select(pair => new SavedStock(pair.Key.Value, pair.Value.Tonnes, pair.Value.Reserve))),
+            List(state.Priorities.Select(pair => new SavedPriority(pair.Key, pair.Value))),
+            List(state.Disruptions)), Options);
+
+    private static T[]? List<T>(IEnumerable<T> items) => items.ToArray() is { Length: > 0 } list ? list : null;
 
     public static string Checksum(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-    /// <summary>Identifies scenario content. The order of entries and the file's formatting do not matter.</summary>
-    public static string Fingerprint(Scenario scenario) => Checksum(JsonSerializer.SerializeToUtf8Bytes(scenario with
+    /// <summary>
+    /// Identifies everything in a scenario that can change a result. The order of entries, the file's
+    /// formatting and display names do not matter.
+    /// </summary>
+    public static string Fingerprint(Scenario scenario) =>
+        Checksum(scenario.Details is { } file ? Canonical(file) : Canonical(scenario));
+
+    private static byte[] Canonical(ScenarioV2 file) => JsonSerializer.SerializeToUtf8Bytes(file with
+    {
+        Names = ImmutableDictionary<string, string>.Empty,
+        Governments = Sorted(file.Governments, x => x.Id),
+        Factions = Sorted(file.Factions, x => x.Id),
+        Stations = Sorted(file.Stations, x => x.Id),
+        Routes = Sorted(file.Routes),
+        Fleets = Sorted(file.Fleets, x => x.Id),
+        Escorts = Sorted(file.Escorts, x => x.Id),
+        Characters = Sorted(file.Characters.Select(x => x with { Factions = Sorted(x.Factions, id => id) }), x => x.Id),
+        Posts = Sorted(file.Posts, x => x.Id),
+        Fixture = file.Fixture is not { } script ? null : new(
+            Sorted(script.Convoys.Select(x => x with { Escorts = Sorted(x.Escorts, id => id) }), x => x.Id),
+            Sorted(script.Promises, x => x.Id),
+            Sorted(script.Meetings, x => x.Id),
+            Sorted(script.Disruptions, x => x.Id))
+    }, Options);
+
+    private static T[] Sorted<T>(IEnumerable<T> items, Func<T, string> id) => [.. items.OrderBy(id, StringComparer.Ordinal)];
+    private static Route[] Sorted(Route[] routes) => [.. routes.OrderBy(route => route.From, StringComparer.Ordinal)
+        .ThenBy(route => route.To, StringComparer.Ordinal)];
+
+    private static byte[] Canonical(Scenario scenario) => JsonSerializer.SerializeToUtf8Bytes(scenario with
     {
         Stations = [.. scenario.Stations.Order(StringComparer.Ordinal)],
-        Routes = [.. scenario.Routes.OrderBy(route => route.From, StringComparer.Ordinal)
-            .ThenBy(route => route.To, StringComparer.Ordinal)],
+        Routes = Sorted(scenario.Routes),
         Escorts = [.. scenario.Escorts.OrderBy(escort => escort.Id, StringComparer.Ordinal)]
-    }, Options));
+    }, Options);
 
     private static SavedEvent Save(Kernel.EventKey key, CampaignEvent item) => item switch
     {
-        OrderDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Save(due.Order)),
-        EscortDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, null, due.Escort.Value),
+        OrdersDue => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence),
+        EscortDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, due.Escort.Value),
+        ConvoyDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Convoy: due.Convoy.Value),
+        DisruptionDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Disruption: due.Disruption),
         _ => throw new NotSupportedException(item.GetType().Name)
     };
 
     private static SavedOrder Save(Order order) => order.Command switch
     {
-        DispatchEscort dispatch => new(order.Issuer, order.Number, dispatch.Escort.Value, dispatch.Destination.Value),
+        DispatchEscort dispatch => new SavedOrder(order.Issuer, order.Number, dispatch.Escort.Value, dispatch.Destination.Value),
+        SailConvoy sail => new(order.Issuer, order.Number, Convoy: sail.Convoy.Value, Escorts: [.. sail.Escorts.Select(ship => ship.Value)]),
+        SetFuelReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Reserve: reserve.Tonnes),
+        SetFleetPriority priority => new(order.Issuer, order.Number, Fleet: priority.Fleet.Value, Priority: priority.Priority),
         _ => throw new NotSupportedException(order.Command.GetType().Name)
+    } with
+    {
+        Instruction = order.IsInstruction ? true : null,
+        DecidedBy = order.DecidedBy == Decider.Unstated ? null : (int)order.DecidedBy
     };
 
     private static SavedEntry Save(CampaignEntry entry) => entry switch
     {
-        OrderCarriedOut done => new(entry.Time.Minutes, Save(done.Order), null, null, null),
-        OrderRefused refused => new(entry.Time.Minutes, Save(refused.Order), refused.Code, null, null),
-        EscortArrived arrived => new(entry.Time.Minutes, null, null, arrived.Escort.Value, arrived.Station.Value),
+        OrderCarriedOut done => new(entry.Time.Minutes, Save(done.Order)),
+        OrderRefused refused => new(entry.Time.Minutes, Save(refused.Order), refused.Code),
+        OrderReplaced replaced => new(entry.Time.Minutes, Save(replaced.Order), By: replaced.By),
+        EscortArrived arrived => new(entry.Time.Minutes, Escort: arrived.Escort.Value, Station: arrived.Station.Value),
+        EscortDeparted gone => new(entry.Time.Minutes, Escort: gone.Escort.Value, Station: gone.From.Value, To: gone.To.Value,
+            Arrives: gone.Planned.Minutes, Fuel: gone.Fuel, Convoy: gone.Convoy?.Value),
+        ConvoyDelayed delayed => new(entry.Time.Minutes, Arrives: delayed.Arrives.Minutes, Convoy: delayed.Convoy.Value, Disruption: delayed.Disruption),
+        DisruptionIgnored ignored => new(entry.Time.Minutes, Disruption: ignored.Disruption),
+        LotsDrawn lots => new(entry.Time.Minutes, Lots: [.. lots.Offices]),
         _ => throw new NotSupportedException(entry.GetType().Name)
     };
 }
 
 internal sealed record SavedState(
     string Scenario, long Now, long LastSequence, ulong Seed, SavedStream[] Streams,
-    SavedEscort[] Escorts, SavedEvent[] Pending, SavedOrder[] LastOrders, SavedEntry[] Log);
+    SavedEscort[] Escorts, SavedEvent[] Pending, SavedOrder[] LastOrders, SavedEntry[] Log,
+    SavedOrder[]? Waiting = null, SavedConvoy[]? Convoys = null, SavedStock[]? Fuel = null,
+    SavedPriority[]? Priorities = null, string[]? Disruptions = null);
 internal sealed record SavedStream(string Name, ulong Position);
 internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
-internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives);
-internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence, SavedOrder? Order = null, string? Escort = null);
-internal sealed record SavedOrder(string Issuer, long Number, string Escort, string Destination);
-internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null);
+internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null);
+internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, long Arrives, long Delay);
+internal sealed record SavedStock(string Station, int Tonnes, int Reserve);
+internal sealed record SavedPriority(string Fleet, int Priority);
+internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,
+    string? Escort = null, string? Convoy = null, string? Disruption = null);
+internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
+    string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
+    string? Fleet = null, int? Priority = null, bool? Instruction = null, int? DecidedBy = null);
+internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
+    long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
+    string? Disruption = null, string[]? Lots = null);

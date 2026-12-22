@@ -1,7 +1,7 @@
 # ADR-0004 — Scenario v2 beside v1
 
 ## Status
-Proposed, 2026-12-22. A producer of scenario data confirmed the identifier form, the name table, whole knots and the fuel unit. No rules use v2 yet.
+Accepted, 2026-12-22. A producer of scenario data confirmed the identifier form, the name table, whole knots and the fuel unit. Rules for offices, fuel and convoys followed in [ADR-0005](0005-offices-and-voyages.md).
 
 ## Context
 Voyages that cost fuel, and orders that come from an office, need facts v1 does not have: who governs a station, which fleet a ship belongs to, who holds a post. v1 also uses one string as identifier and display name. Files and saves that use v1 must keep working.
@@ -12,7 +12,7 @@ Voyages that cost fuel, and orders that come from an office, need facts v1 does 
 - `STATION_ID` and `ESCORT_ID` remain v1 codes. In v2 the identifier rule comes first and reports `ID`.
 - An officer who is a ship is stored as a person and a ship with separate identifiers, bound once. Her location is always the ship's. Whoever holds a post must be bound to a ship. A government's leader may be either.
 - Scripted convoys, promises, meetings and disruptions sit in one `fixture` section. The reader refuses it unless the host asks for test data.
-- A v2 file can be read and checked, but a campaign refuses to start from it with `RULES` until the rules for offices and fuel exist. Ignoring fuel silently would give wrong results that look right.
+- Until ADR-0005 a campaign refused to start from v2 with `RULES`. Ignoring fuel silently would have given wrong results that look right.
 
 ## Alternatives
 - Adding optional fields to v1: old readers would fail on them anyway, and a missing owner would have no clear meaning.

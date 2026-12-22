@@ -76,9 +76,9 @@ public class SaveTests
     [InlineData("""{"format":"1"}""", SaveCodes.Unreadable)]
     [InlineData("""{"format":1}""", SaveCodes.Unreadable)]
     [InlineData("""{"format":2,"anything":true}""", SaveCodes.Format)]
-    [InlineData("""{"format":1,"rules":2}""", SaveCodes.Rules)]
-    [InlineData("""{"format":1,"rules":1,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
-    [InlineData("""{"format":1,"rules":1,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
+    [InlineData("""{"format":1,"rules":1}""", SaveCodes.Rules)]
+    [InlineData("""{"format":1,"rules":2,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
+    [InlineData("""{"format":1,"rules":2,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
     public void A_file_that_is_not_a_usable_save_is_refused(string text, string code) =>
         Assert.Equal(code, Refusal(Encoding.UTF8.GetBytes(text)));
 
@@ -103,15 +103,6 @@ public class SaveTests
             damaged[index]++;
             Assert.Equal(SaveCodes.Corrupt, Refusal(damaged));
         }
-    }
-
-    [Fact]
-    public void A_scenario_whose_rules_do_not_exist_yet_neither_starts_nor_loads()
-    {
-        using var sample = File.OpenRead(Repo.PathTo("samples/convoy.json"));
-        var convoy = new JsonScenarioSource(allowFixture: true).Load(sample);
-        Assert.Equal("RULES", Assert.Throws<InvalidDataException>(() => Campaign.Start(convoy, 1)).Message);
-        Assert.Equal("RULES", Assert.Throws<InvalidDataException>(() => Campaign.Load(convoy, Busy().Save())).Message);
     }
 
     [Fact]
@@ -145,8 +136,24 @@ public class SaveTests
         { "counter about to overflow", s => s["lastSequence"] = long.MaxValue },
         { "order number about to overflow", s => s["lastOrders"]![1]!["number"] = long.MaxValue },
         { "order number zero", s => s["lastOrders"]![1]!["number"] = 0 },
-        { "waiting order not yet numbered", s => s["pending"]![0]!["order"]!["number"] = 3 },
-        { "waiting order unlike the last order", s => s["pending"]![0]!["order"]!["destination"] = "Spindle" },
+        { "waiting order not yet numbered", s => s["waiting"]![0]!["number"] = 3 },
+        { "waiting order unlike the last order", s => s["waiting"]![0]!["destination"] = "Spindle" },
+        { "orders waiting without a time to act", s => s["pending"]!.AsArray().RemoveAt(0) },
+        { "a time to act without orders", s => s.AsObject().Remove("waiting") },
+        { "waiting order from an unknown issuer", s => s["waiting"]![0]!["issuer"] = "stranger" },
+        { "instruction in a world without offices", s => (s["waiting"]![0]!["instruction"], s["lastOrders"]![0]!["instruction"]) = (true, true) },
+        { "command of another world", s =>
+            {
+                foreach (var order in new[] { s["waiting"]![0]!.AsObject(), s["lastOrders"]![0]!.AsObject() })
+                {
+                    order.Remove("escort");
+                    order.Remove("destination");
+                    order["fleet"] = "fl-a";
+                    order["priority"] = 1;
+                }
+            }
+        },
+        { "null waiting order", s => s["waiting"]![0] = null },
         { "waiting order due later", s => s["pending"]![0]!["time"] = 150 },
         { "voyage before the start", s =>
             {
@@ -163,11 +170,16 @@ public class SaveTests
     [MemberData(nameof(Contradictions), DisableDiscoveryEnumeration = true)]
     public void A_state_that_contradicts_itself_is_refused_even_with_a_valid_checksum(string label, Action<JsonNode> edit)
     {
-        var save = JsonNode.Parse(Busy().Save())!;
+        Assert.True(SaveCodes.Invalid == Refusal(Edited(Busy().Save(), edit)), label);
+    }
+
+    /// <summary>A changed save whose checksum is correct.</summary>
+    internal static byte[] Edited(byte[] original, Action<JsonNode> edit)
+    {
+        var save = JsonNode.Parse(original)!;
         edit(save["state"]!);
-        var state = save["state"]!.ToJsonString();
-        save["checksum"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(state)));
-        Assert.True(SaveCodes.Invalid == Refusal(Encoding.UTF8.GetBytes(save.ToJsonString())), label);
+        save["checksum"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(save["state"]!.ToJsonString())));
+        return Encoding.UTF8.GetBytes(save.ToJsonString());
     }
 
     [Fact]

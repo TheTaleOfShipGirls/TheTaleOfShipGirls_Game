@@ -13,6 +13,8 @@ public sealed class Replay
         foreach (var order in script.Orders)
         {
             if (order is null || order.AtMinute < earliest) throw new InvalidDataException("REPLAY_TIME");
+            if (order.Disruption is null) Read(order, 1);
+            else if (order != new ReplayOrder(order.AtMinute, Disruption: order.Disruption)) throw Malformed();
             earliest = order.AtMinute;
         }
         if (script.UntilMinute < earliest || (script.Orders.Length > 0 && script.UntilMinute == earliest) || script.UntilMinute > SimTime.Limit.Minutes)
@@ -38,11 +40,33 @@ public sealed class Replay
         {
             var order = script.Orders[next];
             Campaign.AdvanceTo(new(order.AtMinute));
-            var given = Campaign.Submit(new(order.Issuer, Campaign.NextNumber(order.Issuer),
-                new DispatchEscort(new(order.Escort), new(order.Destination))));
+            var given = order.Disruption is { } disruption ? Campaign.Disrupt(disruption)
+                : Campaign.Submit(Read(order, Campaign.NextNumber(order.Issuer!)));
             if (!given.IsQueued) throw new InvalidDataException(given.Rejection);
             next++;
         }
         Campaign.AdvanceTo(new(minute));
     }
+
+    /// <summary>Exactly the fields of one command are present.</summary>
+    private static Order Read(ReplayOrder order, long number)
+    {
+        var (escort, convoy, station, fleet) = (order.Escort ?? order.Destination, order.Convoy, order.Station, order.Fleet);
+        if (order.Issuer is null || new object?[] { escort, convoy ?? (object?)order.Escorts, station ?? (object?)order.FuelReserve, fleet ?? (object?)order.Priority }
+            .Count(field => field is not null) != 1) throw Malformed();
+        return new(order.Issuer, number, order switch
+        {
+            { Escort: { } ship, Destination: { } destination } => new DispatchEscort(new(ship), new(destination)),
+            { Convoy: { } id, Escorts: { } ships } => new SailConvoy(new(id), ships.Select(ship => new EscortId(ship))),
+            { Station: { } id, FuelReserve: { } tonnes } => new SetFuelReserve(new(id), tonnes),
+            { Fleet: { } id, Priority: { } priority } => new SetFleetPriority(new(id), priority),
+            _ => throw Malformed()
+        })
+        {
+            IsInstruction = order.Instruction,
+            DecidedBy = order.DecidedBy switch { null => Decider.Unstated, "player" => Decider.Player, "ai" => Decider.Ai, _ => throw Malformed() }
+        };
+    }
+
+    private static InvalidDataException Malformed() => new("INVALID_REPLAY");
 }
