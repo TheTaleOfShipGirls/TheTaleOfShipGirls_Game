@@ -56,11 +56,24 @@ public class ComparisonTests
     [Theory]
     [InlineData(1)]
     [InlineData(59)]
-    [InlineData(100_000)]
-    public void The_length_of_a_step_changes_nothing(long step)
+    [InlineData(RunPlan.Fast)]
+    public void The_length_of_a_step_up_to_a_day_changes_nothing(long step)
     {
         var comparison = Compare();
         Assert.Null(Difference(comparison, Plan("interrupted"), Plan("interrupted", step: step)));
+    }
+
+    [Theory]
+    [InlineData("on-time")]
+    [InlineData("at-home")]
+    [InlineData("interrupted")]
+    public void One_step_across_all_midnights_gives_the_same_end(string branch)
+    {
+        // The comparison stops at every midnight. This stops only where the script gives an order.
+        var replay = new Replay(Campaign.Load(Sample(), Start), Script(branch));
+        replay.StepTo(Script(branch).UntilMinute);
+        Assert.True(replay.IsFinished);
+        Assert.Equal(Compare().Play(Plan(branch, step: 1)).Days[^1].Checksum, replay.Campaign.Checksum());
     }
 
     [Fact]
