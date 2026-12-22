@@ -13,6 +13,10 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-22 · A leader who does not answer
+
+Planned. If a leader was asked and let the fleet's default order stand, that order counts as the leader's own choice.
+
 ## 2026-12-22 · Comparison runs
 
 Pull request 14.
