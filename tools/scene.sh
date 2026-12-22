@@ -1,5 +1,6 @@
 #!/bin/bash
 # Run the desktop scene headlessly. Godot exits 0 after an unhandled exception, so inspect the log.
+# Limit: the engine does not log an exception lost in an unobserved background task.
 # Usage: scene.sh <expected line> [scene arguments...]
 set -euo pipefail
 cd "$(dirname "$0")/.."

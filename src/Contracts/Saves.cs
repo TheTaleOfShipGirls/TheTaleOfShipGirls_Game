@@ -4,6 +4,7 @@ namespace Maritime;
 public interface ICampaignStore
 {
     /// <summary>Replace a slot safely and keep the save it held as the previous one.</summary>
+    /// <remarks>If this throws, a complete save remains. It can already be the new one.</remarks>
     void Write(string slot, ReadOnlySpan<byte> save);
 
     /// <exception cref="InvalidDataException">SAVE_MISSING when there is nothing to read.</exception>

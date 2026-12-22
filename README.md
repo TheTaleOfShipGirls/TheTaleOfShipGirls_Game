@@ -1,6 +1,6 @@
 # Harbor Check
 
-A naval strategy starter with a synthetic two-station scenario. The desktop scene displays the first route. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. Desktop controls are still ahead.
+A naval strategy starter with a synthetic two-station scenario. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. The desktop scene runs the same campaign with pause, three speeds, orders, save and load.
 
 ## Run from the repository root
 
@@ -25,5 +25,9 @@ dotnet run --project src/Hosts/Headless -- replay samples/harbor.json samples/vo
 ```
 
 Equal orders give equal checksums on every platform. Add `--via-save 100 <folder>` to save and reload at minute 100 on the way. `resume samples/harbor.json <folder> 500` continues that save in a new process. It gives no further orders, so save after the last one in the script to compare results. [ADR-0003](docs/adr/0003-save-format.md) lists the refusal codes. `bench <escorts> <days>` runs a synthetic load. Use a Release build for timings.
+
+On the desktop, choose an escort and a station, then press Dispatch. `P` pauses and `1` to `3` set the speed. A 360-minute voyage takes 72, 12 or 3 seconds. Saves go to the engine's user data folder, outside the checkout.
+
+![A voyage under way](docs/images/harbor.png)
 
 Run only the unit tests with `dotnet run --project tests/Unit`. See the [contract](contracts/README.md) and [contributing guide](CONTRIBUTING.md).

@@ -207,6 +207,14 @@ public class SaveTests
     }
 
     [Fact]
+    public void A_scenario_with_malformed_names_is_refused()
+    {
+        var harbor = Harbor;
+        var broken = harbor with { Stations = [.. harbor.Stations, "Dock\ud800"] };
+        Assert.Equal("STATION_ID", Assert.Throws<InvalidDataException>(() => ScenarioCheck.Inspect(broken)).Message);
+    }
+
+    [Fact]
     public void Unusual_but_valid_text_survives_a_save()
     {
         var campaign = Campaign.Start(Harbor, 7);

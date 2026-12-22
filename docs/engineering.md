@@ -5,8 +5,8 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 ## Outstanding risks
 
 - A packaged macOS application has not been built or tested.
-- Simulation cost, memory and save growth are unmeasured beyond small synthetic runs.
-- The campaign log keeps every entry, about 140 bytes each in memory. It needs summarizing before long campaigns.
+- Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
+- The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
 - Views are not yet filtered by what an observer knows. There is one observer so far.
 - Contract v1 uses one string as both identifier and display name, and whole knots only.
 
@@ -21,22 +21,29 @@ Goal: a deterministic simulation kernel proven by one escort sailing one route, 
 
 Decisions: [state and determinism](adr/0001-immutable-state-and-determinism.md), [time and event order](adr/0002-time-and-event-order.md), [save format](adr/0003-save-format.md).
 
+### Desktop
+
+Review found that the first control check missed 8 of 9 deliberate breakages. It now catches 14 of 14. A check that has never failed proves little.
+
+The desktop host turns real time into whole minutes and holds no rules. The check runs the sample script through the scene at two speeds and compares both with the pinned command-line checksum. A second scripted run presses the real buttons, saves, loads and compares. Neither replaces a person trying the window.
+
 ### Kernel measurements
 
 Release build, Apple M5, 24 GB, .NET 11.0.1. One run per row of `bench`, a synthetic shuttle load with one order per departure.
 
-| Escorts | Days | Events | Days per second | Live memory |
-| ---: | ---: | ---: | ---: | ---: |
-| 100 | 365 | 125,951 | 1,240 | 18 MiB |
-| 2,000 | 365 | 2,519,028 | 76 | 347 MiB |
-| 20,000 | 30 | 2,067,268 | 4.9 | 295 MiB |
+| Escorts | Days | Events | Days per second | Live memory | Save size | Save | Load |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 365 | 126,410 | 1,184 | 18 MiB | 11 MiB | 0.09 s | 0.32 s |
+| 2,000 | 365 | 2,528,222 | 70 | 348 MiB | 211 MiB | 1.4 s | 3.6 s |
+| 20,000 | 30 | 2,074,534 | 4.8 | 297 MiB | 174 MiB | 1.1 s | 3.1 s |
 
-Most live memory is the log. The load has no economy, planning or combat, so it is not a forecast.
+Most memory and save size is the log. Run this after touching the order path: it exposed a preview that replayed every waiting order, which the tests did not notice. The load has no economy, planning or combat, so it is not a forecast.
 
 ### Baseline findings
 
 - The reader accepted duplicate property names although the contract forbids them.
 - A newer schema version with an unfamiliar field was reported as `INVALID_JSON`, hiding the version mismatch.
 - Identifiers padded with spaces counted as distinct.
+- The scene check cannot see an exception lost in an unobserved background task, because the engine does not log it.
 - Godot exits 0 after an unhandled exception in a scene, so an exit code alone proves nothing.
 - Code targets .NET 10 but the Godot editor can run it on .NET 11. Results must not depend on the runtime version.
