@@ -139,13 +139,14 @@ internal static partial class StateCodec
         var log = saved.Log.Select(Entry).ToImmutableList();
         // An order in the log has been handled and cannot wait again.
         var firstWaiting = waiting.GroupBy(order => order.Issuer).ToDictionary(group => group.Key, group => group.First().Number);
-        if (firstWaiting.Count > 0 && log.Any(entry => entry switch
+        if (log.Any(entry => entry switch
         {
             OrderCarriedOut done => done.Order,
             OrderRefused refused => refused.Order,
             OrderReplaced replaced => replaced.Order,
             _ => null
-        } is { } order && firstWaiting.TryGetValue(order.Issuer, out var first) && order.Number >= first)) throw Invalid();
+        } is { } order && (rules.Unacceptable(order) is not null
+            || firstWaiting.TryGetValue(order.Issuer, out var first) && order.Number >= first))) throw Invalid();
         if (arrivals.Count > 0 || orders > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
             || saved.LastSequence > LargestCounter || log.Any(entry => entry.Time.Minutes < 0 || entry.Time > now)
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();

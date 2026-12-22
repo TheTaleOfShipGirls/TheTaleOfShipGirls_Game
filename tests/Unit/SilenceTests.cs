@@ -127,6 +127,38 @@ public class SilenceTests
     }
 
     [Fact]
+    public void A_later_instruction_about_something_else_does_not_hide_the_silence()
+    {
+        var campaign = Campaign.Start(Sample(file => file with
+        {
+            Stations = [.. file.Stations.Select(x => x with { Fuel = 500 })],
+            Fixture = file.Fixture! with { Convoys = [.. file.Fixture.Convoys, new("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a3", "sh-a5"])] }
+        }), 7);
+        campaign.AdvanceTo(new(14399));
+        campaign.Submit(Give(campaign, Sail("sh-a1"), Source.Silence));
+        campaign.AdvanceTo(new(14500));
+        campaign.Submit(Give(campaign, new SailConvoy(new("cv-2"), [new("sh-a3")]), Source.Instruction));
+        campaign.AdvanceTo(new(15840));
+        Assert.Equal(2, campaign.View().Log.OfType<OrderCarriedOut>().Count());
+        Assert.Contains("CommitmentJudged:me-1:LEADER_SILENT", Seen(campaign, Officer));
+        Assert.Contains("PromiseJudged:pr-1:LEADER_SILENT", Seen(campaign, Leader));
+    }
+
+    [Fact]
+    public void An_instruction_takes_a_ship_before_a_default_of_the_same_minute()
+    {
+        // Two subjects, so neither order replaces the other. The default was given first.
+        var campaign = Campaign.Start(Sample(), 7);
+        campaign.AdvanceTo(new(14399));
+        campaign.Submit(Give(campaign, Both, Source.Silence));
+        campaign.Submit(Give(campaign, new DispatchEscort(new("sh-a2"), new("st-a2")), Source.Instruction));
+        campaign.AdvanceTo(new(14400));
+        Assert.Equal("sh-a2", Assert.Single(campaign.View().Log.OfType<EscortDeparted>()).Escort.Value);
+        var refused = Assert.Single(campaign.View().Log.OfType<OrderRefused>());
+        Assert.Equal((Leader, OrderCodes.Committed), (refused.Order.AskedLeader, refused.Code));
+    }
+
+    [Fact]
     public void A_forecast_of_the_default_shows_the_leader_its_cost()
     {
         var campaign = Campaign.Start(Sample(), 7);
@@ -191,5 +223,13 @@ public class SilenceTests
             foreach (var order in new JsonNode[] { state["waiting"]![0]!, state["lastOrders"]![0]! }) order["askedLeader"] = "leader:gov-b";
         });
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Sample(), save)).Message);
+
+        // Also in an order that was carried out long ago.
+        foreach (var (field, value) in new[] { ("askedLeader", "leader:gov-b"), ("instructedBy", Leader) })
+        {
+            save = SaveTests.Edited(Play(Both, Source.Silence, 14400).Save(), state =>
+                state["log"]!.AsArray().Select(entry => entry!["order"]).OfType<JsonNode>().Single()[field] = value);
+            Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Sample(), save)).Message);
+        }
     }
 }

@@ -338,6 +338,13 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     file.unlink()
     check("500", 1, "SAVE_MISSING", *resume)
 
+    check(root / "samples/convoy-default.json", 0, "Day 11 00:00  po-af by default orders: cv-1 with sh-a1, sh-a2\n" + leaves.format("sh-a1") + leaves.format("sh-a2")
+          + """Day 11 20:00  sh-a1 arrives at st-a2
+Day 11 20:00  sh-a2 arrives at st-a2
+CHECKSUM eb577dff904e720966edeb8fdd4635820bc6ccf5a136ee73fcdfdedb2daf0086 at minute 43200""", "--fixture", "replay", convoy_path)
+    shown = subprocess.run(["dotnet", host, "--fixture", "replay", convoy_path, root / "samples/convoy-default.json", "--state"], capture_output=True, text=True, timeout=15)
+    assert [order["askedLeader"] for order in json.loads(shown.stdout)["orders"]] == ["leader:gov-a"], shown
+
     # The leader was asked and did not answer. The default sails, and the missed meeting is the leader's.
     check(root / "samples/convoy-default.json", 0, """1. Day 11 00:00  DEPARTED LEADER_SILENT | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
 2. Day 11 12:00  COMMITMENT_JUDGED LEADER_SILENT | subject me-1 | outcome MISSED | person ch-a1 | station st-a1 | deadline Day 11 12:00

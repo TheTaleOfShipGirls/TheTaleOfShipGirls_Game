@@ -53,6 +53,6 @@ Official orders must have personal consequences, and nobody may learn more than 
 ## Consequences
 Older saves are refused with `SAVE_RULES`. A commander at sea keeps her post, because no duty needs her presence yet. An offered commitment that is missed costs trust but causes no further letter. An offered meeting is kept at once if both already are at the station. A promise is then worth more than an explanation. That stays until a rule says when an offered meeting takes place.
 
-Whoever gives an order states that the leader was asked, as for an instruction. The simulation cannot check it, so a host must set it only after it showed the question.
+Whoever gives an order states that the leader was asked, as for an instruction. The simulation cannot check it, so a host must set it only after it showed the question. Those who would hear of an instruction also hear that the leader was silent, because they judge the leader by it. A default to do nothing cannot be marked yet, because there is no order to carry the mark. Keeping a convoy in port therefore costs a leader nothing, by silence or otherwise.
 
 **What a save is trusted for.** Loading checks identifiers, times, deadlines and that events, log, judgements and letters fit each other. It does not check the reason, the other facts or the observers of an event, or a trust value between 0 and 100. Only replaying the campaign could prove them. The checksum finds accidental damage there. Someone who edits a save and renews its checksum changes only their own game.
