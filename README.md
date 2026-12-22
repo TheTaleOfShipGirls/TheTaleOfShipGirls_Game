@@ -18,4 +18,4 @@ On Linux set GODOT to the absolute path of the .NET executable. Without GODOT th
 dotnet run --project src/Hosts/Headless -- samples/harbor.json
 ```
 
-Expected output is `Stations=2 Routes=1 Escorts=1`. See the [contract](contracts/README.md) and [contributing guide](CONTRIBUTING.md).
+Expected output is `Stations=2 Routes=1 Escorts=1`. Run only the unit tests with `dotnet run --project tests/Unit`. See the [contract](contracts/README.md) and [contributing guide](CONTRIBUTING.md).

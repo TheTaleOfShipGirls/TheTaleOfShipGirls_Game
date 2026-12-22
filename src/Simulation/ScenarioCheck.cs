@@ -4,13 +4,13 @@ public static class ScenarioCheck
 {
     public static string Inspect(Scenario world)
     {
-        if (world.SchemaVersion != 1) throw new InvalidDataException("VERSION");
+        if (world.SchemaVersion != Scenario.SupportedVersion) throw new InvalidDataException("VERSION");
         if (world.Stations.Length < 2 || world.Routes.Length == 0 || world.Escorts.Length == 0)
             throw new InvalidDataException("INCOMPLETE");
         var stations = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in world.Stations)
         {
-            if (string.IsNullOrWhiteSpace(id) || !stations.Add(id))
+            if (!IsIdentifier(id) || !stations.Add(id))
                 throw new InvalidDataException("STATION_ID");
         }
 
@@ -26,11 +26,13 @@ public static class ScenarioCheck
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var escort in world.Escorts)
         {
-            if (escort is null || string.IsNullOrWhiteSpace(escort.Id) || !ids.Add(escort.Id))
+            if (escort is null || !IsIdentifier(escort.Id) || !ids.Add(escort.Id))
                 throw new InvalidDataException("ESCORT_ID");
             if (!stations.Contains(escort.Station)) throw new InvalidDataException("LOCATION");
             if (escort.SpeedKnots <= 0) throw new InvalidDataException("SPEED");
         }
         return $"Stations={stations.Count} Routes={edges.Count} Escorts={ids.Count}";
     }
+
+    private static bool IsIdentifier(string? id) => !string.IsNullOrWhiteSpace(id) && id == id.Trim();
 }
