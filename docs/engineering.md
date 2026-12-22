@@ -13,7 +13,9 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
-## 2026-12-22 · People, promises and reports proposed
+## 2026-12-22 · People, promises and reports
+
+Pull request 13.
 
 Posts have holders, a leader's commitments and convoy promises are judged once, trust follows from who caused a miss, and an officer writes one letter with a deadline. Every event states who learns of it and why. See [ADR-0006](adr/0006-people-and-promises.md).
 
@@ -26,7 +28,9 @@ Posts have holders, a leader's commitments and convoy promises are judged once, 
 - Independent review found three ways to learn something hidden: a forecast, the reason of a missed meeting, and the code that refused a stranger's answer to a letter. A forecast now goes only to those who answer for the item. Two kinds of edited save loaded and then crashed a forecast. Loading now compares events with the log, the judgements and the letters.
 - The convoy samples now include the answer to the letter. The command-line check also pins two observers' reports.
 
-## 2026-12-22 · Offices, fuel and convoys proposed
+## 2026-12-22 · Offices, fuel and convoys
+
+Merged at 15:48 UTC, pull request 12.
 
 v2 worlds are playable for voyages. Offices give orders, a convoy sails with named escorts, fuel is taken once and an interruption delays a convoy at sea. See [ADR-0005](adr/0005-offices-and-voyages.md).
 
@@ -36,7 +40,9 @@ v2 worlds are playable for voyages. Offices give orders, a convoy sails with nam
 - Review found edited saves that loaded and then crashed or delayed a convoy twice. Loading now accepts only orders that could have been given, and each disruption once.
 - The three convoy samples pin on time, one escort at home and interrupted.
 
-## 2026-12-22 · Scenario v2 proposed
+## 2026-12-22 · Scenario v2
+
+Merged at 05:41 UTC, pull request 11. Pull request 10 closed small gaps before it.
 
 Voyages that cost fuel and orders that come from an office need facts v1 does not have. v2 adds them beside v1, which keeps its results. See [ADR-0004](adr/0004-scenario-v2.md). The reader and checks came first.
 
