@@ -23,6 +23,10 @@ if (($#)); then
 else
     "${run[@]}" --quit-after 5 2>&1 | tee "$log"
 fi
+if [[ -n $home && -z $(ls -A "$home") ]]; then
+    echo 'The app did not use its temporary home folder.' >&2
+    exit 1
+fi
 if grep -Eq '^(SCRIPT |USER )?ERROR:' "$log"; then
     echo 'The scene reported an error.' >&2
     exit 1

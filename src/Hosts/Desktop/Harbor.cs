@@ -32,6 +32,8 @@ public partial class Harbor : Control
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
+        // First, so that a check that fails to start also ends.
+        if (args.Length > 0) GetTree().CreateTimer(30).Timeout += () => UiCheck.Fail(this, "The check took too long.");
         using (var input = args is ["--replay", var path, ..] ? File.OpenRead(path)
             : typeof(Harbor).Assembly.GetManifestResourceStream("harbor.json") ?? throw new InvalidDataException("MISSING_SAMPLE"))
             scenario = new JsonScenarioSource().Load(input);
@@ -247,7 +249,6 @@ public partial class Harbor : Control
     private void RunCheckIfAsked(string[] args)
     {
         if (args.Length == 0) return;
-        GetTree().CreateTimer(30).Timeout += () => UiCheck.Fail(this, "The check took too long.");
         switch (args)
         {
             case ["--replay", _, var path, var rate]:
