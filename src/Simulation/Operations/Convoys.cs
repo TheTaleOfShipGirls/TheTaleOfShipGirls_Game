@@ -30,7 +30,7 @@ public sealed record Convoys
         foreach (var (id, voyage) in convoys.Voyages)
         {
             if (!convoys.Plans.TryGetValue(id, out var plan) || !fleet.CanFormConvoy(new(plan.Fleet), voyage.Escorts)
-                || voyage.Departed.Minutes < 1 || voyage.Departed > now || voyage.Delay < 0
+                || voyage.Departed.Minutes < 1 || voyage.Delay < 0
                 || voyage.Arrives != voyage.Departed.Plus(checked(Minutes(map, fleet, plan, voyage.Escorts) + voyage.Delay)))
                 throw new InvalidDataException(SaveCodes.Invalid);
             if (voyage.Arrives <= now) continue;

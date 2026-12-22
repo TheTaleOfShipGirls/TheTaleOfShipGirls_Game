@@ -313,6 +313,8 @@ public class VoyageTests
         var file = WithShip(Sample(), "sh-a1", ship => ship with { BurnMilliPerNm = int.MaxValue });
         file = file with { Routes = [.. file.Routes.Select(route => route with { DistanceNm = int.MaxValue })] };
         Assert.Equal(OrderCodes.FuelReserve, Start(WithHome(file, int.MaxValue, 0)).Preview(Both, FleetPost));
+        // One tonne more than any stock, however many ships are added up.
+        Assert.Equal(int.MaxValue + 1L, Maritime.Simulation.Operations.Fleet.From(Scenario.From(file)).FuelFor(new("sh-a1"), int.MaxValue));
     }
 
     // Two fleets and one stock
@@ -560,6 +562,7 @@ public class VoyageTests
     }
 
     private static JsonNode Voyage(JsonNode state) => state["convoys"]![0]!;
+    private static JsonNode Pending(JsonNode state, string kind) => state["pending"]!.AsArray().Single(x => x![kind] is not null)!;
 
     public static TheoryData<string, Action<JsonNode>> Contradictions => new()
     {
@@ -579,9 +582,30 @@ public class VoyageTests
                 Voyage(s)["delay"] = -1;
                 Voyage(s)["arrives"] = 1200;
                 foreach (var ship in s["escorts"]!.AsArray().Where(x => x!["voyage"] is not null)) ship!["voyage"]!["arrives"] = 1200;
-                s["pending"]!.AsArray().Single(x => x!["convoy"] is not null)!["time"] = 1200;
+                Pending(s, "convoy")["time"] = 1200;
             }
         },
+        { "convoy that left before the first order", s =>
+            {
+                Voyage(s)["departed"] = 0;
+                Voyage(s)["arrives"] = 1920;
+                foreach (var ship in s["escorts"]!.AsArray().Where(x => x!["voyage"] is not null))
+                    (ship!["voyage"]!["departed"], ship["voyage"]!["arrives"]) = (0, 1920);
+                Pending(s, "convoy")["time"] = 1920;
+            }
+        },
+        { "arrival under another name", s => Pending(s, "convoy")["source"] = "cv-9" },
+        { "arrival in another phase", s => Pending(s, "convoy")["phase"] = 2 },
+        { "orders in another phase", s => s["pending"]![0]!["phase"] = 2 },
+        { "waiting order number zero", s => s["waiting"]![0]!["number"] = 0 },
+        { "waiting orders out of sequence", s =>
+            {
+                var older = s["waiting"]![0]!.DeepClone();
+                older["number"] = 1;
+                s["waiting"]!.AsArray().Add(older);
+            }
+        },
+        { "unknown decider in the log", s => s["log"]![0]!["order"]!["decidedBy"] = 3 },
         { "unknown disruption", s => s["disruptions"]![0] = "di-9" },
         { "ship on another course", s => s["escorts"]![0]!["voyage"]!["to"] = "st-b1" },
         { "ship that left its convoy", s => s["escorts"]![0]!["voyage"]!.AsObject().Remove("convoy") },
@@ -620,9 +644,20 @@ public class VoyageTests
     {
         var campaign = AtSea();
         campaign.Disrupt("di-1");
-        foreach (var edit in new Action<JsonNode>[] { s => s.AsObject().Remove("disruptions"), s => s["pending"]![0]!["time"] = 3, s => s["pending"]![0]!["phase"] = 3 })
+        foreach (var edit in new Action<JsonNode>[] { s => s.AsObject().Remove("disruptions"), s => s["pending"]![0]!["time"] = 3, s => s["pending"]![0]!["phase"] = 3,
+            s => s["pending"]![0]!["source"] = "di-2" })
             Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(
                 () => Campaign.Load(Scenario.From(Sample()), SaveTests.Edited(campaign.Save(), edit))).Message);
+    }
+
+    [Fact]
+    public void Two_convoys_cannot_swap_their_arrivals()
+    {
+        var save = Compete(3, 48).Save();
+        Assert.Null(Record.Exception(() => Campaign.Load(Scenario.From(WithHome(TwoFleets(), 48, 0)), save)));
+        var swapped = SaveTests.Edited(save, s => (s["pending"]![0]!["convoy"], s["pending"]![1]!["convoy"]) = ("cv-2", "cv-1"));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(
+            () => Campaign.Load(Scenario.From(WithHome(TwoFleets(), 48, 0)), swapped)).Message);
     }
 
     // Scripts
