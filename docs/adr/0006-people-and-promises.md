@@ -1,7 +1,7 @@
 # ADR-0006 — People, promises and who knows what
 
 ## Status
-Proposed, 2026-12-22. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
+Accepted, 2026-12-22, with pull request 13. The part on silence is proposed with pull request 15. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
 
 ## Context
 Official orders must have personal consequences, and nobody may learn more than they could know. Offices exist, but not the people who hold them.

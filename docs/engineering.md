@@ -39,7 +39,7 @@ Pull request 14.
 
 ## 2026-12-22 · People, promises and reports
 
-Pull request 13.
+Merged at 20:56 UTC, pull request 13.
 
 Posts have holders, a leader's commitments and convoy promises are judged once, trust follows from who caused a miss, and an officer writes one letter with a deadline. Every event states who learns of it and why. See [ADR-0006](adr/0006-people-and-promises.md).
 
