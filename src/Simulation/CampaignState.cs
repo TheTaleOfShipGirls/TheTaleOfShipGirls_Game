@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
+using Maritime.Simulation.People;
 using Maritime.Simulation.Supply;
 
 namespace Maritime.Simulation;
@@ -11,6 +12,12 @@ internal sealed record OrdersDue : CampaignEvent;
 internal sealed record EscortDue(EscortId Escort) : CampaignEvent;
 internal sealed record ConvoyDue(ConvoyId Convoy) : CampaignEvent;
 internal sealed record DisruptionDue(string Disruption) : CampaignEvent;
+internal sealed record PromiseDue(string Promise) : CampaignEvent;
+internal sealed record CommitmentDue(string Commitment) : CampaignEvent;
+internal sealed record LetterDue(string Letter) : CampaignEvent;
+
+/// <summary>People react at the end of the minute. Never saved, because a minute always ends.</summary>
+internal sealed record PeopleDue : CampaignEvent;
 
 /// <summary>Everything that changes during play. Replaced as a whole, never edited.</summary>
 internal sealed record CampaignState(
@@ -26,4 +33,7 @@ internal sealed record CampaignState(
     /// <summary>By fleet. A fleet without an entry has priority 0.</summary>
     ImmutableSortedDictionary<string, int> Priorities,
     /// <summary>Disruptions that were started, whether or not they had an effect.</summary>
-    ImmutableSortedSet<string> Disruptions);
+    ImmutableSortedSet<string> Disruptions,
+    Society Society,
+    /// <summary>Numbered from 1. Empty in a v1 world.</summary>
+    ImmutableList<EventRecord> Events);

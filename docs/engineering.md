@@ -7,12 +7,30 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
-- Views are not yet filtered by what an observer knows. There is one observer so far.
+- `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything and are for tests and the present desktop only.
+- Events are kept in full, for every observer, and need the same summarizing as the log.
+- Trust numbers are provisional.
 - Speeds are whole knots, so close speeds can round apart.
-- A ship in another government's port cannot refuel, so she cannot leave. Nothing refills a station.
-- A vacant post can still give orders. That ends with the rules for people.
+- Ships cannot visit another government. Nothing refills a station.
 
-## 2026-12-22 · Offices, fuel and convoys proposed
+## 2026-12-22 · People, promises and reports
+
+Pull request 13.
+
+Posts have holders, a leader's commitments and convoy promises are judged once, trust follows from who caused a miss, and an officer writes one letter with a deadline. Every event states who learns of it and why. See [ADR-0006](adr/0006-people-and-promises.md).
+
+- `RulesVersion` is 3, so older saves are refused. v1 results are unchanged.
+- Review of the previous step found that a ship sent to another government's port could never leave. Such orders and such scenarios are now refused.
+- A saved waiting order could disappear unnoticed. The numbers must now reach the last order of the office.
+- The first version always blamed an absent leader for a missed meeting. Both people are now judged alike, by planned times.
+- Events with their observers cost time and space. With 1,000 ships that each sail daily for 30 days, a v2 campaign takes 0.89 s instead of 0.29 s, a save 28.8 MB instead of 6.9 MB, and a load 0.93 s instead of 0.31 s (one run each, one machine).
+- The first run of removing 106 rules one at a time found 35 that no test noticed, and a save with the same deadline twice that loaded and would have crashed. 99 are noticed now. The last changes no result.
+- Independent review found three ways to learn something hidden: a forecast, the reason of a missed meeting, and the code that refused a stranger's answer to a letter. A forecast now goes only to those who answer for the item. Two kinds of edited save loaded and then crashed a forecast. Loading now compares events with the log, the judgements and the letters.
+- The convoy samples now include the answer to the letter. The command-line check also pins two observers' reports.
+
+## 2026-12-22 · Offices, fuel and convoys
+
+Merged at 15:48 UTC, pull request 12.
 
 v2 worlds are playable for voyages. Offices give orders, a convoy sails with named escorts, fuel is taken once and an interruption delays a convoy at sea. See [ADR-0005](adr/0005-offices-and-voyages.md).
 
@@ -22,7 +40,9 @@ v2 worlds are playable for voyages. Offices give orders, a convoy sails with nam
 - Review found edited saves that loaded and then crashed or delayed a convoy twice. Loading now accepts only orders that could have been given, and each disruption once.
 - The three convoy samples pin on time, one escort at home and interrupted.
 
-## 2026-12-22 · Scenario v2 proposed
+## 2026-12-22 · Scenario v2
+
+Merged at 05:41 UTC, pull request 11. Pull request 10 closed small gaps before it.
 
 Voyages that cost fuel and orders that come from an office need facts v1 does not have. v2 adds them beside v1, which keeps its results. See [ADR-0004](adr/0004-scenario-v2.md). The reader and checks came first.
 

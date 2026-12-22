@@ -3,16 +3,16 @@ using System.Collections.Immutable;
 namespace Maritime.Simulation.Authority;
 
 /// <summary>The numbers give the order of work within one minute.</summary>
-public enum OfficeKind { Leader = 1, Station = 2, Fleet = 3 }
+public enum OfficeKind { Leader = 1, Station = 2, Fleet = 3, Person = 4 }
 
-/// <param name="Of">The government, station or fleet it directs.</param>
+/// <param name="Of">The government, station or fleet it directs. A person acts only for herself.</param>
 public sealed record Office(string Id, OfficeKind Kind, string Of, string Government);
 
 /// <summary>Who may order what. Fixed facts of the scenario. Empty for a v1 world.</summary>
 public sealed class Offices
 {
     private readonly ImmutableSortedDictionary<string, Office> offices;
-    private readonly ImmutableSortedDictionary<string, string> fleets, governments;
+    private readonly ImmutableSortedDictionary<string, string> fleets, governments, posts, leaders;
 
     public Offices(ScenarioV2? file)
     {
@@ -25,7 +25,10 @@ public sealed class Offices
             .Select(x => new Office(LeaderOf(x.Id), OfficeKind.Leader, x.Id, x.Id))
             .Concat(file.Posts.Select(x => new Office(x.Id,
                 x.Kind == Post.StationKind ? OfficeKind.Station : OfficeKind.Fleet, x.Of, governments[x.Of])))
+            .Concat(file.Characters.Select(x => new Office(x.Id, OfficeKind.Person, x.Id, x.Government)))
             .Select(office => (office.Id, office)));
+        posts = Sorted(file is null ? [] : file.Posts.Select(x => (x.Of, x.Id)));
+        leaders = Sorted(file is null ? [] : file.Governments.Where(x => x.Leader is not null).Select(x => (x.Id, x.Leader!)));
     }
 
     public bool Exist => !offices.IsEmpty;
@@ -34,6 +37,9 @@ public sealed class Offices
     public static string LeaderOf(string government) => $"leader:{government}";
 
     public Office? Find(string id) => offices.GetValueOrDefault(id);
+    /// <summary>The post that commands a station or fleet.</summary>
+    public string PostOf(string id) => posts[id];
+    public string? LeaderIn(string government) => leaders.GetValueOrDefault(government);
     public string GovernmentOf(StationId station) => governments[station.Value];
     public string GovernmentOf(FleetId fleet) => governments[fleet.Value];
 
@@ -44,6 +50,8 @@ public sealed class Offices
         DispatchEscort dispatch => ("escort", dispatch.Escort.Value),
         SetFuelReserve reserve => ("station", reserve.Station.Value),
         SetFleetPriority priority => ("fleet", priority.Fleet.Value),
+        AppointOfficer appoint => ("officer", appoint.Officer),
+        AnswerLetter answer => ("letter", answer.Letter),
         _ => throw new NotSupportedException(command.GetType().Name)
     };
 
@@ -56,6 +64,9 @@ public sealed class Offices
             SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],
             SetFuelReserve => office.Kind == OfficeKind.Station && office.Of == subject,
             SetFleetPriority => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
+            AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,
+            // Whose letter it is, the letter says.
+            AnswerLetter => true,
             _ => false
         };
     }

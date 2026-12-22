@@ -39,6 +39,8 @@ internal static class ScenarioV2Check
         Require(file.Stations.All(x => x.FuelReserve >= 0 && x.Fuel >= x.FuelReserve), "FUEL");
         Require(file.Escorts.All(x => fleets.ContainsKey(x.Fleet)), "FLEET");
         Require(file.Escorts.All(x => x.BurnMilliPerNm > 0), "BURN");
+        // She could not refuel there and would never leave.
+        Require(file.Escorts.All(x => stations[x.Station].Government == fleets[x.Fleet].Government), "FOREIGN");
 
         var bound = new HashSet<string>(StringComparer.Ordinal);
         foreach (var person in file.Characters)
@@ -60,18 +62,22 @@ internal static class ScenarioV2Check
         Require(file.Posts.All(post => post.Holder is null
             || characters.TryGetValue(post.Holder, out var holder) && holder.Escort is not null && holder.Government
                 == (post.Kind == Post.StationKind ? stations[post.Of].Government : fleets[post.Of].Government)), "HOLDER");
+        Require(AreDistinct([.. file.Posts.Select(post => post.Holder).OfType<string>()]), "HOLDER");
 
         if (file.Fixture is { } script)
         {
             var convoys = Index(script.Convoys, x => x.Id);
             Require(script.Convoys.All(x => x.Escorts.Length > 0 && AreDistinct(x.Escorts)
                 && file.Routes.Any(route => route.From == x.From && route.To == x.To)
+                && stations[x.From].Government == stations[x.To].Government
                 && x.Escorts.All(id => id is not null && ships.TryGetValue(id, out var ship)
                     && ship.Fleet == x.Fleet && ship.Station == x.From)), "CONVOY");
             Require(script.Promises.All(x => convoys.ContainsKey(x.Convoy) && posts.ContainsKey(x.By)
                 && posts.ContainsKey(x.To) && x.By != x.To && x.Escorts > 0 && x.Deadline > 0), "PROMISE");
-            Require(script.Meetings.All(x => stations.ContainsKey(x.Station) && characters.ContainsKey(x.By)
-                && characters.ContainsKey(x.To) && x.By != x.To && x.Start > 0), "MEETING");
+            // A leader made the commitment to an officer of the same government.
+            Require(script.Meetings.All(x => stations.TryGetValue(x.Station, out var station) && x.Start > 0 && x.By != x.To
+                && governments[station.Government].Leader == x.By && characters.TryGetValue(x.To, out var officer)
+                && officer.Escort is not null && officer.Government == station.Government), "MEETING");
             Require(script.Disruptions.All(x => convoys.ContainsKey(x.Convoy) && x.Delay > 0), "DISRUPTION");
         }
         return $"Governments={governments.Count} Stations={stations.Count} Routes={file.Routes.Length} "

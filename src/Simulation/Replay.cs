@@ -51,8 +51,8 @@ public sealed class Replay
     /// <summary>Exactly the fields of one command are present.</summary>
     private static Order Read(ReplayOrder order, long number)
     {
-        var (escort, convoy, station, fleet) = (order.Escort ?? order.Destination, order.Convoy, order.Station, order.Fleet);
-        if (order.Issuer is null || new object?[] { escort, convoy ?? (object?)order.Escorts, station ?? (object?)order.FuelReserve, fleet ?? (object?)order.Priority }
+        if (order.Issuer is null || new object?[] { order.Escort ?? order.Destination, order.Convoy ?? (object?)order.Escorts,
+            order.Station ?? (object?)order.FuelReserve, order.Fleet ?? (object?)order.Priority, order.Officer ?? order.Post, order.Letter ?? order.Answer }
             .Count(field => field is not null) != 1) throw Malformed();
         return new(order.Issuer, number, order switch
         {
@@ -60,10 +60,13 @@ public sealed class Replay
             { Convoy: { } id, Escorts: { } ships } => new SailConvoy(new(id), ships.Select(ship => new EscortId(ship))),
             { Station: { } id, FuelReserve: { } tonnes } => new SetFuelReserve(new(id), tonnes),
             { Fleet: { } id, Priority: { } priority } => new SetFleetPriority(new(id), priority),
+            { Officer: { } officer, Post: { } post } => new AppointOfficer(officer, post),
+            { Letter: { } letter, Answer: "explain" } => new AnswerLetter(letter, LetterAnswer.Explain),
+            { Letter: { } letter, Answer: "promise" } => new AnswerLetter(letter, LetterAnswer.Promise),
             _ => throw Malformed()
         })
         {
-            IsInstruction = order.Instruction,
+            InstructedBy = order.InstructedBy,
             DecidedBy = order.DecidedBy switch { null => Decider.Unstated, "player" => Decider.Player, "ai" => Decider.Ai, _ => throw Malformed() }
         };
     }

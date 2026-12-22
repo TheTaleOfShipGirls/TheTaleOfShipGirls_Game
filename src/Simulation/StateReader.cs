@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
+using Maritime.Simulation.Authority;
+using Maritime.Simulation.People;
 using Maritime.Simulation.Supply;
 using Maritime.Simulation.World;
 
@@ -11,7 +13,7 @@ namespace Maritime.Simulation;
 internal static partial class StateCodec
 {
     private const int FormatVersion = 1;
-    private const int RulesVersion = 2;
+    private const int RulesVersion = 3;
 
     /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
     private const long LargestCounter = long.MaxValue / 2;
@@ -74,7 +76,9 @@ internal static partial class StateCodec
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
-            || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Disruptions)) throw Invalid();
+            || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Disruptions)
+            || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
+            || HasGap(saved.Trusts) || HasGap(saved.Events)) throw Invalid();
 
         var now = new SimTime(saved.Now);
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(
@@ -85,7 +89,7 @@ internal static partial class StateCodec
 
         var convoys = Convoys.Restore(scenario, map, fleet, now, (saved.Convoys ?? []).Select(item => KeyValuePair.Create(
             new ConvoyId(item.Id), new ConvoyVoyage([.. item.Escorts.Select(ship => new EscortId(ship))],
-                new(item.Departed), new(item.Arrives), item.Delay))));
+                new(item.Departed), new(item.Arrives), item.Delay, item.By))));
         var fuel = FuelStores.Restore(scenario, (saved.Fuel ?? []).Select(
             item => KeyValuePair.Create(new StationId(item.Station), new FuelStock(item.Tonnes, item.Reserve))));
         var priorities = (saved.Priorities ?? []).ToImmutableSortedDictionary(item => item.Fleet, item => item.Priority, StringComparer.Ordinal);
@@ -101,11 +105,14 @@ internal static partial class StateCodec
         var waiting = (saved.Waiting ?? []).Select(Order).ToImmutableList();
         if (!waiting.All(order => lastOrders.TryGetValue(order.Issuer, out var last) && order.Number >= 1
                 && (order.Number < last.Number || order == last))
-            // Orders of one issuer wait in the sequence of their numbers.
-            || waiting.GroupBy(order => order.Issuer).Any(group => group.Zip(group.Skip(1)).Any(pair => pair.First.Number >= pair.Second.Number)))
+            // Orders of one issuer wait without a gap up to the last one given.
+            || waiting.GroupBy(order => order.Issuer).Any(group => group.Zip(group.Skip(1)).Any(pair => pair.First.Number + 1 != pair.Second.Number)
+                || group.Last().Number != lastOrders[group.Key].Number))
             throw Invalid();
 
-        var rules = new OrderRules(map, new(scenario.Details));
+        var offices = new Offices(scenario.Details);
+        var people = new PeopleRules(scenario, offices);
+        var rules = new OrderRules(map, offices, people);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
         // Each voyage has exactly one arrival, and waiting orders are due in the next minute.
@@ -123,6 +130,7 @@ internal static partial class StateCodec
                     && convoys.Voyages.ContainsKey(due.Convoy) && arrivals.Remove((key.Source, key.Time)),
                 DisruptionDue due => key.Phase == Phase.Loss && key.Source == due.Disruption && key.Time == now.Plus(1)
                     && disruptions.Contains(due.Disruption),
+                PromiseDue or CommitmentDue or LetterDue => key.Phase == Phase.Deadline,
                 OrdersDue => key.Phase == Phase.Command && key.Source == "" && key.Time == now.Plus(1) && orders-- == 1,
                 _ => false
             };
@@ -141,9 +149,21 @@ internal static partial class StateCodec
         if (arrivals.Count > 0 || orders > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
             || saved.LastSequence > LargestCounter || log.Any(entry => entry.Time.Minutes < 0 || entry.Time > now)
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
-        return new(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
+        var state = new CampaignState(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
             stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log,
-            waiting, convoys, fuel, priorities, disruptions);
+            waiting, convoys, fuel, priorities, disruptions, new Society
+            {
+                Holders = Posts(post => post.Holder),
+                Appointed = Posts(post => post.Appointed),
+                Commitments = Society.Sorted(saved.Commitments ?? [], x => x.Id),
+                Letters = Society.Sorted(saved.Letters ?? [], x => x.Id),
+                Promises = Society.Sorted(saved.Promises ?? [], x => x.Id),
+                Trusts = Society.Sorted(saved.Trusts ?? [], Society.Key)
+            }, [.. saved.Events ?? []]);
+        return people.IsConsistent(state, now) ? state : throw Invalid();
+
+        ImmutableSortedDictionary<string, string> Posts(Func<SavedPost, string?> person) => (saved.Posts ?? []).Where(post => person(post) is not null)
+            .ToImmutableSortedDictionary(post => post.Id, post => person(post)!, StringComparer.Ordinal);
     }
 
     private static bool HasGap<T>(T[]? items) => items is not null && Array.Exists(items, item => item is null);
@@ -161,6 +181,9 @@ internal static partial class StateCodec
         { Escort: { } escort } => new EscortDue(new(escort)),
         { Convoy: { } convoy } => new ConvoyDue(new(convoy)),
         { Disruption: { } disruption } => new DisruptionDue(disruption),
+        { Promise: { } promise } => new PromiseDue(promise),
+        { Commitment: { } commitment } => new CommitmentDue(commitment),
+        { Letter: { } letter } => new LetterDue(letter),
         _ => new OrdersDue()
     };
 
@@ -171,10 +194,12 @@ internal static partial class StateCodec
         { Convoy: { } convoy, Escorts: { } escorts } => new SailConvoy(new(convoy), escorts.Select(ship => new EscortId(ship))),
         { Station: { } station, Reserve: { } reserve } => new SetFuelReserve(new(station), reserve),
         { Fleet: { } fleet, Priority: { } priority } => new SetFleetPriority(new(fleet), priority),
+        { Officer: { } officer, Post: { } post } => new AppointOfficer(officer, post),
+        { Letter: { } letter, Answer: { } answer } => new AnswerLetter(letter, (LetterAnswer)answer),
         _ => throw Invalid()
     })
     {
-        IsInstruction = order.Instruction ?? false,
+        InstructedBy = order.InstructedBy,
         DecidedBy = order.DecidedBy is { } decider ? Enum.IsDefined((Decider)decider) ? (Decider)decider : throw Invalid() : default
     };
 

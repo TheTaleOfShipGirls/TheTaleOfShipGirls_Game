@@ -6,7 +6,7 @@ using Maritime.Simulation.World;
 namespace Maritime.Simulation;
 
 /// <summary>Carries out the orders of one minute. See docs/adr/0005-offices-and-voyages.md.</summary>
-internal sealed class OrderRules(WorldMap map, Offices offices)
+internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people)
 {
     /// <summary>The code for an order that could never be handled, or null. A save may not contain one either.</summary>
     public string? Unacceptable(Order order)
@@ -15,13 +15,15 @@ internal sealed class OrderRules(WorldMap map, Offices offices)
             || (offices.Exist && offices.Find(order.Issuer) is null)) return OrderCodes.Issuer;
         if (!IsKnown(order.Command)) return OrderCodes.Command;
         if (!Texts(order.Command).All(PlainText.CanBeSaved)) return OrderCodes.Text;
-        // Only a station or fleet can be instructed.
-        return order.IsInstruction && offices.Find(order.Issuer) is not { Kind: not OfficeKind.Leader } ? OrderCodes.Instruction : null;
+        // Only a station or fleet can be instructed, and only by its own leader.
+        return order.InstructedBy is { } leader && !(offices.Find(order.Issuer) is { Kind: OfficeKind.Station or OfficeKind.Fleet } post
+            && leader == Offices.LeaderOf(post.Government)) ? OrderCodes.Instruction : null;
     }
 
     /// <summary>A v1 world has no fuel, convoys or offices to command.</summary>
     public bool IsKnown(Command command) =>
-        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetFleetPriority);
+        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetFleetPriority or AppointOfficer
+            or AnswerLetter { Answer: LetterAnswer.Explain or LetterAnswer.Promise });
 
     public static IEnumerable<string?> Texts(Command command) => command switch
     {
@@ -29,22 +31,25 @@ internal sealed class OrderRules(WorldMap map, Offices offices)
         SailConvoy sail => [sail.Convoy.Value, .. sail.Escorts.Select(ship => ship.Value)],
         SetFuelReserve reserve => [reserve.Station.Value],
         SetFleetPriority priority => [priority.Fleet.Value],
+        AppointOfficer appoint => [appoint.Officer, appoint.Post],
+        AnswerLetter answer => [answer.Letter],
         _ => throw new NotSupportedException(command.GetType().Name)
     };
 
     /// <summary>The code that prevents a command, or null. Without an office, authority is not checked.</summary>
     public string? Refusal(CampaignState state, string? office, Command command)
     {
-        if (Unknown(state, command) is { } unknown) return unknown;
+        if (Unknown(state, office, command) is { } unknown) return unknown;
         if (offices.Exist && office is not null && !offices.MayOrder(office, command)) return OrderCodes.NotAuthorized;
+        if (offices.Exist && office is not null && people.HolderOf(state, office) is null) return OrderCodes.Vacant;
         return command switch
         {
             DispatchEscort dispatch => state.Fleet.Refusal(map, dispatch.Escort, dispatch.Destination)
-                ?? FuelRefusal(state, dispatch.Escort, dispatch),
+                ?? DepartureRefusal(state, dispatch.Escort, dispatch.Destination, dispatch),
             SailConvoy sail => state.Convoys.Refusal(state.Fleet, sail.Convoy, sail.Escorts)
-                ?? FuelRefusal(state, sail.Escorts[0], sail),
+                ?? DepartureRefusal(state, sail.Escorts[0], new(state.Convoys.Plans[sail.Convoy].To), sail),
             SetFuelReserve reserve => reserve.Tonnes < 0 ? OrderCodes.Amount : null,
-            _ => null
+            _ => people.Refusal(state, command)
         };
     }
 
@@ -56,18 +61,18 @@ internal sealed class OrderRules(WorldMap map, Offices offices)
 
         // One order acts for each office and subject: an instruction first, then the newest.
         var acting = orders.GroupBy(order => (order.Issuer, Offices.Subject(order.Command)))
-            .ToDictionary(group => group.Key, group => group.OrderBy(order => order.IsInstruction).ThenBy(order => order.Number).Last());
-        foreach (var kind in new[] { OfficeKind.Leader, OfficeKind.Station, OfficeKind.Fleet })
+            .ToDictionary(group => group.Key, group => group.OrderBy(order => order.InstructedBy is not null).ThenBy(order => order.Number).Last());
+        foreach (var kind in new[] { OfficeKind.Leader, OfficeKind.Station, OfficeKind.Fleet, OfficeKind.Person })
         {
             var given = orders.Where(order => offices.Find(order.Issuer)!.Kind == kind)
                 .OrderBy(order => order.Issuer, StringComparer.Ordinal)
-                .ThenByDescending(order => order.IsInstruction).ThenBy(order => order.Number).ToList();
+                .ThenByDescending(order => order.InstructedBy is not null).ThenBy(order => order.Number).ToList();
             if (kind == OfficeKind.Fleet) (state, given) = RankFleets(state, now, given, acting.Values);
             foreach (var order in given)
             {
                 var chosen = acting[(order.Issuer, Offices.Subject(order.Command))];
-                state = chosen == order ? CarryOut(state, now, order)
-                    : state with { Log = state.Log.Add(new OrderReplaced(now, order, chosen.Number)) };
+                state = chosen == order ? CarryOut(state, now, order) : people.NotCarriedOut(
+                    state with { Log = state.Log.Add(new OrderReplaced(now, order, chosen.Number)) }, now, order, EventKind.Replaced, Reasons.NewerOrder);
             }
         }
         return state;
@@ -124,10 +129,12 @@ internal sealed class OrderRules(WorldMap map, Offices offices)
 
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
-        if (Refusal(state, order.Issuer, order.Command) is { } code)
+        var refusal = Refusal(state, order.Issuer, order.Command)
+            ?? (order.InstructedBy is { } leader && people.HolderOf(state, leader) is null ? OrderCodes.Vacant : null);
+        if (refusal is { } code)
         {
             if (code == OrderCodes.UnderWay && offices.Exist && HasJustSailed(state, now, order.Command)) code = OrderCodes.Committed;
-            return state with { Log = state.Log.Add(new OrderRefused(now, order, code)) };
+            return people.NotCarriedOut(state with { Log = state.Log.Add(new OrderRefused(now, order, code)) }, now, order, EventKind.Refused, code);
         }
         state = state with { Log = state.Log.Add(new OrderCarriedOut(now, order)) };
         switch (order.Command)
@@ -139,15 +146,15 @@ internal sealed class OrderRules(WorldMap map, Offices offices)
                     Fleet = sailing,
                     Schedule = state.Schedule.Add(voyage.Arrives, Phase.Completion, escort.Value, new EscortDue(escort))
                 };
-                return offices.Exist ? Refuel(state, now, [escort], voyage) : state;
+                return offices.Exist ? Refuel(state, now, order, [escort], voyage) : state;
             case SailConvoy { Convoy: var convoy, Escorts: var escorts }:
-                var (convoys, fleet, started) = state.Convoys.Sail(map, state.Fleet, convoy, escorts, now);
+                var (convoys, fleet, started) = state.Convoys.Sail(map, state.Fleet, convoy, escorts, now, people.HolderOf(state, order.InstructedBy ?? order.Issuer)!);
                 return Refuel(state with
                 {
                     Convoys = convoys,
                     Fleet = fleet,
                     Schedule = state.Schedule.Add(started.Arrives, Phase.Completion, convoy.Value, new ConvoyDue(convoy))
-                }, now, escorts, fleet.Escorts[escorts[0]].Voyage!);
+                }, now, order, escorts, fleet.Escorts[escorts[0]].Voyage!);
             case SetFuelReserve { Station: var station, Tonnes: var tonnes }:
                 return state with { Fuel = state.Fuel.WithReserve(station, tonnes) };
             case SetFleetPriority { Fleet: var ranked, Priority: var priority }:
@@ -156,6 +163,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices)
                 {
                     Priorities = priority == 0 ? state.Priorities.Remove(ranked.Value) : state.Priorities.SetItem(ranked.Value, priority)
                 };
+            case AppointOfficer appoint:
+                return people.Appoint(state, now, order, appoint);
+            case AnswerLetter answer:
+                return people.Answer(state, now, order, answer);
             default:
                 throw new NotSupportedException(order.Command.GetType().Name);
         }
@@ -167,35 +178,37 @@ internal sealed class OrderRules(WorldMap map, Offices offices)
             .Any(ship => state.Fleet.Escorts[ship].Voyage?.Departed == now);
 
     /// <summary>The only place that takes fuel from a station.</summary>
-    private CampaignState Refuel(CampaignState state, SimTime now, ImmutableArray<EscortId> ships, Operations.Voyage voyage)
+    private CampaignState Refuel(CampaignState state, SimTime now, Order order, ImmutableArray<EscortId> ships, Operations.Voyage voyage)
     {
-        foreach (var ship in ships)
+        ImmutableArray<long> charges = [.. ships.Select(ship => state.Fleet.FuelFor(ship, map.Distance(voyage.From, voyage.To)!.Value))];
+        foreach (var (ship, fuel) in ships.Zip(charges))
         {
-            var fuel = state.Fleet.FuelFor(ship, map.Distance(voyage.From, voyage.To)!.Value);
             state = state with
             {
                 Fuel = state.Fuel.Release(voyage.From, fuel),
                 Log = state.Log.Add(new EscortDeparted(now, ship, voyage.From, voyage.To, voyage.Arrives, fuel, voyage.Convoy))
             };
         }
-        return state;
+        return people.Departed(state, now, order, ships, charges, voyage);
     }
 
     /// <summary>All ships are docked at one station and the route exists.</summary>
-    private string? FuelRefusal(CampaignState state, EscortId first, Command command)
+    private string? DepartureRefusal(CampaignState state, EscortId first, StationId destination, Command command)
     {
         if (!offices.Exist) return null;
         var (origin, tonnes) = Need(state, command);
-        if (offices.GovernmentOf(origin) != offices.GovernmentOf(state.Fleet.FleetOf(first))) return OrderCodes.ForeignPort;
+        // She could not refuel there and would never leave. Every ship starts in a station of her own government.
+        if (offices.GovernmentOf(destination) != offices.GovernmentOf(state.Fleet.FleetOf(first))) return OrderCodes.ForeignDestination;
         return state.Fuel.CanRelease(origin, tonnes) ? null : OrderCodes.FuelReserve;
     }
 
-    private static string? Unknown(CampaignState state, Command command) => command switch
+    private string? Unknown(CampaignState state, string? office, Command command) => command switch
     {
         DispatchEscort dispatch => !state.Fleet.Escorts.ContainsKey(dispatch.Escort) ? OrderCodes.UnknownEscort : null,
         SailConvoy sail => !state.Convoys.Plans.ContainsKey(sail.Convoy) ? OrderCodes.UnknownConvoy : null,
         SetFuelReserve reserve => !state.Fuel.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
         SetFleetPriority priority => !state.Fleet.HasFleet(priority.Fleet) ? OrderCodes.UnknownFleet : null,
+        AppointOfficer or AnswerLetter => people.Unknown(state, office, command),
         _ => OrderCodes.Command
     };
 }

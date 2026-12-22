@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.People;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -20,7 +21,8 @@ internal static partial class StateCodec
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new Minutes() }
     };
 
     public static byte[] Encode(string scenario, CampaignState state) => JsonSerializer.SerializeToUtf8Bytes(
@@ -38,10 +40,23 @@ internal static partial class StateCodec
             // Left out when empty, so a v1 world is written as before.
             List(state.Waiting.Select(Save)),
             List(state.Convoys.Voyages.Select(pair => new SavedConvoy(pair.Key.Value, [.. pair.Value.Escorts.Select(ship => ship.Value)],
-                pair.Value.Departed.Minutes, pair.Value.Arrives.Minutes, pair.Value.Delay))),
+                pair.Value.Departed.Minutes, pair.Value.Arrives.Minutes, pair.Value.Delay, pair.Value.By))),
             List(state.Fuel.Stations.Select(pair => new SavedStock(pair.Key.Value, pair.Value.Tonnes, pair.Value.Reserve))),
             List(state.Priorities.Select(pair => new SavedPriority(pair.Key, pair.Value))),
-            List(state.Disruptions)), Options);
+            List(state.Disruptions),
+            List(state.Society.Holders.Keys.Union(state.Society.Appointed.Keys).Order(StringComparer.Ordinal).Select(post => new SavedPost(
+                post, state.Society.Holders.GetValueOrDefault(post), state.Society.Appointed.GetValueOrDefault(post)))),
+            List(state.Society.Commitments.Values),
+            List(state.Society.Letters.Values),
+            List(state.Society.Promises.Values),
+            List(state.Society.Trusts.Values),
+            List(state.Events)), Options);
+
+    private sealed class Minutes : JsonConverter<SimTime>
+    {
+        public override SimTime Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => new(reader.GetInt64());
+        public override void Write(Utf8JsonWriter writer, SimTime value, JsonSerializerOptions options) => writer.WriteNumberValue(value.Minutes);
+    }
 
     private static T[]? List<T>(IEnumerable<T> items) => items.ToArray() is { Length: > 0 } list ? list : null;
 
@@ -89,6 +104,9 @@ internal static partial class StateCodec
         EscortDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, due.Escort.Value),
         ConvoyDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Convoy: due.Convoy.Value),
         DisruptionDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Disruption: due.Disruption),
+        PromiseDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Promise: due.Promise),
+        CommitmentDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Commitment: due.Commitment),
+        LetterDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Letter: due.Letter),
         _ => throw new NotSupportedException(item.GetType().Name)
     };
 
@@ -98,10 +116,12 @@ internal static partial class StateCodec
         SailConvoy sail => new(order.Issuer, order.Number, Convoy: sail.Convoy.Value, Escorts: [.. sail.Escorts.Select(ship => ship.Value)]),
         SetFuelReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Reserve: reserve.Tonnes),
         SetFleetPriority priority => new(order.Issuer, order.Number, Fleet: priority.Fleet.Value, Priority: priority.Priority),
+        AppointOfficer appoint => new(order.Issuer, order.Number, Officer: appoint.Officer, Post: appoint.Post),
+        AnswerLetter answer => new(order.Issuer, order.Number, Letter: answer.Letter, Answer: (int)answer.Answer),
         _ => throw new NotSupportedException(order.Command.GetType().Name)
     } with
     {
-        Instruction = order.IsInstruction ? true : null,
+        InstructedBy = order.InstructedBy,
         DecidedBy = order.DecidedBy == Decider.Unstated ? null : (int)order.DecidedBy
     };
 
@@ -124,18 +144,23 @@ internal sealed record SavedState(
     string Scenario, long Now, long LastSequence, ulong Seed, SavedStream[] Streams,
     SavedEscort[] Escorts, SavedEvent[] Pending, SavedOrder[] LastOrders, SavedEntry[] Log,
     SavedOrder[]? Waiting = null, SavedConvoy[]? Convoys = null, SavedStock[]? Fuel = null,
-    SavedPriority[]? Priorities = null, string[]? Disruptions = null);
+    SavedPriority[]? Priorities = null, string[]? Disruptions = null,
+    SavedPost[]? Posts = null, Commitment[]? Commitments = null, Letter[]? Letters = null,
+    PromiseResult[]? Promises = null, Trust[]? Trusts = null, EventRecord[]? Events = null);
 internal sealed record SavedStream(string Name, ulong Position);
 internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
 internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null);
-internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, long Arrives, long Delay);
+internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, long Arrives, long Delay, string By);
+internal sealed record SavedPost(string Id, string? Holder = null, string? Appointed = null);
 internal sealed record SavedStock(string Station, int Tonnes, int Reserve);
 internal sealed record SavedPriority(string Fleet, int Priority);
 internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,
-    string? Escort = null, string? Convoy = null, string? Disruption = null);
+    string? Escort = null, string? Convoy = null, string? Disruption = null,
+    string? Promise = null, string? Commitment = null, string? Letter = null);
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
-    string? Fleet = null, int? Priority = null, bool? Instruction = null, int? DecidedBy = null);
+    string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,
+    string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null);
 internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
     long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
     string? Disruption = null, string[]? Lots = null);

@@ -13,7 +13,7 @@ Numbers fit signed 32-bit integers. IDs are nonblank, have no leading or trailin
 
 # Scenario v2
 
-The identifier form, the name table, whole knots and the fuel unit are confirmed by a producer of scenario data. Fuel stocks, ownership, characters, posts and leaders are authored in the scenario. Fields that no rule uses yet can still change under the same version number: characters, promises and meetings. See [the sample](../samples/convoy.json) and the [decision](../docs/adr/0004-scenario-v2.md). v1 files keep their results, without fuel or offices.
+The identifier form, the name table, whole knots and the fuel unit are confirmed by a producer of scenario data. Fuel stocks, ownership, characters, posts and leaders are authored in the scenario. Factions have no rule yet and can still change under the same version number. See [the sample](../samples/convoy.json) and the [decision](../docs/adr/0004-scenario-v2.md). v1 files keep their results, without fuel or offices.
 
 JSON rules and number ranges are those of v1. Every field is required except `escort` or `station` of a character, entries in `names`, and `fixture`. `leader` and `holder` are required but can be null. For `escort` and `station` of a character, null means the same as leaving the field out. A file needs at least two stations and one route, escort, government and fleet.
 
@@ -25,9 +25,9 @@ JSON rules and number ranges are those of v1. Every field is required except `es
 | `stations` | `id`, `government`, `fuel`, `fuelReserve` | Whole tonnes, 0 ≤ `fuelReserve` ≤ `fuel`. A neutral port belongs to a government that takes no side |
 | `routes` | `from`, `to`, `distanceNm` | As in v1 |
 | `fleets` | `id`, `government` | |
-| `escorts` | `id`, `fleet`, `station`, `speedKnots`, `burnMilliPerNm` | `speedKnots` is the one speed the ship sails at, and `burnMilliPerNm` is her fuel use at that speed, in thousandths of a tonne per nautical mile. Both are above 0. The government follows from the fleet |
+| `escorts` | `id`, `fleet`, `station`, `speedKnots`, `burnMilliPerNm` | `speedKnots` is the one speed the ship sails at, and `burnMilliPerNm` is her fuel use at that speed, in thousandths of a tonne per nautical mile. Both are above 0. The government follows from the fleet, and it owns the station too |
 | `characters` | `id`, `government`, `factions`, and either `escort` or `station` | With `escort` she is that ship, and her location is the ship's. A ship is at most one character, of its own government. Without `escort` she must be the leader of her government: no rule gives anyone else without a ship a meaning yet. Factions are of the same government |
-| `posts` | `id`, `kind`, `of`, `holder` | Exactly one post per station (`station`) and per fleet (`fleet`). The holder is a character of the same government who is a ship, or null |
+| `posts` | `id`, `kind`, `of`, `holder` | Exactly one post per station (`station`) and per fleet (`fleet`). The holder is a character of the same government who is a ship, or null. An officer holds at most one post |
 
 Identifiers are permanent, unique across the whole file and 1 to 64 characters of `a-z`, `0-9` and `-`. A prefix has no meaning.
 
@@ -35,12 +35,12 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 
 | Collection | Fields | Rules |
 | --- | --- | --- |
-| `convoys` | `id`, `fleet`, `from`, `to`, `escorts` | A direct route. Different escorts of that fleet, all at `from` |
+| `convoys` | `id`, `fleet`, `from`, `to`, `escorts` | A direct route between stations of one government. Different escorts of that fleet, all at `from` |
 | `promises` | `id`, `convoy`, `by`, `to`, `escorts`, `deadline` | One post promises another a number of escorts by a minute. It can promise more than the convoy has |
-| `meetings` | `id`, `station`, `start`, `by`, `to` | A commitment one character made to another |
+| `meetings` | `id`, `station`, `start`, `by`, `to` | The leader of the government that owns the station promised an officer of that government to meet her there |
 | `disruptions` | `id`, `convoy`, `delay` | Minutes. Does nothing until a script activates it |
 
-Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
+Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
 
 # Replay script
 
@@ -58,12 +58,19 @@ A developer format for tests and comparisons, not for published data. It has no 
 | Sail a convoy | `issuer`, `convoy`, `escorts`: exactly the ships that go | The post of its fleet |
 | Keep fuel back | `issuer`, `station`, `fuelReserve`: whole tonnes | The post of that station |
 | Rank a fleet | `issuer`, `fleet`, `priority`: any integer, higher first, 0 at the start | The leader |
+| Appoint an officer | `issuer`, `officer`, `post` | The leader |
+| Answer a letter | `issuer`, `letter`, `answer`: `explain` or `promise` | None. The issuer is the character it is addressed to |
 | Start a disruption | `disruption` | None. Each works once |
 
-- In a v1 world the issuer is any name, and only a ship can be dispatched. In a v2 world it is a post, or `leader:` and a government, for example `leader:gov-a`.
-- Orders can have `instruction: true`, when the leader told the office to give it, and `decidedBy`: `player` or `ai`. No result depends on `decidedBy`.
+- In a v1 world the issuer is any name, and only a ship can be dispatched. In a v2 world it is a post, or `leader:` and a government, for example `leader:gov-a`, or a character for her own letters.
+- The letter about the meeting `me-1` is `letter:me-1`.
+- Orders can have `instructedBy`, the office of the leader who told a post to give it, for example `leader:gov-a`, and `decidedBy`: `player` or `ai`. No result depends on `decidedBy`.
 - Orders of one minute act in the sequence of [ADR-0005](../docs/adr/0005-offices-and-voyages.md), and in v1 in the sequence of the file.
 
-Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (only a post can be instructed), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
+Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office or character. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (only a post can be instructed, and only by its own leader), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
 
-Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_PORT`, `UNKNOWN_FLEET` and `ORDER_AMOUNT`, besides those of v1.
+Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1.
+
+# Reports
+
+`Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what.

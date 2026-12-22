@@ -4,7 +4,8 @@ using Maritime.Simulation.World;
 namespace Maritime.Simulation.Operations;
 
 /// <summary>The one voyage of a convoy. It is kept after the arrival.</summary>
-public sealed record ConvoyVoyage(ImmutableArray<EscortId> Escorts, SimTime Departed, SimTime Arrives, long Delay = 0);
+/// <param name="By">The person who decided the order.</param>
+public sealed record ConvoyVoyage(ImmutableArray<EscortId> Escorts, SimTime Departed, SimTime Arrives, long Delay, string By);
 
 /// <summary>Owner of convoy voyages. The fleet owns where each ship is.</summary>
 public sealed record Convoys
@@ -53,11 +54,11 @@ public sealed record Convoys
     }
 
     public (Convoys Next, Fleet Fleet, ConvoyVoyage Voyage) Sail(
-        WorldMap map, Fleet fleet, ConvoyId id, ImmutableArray<EscortId> escorts, SimTime now)
+        WorldMap map, Fleet fleet, ConvoyId id, ImmutableArray<EscortId> escorts, SimTime now, string by)
     {
         if (Refusal(fleet, id, escorts) is { } code) throw new InvalidOperationException(code);
         var plan = Plans[id];
-        var voyage = new ConvoyVoyage(escorts, now, now.Plus(Minutes(map, fleet, plan, escorts)));
+        var voyage = new ConvoyVoyage(escorts, now, now.Plus(Minutes(map, fleet, plan, escorts)), 0, by);
         return (this with { Voyages = Voyages.Add(id, voyage) }, fleet.PutToSea(escorts, ShipVoyage(id, plan, voyage)), voyage);
     }
 

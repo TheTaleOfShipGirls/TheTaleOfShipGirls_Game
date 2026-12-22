@@ -62,11 +62,12 @@ public class ArchitectureTests
     }
 
     [Theory]
-    [InlineData("Kernel", "World|Operations|Authority|Supply")]
-    [InlineData("World", "Kernel|Operations|Authority|Supply")]
-    [InlineData("Operations", "Kernel|Authority|Supply")]
-    [InlineData("Authority", "Kernel|World|Operations|Supply")]
-    [InlineData("Supply", "Kernel|World|Operations|Authority")]
+    [InlineData("Kernel", "World|Operations|Authority|Supply|People")]
+    [InlineData("World", "Kernel|Operations|Authority|Supply|People")]
+    [InlineData("Operations", "Kernel|Authority|Supply|People")]
+    [InlineData("Authority", "Kernel|World|Operations|Supply|People")]
+    [InlineData("Supply", "Kernel|World|Operations|Authority|People")]
+    [InlineData("People", "Kernel|World|Operations|Authority|Supply")]
     public void Modules_do_not_mention_modules_they_may_not_use(string module, string forbidden)
     {
         // The parent folder composes modules, so no module may name its types.
@@ -83,7 +84,7 @@ public class ArchitectureTests
 
     [Fact]
     public void Every_simulation_module_is_covered_by_the_module_rule() =>
-        Assert.Equal(["Authority", "Kernel", "Operations", "Supply", "World"], Directory.GetDirectories(Repo.PathTo("src/Simulation"))
+        Assert.Equal(["Authority", "Kernel", "Operations", "People", "Supply", "World"], Directory.GetDirectories(Repo.PathTo("src/Simulation"))
             .Select(path => Path.GetFileName(path)).Where(name => name is not ("bin" or "obj")).Order());
 
     private static bool HasFloat(Type type) =>

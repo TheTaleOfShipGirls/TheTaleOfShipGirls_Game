@@ -1,0 +1,112 @@
+namespace Maritime;
+
+/// <summary>Give an officer a post. She takes it once she is present.</summary>
+public sealed record AppointOfficer(string Officer, string Post) : Command;
+
+/// <summary>Given by the person the letter is addressed to, not by an office.</summary>
+public sealed record AnswerLetter(string Letter, LetterAnswer Answer) : Command;
+
+/// <summary>NoReply is the declared default. It is applied at the deadline and cannot be ordered.</summary>
+public enum LetterAnswer { NoReply, Explain, Promise }
+public enum CommitmentKind { Meeting, Voyage }
+public enum Outcome { Open, Kept, PartlyKept, Missed }
+
+/// <summary>Compared with the start of the campaign. The number behind it is internal.</summary>
+public enum Standing { Cooler, Unchanged, Warmer }
+
+public sealed record PostView(string Id, string? Holder, string? Appointed);
+
+/// <summary>The maker is at fault if their order, or their silence, broke the commitment.</summary>
+public sealed record CommitmentView(string Id, CommitmentKind Kind, string By, string To, string? Station, SimTime Due,
+    Outcome Outcome, bool IsMakersFault, bool IsSettled);
+
+/// <summary>Answer is null while the letter is open. Default is applied at ReplyBy.</summary>
+public sealed record LetterView(string Id, string From, string To, string Commitment, CommitmentKind Offer,
+    SimTime Sent, SimTime ReplyBy, LetterAnswer? Answer)
+{
+    public LetterAnswer Default => LetterAnswer.NoReply;
+}
+
+public sealed record PromiseView(string Id, string Convoy, string By, string To, int Asked, SimTime Deadline, Outcome Outcome, int Supplied);
+public sealed record StandingView(string From, string To, Standing Standing);
+
+/// <summary>Empty in a v1 world.</summary>
+public sealed record PeopleView(
+    IReadOnlyList<PostView> Posts,
+    IReadOnlyList<CommitmentView> Commitments,
+    IReadOnlyList<LetterView> Letters,
+    IReadOnlyList<PromiseView> Promises,
+    IReadOnlyList<StandingView> Standings);
+
+/// <summary>How an open commitment or convoy promise would end, by planned times alone.</summary>
+public sealed record Forecast(string Id, Outcome Outcome, bool IsLeadersFault);
+
+public enum EventKind
+{
+    /// <summary>A convoy sails with other escorts than planned. The outcome says how for this ship.</summary>
+    Assigned,
+    Departed,
+    Arrived,
+    Delayed,
+    Refused,
+    Replaced,
+    /// <summary>Never known to anyone.</summary>
+    Interrupted,
+    Appointed,
+    TookPost,
+    PromiseJudged,
+    CommitmentJudged,
+    LetterSent,
+    LetterClosed
+}
+
+/// <summary>The stated reason. It can differ between observers of one event.</summary>
+public static class Reasons
+{
+    public const string ByLeader = "ORDERED_BY_LEADER";
+    public const string ByOffice = "ORDERED_BY_OFFICE";
+    public const string ConvoySailed = "CONVOY_SAILED";
+    public const string ShipSailed = "SHIP_SAILED";
+    public const string InTime = "ARRIVED_IN_TIME";
+    public const string DelayedAtSea = "DELAYED_AT_SEA";
+    public const string RouteInterrupted = "ROUTE_INTERRUPTED";
+    public const string NotSailed = "NOT_SAILED";
+    public const string NotArrived = "NOT_ARRIVED";
+    public const string NewerOrder = "NEWER_ORDER";
+    public const string BothPresent = "BOTH_PRESENT";
+    public const string SailedInConvoy = "SAILED_IN_CONVOY";
+    public const string NoOrder = "NO_ORDER";
+    public const string AfterMeeting = "AFTER_MEETING";
+    public const string Answered = "ANSWERED";
+    public const string Default = "DEFAULT";
+}
+
+/// <summary>
+/// What one observer may know of an event. The number counts this observer's reports, so a gap cannot reveal
+/// a hidden event. OrderNumber is present only for the office that gave the order.
+/// </summary>
+/// <param name="Subject">The post, promise, commitment or letter concerned.</param>
+public sealed record Report(long Number, EventKind Kind, SimTime Time, string Reason, EventFacts Facts, long? OrderNumber);
+
+/// <summary>The facts of an event that every observer may read, except where noted.</summary>
+public sealed record EventFacts
+{
+    public string? Office { get; init; }
+    public SimTime? Given { get; init; }
+    public string? Ship { get; init; }
+    public string? Person { get; init; }
+    public string? From { get; init; }
+    public string? To { get; init; }
+    public string? Station { get; init; }
+    public string? Convoy { get; init; }
+    public SimTime? Planned { get; init; }
+    public SimTime? Deadline { get; init; }
+    public int? Asked { get; init; }
+    public int? Supplied { get; init; }
+    /// <summary>Tonnes this ship took. Only for the leader's office.</summary>
+    public long? Fuel { get; init; }
+    /// <summary>Tonnes in the station after the whole order. Only for the leader's office.</summary>
+    public int? FuelLeft { get; init; }
+    public string? Subject { get; init; }
+    public string? Outcome { get; init; }
+}

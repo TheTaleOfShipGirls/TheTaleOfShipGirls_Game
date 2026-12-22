@@ -14,6 +14,9 @@ try
         case ["replay", var scenario, var script, "--via-save", var minute, var folder] when long.TryParse(minute, out var at) && at >= 0 && folder.Length > 0:
             Play(scenario, script, at, folder);
             return 0;
+        case ["replay", var scenario, var script, "--reports", var observer]:
+            Play(scenario, script, observer: observer);
+            return 0;
         case ["resume", var scenario, var folder, var until] when long.TryParse(until, out var end) && folder.Length > 0:
             Resume(scenario, folder, end);
             return 0;
@@ -29,6 +32,7 @@ try
                 Usage: Headless <scenario.json>
                        Headless replay <scenario.json> <script.json>
                        Headless replay <scenario.json> <script.json> --via-save <minute> <folder>
+                       Headless replay <scenario.json> <script.json> --reports <post, office or person>
                        Headless resume <scenario.json> <folder> <until minute>
                        Headless bench <escorts> <days>
                 Put --fixture first to allow scripted test data in the scenario.
@@ -47,7 +51,7 @@ catch (Exception error) when (error is IOException or UnauthorizedAccessExceptio
     return 2;
 }
 
-void Play(string scenarioPath, string scriptPath, long? saveAt = null, string folder = "")
+void Play(string scenarioPath, string scriptPath, long? saveAt = null, string folder = "", string? observer = null)
 {
     using var scriptFile = File.OpenRead(scriptPath);
     var script = JsonReplaySource.Load(scriptFile);
@@ -61,7 +65,8 @@ void Play(string scenarioPath, string scriptPath, long? saveAt = null, string fo
         replay.ContinueWith(Campaign.Load(scenario, store.Read("replay")));
     }
     replay.StepTo(script.UntilMinute);
-    Print(replay.Campaign);
+    if (observer is null) Print(replay.Campaign);
+    else foreach (var report in replay.Campaign.Reports(observer)) Console.WriteLine(Describe.Report(report));
 }
 
 void Resume(string scenarioPath, string folder, long until)

@@ -6,6 +6,9 @@ obj/
 *.uid
 .DS_Store
 .env*
+*.pem
+*.key
+*.p12
 saves/
 .vscode/
 .idea/

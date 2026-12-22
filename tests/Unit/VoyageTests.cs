@@ -26,7 +26,7 @@ public class VoyageTests
         return file with
         {
             Fleets = [.. file.Fleets, new("fl-d", "gov-a")],
-            Posts = [.. file.Posts, new(OtherFleetPost, Post.FleetKind, "fl-d", null)],
+            Posts = [.. file.Posts, new(OtherFleetPost, Post.FleetKind, "fl-d", "ch-a1")],
             Escorts = [.. file.Escorts.Select(ship => ship.Id is "sh-a3" or "sh-a5" ? ship with { Fleet = "fl-d" } : ship)],
             Fixture = file.Fixture! with { Convoys = [.. file.Fixture.Convoys, new("cv-2", "fl-d", "st-a1", "st-a2", ["sh-a3", "sh-a5"])] }
         };
@@ -46,7 +46,7 @@ public class VoyageTests
 
     private static Campaign Give(Campaign campaign, string office, Command command, bool instruction = false, Decider by = default)
     {
-        var given = campaign.Submit(new(office, campaign.NextNumber(office), command) { IsInstruction = instruction, DecidedBy = by });
+        var given = campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instruction ? Leader : null, DecidedBy = by });
         Assert.True(given.IsQueued, given.Rejection);
         return campaign;
     }
@@ -154,9 +154,12 @@ public class VoyageTests
     {
         var campaign = Start();
         Assert.Equal(OrderCodes.Issuer, campaign.Submit(new("player", 1, Both)).Rejection);
-        Assert.Equal(OrderCodes.Issuer, campaign.Submit(new("ch-a4", 1, Both)).Rejection);
+        // A person is no office. Another government's leader, a post or a person cannot instruct.
+        Assert.Equal(OrderCodes.NotAuthorized, Refused(Step(Give(Start(), "ch-a4", Both))));
+        foreach (var source in new[] { "leader:gov-b", "po-a1", FleetPost, "ch-a0", "" })
+            Assert.Equal(OrderCodes.Instruction, campaign.Submit(new(FleetPost, 1, Both) { InstructedBy = source }).Rejection);
         Assert.Equal(OrderCodes.Instruction, campaign.Submit(
-            new(Leader, 1, new SetFleetPriority(new("fl-a"), 1)) { IsInstruction = true }).Rejection);
+            new(Leader, 1, new SetFleetPriority(new("fl-a"), 1)) { InstructedBy = Leader }).Rejection);
         Assert.Equal(OrderCodes.Text, campaign.Submit(new(FleetPost, 1, Sail("sh-a1", null!))).Rejection);
         Assert.Equal(OrderCodes.Text, campaign.Preview(new SetFuelReserve(default, 1)));
         Assert.Equal(Start().Checksum(), campaign.Checksum());
@@ -172,7 +175,7 @@ public class VoyageTests
             Assert.Equal(OrderCodes.Command, campaign.Preview(command));
         }
         Assert.Equal(OrderCodes.Instruction, campaign.Submit(
-            new("player", 1, new DispatchEscort(new("Kestrel"), new("Lantern Bay"))) { IsInstruction = true }).Rejection);
+            new("player", 1, new DispatchEscort(new("Kestrel"), new("Lantern Bay"))) { InstructedBy = Leader }).Rejection);
         Assert.Equal(OrderCodes.UnknownDisruption, campaign.Disrupt("di-1").Rejection);
         Assert.Empty(campaign.View().Stations);
     }
@@ -189,6 +192,7 @@ public class VoyageTests
         { Send("sh-a1", "st-x"), FleetPost, OrderCodes.UnknownStation },
         { Send("sh-a1", "st-a1"), FleetPost, OrderCodes.AlreadyThere },
         { Send("sh-a1", "st-c1"), FleetPost, OrderCodes.NoRoute },
+        { Send("sh-a1", "st-b1"), FleetPost, OrderCodes.ForeignDestination },
         { new SetFuelReserve(new("st-x"), 1), StationPost, OrderCodes.UnknownStation },
         { new SetFuelReserve(Home, -1), StationPost, OrderCodes.Amount },
         { new SetFleetPriority(new("fl-x"), 1), Leader, OrderCodes.UnknownFleet }
@@ -233,6 +237,7 @@ public class VoyageTests
         Give(campaign, FleetPost, Sail("sh-a3"));
         Step(campaign);
         Assert.Equal([new("sh-a2")], Convoy(campaign).Escorts);
+        Assert.Equal([new("sh-a1"), new("sh-a2")], Convoy(campaign).Plan);
         Assert.Equal([1L, 3L], campaign.View().Log.OfType<OrderReplaced>().Select(entry => entry.Order.Number).Order());
     }
 
@@ -248,12 +253,12 @@ public class VoyageTests
     [Fact]
     public void A_ship_named_twice_goes_with_the_instruction_then_with_the_first_order()
     {
-        var campaign = Step(Give(Give(Start(), FleetPost, Send("sh-a1", "st-b1")), FleetPost, Both, instruction: true));
-        Assert.Equal(Away, campaign.View().Escorts.Single(ship => ship.Id.Value == "sh-a1").Voyage?.To);
+        var campaign = Step(Give(Give(Start(), FleetPost, Send("sh-a1")), FleetPost, Both, instruction: true));
+        Assert.Equal([new("sh-a1"), new("sh-a2")], Convoy(campaign).Escorts);
         Assert.Equal(OrderCodes.Committed, Refused(campaign));
 
-        campaign = Step(Give(Give(Start(), FleetPost, Send("sh-a1", "st-b1")), FleetPost, Both));
-        Assert.Equal(new("st-b1"), campaign.View().Escorts.Single(ship => ship.Id.Value == "sh-a1").Voyage?.To);
+        campaign = Step(Give(Give(Start(), FleetPost, Send("sh-a1")), FleetPost, Both));
+        Assert.Null(Convoy(campaign).Departed);
         Assert.Equal(OrderCodes.Committed, Refused(campaign));
         // The other ship of the refused convoy stays, and a later order gets the ordinary reason.
         Assert.Equal(["sh-a2", "sh-a3", "sh-a5"], AtStation(campaign, Home));
@@ -298,13 +303,12 @@ public class VoyageTests
     }
 
     [Fact]
-    public void A_single_ship_pays_too_and_a_foreign_port_gives_nothing()
+    public void A_single_ship_pays_too_and_can_always_come_back()
     {
-        var campaign = Step(Give(Start(), FleetPost, Send("sh-a1", "st-b1")));
-        Assert.Equal(176, Fuel(campaign));
-        Step(campaign, 2400);
-        Assert.Equal(OrderCodes.ForeignPort, campaign.Preview(Send("sh-a1", "st-a1"), FleetPost));
-        Assert.Equal(OrderCodes.ForeignPort, Refused(Step(Give(campaign, FleetPost, Send("sh-a1", "st-a1")))));
+        var campaign = Step(Give(Start(), FleetPost, Send("sh-a1")));
+        Assert.Equal(188, Fuel(campaign));
+        Step(campaign, 1200);
+        Assert.Null(campaign.Preview(Send("sh-a1", "st-a1"), FleetPost));
     }
 
     [Fact]
@@ -629,7 +633,7 @@ public class VoyageTests
                 s["lastOrders"]!.AsArray().Add(s["waiting"]![0]!.DeepClone());
             }
         },
-        { "instruction to a leader", s => s["lastOrders"]![0]!["instruction"] = true },
+        { "instruction to a leader", s => s["lastOrders"]![0]!["instructedBy"] = Leader },
         { "handled order waiting again", s => s["waiting"]![0] = s["log"]!.AsArray().First(x => x!["order"] is not null)!["order"]!.DeepClone() },
         { "unknown decider in the log", s => s["log"]![0]!["order"]!["decidedBy"] = 3 },
         { "unknown disruption", s => s["disruptions"]![0] = "di-9" },
@@ -652,7 +656,7 @@ public class VoyageTests
         { "priority zero", s => s["priorities"]![0]!["priority"] = 0 },
         { "waiting order of two kinds", s => s["waiting"]![0]!["station"] = "st-a1" },
         { "unknown decider", s => s["waiting"]![0]!["decidedBy"] = 3 },
-        { "instruction written as no", s => s["waiting"]![0]!["instruction"] = false }
+        { "instruction from a foreign leader", s => s["waiting"]![0]!["instructedBy"] = "leader:gov-b" }
     };
 
     [Theory]
@@ -713,7 +717,9 @@ public class VoyageTests
             new(1, FleetPost, Convoy: "cv-1"), new(1, FleetPost, Escorts: ["sh-a1"]), new(1, StationPost, Station: "st-a1"),
             new(1, StationPost, FuelReserve: 1), new(1, Leader, Fleet: "fl-a"), new(1, Leader, Priority: 1),
             new(1, FleetPost, "sh-a1", "st-a2", Convoy: "cv-1", Escorts: ["sh-a1"]), new(1, FleetPost, "sh-a1", "st-a2", Priority: 1),
-            new(1, FleetPost, "sh-a1", "st-a2", DecidedBy: "dice"), new(1, FleetPost, Disruption: "di-1"), new(1, Disruption: "di-1", Instruction: true)
+            new(1, FleetPost, "sh-a1", "st-a2", DecidedBy: "dice"), new(1, FleetPost, Disruption: "di-1"), new(1, Disruption: "di-1", InstructedBy: Leader),
+            new(1, Leader, Officer: "ch-a1"), new(1, Leader, Post: "po-a1"), new(1, "ch-a0", Letter: "letter:me-1"),
+            new(1, "ch-a0", Letter: "letter:me-1", Answer: "noReply"), new(1, "ch-a0", Letter: "letter:me-1", Answer: "explain", Officer: "ch-a1")
         ];
         foreach (var order in broken)
             Assert.Equal("INVALID_REPLAY", Assert.Throws<InvalidDataException>(() => new Replay(Start(), new(7, [order], 10))).Message);

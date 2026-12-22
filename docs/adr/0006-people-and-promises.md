@@ -1,0 +1,50 @@
+# ADR-0006 — People, promises and who knows what
+
+## Status
+Proposed, 2026-12-22. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
+
+## Context
+Official orders must have personal consequences, and nobody may learn more than they could know. Offices exist, but not the people who hold them.
+
+## Decision
+**Holding a post.** A post without a holder gives no orders. The leader appoints an officer to a post. She takes it at the end of the first minute in which she is present, and the old holder acts until then. Present means docked at that station, or for a fleet docked anywhere. Going to sea later does not cost her the post. An officer holds one post, so taking a new one empties the old one.
+
+**Instructions name their source.** An instruction carries the leader's office of the same government. The person who decided an order is that leader, or else the holder of the office.
+
+**Commitments.** A leader's commitment to an officer is judged once, after the orders of the minute.
+
+- A scripted meeting is kept if both are at the station in its minute. A meeting offered later is kept in any minute up to its due minute. A place in a convoy is kept when she sails in one.
+- Only planned times decide who caused a miss. The order that made them miss it is the cause, until another order would bring both there in time.
+- The leader is at fault if the leader decided that order, or if no order broke it and nobody acted in time. An order of someone else is recorded and costs the leader nothing. Neither does a delay. A refused order counts as no order.
+
+**Convoy promises** are judged once at their deadline: kept, partly kept or missed. The receiving commander loses trust only if a leader decided the sailing order and that order, on its planned times, could not keep the promise. A delay adds nothing.
+
+**Trust** is a number from 0 to 100 from one person toward another, 50 at the start.
+
+| Deed | Change |
+| --- | ---: |
+| Commitment kept | +4 |
+| Commitment missed, leader is the cause | −6 |
+| Letter answered with an explanation | +3 |
+| Letter answered with a new promise | +1 |
+| Convoy promise partly kept, or missed, by the leader's order | −3, −6 |
+
+- One function computes each change from the deed, the existing trust and the person. Its weights are neutral for now.
+- Changes of one minute are added up before the limits apply, so their sequence cannot matter.
+- A view gives a direction in words, never the number.
+
+**Letters.** After a scripted meeting the officer writes to the leader once, when she is docked: about a meeting missed through the leader, or about a planned convoy that the leader had sent without her by then. The leader has three days. **The declared default is no reply**, applied at the deadline. The first answer closes the letter. An explanation settles the miss. A promise opens a commitment due 30 days after the meeting, and keeping it settles the miss. The answer belongs to the person, not to an office. To anyone else the letter is unknown, written or not.
+
+**Events and reports.** Each event has a permanent number, its cause and a list of who learns of it, with the reason they are told. A report is what one observer may see of an event, numbered in that observer's own series. It never holds the event number, its cause, who else knows, or whether a player or an AI decided. Only the leader's office reads fuel charged and left. Who was not told of a delay reads that a ship or person did not arrive, never why. A post keeps its reports when its holder changes, and a person remembers what she learned in a post.
+
+**Forecast.** Before an order is given, a copy of the campaign carries it out without interruptions and reports how open commitments and promises would end. It says who would be at fault. Only the person who decides the order gets it, and only for what that person answers for: a leader for commitments, a leader and the commander of the fleet for promises of its convoys. They are told of every delay in the fleet, so an item that waits for a delayed ship can be left out without telling anyone something new. In the minute before she arrives they can notice it, because an order given then finds her docked.
+
+**Foreign stations.** No ship may start in, or be sent to, a station of another government. She could not refuel there.
+
+## Alternatives
+- Store a report for every observer: larger saves, and two records that can disagree.
+- Judge a commitment from what happened, not from the planned times: a storm would then cost trust.
+- Let the leader answer letters through an office: a successor could then answer private mail.
+
+## Consequences
+Older saves are refused with `SAVE_RULES`. A commander at sea keeps her post, because no duty needs her presence yet. An offered commitment that is missed costs trust but causes no further letter. An offered meeting is kept at once if both already are at the station.

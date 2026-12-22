@@ -18,7 +18,7 @@ public static class Describe
         _ => throw new NotSupportedException(entry.GetType().Name)
     };
 
-    private static string Mark(Order order) => order.IsInstruction ? " on instruction" : "";
+    private static string Mark(Order order) => order.InstructedBy is null ? "" : " on instruction";
 
     private static string Command(Command command) => command switch
     {
@@ -26,6 +26,22 @@ public static class Describe
         SailConvoy sail => $"{sail.Convoy} with {string.Join(", ", sail.Escorts)}",
         SetFuelReserve reserve => $"{reserve.Station} keeps {reserve.Tonnes} t",
         SetFleetPriority priority => $"{priority.Fleet} has priority {priority.Priority}",
+        AppointOfficer appoint => $"{appoint.Officer} takes {appoint.Post}",
+        AnswerLetter answer => $"{answer.Letter} answered: {PeopleRules.Code(answer.Answer)}",
         _ => throw new NotSupportedException(command.GetType().Name)
     };
+
+    /// <summary>For checks and debugging. It prints every fact the observer has.</summary>
+    public static string Report(Report report)
+    {
+        var facts = report.Facts;
+        (string Name, object? Value)[] parts =
+        [
+            ("subject", facts.Subject), ("outcome", facts.Outcome), ("person", facts.Person), ("ship", facts.Ship), ("from", facts.From), ("to", facts.To),
+            ("station", facts.Station), ("convoy", facts.Convoy), ("asked", facts.Asked), ("supplied", facts.Supplied), ("planned", facts.Planned),
+            ("deadline", facts.Deadline), ("fuel", facts.Fuel), ("left", facts.FuelLeft), ("office", facts.Office), ("given", facts.Given), ("order", report.OrderNumber)
+        ];
+        return $"{report.Number}. {report.Time}  {PeopleRules.Code(report.Kind)} {report.Reason}"
+            + string.Concat(parts.Where(part => part.Value is not null).Select(part => $" | {part.Name} {part.Value}"));
+    }
 }
