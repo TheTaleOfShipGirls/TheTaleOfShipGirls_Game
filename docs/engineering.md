@@ -34,7 +34,7 @@ Pull request 14.
 - A second checksum leaves out who decided. Without it, equal effects of a player and an AI could not be shown.
 - If two runs differ, both are repeated in steps of one minute from their last equal day, and the first differing value is named.
 - Independent review found that a second run into the same folder judged the old results, and that nothing proved a run used its time step or the save it had stored. Both are measured and checked now.
-- Review of pull request 13 led to three fixes here. A scenario is refused if a leader without a ship promised to meet elsewhere, or if a promise joins posts of another government than the convoy. An order instructed by a missing leader no longer takes part in a draw for fuel.
+- Review of pull request 13 led to three fixes here. A scenario is refused if a leader without a ship promised to meet elsewhere, or if a promise joins posts of another government than the convoy. An order instructed by a missing leader no longer causes a draw for fuel. Pull request 15 completes this: only fleets whose orders can be carried out draw lots.
 - `samples/convoy-default.json` shows the fleet sailing on its own order after the leader did not answer.
 
 ## 2026-12-22 · People, promises and reports

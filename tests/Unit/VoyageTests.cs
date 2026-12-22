@@ -752,4 +752,26 @@ public class VoyageTests
         Assert.Empty(campaign.View().Log.OfType<LotsDrawn>());
         Assert.Equal(before.Positions, campaign.State.Random.Positions);
     }
+
+    [Fact]
+    public void Only_fleets_whose_orders_can_be_carried_out_draw_lots()
+    {
+        var file = WithHome(TwoFleets(), 72, 60);
+        var campaign = Start(file with
+        {
+            Names = ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0"), file.Characters.Single(x => x.Id == "ch-a1") with { Id = "ch-a5", Escort = "sh-a2" }],
+            Fleets = [.. file.Fleets, new("fl-e", "gov-a")],
+            Posts = [.. file.Posts, new("po-ax", Post.FleetKind, "fl-e", "ch-a5")],
+            Escorts = [.. file.Escorts.Select(ship => ship.Id == "sh-a5" ? ship with { Fleet = "fl-e" } : ship)],
+            Fixture = file.Fixture! with { Meetings = [], Convoys = [file.Fixture.Convoys[0]] }
+        });
+        Give(campaign, FleetPost, Send("sh-a1"));
+        Give(campaign, OtherFleetPost, Send("sh-a3"));
+        Step(Give(campaign, "po-ax", Send("sh-a5"), instruction: true));
+        Assert.Equal(new[] { FleetPost, OtherFleetPost }.Order(), Assert.Single(campaign.View().Log.OfType<LotsDrawn>()).Offices.Order());
+        Assert.Contains(campaign.View().Log.OfType<OrderRefused>(), refused => (refused.Order.Issuer, refused.Code) == ("po-ax", OrderCodes.Vacant));
+        Assert.Single(campaign.View().Log.OfType<EscortDeparted>());
+    }
 }

@@ -101,6 +101,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             if (scarce.Any(origin => wanted.Where(want => want.Need.Origin == origin && fleets.Contains(want.Issuer))
                 .Select(want => want.Issuer).Distinct().Count() > 1))
             {
+                // An order that is refused anyway takes no fuel, so it goes first and has no part in the draw.
+                ranked.AddRange(fleets.Where(id => wanted.All(want => want.Issuer != id)));
+                fleets = [.. fleets.Except(ranked)];
                 for (var left = fleets.Count; left > 1; left--)
                 {
                     var (pick, random) = state.Random.Draw("fuel-lots", left);
