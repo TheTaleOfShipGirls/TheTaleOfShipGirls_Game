@@ -7,7 +7,7 @@ Accepted, 2026-12-22.
 A save must resume exactly, on another platform too. Files can be truncated, edited, or belong to another scenario or version. A failed write must never cost the player an existing save.
 
 ## Decision
-- A save is one JSON object with `format`, `rules`, `checksum` and `state`. The checksum covers the exact bytes of `state`, which hold the scenario fingerprint, clock, seed, stream positions, pending events, last orders, escort locations and log.
+- A save is one JSON object with `format`, `rules`, `checksum` and `state`. The checksum covers the exact bytes of `state`, which hold the scenario fingerprint, clock, seed, stream positions, pending events, last orders, escort locations and log. v2 worlds add waiting orders, convoys, fuel, fleet priorities and used disruptions ([ADR-0005](0005-offices-and-voyages.md)).
 - Text outside ASCII is always written as escapes, with an encoder named in the code. The bytes must not follow a library default.
 - Loading checks in this order and stops at the first failure.
 

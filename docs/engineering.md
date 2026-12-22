@@ -19,6 +19,7 @@ v2 worlds are playable for voyages. Offices give orders, a convoy sails with nam
 - `RulesVersion` is 2, so older saves are refused. The stored v1 save differs only in that number, and its replay still ends at the same checksum.
 - `samples/names-voyage.json` has a new checksum with an unchanged log. Orders of one minute now share one event, so fewer sequence numbers are used.
 - With 2,000 escorts for 365 days, a save takes about 1.9 s instead of 1.4 s and a load 4.8 s instead of 3.8 s (three paired runs against the previous step). Simulation speed is unchanged. The cause is not measured. Wider log records are likely.
+- Review found edited saves that loaded and then crashed or delayed a convoy twice. Loading now accepts only orders that could have been given, and each disruption once.
 - The three convoy samples pin on time, one escort at home and interrupted.
 
 ## 2026-12-22 · Scenario v2 proposed

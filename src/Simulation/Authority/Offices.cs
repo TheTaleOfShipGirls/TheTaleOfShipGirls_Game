@@ -38,19 +38,19 @@ public sealed class Offices
     public string GovernmentOf(FleetId fleet) => governments[fleet.Value];
 
     /// <summary>What an order is about. Two orders of one office about the same subject exclude each other.</summary>
-    public static string Subject(Command command) => command switch
+    public static (string Kind, string Id) Subject(Command command) => command switch
     {
-        SailConvoy sail => sail.Convoy.Value,
-        DispatchEscort dispatch => dispatch.Escort.Value,
-        SetFuelReserve reserve => reserve.Station.Value,
-        SetFleetPriority priority => priority.Fleet.Value,
+        SailConvoy sail => ("convoy", sail.Convoy.Value),
+        DispatchEscort dispatch => ("escort", dispatch.Escort.Value),
+        SetFuelReserve reserve => ("station", reserve.Station.Value),
+        SetFleetPriority priority => ("fleet", priority.Fleet.Value),
         _ => throw new NotSupportedException(command.GetType().Name)
     };
 
     /// <summary>The subject must exist.</summary>
     public bool MayOrder(string id, Command command)
     {
-        var subject = Subject(command);
+        var subject = Subject(command).Id;
         return Find(id) is { } office && command switch
         {
             SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],

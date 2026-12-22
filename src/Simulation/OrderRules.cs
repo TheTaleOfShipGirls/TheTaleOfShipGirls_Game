@@ -8,6 +8,30 @@ namespace Maritime.Simulation;
 /// <summary>Carries out the orders of one minute. See docs/adr/0005-offices-and-voyages.md.</summary>
 internal sealed class OrderRules(WorldMap map, Offices offices)
 {
+    /// <summary>The code for an order that could never be handled, or null. A save may not contain one either.</summary>
+    public string? Unacceptable(Order order)
+    {
+        if (string.IsNullOrWhiteSpace(order.Issuer) || !PlainText.CanBeSaved(order.Issuer)
+            || (offices.Exist && offices.Find(order.Issuer) is null)) return OrderCodes.Issuer;
+        if (!IsKnown(order.Command)) return OrderCodes.Command;
+        if (!Texts(order.Command).All(PlainText.CanBeSaved)) return OrderCodes.Text;
+        // Only a station or fleet can be instructed.
+        return order.IsInstruction && offices.Find(order.Issuer) is not { Kind: not OfficeKind.Leader } ? OrderCodes.Instruction : null;
+    }
+
+    /// <summary>A v1 world has no fuel, convoys or offices to command.</summary>
+    public bool IsKnown(Command command) =>
+        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetFleetPriority);
+
+    public static IEnumerable<string?> Texts(Command command) => command switch
+    {
+        DispatchEscort dispatch => [dispatch.Escort.Value, dispatch.Destination.Value],
+        SailConvoy sail => [sail.Convoy.Value, .. sail.Escorts.Select(ship => ship.Value)],
+        SetFuelReserve reserve => [reserve.Station.Value],
+        SetFleetPriority priority => [priority.Fleet.Value],
+        _ => throw new NotSupportedException(command.GetType().Name)
+    };
+
     /// <summary>The code that prevents a command, or null. Without an office, authority is not checked.</summary>
     public string? Refusal(CampaignState state, string? office, Command command)
     {

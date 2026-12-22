@@ -370,6 +370,24 @@ public class VoyageTests
         Assert.Empty(campaign.State.Random.Positions);
     }
 
+    [Fact]
+    public void One_fleet_draws_no_lots_against_itself()
+    {
+        var campaign = Start(WithHome(TwoFleets(), 12, 0));
+        foreach (var ship in new[] { "sh-a1", "sh-a2" }) Give(campaign, FleetPost, Send(ship));
+        Step(campaign);
+        Assert.Equal((0, OrderCodes.FuelReserve), (Fuel(campaign), Refused(campaign)));
+        Assert.Empty(campaign.View().Log.OfType<LotsDrawn>());
+    }
+
+    [Fact]
+    public void A_convoy_and_a_ship_are_different_subjects_even_under_one_identifier()
+    {
+        var campaign = Step(Give(Give(Start(), FleetPost, Both), FleetPost, Send("cv-1")));
+        Assert.Equal(new SimTime(1), Convoy(campaign).Departed);
+        Assert.Equal(OrderCodes.UnknownEscort, Refused(campaign));
+    }
+
     // Interruptions
 
     [Fact]
@@ -605,6 +623,14 @@ public class VoyageTests
                 s["waiting"]!.AsArray().Add(older);
             }
         },
+        { "order from no office", s =>
+            {
+                s["waiting"]![0]!["issuer"] = "po-zz";
+                s["lastOrders"]!.AsArray().Add(s["waiting"]![0]!.DeepClone());
+            }
+        },
+        { "instruction to a leader", s => s["lastOrders"]![0]!["instruction"] = true },
+        { "handled order waiting again", s => s["waiting"]![0] = s["log"]!.AsArray().First(x => x!["order"] is not null)!["order"]!.DeepClone() },
         { "unknown decider in the log", s => s["log"]![0]!["order"]!["decidedBy"] = 3 },
         { "unknown disruption", s => s["disruptions"]![0] = "di-9" },
         { "ship on another course", s => s["escorts"]![0]!["voyage"]!["to"] = "st-b1" },
@@ -645,7 +671,23 @@ public class VoyageTests
         var campaign = AtSea();
         campaign.Disrupt("di-1");
         foreach (var edit in new Action<JsonNode>[] { s => s.AsObject().Remove("disruptions"), s => s["pending"]![0]!["time"] = 3, s => s["pending"]![0]!["phase"] = 3,
-            s => s["pending"]![0]!["source"] = "di-2" })
+            s => s["pending"]![0]!["source"] = "di-2",
+            s =>
+            {
+                // Twice, each with a sequence number of its own.
+                var again = s["pending"]![0]!.DeepClone();
+                again["sequence"] = 9;
+                s["lastSequence"] = 9;
+                s["pending"]!.AsArray().Insert(1, again);
+            },
+            s =>
+            {
+                // Counted already and still to come.
+                Voyage(s)["delay"] = 720;
+                Voyage(s)["arrives"] = 1921;
+                foreach (var ship in s["escorts"]!.AsArray().Where(x => x!["voyage"] is not null)) ship!["voyage"]!["arrives"] = 1921;
+                Pending(s, "convoy")["time"] = 1921;
+            } })
             Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(
                 () => Campaign.Load(Scenario.From(Sample()), SaveTests.Edited(campaign.Save(), edit))).Message);
     }

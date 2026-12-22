@@ -90,10 +90,13 @@ internal static partial class StateCodec
             item => KeyValuePair.Create(new StationId(item.Station), new FuelStock(item.Tonnes, item.Reserve))));
         var priorities = (saved.Priorities ?? []).ToImmutableSortedDictionary(item => item.Fleet, item => item.Priority, StringComparer.Ordinal);
         var disruptions = (saved.Disruptions ?? []).ToImmutableSortedSet(StringComparer.Ordinal);
+        var strikes = schedule.Pending.Values.OfType<DisruptionDue>().Select(due => due.Disruption).ToList();
+        var struck = disruptions.Except(strikes);
         var known = (scenario.Details?.Fixture?.Disruptions ?? []).ToDictionary(item => item.Id, StringComparer.Ordinal);
-        if (!disruptions.All(known.ContainsKey) || priorities.Any(item => item.Value == 0 || !fleet.HasFleet(new(item.Key)))
-            // A delay needs a cause.
-            || convoys.Voyages.Any(pair => pair.Value.Delay > disruptions.Where(id => known[id].Convoy == pair.Key.Value).Sum(id => (long)known[id].Delay)))
+        if (!disruptions.All(known.ContainsKey) || strikes.Distinct().Count() != strikes.Count
+            || priorities.Any(item => item.Value == 0 || !fleet.HasFleet(new(item.Key)))
+            // A delay needs a cause that has struck.
+            || convoys.Voyages.Any(pair => pair.Value.Delay > struck.Where(id => known[id].Convoy == pair.Key.Value).Sum(id => (long)known[id].Delay)))
             throw Invalid();
         var waiting = (saved.Waiting ?? []).Select(Order).ToImmutableList();
         if (!waiting.All(order => lastOrders.TryGetValue(order.Issuer, out var last) && order.Number >= 1
@@ -101,6 +104,9 @@ internal static partial class StateCodec
             // Orders of one issuer wait in the sequence of their numbers.
             || waiting.GroupBy(order => order.Issuer).Any(group => group.Zip(group.Skip(1)).Any(pair => pair.First.Number >= pair.Second.Number)))
             throw Invalid();
+
+        var rules = new OrderRules(map, new(scenario.Details));
+        if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
         // Each voyage has exactly one arrival, and waiting orders are due in the next minute.
         var arrivals = fleet.Escorts.Where(pair => pair.Value.Voyage is { Convoy: null })
@@ -123,6 +129,15 @@ internal static partial class StateCodec
             if (!fits) throw Invalid();
         }
         var log = saved.Log.Select(Entry).ToImmutableList();
+        // An order in the log has been handled and cannot wait again.
+        var firstWaiting = waiting.GroupBy(order => order.Issuer).ToDictionary(group => group.Key, group => group.First().Number);
+        if (firstWaiting.Count > 0 && log.Any(entry => entry switch
+        {
+            OrderCarriedOut done => done.Order,
+            OrderRefused refused => refused.Order,
+            OrderReplaced replaced => replaced.Order,
+            _ => null
+        } is { } order && firstWaiting.TryGetValue(order.Issuer, out var first) && order.Number >= first)) throw Invalid();
         if (arrivals.Count > 0 || orders > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
             || saved.LastSequence > LargestCounter || log.Any(entry => entry.Time.Minutes < 0 || entry.Time > now)
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();

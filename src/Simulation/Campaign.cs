@@ -65,14 +65,7 @@ public sealed class Campaign
     /// <summary>Queue an order for the next minute. The same order twice is reported and applied once.</summary>
     public Submission Submit(Order order)
     {
-        if (string.IsNullOrWhiteSpace(order.Issuer) || !PlainText.CanBeSaved(order.Issuer)) return new(OrderCodes.Issuer);
-        // Refuse now what could never be handled later.
-        if (offices.Exist && offices.Find(order.Issuer) is null) return new(OrderCodes.Issuer);
-        if (!IsKnown(order.Command)) return new(OrderCodes.Command);
-        if (!Texts(order.Command).All(PlainText.CanBeSaved)) return new(OrderCodes.Text);
-        // Only a station or fleet can be instructed.
-        if (order.IsInstruction && offices.Find(order.Issuer) is not { Kind: not OfficeKind.Leader })
-            return new(OrderCodes.Instruction);
+        if (rules.Unacceptable(order) is { } code) return new(code);
         var last = state.LastOrders.GetValueOrDefault(order.Issuer);
         var expected = (last?.Number ?? 0) + 1;
         if (order.Number > expected) return new(OrderCodes.Gap);
@@ -111,27 +104,14 @@ public sealed class Campaign
     /// </summary>
     public string? Preview(Command command, string? office = null)
     {
-        if (!IsKnown(command)) return OrderCodes.Command;
-        if (Texts(command).Contains(null)) return OrderCodes.Text;
+        if (!rules.IsKnown(command)) return OrderCodes.Command;
+        if (OrderRules.Texts(command).Contains(null)) return OrderCodes.Text;
         var next = Now.Plus(1);
         var ships = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => ImmutableArray<EscortId>.Empty };
         var fleet = ships.Distinct().Where(ship => state.Fleet.Escorts.TryGetValue(ship, out var found) && found.Voyage?.Arrives == next)
             .Aggregate(state.Fleet, (moved, ship) => moved.Arrive(ship, next));
         return rules.Refusal(state with { Fleet = fleet }, office, command);
     }
-
-    /// <summary>A v1 world has no fuel, convoys or offices to command.</summary>
-    private bool IsKnown(Command command) =>
-        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetFleetPriority);
-
-    private static IEnumerable<string?> Texts(Command command) => command switch
-    {
-        DispatchEscort dispatch => [dispatch.Escort.Value, dispatch.Destination.Value],
-        SailConvoy sail => [sail.Convoy.Value, .. sail.Escorts.Select(ship => ship.Value)],
-        SetFuelReserve reserve => [reserve.Station.Value],
-        SetFleetPriority priority => [priority.Fleet.Value],
-        _ => throw new NotSupportedException(command.GetType().Name)
-    };
 
     /// <summary>Finish every minute up to the target. On an unexpected error nothing changes.</summary>
     public void AdvanceTo(SimTime target)

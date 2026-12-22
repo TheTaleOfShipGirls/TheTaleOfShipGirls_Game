@@ -22,7 +22,7 @@ Orders of one minute were handled by issuer name, so a name could decide who got
 **One minute.** Orders of a minute are handled together: leaders, then stations, then fleets. Within an office, instructions come first, then order numbers.
 
 - Several orders of one office on one subject: one acts. An instruction beats other orders. Otherwise the newest wins. The rest are logged as replaced, even if the winner is then refused.
-- If a station cannot supply every fleet that wants its fuel, they act by priority. Equal priority uses a recorded random draw.
+- If all orders together ask for more fuel than a station can release, the fleets act by priority. The sum counts a ship once per order, so a draw can occur that turns out not to matter. Equal priority uses a recorded random draw.
 - A ship wanted by two orders goes with the first in this sequence. The other is refused.
 - Identifiers order only orders that cannot affect each other.
 

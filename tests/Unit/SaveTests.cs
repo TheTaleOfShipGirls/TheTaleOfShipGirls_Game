@@ -141,6 +141,18 @@ public class SaveTests
         { "orders waiting without a time to act", s => s["pending"]!.AsArray().RemoveAt(0) },
         { "a time to act without orders", s => s.AsObject().Remove("waiting") },
         { "waiting order from an unknown issuer", s => s["waiting"]![0]!["issuer"] = "stranger" },
+        { "instruction in a world without offices", s => (s["waiting"]![0]!["instruction"], s["lastOrders"]![0]!["instruction"]) = (true, true) },
+        { "command of another world", s =>
+            {
+                foreach (var order in new[] { s["waiting"]![0]!.AsObject(), s["lastOrders"]![0]!.AsObject() })
+                {
+                    order.Remove("escort");
+                    order.Remove("destination");
+                    order["fleet"] = "fl-a";
+                    order["priority"] = 1;
+                }
+            }
+        },
         { "null waiting order", s => s["waiting"]![0] = null },
         { "waiting order due later", s => s["pending"]![0]!["time"] = 150 },
         { "voyage before the start", s =>
