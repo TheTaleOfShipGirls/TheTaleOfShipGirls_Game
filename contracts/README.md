@@ -36,8 +36,8 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | Collection | Fields | Rules |
 | --- | --- | --- |
 | `convoys` | `id`, `fleet`, `from`, `to`, `escorts` | A direct route between stations of one government. Different escorts of that fleet, all at `from` |
-| `promises` | `id`, `convoy`, `by`, `to`, `escorts`, `deadline` | One post promises another a number of escorts by a minute. It can promise more than the convoy has |
-| `meetings` | `id`, `station`, `start`, `by`, `to` | The leader of the government that owns the station promised an officer of that government to meet her there |
+| `promises` | `id`, `convoy`, `by`, `to`, `escorts`, `deadline` | One post promises another a number of escorts by a minute. Both belong to the government of the convoy. It can promise more than the convoy has |
+| `meetings` | `id`, `station`, `start`, `by`, `to` | The leader of the government that owns the station promised an officer of that government to meet her there. A leader without a ship must already be there |
 | `disruptions` | `id`, `convoy`, `delay` | Minutes. Does nothing until a script activates it |
 
 Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
@@ -87,7 +87,7 @@ A run is named by branch (`A` on time, `B` kept at home, `C` interrupted), decid
 | --- | --- |
 | `formatVersion` | 1 |
 | `scenario`, `save`, `scripts` | File name and SHA-256 of each input |
-| `runs` | `name`, `branch`, `decider`, `stepMinutes`, `reloadMinute` (null if continuous), `error` (null if the run finished), `days` and `observed` |
-| `days` | For each day boundary: `minute`, `checksum` of the full state, `effects` (the same without who decided) and `places` of all ships. `from>to` is a ship at sea |
+| `runs` | `name`, `branch`, `decider`, `stepMinutes`, `stops` and `longestStep` (counted while it ran), `reloadMinute` and `reloadSha256` (of the save read back, null if continuous), `error` (null if the run finished), `days` and `observed`. The saves are in the folder `saves` |
+| `days` | For each day boundary, and the end: `minute`, `checksum` of the full state, `effects` (the same without who decided) and `places` of all ships. `from>to` is a ship at sea |
 | `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice |
-| `differences` | For two runs that should be equal: the first differing `day` and `minute`, the `path` in the saved state and both values. `inSmallSteps` is false if they differ only in the longer steps |
+| `differences` | For two runs that should be equal: the first differing `day` and `minute`, the `path` in the saved state and both values. If they differ only in the longer steps, `inSmallSteps` is false and `minute` is that `day` |

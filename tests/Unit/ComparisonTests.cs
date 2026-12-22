@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Maritime.Simulation;
 using Xunit;
 
@@ -19,7 +21,15 @@ public class ComparisonTests
         return JsonReplaySource.Load(file);
     }
 
-    private static Comparison Compare(Func<string, byte[], byte[]>? reload = null) => new(Sample(), Start, reload ?? ((_, state) => state));
+    /// <summary>Keeps saves in memory. What is read can differ from what was written.</summary>
+    private sealed class Store(Func<byte[], byte[]>? read = null) : ICampaignStore
+    {
+        private readonly Dictionary<string, byte[]> saves = [];
+        public void Write(string slot, ReadOnlySpan<byte> save) => saves[slot] = save.ToArray();
+        public byte[] Read(string slot, bool previous = false) => read is null ? saves[slot] : read(saves[slot]);
+    }
+
+    private static Comparison Compare(Func<byte[], byte[]>? read = null) => new(Sample(), Start, new Store(read));
     private static RunPlan Plan(string branch, long? reload = null, long step = RunPlan.Normal, Decider by = Decider.Player) =>
         new(branch, Script(branch), by, step, reload);
 
@@ -70,8 +80,9 @@ public class ComparisonTests
         var found = Difference(Compare(), Plan("on-time"), Plan("interrupted"));
         Assert.NotNull(found);
         Assert.Equal((15840, 14999, true), (found.Day, found.Minute, found.InSmallSteps));
-        Assert.StartsWith("/", found.Path);
-        Assert.NotEqual(found.FirstValue, found.SecondValue);
+        // One more thing is scheduled. It is the first value that differs in the order of the save.
+        var last = long.Parse(found.FirstValue!);
+        Assert.Equal(("/lastSequence", $"{last + 1}"), (found.Path, found.SecondValue));
     }
 
     [Fact]
@@ -121,7 +132,7 @@ public class ComparisonTests
     [Fact]
     public void A_run_that_stops_early_is_still_a_result()
     {
-        var run = Compare((_, _) => throw new InvalidDataException("SAVE_CORRUPT")).Play(Plan("on-time", 16000));
+        var run = Compare(_ => throw new InvalidDataException("SAVE_CORRUPT")).Play(Plan("on-time", 16000));
         Assert.Equal(("SAVE_CORRUPT", null), (run.Error, run.ReloadMinute));
         Assert.Equal([14400, 15840], run.Days.Select(day => day.Minute));
         Assert.Equal(16000, run.Observed.Minute);
@@ -132,7 +143,60 @@ public class ComparisonTests
     {
         var other = Campaign.Load(Sample(), Start);
         other.AdvanceTo(new(14700));
-        Assert.NotNull(Compare((_, _) => other.Save()).Play(Plan("on-time", 14700)).Error);
+        Assert.NotNull(Compare(_ => other.Save()).Play(Plan("on-time", 14700)).Error);
+    }
+
+    [Fact]
+    public void A_run_continues_from_what_the_store_returns()
+    {
+        // The same campaign in other bytes. Only reading them back can give this checksum.
+        byte[] read = [];
+        var run = Compare(save => read = [.. save, (byte)'\n']).Play(Plan("on-time", 14700));
+        Assert.Equal((null, 14700L), (run.Error, run.ReloadMinute));
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(read)), run.ReloadSha256);
+        Assert.Equal("SAVE_CORRUPT", Compare(save => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(save).Replace("\"now\":14700", "\"now\":14701"))).Play(Plan("on-time", 14700)).Error);
+    }
+
+    [Theory]
+    [InlineData(RunPlan.Normal)]
+    [InlineData(RunPlan.Fast)]
+    public void A_run_reports_the_steps_it_really_took(long step)
+    {
+        // To the first midnight one minute, then whole days.
+        var run = Compare().Play(Plan("on-time", step: step));
+        Assert.Equal((1 + 20 * ((1440 + step - 1) / step), step), (run.Stops, run.LongestStep));
+        Assert.Null(run.ReloadSha256);
+    }
+
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(14399)]
+    [InlineData(43201)]
+    public void A_reload_that_never_happens_is_an_error(long minute) =>
+        Assert.Equal("NOT_RELOADED", Compare().Play(Plan("on-time", minute)).Error);
+
+    [Theory]
+    [InlineData(17040, new long[] { 14400, 15840, 17040 })]
+    [InlineData(17041, new long[] { 14400, 15840, 17041 })]
+    [InlineData(17280, new long[] { 14400, 15840, 17280 })]
+    public void The_end_is_compared_even_within_a_day(long end, long[] expected) =>
+        Assert.Equal(expected, Compare().Play(Plan("on-time") with { Script = Script("on-time") with { UntilMinute = end } }).Days.Select(day => day.Minute));
+
+    [Fact]
+    public void Every_run_that_should_agree_is_compared()
+    {
+        var comparison = Compare();
+        var played = RunPlan.For("A", Script("on-time"), 14700).Select(plan => (Plan: plan, Result: comparison.Play(plan))).ToList();
+        Assert.Empty(comparison.Differences(played));
+        foreach (var index in Enumerable.Range(0, played.Count))
+        {
+            var changed = played.ToList();
+            RunDay Alter(RunDay day) => day with { Checksum = "0", Effects = "0" };
+            changed[index] = changed[index] with { Result = changed[index].Result with { Days = [.. changed[index].Result.Days.Select(Alter)] } };
+            Assert.Contains(comparison.Differences(changed), found => new[] { found.First, found.Second }.Contains(changed[index].Plan.Name));
+            changed[index] = changed[index] with { Result = changed[index].Result with { Error = "SAVE_CORRUPT" } };
+            Assert.Empty(comparison.Differences(changed));
+        }
     }
 
     [Fact]

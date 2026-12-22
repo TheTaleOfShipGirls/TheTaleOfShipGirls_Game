@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 import compare
@@ -169,6 +170,8 @@ with tempfile.TemporaryDirectory() as directory:
         (["fixture", "promises", 0, "by"], "ch-a4", "PROMISE"),
         (["fixture", "promises", 0, "to"], "po-af", "PROMISE"),
         (["fixture", "promises", 0, "to"], "ch-a3", "PROMISE"),
+        (["fixture", "promises", 0, "by"], "po-bf", "PROMISE"),
+        (["fixture", "promises", 0, "to"], "po-b1", "PROMISE"),
         (["fixture", "promises", 0, "escorts"], 0, "PROMISE"),
         (["fixture", "promises", 0, "deadline"], 0, "PROMISE"),
         (["fixture", "meetings", 0, "station"], "st-x", "MEETING"),
@@ -177,6 +180,7 @@ with tempfile.TemporaryDirectory() as directory:
         (["fixture", "meetings", 0, "to"], "po-a1", "MEETING"),
         (["fixture", "meetings", 0, "to"], "ch-b1", "MEETING"),
         (["fixture", "meetings", 0, "station"], "st-b1", "MEETING"),
+        (["fixture", "meetings", 0, "station"], "st-a2", "MEETING"),
         (["fixture", "meetings", 0, "start"], 0, "MEETING"),
         (["fixture", "disruptions", 0, "convoy"], "cv-2", "DISRUPTION"),
         (["fixture", "disruptions", 0, "delay"], 0, "DISRUPTION"),
@@ -220,6 +224,11 @@ with tempfile.TemporaryDirectory() as directory:
         data["governments"][0]["leader"] = leader
         path.write_text(json.dumps(data))
         check(path, 0, counts.replace("Characters=15", "Characters=14"), "--fixture")
+    # A leader with a ship can sail to a meeting elsewhere.
+    data["governments"][0]["leader"] = "ch-a2"
+    data["fixture"]["meetings"] = [dict(convoy["fixture"]["meetings"][0], by="ch-a2", station="st-a2")]
+    path.write_text(json.dumps(data))
+    check(path, 0, counts.replace("Characters=15", "Characters=14"), "--fixture")
 
     # The same orders must give this result on every platform. Change it only with the rules.
     voyage = json.loads((root / "samples/voyage.json").read_text())
@@ -355,6 +364,7 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     assert directory not in results and str(root) not in results
     assert compare.main(folder / "runs.json") == 0
     expected = json.loads(compare.expected_path.read_text())
+    saved = compare.saves(folder / "saves")
     lists = "departures", "arrivals", "delays", "commitments", "promises", "letters", "trust", "journal", "orders"
     changes = {
         "missing run": lambda runs: runs.pop(5),
@@ -363,6 +373,13 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
         "stopped run": lambda runs: runs[5].update(error="SAVE_CORRUPT"),
         "wrong step": lambda runs: runs[5].update(stepMinutes=1440),
         "no reload": lambda runs: runs[5].update(reloadMinute=None),
+        "steps not taken": lambda runs: runs[5].update(stops=21, longestStep=1440),
+        "another save": lambda runs: runs[5].update(reloadSha256=runs[7]["reloadSha256"][::-1]),
+        "a save never read": lambda runs: runs[5].update(reloadSha256=None),
+        "a save in a continuous run": lambda runs: runs[4].update(reloadSha256="0"),
+        "misplaced ship": lambda runs: runs[21]["days"][1]["places"].update({"sh-a1": "st-a2"}),
+        "different effects of the AI": lambda runs: [r["days"][3].update(effects="0") for r in runs[4:8]],
+        "wrong deadline": lambda runs: runs[5]["observed"]["promises"][0].update(deadline=15841),
         "missing day": lambda runs: runs[5]["days"].pop(3),
         "early end": lambda runs: runs[5]["observed"].update(minute=43199),
         "different day": lambda runs: runs[5]["days"][3].update(checksum="0"),
@@ -379,12 +396,23 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     for name, change in changes.items():
         altered = json.loads(results)
         change(altered["runs"])
-        assert any(compare.judge(altered, expected).values()), name
-    difference = dict.fromkeys(("first", "second", "minute", "path", "firstValue", "secondValue"))
+        assert any(compare.judge(altered, expected, saved).values()), name
+    difference = dict.fromkeys(("first", "second", "minute", "path", "firstValue", "secondValue", "inSmallSteps"))
     inputs = [("formatVersion", 2), ("scenario", {"sha256": ""}), ("save", {"sha256": ""}), ("scripts", []), ("differences", [difference])]
     for name, value in inputs:
-        assert any(compare.judge(json.loads(results) | {name: value}, expected).values()), name
+        assert any(compare.judge(json.loads(results) | {name: value}, expected, saved).values()), name
     print(f"PASS {len(changes) + len(inputs)} altered results are noticed")
+
+    # The command says 2 when nothing could be played, and never judges older results.
+    if sys.platform != "win32":
+        for name, arguments in [("no folder", []), ("a file", [stored]), ("older results", [folder])]:
+            ran = subprocess.run(["bash", root / "tools/compare.sh", *arguments], capture_output=True, text=True, timeout=60)
+            assert ran.returncode == 2 and "COMPARE_OK" not in ran.stdout, (name, ran)
+        print("PASS compare.sh plays nothing without a new folder")
+    never = subprocess.run(["dotnet", host, "--fixture", "compare", convoy_path, stored, "99999", Path(directory) / "never", branches[0]],
+                           capture_output=True, text=True, timeout=15)
+    assert (never.returncode, never.stdout.strip()) == (1, "RUNS 8, stopped early 4, differences 0"), never
+    print("PASS a reload that never happens is an error")
 
     # A damaged starting save is refused before any run.
     broken = Path(directory) / "broken.json"

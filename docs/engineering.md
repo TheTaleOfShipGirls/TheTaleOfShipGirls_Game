@@ -9,7 +9,8 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything and are for tests and the present desktop only.
 - Events are kept in full, for every observer, and need the same summarizing as the log.
-- Trust numbers are provisional.
+- Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
+- Loading trusts the reasons, facts and observers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
@@ -32,6 +33,8 @@ Pull request 14.
 - "AI" is the same scripted orders with another mark. It says nothing yet about how an AI decides.
 - A second checksum leaves out who decided. Without it, equal effects of a player and an AI could not be shown.
 - If two runs differ, both are repeated in steps of one minute from their last equal day, and the first differing value is named.
+- Independent review found that a second run into the same folder judged the old results, and that nothing proved a run used its time step or the save it had stored. Both are measured and checked now.
+- Review of pull request 13 led to three fixes here. A scenario is refused if a leader without a ship promised to meet elsewhere, or if a promise joins posts of another government than the convoy. An order instructed by a missing leader no longer takes part in a draw for fuel.
 - `samples/convoy-default.json` shows the fleet sailing on its own order after the leader did not answer.
 
 ## 2026-12-22 · People, promises and reports
