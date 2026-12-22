@@ -1,7 +1,7 @@
 # ADR-0005 — Offices give orders, voyages use fuel
 
 ## Status
-Proposed, 2026-12-22. Amends the tie rule of [ADR-0002](0002-time-and-event-order.md).
+Accepted, 2026-12-22. Amends the tie rule of [ADR-0002](0002-time-and-event-order.md).
 
 ## Context
 Orders of one minute were handled by issuer name, so a name could decide who got a ship. Voyages were free. Scenario v2 names the offices, stocks and fuel use needed for better rules.
