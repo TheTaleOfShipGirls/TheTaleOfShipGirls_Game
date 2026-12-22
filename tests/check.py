@@ -50,6 +50,9 @@ with tempfile.TemporaryDirectory() as directory:
         (raw.replace('"schemaVersion": 1', '"schemaVersion": "1"'), "INVALID_JSON"),
         (raw.replace('"stations": [', '"stations": ["Driftbank ", '), "STATION_ID"),
         (raw.replace('"id": "Kestrel"', '"id": " Kestrel"'), "ESCORT_ID"),
+        (raw.replace('"schemaVersion": 1', '"schemaVersion": 1.0'), "INVALID_JSON"),
+        (raw.replace('"schemaVersion": 1', '"schemaVersion": 4294967297'), "VERSION"),
+        (raw.replace("{", '{"\\ud800": 1, ', 1), "INVALID_JSON"),
         ("[]", "INVALID_JSON"),
     ]:
         assert text != raw

@@ -23,12 +23,13 @@ public sealed class JsonScenarioSource : IScenarioSource
             if (document.RootElement.ValueKind == JsonValueKind.Object
                 && document.RootElement.TryGetProperty("schemaVersion", out var version)
                 && version.ValueKind == JsonValueKind.Number
-                && !(version.TryGetInt32(out var number) && number == Scenario.SupportedVersion))
+                && version.TryGetInt64(out var number) && number != Scenario.SupportedVersion)
                 throw new InvalidDataException("VERSION");
             return document.Deserialize<Scenario>(Options)
                 ?? throw new InvalidDataException("INVALID_JSON");
         }
-        catch (JsonException error)
+        // The parser reports malformed text in a property name as an invalid operation.
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             throw new InvalidDataException("INVALID_JSON", error);
         }

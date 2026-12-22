@@ -17,3 +17,22 @@ T:System.Console;Report through a host
 T:System.Threading.Thread;Campaign state has one writer
 T:System.Threading.Tasks.Task;Campaign state has one writer
 T:System.Threading.Tasks.Parallel;Campaign state has one writer
+T:System.IO.FileInfo;Use an adapter
+T:System.IO.DirectoryInfo;Use an adapter
+T:System.IO.DriveInfo;Use an adapter
+T:System.IO.StreamReader;Use an adapter
+T:System.IO.StreamWriter;Use an adapter
+T:System.IO.FileSystemWatcher;Use an adapter
+T:System.Net.Http.HttpClient;Use an adapter
+T:System.Diagnostics.Process;Use a host
+T:System.Security.Cryptography.RandomNumberGenerator;Use a numbered random stream
+M:System.Guid.CreateVersion7;Use a saved counter
+M:System.Guid.CreateVersion7(System.DateTimeOffset);Use a saved counter
+P:System.Globalization.CultureInfo.CurrentCulture;Use the invariant culture
+P:System.Globalization.CultureInfo.CurrentUICulture;Use the invariant culture
+P:System.StringComparer.CurrentCulture;Use StringComparer.Ordinal
+P:System.StringComparer.CurrentCultureIgnoreCase;Use StringComparer.Ordinal
+M:System.String.Compare(System.String,System.String);Use string.CompareOrdinal
+M:System.String.CompareTo(System.String);Use string.CompareOrdinal
+M:System.String.ToUpper;Use ToUpperInvariant
+M:System.String.ToLower;Use ToLowerInvariant

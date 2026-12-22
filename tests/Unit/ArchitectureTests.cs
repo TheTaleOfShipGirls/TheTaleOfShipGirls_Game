@@ -36,6 +36,18 @@ public class ArchitectureTests
     }
 
     [Fact]
+    public void Only_the_desktop_host_uses_the_engine()
+    {
+        foreach (var path in Directory.GetFiles(Repo.PathTo("src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            var sdk = (string?)XDocument.Load(path).Root!.Attribute("Sdk");
+            Assert.Equal(path.EndsWith("Desktop.csproj") ? "Godot.NET.Sdk/4.8.0" : "Microsoft.NET.Sdk", sdk);
+        }
+        foreach (var project in new[] { "Adapters/Adapters", "Hosts/Headless/Headless", "Hosts/Desktop/Desktop" })
+            Assert.Empty(Items($"src/{project}.csproj", "PackageReference").Concat(Items($"src/{project}.csproj", "Reference")));
+    }
+
+    [Fact]
     public void Core_types_hold_no_floating_point_values()
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
