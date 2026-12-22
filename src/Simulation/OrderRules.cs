@@ -131,8 +131,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return (origin, ships.Sum(ship => state.Fleet.FuelFor(ship, miles)));
     }
 
-    private string? Refusal(CampaignState state, Order order) => Refusal(state, order.Issuer, order.Command)
-        ?? (order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant : null);
+    // The missing leader comes first. Otherwise the fleet that acted before would decide which reason is given.
+    private string? Refusal(CampaignState state, Order order) =>
+        order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
+            : Refusal(state, order.Issuer, order.Command);
 
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {

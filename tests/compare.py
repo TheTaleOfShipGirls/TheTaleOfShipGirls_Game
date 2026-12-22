@@ -10,7 +10,7 @@ import sys
 expected_path = Path(__file__).resolve().parent / "fixtures/convoy-expected.json"
 DAYS = list(range(14400, 43201, 1440))
 HOME = "st-a1"
-OBSERVERS = "po-a1", "po-a2", "ch-a1", "ch-a0"
+OBSERVERS = "po-a1", "po-a2", "po-af", "ch-a1", "ch-a0"
 MODES = [(decider, step, reload) for decider in ("player", "ai") for step in (7, 1440) for reload in (None, 14700)]
 
 
@@ -26,10 +26,10 @@ def values(run):
         "arrivals": rows("arrivals", "ship", "minute", "station"),
         "delays": rows("delays", "convoy", "minute", "minutes"),
         "fuel": seen["fuel"],
-        "places": {ship: place for ship, place in seen["places"].items() if ship.startswith("sh-a")},
-        "commitments": rows("commitments", "id", "kind", "due", "outcome", "isMakersFault", "isSettled"),
+        "places": seen["places"],
+        "commitments": rows("commitments", "id", "kind", "by", "to", "due", "outcome", "isMakersFault", "isSettled"),
         "promises": rows("promises", "id", "deadline", "outcome", "asked", "supplied"),
-        "letters": rows("letters", "id", "sent", "replyBy", "answer"),
+        "letters": rows("letters", "id", "from", "to", "sent", "replyBy", "answer"),
         # Trust that never changed is not stored. It is 50.
         "trust": rows("trust", "from", "to", "value", "shown"),
         "journal": rows("journal", "person", "minute", "kind", "outcome", "reason"),
@@ -56,6 +56,11 @@ def stops(step, reload):
     return count
 
 
+def history(run, name):
+    """One checksum of a checksum of every day, so that a change in the middle of all runs is seen."""
+    return hashlib.sha256("\n".join(day[name] for day in run["days"]).encode()).hexdigest()
+
+
 def faults(run, expected, first, branch_first):
     """What is wrong with one run. The other runs of its branch and decider must equal the first,
     and all runs of the branch must have the effects of the first one."""
@@ -71,10 +76,10 @@ def faults(run, expected, first, branch_first):
     if {order["decidedBy"] for order in run["observed"]["orders"]} != {run["decider"].upper()}:
         yield "an order does not say who decided"
     for day in run["days"]:
-        ships = [ship for ship in day["places"] if ship.startswith("sh-a")]
-        if len(ships) != 5:
-            yield f"{len(ships)} ships at minute {day['minute']}"
-        for ship in ships:
+        if set(day["places"]) != set(want["values"]["places"]):
+            yield f"other ships at minute {day['minute']}"
+            continue
+        for ship in day["places"]:
             if day["places"][ship] != place(ship, day["minute"], want["values"]):
                 yield f"{ship} is at {day['places'][ship]} at minute {day['minute']}"
     for day, other in zip(run["days"], first["days"]):
@@ -85,6 +90,8 @@ def faults(run, expected, first, branch_first):
         yield "final checksum"
     if [day["effects"] for day in run["days"]] != [day["effects"] for day in branch_first["days"]] or run["days"][-1]["effects"] != want["effects"]:
         yield "effects checksum"
+    if [history(run, "checksum"), history(run, "effects")] != [want["history"][run["decider"]], want["history"]["effects"]]:
+        yield "a checksum of an earlier day"
     for observer in OBSERVERS:
         if run["observed"]["reports"].get(observer) != want["reports"][observer]:
             yield f"reports to {observer}"

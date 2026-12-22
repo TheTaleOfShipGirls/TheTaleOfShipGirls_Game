@@ -774,4 +774,24 @@ public class VoyageTests
         Assert.Contains(campaign.View().Log.OfType<OrderRefused>(), refused => (refused.Order.Issuer, refused.Code) == ("po-ax", OrderCodes.Vacant));
         Assert.Single(campaign.View().Log.OfType<EscortDeparted>());
     }
+
+    [Theory]
+    [InlineData(FleetPost, "sh-a1", OtherFleetPost, "sh-a3")]
+    [InlineData(OtherFleetPost, "sh-a3", FleetPost, "sh-a1")]
+    public void A_missing_leader_is_the_reason_whichever_fleet_acts_first(string own, string ship, string instructed, string other)
+    {
+        // Enough for one voyage. Only one fleet can sail, so there is no draw.
+        var file = WithHome(TwoFleets(), 75, 60);
+        var campaign = Start(file with
+        {
+            Names = ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0")],
+            Fixture = file.Fixture! with { Meetings = [] }
+        });
+        Give(campaign, own, Send(ship));
+        Step(Give(campaign, instructed, Send(other), instruction: true));
+        Assert.Equal(ship, Assert.Single(campaign.View().Log.OfType<EscortDeparted>()).Escort.Value);
+        Assert.Equal(OrderCodes.Vacant, Assert.Single(campaign.View().Log.OfType<OrderRefused>()).Code);
+    }
 }
