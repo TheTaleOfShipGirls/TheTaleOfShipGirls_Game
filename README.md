@@ -1,6 +1,6 @@
 # Harbor Check
 
-A naval strategy starter with a synthetic two-station scenario. The desktop scene displays the first route. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. Desktop controls are still ahead.
+A naval strategy starter with a synthetic two-station scenario. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. The desktop scene runs the same campaign with pause, three speeds, orders, save and load.
 
 ## Run from the repository root
 
@@ -17,6 +17,10 @@ On Linux set GODOT to the absolute path of the .NET executable. Without GODOT th
 ```bash
 dotnet run --project src/Hosts/Headless -- samples/harbor.json
 ```
+
+On the desktop, choose an escort and a station, then press Dispatch. `P` pauses and `1` to `3` set the speed. A 360-minute voyage takes 72, 12 or 3 seconds. Saves go to the engine's user data folder, outside the checkout.
+
+![A voyage under way](docs/images/harbor.png)
 
 Expected output is `Stations=2 Routes=1 Escorts=1`. Replay scripted orders and print the resulting log and checksum with
 
