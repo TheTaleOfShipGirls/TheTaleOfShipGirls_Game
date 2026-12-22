@@ -9,8 +9,10 @@ Install .NET SDK 11.0.101, Python 3.10+ and Godot 4.8 stable .NET. First restore
 ```bash
 export GODOT=/Applications/Godot_mono.app/Contents/MacOS/Godot
 bash tools/check.sh
-"$GODOT" --path src/Hosts/Desktop
+bash tools/play.sh
 ```
+
+`tools/play.sh` builds the desktop scene and starts it. Use it after every pull. The engine alone starts the last build, and an outdated one fails with errors such as `Script inherits from native type`.
 
 On Linux set GODOT to the absolute path of the .NET executable. Without GODOT the checks still build both hosts and run the CLI tests. To validate a file independently run
 

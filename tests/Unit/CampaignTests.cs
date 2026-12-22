@@ -208,12 +208,17 @@ public class CampaignTests
     private sealed record Unsupported : Command;
 
     [Fact]
-    public void An_unsupported_command_is_refused_before_it_is_queued()
+    public void A_missing_or_unknown_command_is_refused_and_changes_nothing()
     {
         var campaign = New();
-        Assert.Throws<NotSupportedException>(() => campaign.Submit(new("player", 1, new Unsupported())));
-        campaign.AdvanceTo(new(5));
-        Assert.Equal(new(5), campaign.Now);
+        var before = campaign.Checksum();
+        foreach (var command in new Command?[] { null, new Unsupported() })
+        {
+            Assert.Equal(OrderCodes.Command, campaign.Submit(new("player", 1, command!)).Rejection);
+            Assert.Equal(OrderCodes.Command, campaign.Preview(command!));
+        }
+        Assert.Equal(before, campaign.Checksum());
+        Assert.True(campaign.Submit(new("player", 1, Sail)).IsQueued);
     }
 
     [Fact]

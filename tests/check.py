@@ -11,7 +11,7 @@ sample = json.loads((root / "samples/harbor.json").read_text())
 
 
 def check(path, code, message, *before):
-    p = subprocess.run(["dotnet", host, *before, path], capture_output=True, text=True, timeout=15)
+    p = subprocess.run(["dotnet", host, *before, path], capture_output=True, text=True, encoding="utf-8", timeout=15)
     result = (p.returncode, p.stdout.strip(), p.stderr.strip())
     expected = (code, "" if code else message, message if code else "")
     if result != expected:
@@ -73,6 +73,18 @@ Day 1 01:31  player could not send Kestrel to Driftbank: ESCORT_UNDER_WAY
 Day 1 06:01  Kestrel arrives at Lantern Bay
 CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at minute 500"""
     check(root / "samples/voyage.json", 0, result, *replay)
+
+    # Names outside plain ASCII, and characters that JSON writers often escape, must not change the bytes.
+    names = ("replay", root / "samples/names.json", root / "samples/names-voyage.json")
+    unusual = """Day 1 00:01  Möwe <1> sails for 灯台 <北>, ordered by Zoë & "Li" <+>
+Day 1 00:01  カモメ 🐦 sails for Dock 🚢 & "Co" + 1, ordered by 港務 ⚓'
+Day 1 00:31  港務 ⚓' could not send Möwe <1> to Île d'Été: ESCORT_UNDER_WAY
+Day 1 03:01  Möwe <1> arrives at 灯台 <北>
+Day 1 03:01  カモメ 🐦 arrives at Dock 🚢 & "Co" + 1
+Day 1 03:21  Möwe <1> sails for Dock 🚢 & "Co" + 1, ordered by Zoë & "Li" <+>
+CHECKSUM 5dd585234056a9f4e957f88094b19b9733acc3bfd65afff3b6a1c5478363c33f at minute 260"""
+    check(names[2], 0, unusual, *names[:2])
+    check(Path(directory) / "names", 0, unusual, *names, "--via-save", "31")
     for change, error in [
         ({"extra": 1}, "INVALID_REPLAY"),
         ({"untilMinute": 89}, "REPLAY_TIME"),

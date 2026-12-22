@@ -27,6 +27,11 @@ Review found that the first control check missed 8 of 9 deliberate breakages. It
 
 The desktop host turns real time into whole minutes and holds no rules. The check runs the sample script through the scene at two speeds and compares both with the pinned command-line checksum. A second scripted run presses the real buttons, saves, loads and compares. Neither replaces a person trying the window.
 
+### After the first owner trial
+
+- After a pull, the engine started an outdated build and failed with "Script inherits from native type". `tools/play.sh` builds first, and the check proves that it replaces an outdated build.
+- Every pinned checksum used plain ASCII names, so a change in text escaping would have gone unnoticed. `samples/names.json` pins unusual names in the command-line host, the scene and the app. The encoder is now set explicitly and writes the same bytes as before.
+
 ### macOS app
 
 `tools/package.sh` exports the app and keeps it only if the app itself passes the desktop checks, started from an empty environment. The export brings its own .NET 10 runtime, while the editor here runs on .NET 11. Both reach the pinned checksum.

@@ -10,17 +10,13 @@ public sealed partial class FileCampaignStore(string folder) : ICampaignStore
         var target = PathOf(slot, ".json");
         var fresh = PathOf(slot, ".tmp");
         Directory.CreateDirectory(folder);
-        using (var file = new FileStream(fresh, FileMode.Create, FileAccess.Write))
-        {
-            file.Write(save);
-            file.Flush(flushToDisk: true);
-        }
+        WriteToDisk(fresh, save);
         if (!File.ReadAllBytes(fresh).AsSpan().SequenceEqual(save)) throw new IOException("The save was not written correctly.");
         // Put the new save in place before touching the previous one. The slot may be damaged,
         // so until then the previous save could be the only good copy.
         var replaces = File.Exists(target);
         var copy = PathOf(slot, ".previous.tmp");
-        if (replaces) File.Copy(target, copy, overwrite: true);
+        if (replaces) WriteToDisk(copy, File.ReadAllBytes(target));
         File.Move(fresh, target, overwrite: true);
         if (replaces) File.Move(copy, PathOf(slot, ".previous.json"), overwrite: true);
     }
@@ -29,6 +25,13 @@ public sealed partial class FileCampaignStore(string folder) : ICampaignStore
     {
         var path = PathOf(slot, previous ? ".previous.json" : ".json");
         return File.Exists(path) ? File.ReadAllBytes(path) : throw new InvalidDataException(SaveCodes.Missing);
+    }
+
+    private static void WriteToDisk(string path, ReadOnlySpan<byte> bytes)
+    {
+        using var file = new FileStream(path, FileMode.Create, FileAccess.Write);
+        file.Write(bytes);
+        file.Flush(flushToDisk: true);
     }
 
     private string PathOf(string slot, string ending) => SlotName().IsMatch(slot)

@@ -1,0 +1,10 @@
+{
+  "seed": 11,
+  "orders": [
+    {"atMinute": 0, "issuer": "Zoë & \"Li\" <+>", "escort": "Möwe <1>", "destination": "灯台 <北>"},
+    {"atMinute": 0, "issuer": "港務 ⚓'", "escort": "カモメ 🐦", "destination": "Dock 🚢 & \"Co\" + 1"},
+    {"atMinute": 30, "issuer": "港務 ⚓'", "escort": "Möwe <1>", "destination": "Île d'Été"},
+    {"atMinute": 200, "issuer": "Zoë & \"Li\" <+>", "escort": "Möwe <1>", "destination": "Dock 🚢 & \"Co\" + 1"}
+  ],
+  "untilMinute": 260
+}

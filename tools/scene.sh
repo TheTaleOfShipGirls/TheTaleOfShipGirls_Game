@@ -8,10 +8,13 @@ cd "$(dirname "$0")/.."
 expected=$1
 shift
 log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+home=
+trap 'rm -rf "$log" ${home:+"$home"}' EXIT
 if [[ -n ${APP:-} ]]; then
-    # Start from an empty environment, so the app cannot borrow an installed .NET.
-    run=(env -i "HOME=$HOME" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin "$APP" --headless)
+    # Start from an empty environment, so the app cannot borrow an installed .NET,
+    # and in a new home folder, so it leaves nothing in the user's profile.
+    home=$(mktemp -d)
+    run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin "$APP" --headless)
 else
     run=("$GODOT" --headless --path src/Hosts/Desktop)
 fi
