@@ -184,6 +184,27 @@ public class CampaignTests
         Assert.Equal(parts.Count, checksums.Distinct().Count());
     }
 
+    [Fact]
+    public void A_preview_agrees_with_what_the_order_will_do()
+    {
+        // Arrival is at minute 361 and comes before that minute's orders.
+        var home = new DispatchEscort(Kestrel, Driftbank);
+        var campaign = New();
+        campaign.Submit(new("player", 1, Sail));
+        for (var minute = 357; minute <= 362; minute++)
+        {
+            campaign.AdvanceTo(new(minute));
+            var before = campaign.Checksum();
+            var preview = campaign.Preview(home);
+            Assert.Equal(before, campaign.Checksum());
+            var trial = Campaign.Load(Harbor(), campaign.Save());
+            trial.Submit(new("player", 2, home));
+            trial.AdvanceTo(new(minute + 1));
+            Assert.Equal(preview, (trial.View().Log[^1] as OrderRefused)?.Code);
+            Assert.Equal(minute >= 360, preview is null);
+        }
+    }
+
     private sealed record Unsupported : Command;
 
     [Fact]
