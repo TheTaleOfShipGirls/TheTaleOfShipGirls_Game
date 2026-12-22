@@ -42,6 +42,21 @@ with tempfile.TemporaryDirectory() as directory:
         data[field] = value
         path.write_text(json.dumps(data))
         check(path, 1, error)
+    raw = json.dumps(sample)
+    for text, error in [
+        (raw.replace('{"schemaVersion": 1', '{"schemaVersion": 2, "schemaVersion": 1'), "INVALID_JSON"),
+        (raw.replace('"distanceNm": 120', '"distanceNm": 5, "distanceNm": 120'), "INVALID_JSON"),
+        (raw.replace("{", '{"depots": [], ', 1).replace('"schemaVersion": 1', '"schemaVersion": 2'), "VERSION"),
+        (raw.replace('"schemaVersion": 1', '"schemaVersion": "1"'), "INVALID_JSON"),
+        (raw.replace('"stations": [', '"stations": ["Driftbank ", '), "STATION_ID"),
+        (raw.replace('"id": "Kestrel"', '"id": " Kestrel"'), "ESCORT_ID"),
+        ("[]", "INVALID_JSON"),
+    ]:
+        assert text != raw
+        path.write_text(text)
+        check(path, 1, error)
+    path.write_bytes(b"\xef\xbb\xbf" + raw.encode())
+    check(path, 0, "Stations=2 Routes=1 Escorts=1")
     sample["stations"].append("Spindle")
     sample["routes"].append(dict(sample["routes"][0], to="Spindle"))
     path.write_text(json.dumps(sample))

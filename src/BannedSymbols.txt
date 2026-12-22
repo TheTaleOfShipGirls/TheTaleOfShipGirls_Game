@@ -1,0 +1,19 @@
+T:System.Random;Use a numbered random stream
+M:System.Guid.NewGuid;Use a saved counter
+P:System.DateTime.Now;Use simulation time
+P:System.DateTime.UtcNow;Use simulation time
+P:System.DateTime.Today;Use simulation time
+P:System.DateTimeOffset.Now;Use simulation time
+P:System.DateTimeOffset.UtcNow;Use simulation time
+T:System.TimeProvider;Use simulation time
+T:System.Diagnostics.Stopwatch;Measure in a host
+T:System.Environment;Pass values in from a host
+T:System.HashCode;Seeded per process
+M:System.String.GetHashCode;Seeded per process
+T:System.IO.File;Use an adapter
+T:System.IO.Directory;Use an adapter
+T:System.IO.FileStream;Use an adapter
+T:System.Console;Report through a host
+T:System.Threading.Thread;Campaign state has one writer
+T:System.Threading.Tasks.Task;Campaign state has one writer
+T:System.Threading.Tasks.Parallel;Campaign state has one writer
