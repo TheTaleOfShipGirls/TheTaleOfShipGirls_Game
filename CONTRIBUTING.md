@@ -2,7 +2,9 @@
 
 Work on one outcome in an isolated branch. Check existing edits and agree on file ownership. Keep public examples synthetic and self-contained. Never include credentials, unrelated source data, machine paths, local exports or restricted links in changes, logs or discussions.
 
-Contracts defines records and ports. Adapters reads files. Simulation owns rules. Inside it, each folder owns its state: Kernel holds time, order and randomness and knows no gameplay, World holds fixed geography, Operations moves escorts, and Campaign composes them. Each depends only on Contracts. The desktop and headless hosts compose them. Keep Godot dependencies in Desktop. Architecture tests and the [banned symbol list](src/BannedSymbols.txt) enforce these rules. Shared libraries and Desktop target net10.0. The standalone CLI targets net11.0 to run with the SDK 11 runtime.
+Contracts defines records and ports. Adapters reads files. Simulation owns rules. Each depends only on Contracts. The desktop and headless hosts compose them. Keep Godot dependencies in Desktop. Architecture tests and the [banned symbol list](src/BannedSymbols.txt) enforce these rules. Shared libraries and Desktop target net10.0. The standalone CLI targets net11.0 to run with the SDK 11 runtime.
+
+Inside Simulation, each folder owns its state. Kernel holds time, order and randomness and knows no gameplay. World holds fixed geography. Operations moves escorts and may read World. Campaign composes them, and no folder may refer back to it.
 
 Document changes to identifiers, units and compatibility before changing the contract. Provide valid and failing fixtures. Run bash tools/check.sh with GODOT configured. Report revisions, commands, results, skipped checks and remaining risks. Attach a screenshot for visual changes. A reviewer should reproduce the result before integration.
 
