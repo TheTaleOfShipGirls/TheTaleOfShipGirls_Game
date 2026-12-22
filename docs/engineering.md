@@ -6,6 +6,8 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 - A packaged macOS application has not been built or tested.
 - Simulation cost, memory and save growth are unmeasured beyond small synthetic runs.
+- The campaign log keeps every entry, about 140 bytes each in memory. It needs summarizing before long campaigns.
+- Views are not yet filtered by what an observer knows. There is one observer so far.
 - Contract v1 uses one string as both identifier and display name, and whole knots only.
 
 ## 2026-12-22 · Milestone M1 started
@@ -18,6 +20,18 @@ Goal: a deterministic simulation kernel proven by one escort sailing one route, 
 4. Desktop: pause, speeds, dispatch, status, save and load.
 
 Decisions: [state and determinism](adr/0001-immutable-state-and-determinism.md), [time and event order](adr/0002-time-and-event-order.md).
+
+### Kernel measurements
+
+Release build, Apple M5, 24 GB, .NET 11.0.1. One run per row of `bench`, a synthetic shuttle load with one order per departure.
+
+| Escorts | Days | Events | Days per second | Live memory |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 365 | 125,951 | 1,240 | 18 MiB |
+| 2,000 | 365 | 2,519,028 | 76 | 347 MiB |
+| 20,000 | 30 | 2,067,268 | 4.9 | 295 MiB |
+
+Most live memory is the log. The load has no economy, planning or combat, so it is not a forecast.
 
 ### Baseline findings
 

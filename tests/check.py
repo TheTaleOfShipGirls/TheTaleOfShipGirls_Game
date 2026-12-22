@@ -10,8 +10,8 @@ host = root / "src/Hosts/Headless/bin/Debug/net11.0/Headless.dll"
 sample = json.loads((root / "samples/harbor.json").read_text())
 
 
-def check(path, code, message):
-    p = subprocess.run(["dotnet", host, path], capture_output=True, text=True, timeout=15)
+def check(path, code, message, *before):
+    p = subprocess.run(["dotnet", host, *before, path], capture_output=True, text=True, timeout=15)
     result = (p.returncode, p.stdout.strip(), p.stderr.strip())
     expected = (code, "" if code else message, message if code else "")
     if result != expected:
@@ -61,3 +61,19 @@ with tempfile.TemporaryDirectory() as directory:
     sample["routes"].append(dict(sample["routes"][0], to="Spindle"))
     path.write_text(json.dumps(sample))
     check(path, 0, "Stations=3 Routes=2 Escorts=1")
+
+    # The same orders must give this result on every platform. Change it only with the rules.
+    voyage = json.loads((root / "samples/voyage.json").read_text())
+    replay = ("replay", root / "samples/harbor.json")
+    check(root / "samples/voyage.json", 0, """Day 1 00:01  Kestrel sails for Lantern Bay, ordered by player
+Day 1 01:31  player could not send Kestrel to Driftbank: ESCORT_UNDER_WAY
+Day 1 06:01  Kestrel arrives at Lantern Bay
+CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at minute 500""", *replay)
+    for change, error in [
+        ({"extra": 1}, "INVALID_REPLAY"),
+        ({"untilMinute": 89}, "REPLAY_TIME"),
+        ({"orders": voyage["orders"][::-1]}, "REPLAY_TIME"),
+        ({"orders": [None]}, "REPLAY_TIME"),
+    ]:
+        path.write_text(json.dumps(voyage | change))
+        check(path, 1, error, *replay)

@@ -1,0 +1,66 @@
+using System.Collections.Immutable;
+using Maritime.Simulation.World;
+
+namespace Maritime.Simulation.Operations;
+
+public sealed record Voyage(StationId From, StationId To, SimTime Departed, SimTime Arrives);
+
+/// <summary>Where one escort is. Exactly one of Station and Voyage is present.</summary>
+public sealed record EscortState
+{
+    private EscortState() { }
+
+    public StationId? Station { get; private init; }
+    public Voyage? Voyage { get; private init; }
+
+    public static EscortState DockedAt(StationId station) => new() { Station = station };
+    public static EscortState On(Voyage voyage) => new() { Voyage = voyage };
+}
+
+/// <summary>Sole owner of escort locations.</summary>
+public sealed record Fleet
+{
+    private Fleet() { }
+
+    public ImmutableSortedDictionary<EscortId, EscortState> Escorts { get; private init; } =
+        ImmutableSortedDictionary<EscortId, EscortState>.Empty;
+    private ImmutableSortedDictionary<EscortId, int> SpeedKnots { get; init; } =
+        ImmutableSortedDictionary<EscortId, int>.Empty;
+
+    public static Fleet From(Scenario scenario) => new()
+    {
+        Escorts = scenario.Escorts.ToImmutableSortedDictionary(
+            escort => new EscortId(escort.Id), escort => EscortState.DockedAt(new StationId(escort.Station))),
+        SpeedKnots = scenario.Escorts.ToImmutableSortedDictionary(
+            escort => new EscortId(escort.Id), escort => escort.SpeedKnots)
+    };
+
+    /// <summary>The code that prevents a dispatch, or null when it can proceed.</summary>
+    public string? Refusal(WorldMap map, EscortId id, StationId destination)
+    {
+        if (!Escorts.TryGetValue(id, out var escort)) return OrderCodes.UnknownEscort;
+        if (!map.Contains(destination)) return OrderCodes.UnknownStation;
+        if (escort.Station is not { } origin) return OrderCodes.UnderWay;
+        if (origin == destination) return OrderCodes.AlreadyThere;
+        return map.Distance(origin, destination) is null ? OrderCodes.NoRoute : null;
+    }
+
+    public (Fleet Next, Voyage Voyage) Depart(WorldMap map, EscortId id, StationId destination, SimTime now)
+    {
+        if (Refusal(map, id, destination) is { } code) throw new InvalidOperationException(code);
+        var origin = Escorts[id].Station!.Value;
+        var minutes = TravelMinutes(map.Distance(origin, destination)!.Value, SpeedKnots[id]);
+        var voyage = new Voyage(origin, destination, now, now.Plus(minutes));
+        return (this with { Escorts = Escorts.SetItem(id, EscortState.On(voyage)) }, voyage);
+    }
+
+    public Fleet Arrive(EscortId id, SimTime now)
+    {
+        if (Escorts[id].Voyage is not { } voyage || voyage.Arrives != now)
+            throw new InvalidOperationException("No voyage ends at this time.");
+        return this with { Escorts = Escorts.SetItem(id, EscortState.DockedAt(voyage.To)) };
+    }
+
+    /// <summary>A partial minute counts as a whole one.</summary>
+    public static long TravelMinutes(int distanceNm, int speedKnots) => (distanceNm * 60L + speedKnots - 1) / speedKnots;
+}
