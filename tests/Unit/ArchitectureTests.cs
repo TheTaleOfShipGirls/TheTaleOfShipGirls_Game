@@ -41,10 +41,11 @@ public class ArchitectureTests
         foreach (var path in Directory.GetFiles(Repo.PathTo("src"), "*.csproj", SearchOption.AllDirectories))
         {
             var sdk = (string?)XDocument.Load(path).Root!.Attribute("Sdk");
+            Assert.Empty(Items(path, "Reference"));
             Assert.Equal(path.EndsWith("Desktop.csproj") ? "Godot.NET.Sdk/4.8.0" : "Microsoft.NET.Sdk", sdk);
         }
         foreach (var project in new[] { "Adapters/Adapters", "Hosts/Headless/Headless", "Hosts/Desktop/Desktop" })
-            Assert.Empty(Items($"src/{project}.csproj", "PackageReference").Concat(Items($"src/{project}.csproj", "Reference")));
+            Assert.Empty(Items($"src/{project}.csproj", "PackageReference"));
     }
 
     [Fact]

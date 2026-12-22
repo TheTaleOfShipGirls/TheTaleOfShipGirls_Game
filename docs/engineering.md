@@ -21,6 +21,10 @@ Goal: a deterministic simulation kernel proven by one escort sailing one route, 
 
 Decisions: [state and determinism](adr/0001-immutable-state-and-determinism.md), [time and event order](adr/0002-time-and-event-order.md), [save format](adr/0003-save-format.md).
 
+### Desktop
+
+The desktop host turns real time into whole minutes and holds no rules. The check runs the sample script through the scene at two speeds and compares both with the pinned command-line checksum. A second scripted run presses the real buttons, saves, loads and compares. Neither replaces a person trying the window.
+
 ### Kernel measurements
 
 Release build, Apple M5, 24 GB, .NET 11.0.1. One run per row of `bench`, a synthetic shuttle load with one order per departure.
