@@ -1,0 +1,8 @@
+{
+  "seed": 7,
+  "orders": [
+    {"atMinute": 0, "issuer": "player", "escort": "Kestrel", "destination": "Lantern Bay"},
+    {"atMinute": 90, "issuer": "player", "escort": "Kestrel", "destination": "Driftbank"}
+  ],
+  "untilMinute": 500
+}
