@@ -228,6 +228,8 @@ public class PeopleTests
         var late = At(Branch("interrupted", file), 15700);
         Assert.Equal((Outcome.Missed, false, 50), (Commitment(late).Outcome, Commitment(late).IsMakersFault, Trust(late, Officer)));
         Assert.Equal(Reasons.DelayedAtSea, late.Reports(Officer)[^1].Reason);
+        // The leader waits ashore, but the office was told.
+        Assert.Equal(Reasons.DelayedAtSea, late.Reports(Chief)[^1].Reason);
         Assert.Equal("Delayed sh-a1@15000", Why(late, EventKind.CommitmentJudged));
     }
 
@@ -274,8 +276,9 @@ public class PeopleTests
     [Fact]
     public void A_kept_meeting_brings_a_letter_only_about_a_convoy_that_left_her_behind_before_it()
     {
-        // The convoy leaves after the meeting.
-        Assert.Null(Mail(At(Do(Start(), 15200, FleetPost, WithoutHer, true), 30000)));
+        // The convoy leaves after the meeting, or in its minute.
+        Assert.Null(Mail(At(Do(Start(), 15121, FleetPost, WithoutHer, true), 30000)));
+        Assert.Equal(new SimTime(15120), Mail(At(Do(Start(), 15120, FleetPost, WithoutHer, true), 30000))!.Sent);
         // The convoy was never to include her.
         Assert.Null(Mail(At(Do(Start(WithConvoys(new Convoy("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a3"]))), 14400, FleetPost, Sail("cv-2", "sh-a3"), true), 30000)));
         // She sailed with it and came back in time.
@@ -286,9 +289,11 @@ public class PeopleTests
     }
 
     [Theory]
-    [InlineData(8060, 57600)]     // She lands at 54700. The due minute stays.
-    [InlineData(8800, 100800)]    // She lands at 58400. Thirty days from the answer.
-    public void A_promise_after_a_very_long_voyage_still_gets_time(int distance, long due)
+    [InlineData(8060, 54800, 57600)]     // She lands at 54700. The due minute stays.
+    [InlineData(8060, 57599, 57600)]
+    [InlineData(8060, 57600, 100800)]    // Answered in the due minute itself. Thirty days from the answer.
+    [InlineData(8800, 58500, 100800)]    // She lands at 58400.
+    public void A_promise_after_a_very_long_voyage_still_gets_time(int distance, long answered, long due)
     {
         var file = Sample();
         file = file with
@@ -298,8 +303,9 @@ public class PeopleTests
         };
         var campaign = At(Do(Start(file), 14400, FleetPost, Both, true), 14400 + distance * 5);
         Assert.Equal(new SimTime(14400 + distance * 5), Mail(campaign)!.Sent);
-        Do(campaign, campaign.Now.Minutes + 100, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+        Do(campaign, answered, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
         Assert.Equal(new SimTime(due), Commitment(campaign, Offer).Due);
+        Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(file), campaign.Save()).Checksum());
     }
 
     // The new commitment
@@ -394,7 +400,6 @@ public class PeopleTests
         var explain = new AnswerLetter(Letter, LetterAnswer.Explain);
         Assert.Equal(OrderCodes.UnknownLetter, campaign.Preview(explain, Chief));
         At(campaign, 16000);
-        foreach (var other in new[] { Officer, "ch-b0", Leader, FleetPost }) Assert.Equal(OrderCodes.NotAuthorized, campaign.Preview(explain, other));
         Assert.Equal(OrderCodes.Command, campaign.Submit(new(Chief, 1, new AnswerLetter(Letter, LetterAnswer.NoReply))).Rejection);
         Assert.Equal(OrderCodes.Command, campaign.Submit(new(Chief, 1, new AnswerLetter(Letter, (LetterAnswer)9))).Rejection);
 
@@ -405,6 +410,23 @@ public class PeopleTests
         Assert.Equal(once, campaign.Checksum());
         Assert.Equal(OrderCodes.AlreadyAnswered, Refused(Do(campaign, 18440, Chief, new AnswerLetter(Letter, LetterAnswer.Promise))));
         Assert.Equal((47, LetterAnswer.Explain), (Trust(At(campaign, 30000), Officer), Mail(campaign)!.Answer));
+    }
+
+    [Fact]
+    public void A_stranger_cannot_find_out_whether_a_letter_was_written()
+    {
+        var explain = new AnswerLetter(Letter, LetterAnswer.Explain);
+        foreach (var stranger in new[] { "ch-b1", Officer, "ch-a2", Leader, FleetPost })
+        {
+            Campaign written = At(Branch("on-time"), 17000), none = At(Start(), 100);
+            Assert.Equal((true, false), (Mail(written) is not null, Mail(none) is not null));
+            foreach (var campaign in new[] { written, none })
+            {
+                Assert.Equal(OrderCodes.UnknownLetter, campaign.Preview(explain, stranger));
+                Assert.Equal(OrderCodes.UnknownLetter, Refused(Do(campaign, campaign.Now.Minutes + 1, stranger, explain)));
+                Assert.Equal(OrderCodes.UnknownLetter, campaign.Reports(stranger)[^1].Reason);
+            }
+        }
     }
 
     [Fact]
@@ -609,6 +631,15 @@ public class PeopleTests
     }
 
     [Fact]
+    public void A_departure_names_the_earliest_promise_of_its_convoy()
+    {
+        var file = Sample();
+        var first = file.Fixture!.Promises[0];
+        file = file with { Fixture = file.Fixture with { Promises = [first with { Deadline = 17000, Escorts = 1 }, first with { Id = "pr-2" }, first with { Id = "pr-3", Deadline = 18000 }] } };
+        Assert.All(Branch("on-time", file).Reports(FleetPost), x => Assert.Equal((new SimTime(15840), 2), (x.Facts.Deadline, x.Facts.Asked)));
+    }
+
+    [Fact]
     public void Only_the_leaders_office_reads_the_fuel_accounts()
     {
         var campaign = At(Branch("interrupted"), 30000);
@@ -703,7 +734,8 @@ public class PeopleTests
         var before = campaign.Checksum();
         Assert.Equal(["me-1 Missed by leader", "pr-1 Kept"], Forecast(campaign, FleetPost, Both));
         Assert.Equal(["me-1 Kept", "pr-1 PartlyKept by leader"], Forecast(campaign, FleetPost, WithoutHer));
-        Assert.Equal(["me-1 Missed", "pr-1 Kept"], Forecast(campaign, FleetPost, Both, false));
+        // The commander answers for the promise. The meeting is the leader's affair.
+        Assert.Equal(["pr-1 Kept"], Forecast(campaign, FleetPost, Both, false));
         Assert.Empty(Forecast(campaign, "po-x", Both, false));
         Assert.Equal(before, campaign.Checksum());
         // It is what then happens.
@@ -731,6 +763,87 @@ public class PeopleTests
         // After her arrival a forecast is possible again.
         Do(struck, 17000, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
         Assert.Equal(["offer:me-1 Missed by leader"], Forecast(struck, Harbor, idle));
+    }
+
+    [Fact]
+    public void Only_those_who_answer_for_an_item_and_hear_of_delays_get_its_forecast()
+    {
+        Campaign quiet = At(Branch("on-time"), 14600), struck = At(Branch("on-time"), 14600);
+        struck.Disrupt("di-1");
+        foreach (var campaign in new[] { At(Start(), 10), At(quiet, 14700), At(struck, 14700) })
+        {
+            foreach (var (post, station) in new[] { (Harbor, "st-a1"), (Receiver, "st-a2"), ("po-b1", "st-b1") })
+                Assert.Empty(Forecast(campaign, post, new SetFuelReserve(new(station), 30), false));
+            Assert.Empty(Forecast(campaign, "leader:gov-b", new SetFleetPriority(new("fl-b"), 1), false));
+        }
+        Assert.Equal(["me-1 Missed by leader", "pr-1 Kept"], Forecast(quiet, Leader, new SetFleetPriority(new("fl-a"), 1), false));
+        Assert.Equal(["pr-1 Kept"], Forecast(quiet, FleetPost, Send("sh-a3", "st-a2"), false));
+        Assert.Empty(Forecast(struck, FleetPost, Send("sh-a3", "st-a2"), false));
+        // An empty post gives no orders.
+        Assert.Empty(Forecast(At(Start(Held(Sample(), FleetPost, null)), 10), FleetPost, Both, false));
+        // A promise made by another post does not tell that post about the sea.
+        var file = Sample();
+        file = file with { Fixture = file.Fixture! with { Promises = [file.Fixture.Promises[0] with { By = Harbor }] } };
+        Assert.Empty(Forecast(At(Start(file), 10), Harbor, new SetFuelReserve(new("st-a1"), 61), false));
+        Assert.Equal(["pr-1 Missed"], Forecast(At(Start(file), 10), FleetPost, Send("sh-a3", "st-a2"), false));
+        var late = At(Branch("interrupted", file), 15840);
+        Assert.Equal((Reasons.NotArrived, Reasons.NotArrived, Reasons.RouteInterrupted),
+            (late.Reports(Harbor)[^1].Reason, late.Reports(Receiver)[^1].Reason, late.Reports(Leader)[^1].Reason));
+    }
+
+    /// <summary>The leader sails in the convoy to meet ch-a3, who waits ashore.</summary>
+    private static ScenarioV2 LeaderAboard(int delay)
+    {
+        var file = Sample();
+        return file with
+        {
+            Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2" } : x)],
+            Fixture = file.Fixture! with
+            {
+                Meetings = [new("me-1", "st-a2", 15700, Chief, Commander)],
+                Disruptions = [file.Fixture.Disruptions[0] with { Delay = delay }]
+            }
+        };
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(720)]
+    public void A_delayed_leader_gives_nothing_away(int delay)
+    {
+        var campaign = At(Branch("on-time", LeaderAboard(delay)), 14600);
+        Assert.Equal(["me-1 Kept", "pr-1 Kept"], Forecast(campaign, Leader, new SetFleetPriority(new("fl-a"), 1), false));
+        campaign.Disrupt("di-1");
+        Assert.Empty(Forecast(At(campaign, 14700), Leader, new SetFleetPriority(new("fl-a"), 1), false));
+        if (delay == 10)
+        {
+            Assert.Equal(["me-1 Kept", "pr-1 Kept"], Forecast(At(campaign, 15610), Leader, new SetFleetPriority(new("fl-a"), 1), false));
+            return;
+        }
+        // The officer ashore sees only that the leader is not there.
+        At(campaign, 15700);
+        Assert.Equal((Reasons.NotArrived, Reasons.DelayedAtSea), (campaign.Reports(Commander)[^1].Reason, campaign.Reports(Chief)[^1].Reason));
+        Assert.Equal("Delayed sh-a2@14601", Why(campaign, EventKind.CommitmentJudged));
+    }
+
+    [Fact]
+    public void An_officer_who_was_once_delayed_does_not_mistake_it_for_the_leaders_delay()
+    {
+        var file = LeaderAboard(720);
+        file = file with
+        {
+            Stations = [.. file.Stations.Select(x => x with { Fuel = 500 })],
+            Fixture = file.Fixture! with
+            {
+                Convoys = [file.Fixture.Convoys[0], new("cv-2", "fl-a", "st-a2", "st-a1", ["sh-a4"])],
+                Disruptions = [file.Fixture.Disruptions[0], new("di-2", "cv-2", 60)]
+            }
+        };
+        var campaign = At(Do(Start(file), 100, FleetPost, Sail("cv-2", "sh-a4")), 200);
+        campaign.Disrupt("di-2");
+        Do(campaign, 2000, FleetPost, Send("sh-a4", "st-a2"));
+        At(Do(campaign, 14400, FleetPost, Both, true), 14600).Disrupt("di-1");
+        Assert.Equal(Reasons.NotArrived, At(campaign, 15700).Reports(Commander)[^1].Reason);
     }
 
     [Fact]
@@ -793,8 +906,41 @@ public class PeopleTests
         state["pending"]!.AsArray().Add(copy);
     }
 
+    private static void MoveOffer(JsonNode state, long due)
+    {
+        Find(state, "commitments", Offer)["due"] = due;
+        state["pending"]!.AsArray().Single(x => x!["commitment"] is not null)!["time"] = due;
+    }
+
+    private static JsonNode Told(JsonNode state, EventKind kind) => state["events"]!.AsArray().First(x => (int)x!["kind"]! == (int)kind)!;
+
+    /// <summary>The events that follow close the gap, so only its absence shows.</summary>
+    private static void Forget(JsonNode state, EventKind kind)
+    {
+        var events = state["events"]!.AsArray();
+        events.Remove(Told(state, kind));
+        for (var index = 0; index < events.Count; index++)
+        {
+            events[index]!["id"] = index + 1;
+            events[index]!.AsObject().Remove("cause");
+        }
+    }
+
     public static TheoryData<string, Action<JsonNode>> Contradictions => new()
     {
+        { "offer due beyond the end of time", s => MoveOffer(s, 2000000000000) },
+        { "offer due early with its deadline", s => MoveOffer(s, 30000) },
+        { "offer due late with its deadline", s => MoveOffer(s, 57601) },
+        { "all events lost", s => s.AsObject().Remove("events") },
+        { "departure forgotten", s => Forget(s, EventKind.Departed) },
+        { "arrival forgotten", s => Forget(s, EventKind.Arrived) },
+        { "convoy judgement forgotten", s => Forget(s, EventKind.PromiseJudged) },
+        { "meeting judgement forgotten", s => Forget(s, EventKind.CommitmentJudged) },
+        { "letter forgotten", s => Forget(s, EventKind.LetterSent) },
+        { "answer forgotten", s => Forget(s, EventKind.LetterClosed) },
+        { "event known to nobody", s => Told(s, EventKind.PromiseJudged)["knownTo"] = new JsonArray() },
+        { "departure of another ship", s => Told(s, EventKind.Departed)["facts"]!["ship"] = "sh-a3" },
+        { "miss settled by nothing", s => Find(s, "commitments", "me-1")["isSettled"] = true },
         { "unknown holder", s => Find(s, "posts", FleetPost)["holder"] = "ch-x" },
         { "foreign holder", s => Find(s, "posts", FleetPost)["holder"] = "ch-b1" },
         { "leader without a ship as holder", s => Find(s, "posts", FleetPost)["holder"] = Chief },
@@ -892,6 +1038,28 @@ public class PeopleTests
         });
         var explained = Do(Branch("on-time"), 17000, Chief, new AnswerLetter(Letter, LetterAnswer.Explain));
         Refuse(explained, "default before its time", s => s["letters"]![0]!["answer"] = 0);
+        Refuse(explained, "explained but not settled", s => Find(s, "commitments", "me-1")["isSettled"] = false);
+        var kept = Do(PromisedAgain("on-time"), 20000, FleetPost, Send("sh-a1", "st-a1"));
+        Refuse(At(kept, 21200), "kept but not settled", s => Find(s, "commitments", "me-1")["isSettled"] = false, Longer());
+        var late = At(PromisedAgain("on-time"), 57600);
+        Refuse(late, "missed offer settled", s => Find(s, "commitments", Offer)["isSettled"] = true, Longer());
+        Refuse(late, "offer made after the last reply", s => Find(s, "commitments", Offer)["made"] = 19921, Longer());
+        // A judgement before its deadline.
+        Refuse(At(Start(), 100), "judged early", s => s["events"] = JsonNode.Parse("""[{"id":1,"kind":9,"time":50,"decidedBy":0,"facts":{"subject":"pr-1"},"knownTo":[{"id":"po-a2","reason":"NOT_ARRIVED"}]}]"""));
+        Refuse(Branch("interrupted"), "refusal invented", s => Told(s, EventKind.Departed)["kind"] = (int)EventKind.Refused);
+        var struck = At(Branch("interrupted"), 15100);
+        Refuse(struck, "interruption forgotten", s => Forget(s, EventKind.Interrupted));
+        Refuse(struck, "interruption known", s => Told(s, EventKind.Interrupted)["knownTo"] = JsonNode.Parse("""[{"id":"po-a2","reason":"ROUTE_INTERRUPTED"}]"""));
+        var turned = Do(Start(), 100, FleetPost, Sail("cv-1", "sh-a4"));
+        Refuse(turned, "refusal forgotten", s => Forget(s, EventKind.Refused));
+        var replaced = At(Start(), 99);
+        Submit(replaced, FleetPost, Both);
+        Submit(replaced, FleetPost, WithoutHer);
+        Refuse(At(replaced, 100), "replacement forgotten", s => Forget(s, EventKind.Replaced));
+        // The holder of a post is at sea, where nobody takes a post.
+        var absent = Do(Do(Start(), 100, FleetPost, Send("sh-a4", "st-a1")), 200, Leader, new AppointOfficer(Officer, Receiver));
+        Refuse(absent, "appointed to her own post", s => Find(s, "posts", Receiver)["appointed"] = Commander);
+        Refuse(absent, "appointment forgotten", s => Forget(s, EventKind.Appointed));
         Refuse(explained, "letter in the future", s => (s["letters"]![0]!["sent"], s["letters"]![0]!["replyBy"]) = (17001, 21321));
         var campaign = Campaign.Start(CampaignTests.Harbor(), 7);
         Assert.Empty(campaign.View().People.Posts);

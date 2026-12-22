@@ -161,9 +161,10 @@ public sealed class Campaign
     public IReadOnlyList<Report> Reports(string observer) => [.. people.Reports(state, observer)];
 
     /// <summary>
-    /// How the open commitments and convoy promises would end if this order were given now and no other order
-    /// followed. Waiting orders are ignored. Anything that depends on a ship already delayed is left out,
-    /// because her new arrival is not known. Empty if the order would not be accepted.
+    /// How open commitments and convoy promises would end if this order were given now and no other order
+    /// followed. It covers only what the person who decides the order answers for. Waiting orders are ignored.
+    /// Anything that depends on a ship already delayed is left out, because her new arrival is not known.
+    /// Empty if the order could not be given.
     /// </summary>
     public IReadOnlyList<Forecast> Forecast(Order order)
     {
@@ -175,12 +176,7 @@ public sealed class Campaign
                 .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item))
         });
         if (!trial.Submit(order).IsQueued) return [];
-        var late = state.Convoys.Voyages.Where(pair => pair.Value.Delay > 0 && pair.Value.Arrives > Now).ToList();
-        var delayed = late.SelectMany(pair => pair.Value.Escorts).Select(ship => ship.Value).ToHashSet();
-        var commitments = state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && !(scenario.Details!.Characters
-            .Any(person => person.Id == x.To && person.Escort is { } ship && delayed.Contains(ship)))).ToList();
-        var promises = (scenario.Details?.Fixture?.Promises ?? []).Where(x => !state.Society.Promises.ContainsKey(x.Id)
-            && !late.Exists(pair => pair.Key.Value == x.Convoy)).ToList();
+        var (commitments, promises) = people.Foreseeable(state, people.HolderOf(state, order.InstructedBy ?? order.Issuer));
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
         trial.AdvanceTo(end);
         return [.. commitments.Select(x => trial.state.Society.Commitments[x.Id]).Select(x => new Forecast(x.Id, x.Outcome, x.IsMakersFault))

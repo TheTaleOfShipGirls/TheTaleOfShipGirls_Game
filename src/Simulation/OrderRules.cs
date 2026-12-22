@@ -39,7 +39,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>The code that prevents a command, or null. Without an office, authority is not checked.</summary>
     public string? Refusal(CampaignState state, string? office, Command command)
     {
-        if (Unknown(state, command) is { } unknown) return unknown;
+        if (Unknown(state, office, command) is { } unknown) return unknown;
         if (offices.Exist && office is not null && !offices.MayOrder(office, command)) return OrderCodes.NotAuthorized;
         if (offices.Exist && office is not null && people.HolderOf(state, office) is null) return OrderCodes.Vacant;
         return command switch
@@ -49,7 +49,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             SailConvoy sail => state.Convoys.Refusal(state.Fleet, sail.Convoy, sail.Escorts)
                 ?? DepartureRefusal(state, sail.Escorts[0], new(state.Convoys.Plans[sail.Convoy].To), sail),
             SetFuelReserve reserve => reserve.Tonnes < 0 ? OrderCodes.Amount : null,
-            _ => people.Refusal(state, office, command)
+            _ => people.Refusal(state, command)
         };
     }
 
@@ -202,13 +202,13 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return state.Fuel.CanRelease(origin, tonnes) ? null : OrderCodes.FuelReserve;
     }
 
-    private string? Unknown(CampaignState state, Command command) => command switch
+    private string? Unknown(CampaignState state, string? office, Command command) => command switch
     {
         DispatchEscort dispatch => !state.Fleet.Escorts.ContainsKey(dispatch.Escort) ? OrderCodes.UnknownEscort : null,
         SailConvoy sail => !state.Convoys.Plans.ContainsKey(sail.Convoy) ? OrderCodes.UnknownConvoy : null,
         SetFuelReserve reserve => !state.Fuel.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
         SetFleetPriority priority => !state.Fleet.HasFleet(priority.Fleet) ? OrderCodes.UnknownFleet : null,
-        AppointOfficer or AnswerLetter => people.Unknown(state, command),
+        AppointOfficer or AnswerLetter => people.Unknown(state, office, command),
         _ => OrderCodes.Command
     };
 }

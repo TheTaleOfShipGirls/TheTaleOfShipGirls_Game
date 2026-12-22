@@ -23,6 +23,7 @@ Posts have holders, a leader's commitments and convoy promises are judged once, 
 - The first version always blamed an absent leader for a missed meeting. Both people are now judged alike, by planned times.
 - Events with their observers cost time and space. With 1,000 ships that each sail daily for 30 days, a v2 campaign takes 0.89 s instead of 0.29 s, a save 28.8 MB instead of 6.9 MB, and a load 0.93 s instead of 0.31 s (one run each, one machine).
 - The first run of removing 106 rules one at a time found 35 that no test noticed, and a save with the same deadline twice that loaded and would have crashed. 99 are noticed now. The last changes no result.
+- Independent review found three ways to learn something hidden: a forecast, the reason of a missed meeting, and the code that refused a stranger's answer to a letter. A forecast now goes only to those who answer for the item. Two kinds of edited save loaded and then crashed a forecast. Loading now compares events with the log, the judgements and the letters.
 - The convoy samples now include the answer to the letter. The command-line check also pins two observers' reports.
 
 ## 2026-12-22 · Offices, fuel and convoys proposed
