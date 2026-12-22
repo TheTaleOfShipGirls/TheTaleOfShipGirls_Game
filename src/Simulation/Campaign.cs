@@ -30,6 +30,20 @@ public sealed class Campaign
             []));
     }
 
+    /// <exception cref="InvalidDataException">
+    /// The scenario is invalid, or the save cannot be used with it. The message is the code. Nothing is changed.
+    /// </exception>
+    public static Campaign Load(Scenario scenario, ReadOnlyMemory<byte> save)
+    {
+        ScenarioCheck.Inspect(scenario);
+        var map = new WorldMap(scenario);
+        var fingerprint = StateCodec.Fingerprint(scenario);
+        return new(map, fingerprint, StateCodec.Read(save, scenario, fingerprint, map));
+    }
+
+    /// <summary>The complete campaign at the last finished minute, including orders still pending.</summary>
+    public byte[] Save() => StateCodec.Write(StateCodec.Encode(scenario, state));
+
     public SimTime Now => state.Schedule.Now;
 
     /// <summary>Queue an order for the next minute. The same order twice is reported and applied once.</summary>

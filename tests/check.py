@@ -65,10 +65,11 @@ with tempfile.TemporaryDirectory() as directory:
     # The same orders must give this result on every platform. Change it only with the rules.
     voyage = json.loads((root / "samples/voyage.json").read_text())
     replay = ("replay", root / "samples/harbor.json")
-    check(root / "samples/voyage.json", 0, """Day 1 00:01  Kestrel sails for Lantern Bay, ordered by player
+    result = """Day 1 00:01  Kestrel sails for Lantern Bay, ordered by player
 Day 1 01:31  player could not send Kestrel to Driftbank: ESCORT_UNDER_WAY
 Day 1 06:01  Kestrel arrives at Lantern Bay
-CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at minute 500""", *replay)
+CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at minute 500"""
+    check(root / "samples/voyage.json", 0, result, *replay)
     for change, error in [
         ({"extra": 1}, "INVALID_REPLAY"),
         ({"untilMinute": 89}, "REPLAY_TIME"),
@@ -77,3 +78,20 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
     ]:
         path.write_text(json.dumps(voyage | change))
         check(path, 1, error, *replay)
+
+    # Save mid-voyage, reload and finish. Then let a separate process resume the same file.
+    saves = Path(directory) / "saves"
+    host_args = ["dotnet", host, *replay, root / "samples/voyage.json", "--via-save", "100", saves]
+    saved = subprocess.run(host_args, capture_output=True, text=True, timeout=15)
+    assert (saved.returncode, saved.stdout.strip()) == (0, result), saved
+    resume = ("resume", root / "samples/harbor.json", saves)
+    check("500", 0, result, *resume)
+    check("99", 1, "REPLAY_TIME", *resume)
+    file = saves / "replay.json"
+    assert file.read_bytes() == (root / "tests/fixtures/voyage-100.json").read_bytes()
+    file.write_bytes(file.read_bytes().replace(b'"now":100', b'"now":101'))
+    damaged = file.read_bytes()
+    check("500", 1, "SAVE_CORRUPT", *resume)
+    assert file.read_bytes() == damaged
+    file.unlink()
+    check("500", 1, "SAVE_MISSING", *resume)

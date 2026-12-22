@@ -19,7 +19,7 @@ Goal: a deterministic simulation kernel proven by one escort sailing one route, 
 3. Saves: encode, restore, replay and recovery from damaged files.
 4. Desktop: pause, speeds, dispatch, status, save and load.
 
-Decisions: [state and determinism](adr/0001-immutable-state-and-determinism.md), [time and event order](adr/0002-time-and-event-order.md).
+Decisions: [state and determinism](adr/0001-immutable-state-and-determinism.md), [time and event order](adr/0002-time-and-event-order.md), [save format](adr/0003-save-format.md).
 
 ### Kernel measurements
 

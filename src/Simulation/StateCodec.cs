@@ -4,12 +4,16 @@ using System.Text.Json.Serialization;
 
 namespace Maritime.Simulation;
 
-/// <summary>Writes state as canonical JSON. Property order is fixed and collections are sorted.</summary>
-internal static class StateCodec
+/// <summary>Converts state to and from canonical JSON. Property order is fixed and collections are sorted.</summary>
+internal static partial class StateCodec
 {
     private static readonly JsonSerializerOptions Options = new()
     {
+        AllowDuplicateProperties = false,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
@@ -39,7 +43,7 @@ internal static class StateCodec
 
     private static SavedEvent Save(Kernel.EventKey key, CampaignEvent item) => item switch
     {
-        OrderDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Save(due.Order), null),
+        OrderDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Save(due.Order)),
         EscortDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, null, due.Escort.Value),
         _ => throw new NotSupportedException(item.GetType().Name)
     };
@@ -63,8 +67,8 @@ internal sealed record SavedState(
     string Scenario, long Now, long LastSequence, ulong Seed, SavedStream[] Streams,
     SavedEscort[] Escorts, SavedEvent[] Pending, SavedOrder[] LastOrders, SavedEntry[] Log);
 internal sealed record SavedStream(string Name, ulong Position);
-internal sealed record SavedEscort(string Id, string? Station, SavedVoyage? Voyage);
+internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
 internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives);
-internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence, SavedOrder? Order, string? Escort);
+internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence, SavedOrder? Order = null, string? Escort = null);
 internal sealed record SavedOrder(string Issuer, long Number, string Escort, string Destination);
-internal sealed record SavedEntry(long Time, SavedOrder? Order, string? Refusal, string? Escort, string? Station);
+internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null);
