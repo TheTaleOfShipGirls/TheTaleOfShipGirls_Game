@@ -52,6 +52,26 @@ internal static partial class StateCodec
             List(state.Society.Trusts.Values),
             List(state.Events)), Options);
 
+    /// <summary>For comparisons only. A save always says who decided.</summary>
+    public static CampaignState WithoutDeciders(CampaignState state)
+    {
+        return state with
+        {
+            LastOrders = state.LastOrders.SetItems(state.LastOrders.Select(pair => KeyValuePair.Create(pair.Key, Clear(pair.Value)))),
+            Waiting = [.. state.Waiting.Select(Clear)],
+            Log = [.. state.Log.Select(entry => entry switch
+            {
+                OrderCarriedOut x => x with { Order = Clear(x.Order) },
+                OrderRefused x => x with { Order = Clear(x.Order) },
+                OrderReplaced x => x with { Order = Clear(x.Order) },
+                _ => entry
+            })],
+            Events = [.. state.Events.Select(x => x with { DecidedBy = default })]
+        };
+
+        static Order Clear(Order order) => order with { DecidedBy = default };
+    }
+
     private sealed class Minutes : JsonConverter<SimTime>
     {
         public override SimTime Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => new(reader.GetInt64());

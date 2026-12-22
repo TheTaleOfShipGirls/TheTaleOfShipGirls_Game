@@ -15,7 +15,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-22 · Comparison runs
 
-Planned. One command plays three branches of the convoy sample from one stored save, each for two deciders, two time steps and with or without a reload. All 24 runs must give the result that is expected for their branch.
+Pull request 14.
+
+`tools/compare.sh <folder>` plays three branches of the convoy sample from one stored save, each for two deciders, two time steps and with or without a reload. All 24 runs give the values expected for their branch. `tools/check.sh` plays them too.
+
+- The expected values are in `tests/fixtures/convoy-expected.json`, outside the simulation, so a wrong rule cannot agree with itself. The checksums and the 12 texts beside them are pinned from a run that met the values.
+- "AI" is the same scripted orders with another mark. It says nothing yet about how an AI decides.
+- A second checksum leaves out who decided. Without it, equal effects of a player and an AI could not be shown.
+- If two runs differ, both are repeated in steps of one minute from their last equal day, and the first differing value is named.
+- `samples/convoy-default.json` shows the fleet sailing on its own order. Whether a leader who gives no instruction should lose trust for the missed meeting is still open.
 
 ## 2026-12-22 · People, promises and reports
 

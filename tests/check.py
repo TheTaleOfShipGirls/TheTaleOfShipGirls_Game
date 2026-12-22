@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+import compare
+
 root = Path(__file__).resolve().parents[1]
 host = root / "src/Hosts/Headless/bin/Debug/net11.0/Headless.dll"
 sample = json.loads((root / "samples/harbor.json").read_text())
@@ -326,3 +328,63 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     assert file.read_bytes() == damaged
     file.unlink()
     check("500", 1, "SAVE_MISSING", *resume)
+
+    # Without an instruction the fleet's own order sails. The office caused the miss, so no letter follows.
+    check(root / "samples/convoy-default.json", 0, """1. Day 11 00:00  DEPARTED ORDERED_BY_OFFICE | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+2. Day 11 12:00  COMMITMENT_JUDGED ORDERED_BY_OFFICE | subject me-1 | outcome MISSED | person ch-a1 | station st-a1 | deadline Day 11 12:00
+3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59""",
+          "--fixture", "replay", convoy_path, after=("--reports", "ch-a1"))
+
+    # The stored save of the comparison is what the sample gives.
+    path.write_text(json.dumps({"seed": 7, "orders": [], "untilMinute": 14399}))
+    before = Path(directory) / "before"
+    check(path, 0, "CHECKSUM 2ad5adf84b07c6f32248eefac86da4f5eb6e1772ea4f73aecb48d1b5bf0371fe at minute 14399",
+          "--fixture", "replay", convoy_path, after=("--via-save", "14399", before))
+    stored = root / "tests/fixtures/convoy-14399.json"
+    assert (before / "replay.json").read_bytes() == stored.read_bytes()
+
+    # The 24 runs. Then the comparison must notice every kind of fault.
+    folder = Path(directory) / "runs"
+    branches = [root / f"samples/convoy-{name}.json" for name in ("on-time", "at-home", "interrupted")]
+    run = ["--fixture", "compare", convoy_path, stored, "14700", folder, *branches]
+    check(run[-1], 0, "RUNS 24, stopped early 0, differences 0", *run[:-1])
+    check(run[-1], 1, "FOLDER_NOT_EMPTY", *run[:-1])
+    results = (folder / "runs.json").read_text()
+    assert directory not in results and str(root) not in results
+    assert compare.main(folder / "runs.json") == 0
+    expected = json.loads(compare.expected_path.read_text())
+    lists = "departures", "arrivals", "delays", "commitments", "promises", "letters", "trust", "journal", "orders"
+    changes = {
+        "missing run": lambda runs: runs.pop(5),
+        "repeated run": lambda runs: runs.append(runs[5]),
+        "unexpected run": lambda runs: runs.append(runs[5] | {"name": "D-P-N-C"}),
+        "stopped run": lambda runs: runs[5].update(error="SAVE_CORRUPT"),
+        "wrong step": lambda runs: runs[5].update(stepMinutes=1440),
+        "no reload": lambda runs: runs[5].update(reloadMinute=None),
+        "missing day": lambda runs: runs[5]["days"].pop(3),
+        "early end": lambda runs: runs[5]["observed"].update(minute=43199),
+        "different day": lambda runs: runs[5]["days"][3].update(checksum="0"),
+        "different effects": lambda runs: runs[5]["days"][3].update(effects="0"),
+        "different end": lambda runs: [r["days"][-1].update(checksum="0") for r in runs[4:8]],
+        "different effects at the end": lambda runs: [r["days"][-1].update(effects="0") for r in runs[:8]],
+        "lost ship": lambda runs: runs[5]["days"][3]["places"].pop("sh-a3"),
+        "moved ship": lambda runs: runs[5]["observed"]["places"].update({"sh-a3": "st-a2"}),
+        "used fuel": lambda runs: runs[5]["observed"]["fuel"].update({"st-a1": 164}),
+        "wrong decider": lambda runs: runs[5]["observed"]["orders"][0].update(decidedBy="PLAYER"),
+        **{f"{name} counted twice": lambda runs, name=name: runs[21]["observed"][name].append(runs[21]["observed"][name][0]) for name in lists},
+        **{f"text for {name}": lambda runs, name=name: runs[21]["observed"]["reports"][name].pop() for name in compare.OBSERVERS},
+    }
+    for name, change in changes.items():
+        altered = json.loads(results)
+        change(altered["runs"])
+        assert any(compare.judge(altered, expected).values()), name
+    difference = dict.fromkeys(("first", "second", "minute", "path", "firstValue", "secondValue"))
+    inputs = [("formatVersion", 2), ("scenario", {"sha256": ""}), ("save", {"sha256": ""}), ("scripts", []), ("differences", [difference])]
+    for name, value in inputs:
+        assert any(compare.judge(json.loads(results) | {name: value}, expected).values()), name
+    print(f"PASS {len(changes) + len(inputs)} altered results are noticed")
+
+    # A damaged starting save is refused before any run.
+    broken = Path(directory) / "broken.json"
+    broken.write_bytes(stored.read_bytes().replace(b'"now":14399', b'"now":14398'))
+    check(branches[0], 1, "SAVE_CORRUPT", "--fixture", "compare", convoy_path, broken, "14700", Path(directory) / "other")

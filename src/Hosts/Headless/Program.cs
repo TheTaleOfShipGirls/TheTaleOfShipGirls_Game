@@ -17,6 +17,12 @@ try
         case ["replay", var scenario, var script, "--reports", var observer]:
             Play(scenario, script, observer: observer);
             return 0;
+        case ["replay", var scenario, var script, "--state"]:
+            Play(scenario, script, showState: true);
+            return 0;
+        case ["compare", var scenario, var save, var reload, var folder, .. { Length: > 0 and <= 26 } scripts]
+            when long.TryParse(reload, out var reloadAt) && folder.Length > 0:
+            return Compare.Run(LoadScenario(scenario), scenario, save, reloadAt, folder, scripts);
         case ["resume", var scenario, var folder, var until] when long.TryParse(until, out var end) && folder.Length > 0:
             Resume(scenario, folder, end);
             return 0;
@@ -24,7 +30,7 @@ try
             && count > 0 && length > 0:
             Bench.Run(count, length);
             return 0;
-        case [var path] when path is not ("replay" or "resume" or "bench"):
+        case [var path] when path is not ("replay" or "resume" or "bench" or "compare"):
             Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path)));
             return 0;
         default:
@@ -33,6 +39,8 @@ try
                        Headless replay <scenario.json> <script.json>
                        Headless replay <scenario.json> <script.json> --via-save <minute> <folder>
                        Headless replay <scenario.json> <script.json> --reports <post, office or person>
+                       Headless replay <scenario.json> <script.json> --state
+                       Headless compare <scenario.json> <save.json> <reload minute> <new folder> <script.json>...
                        Headless resume <scenario.json> <folder> <until minute>
                        Headless bench <escorts> <days>
                 Put --fixture first to allow scripted test data in the scenario.
@@ -51,7 +59,7 @@ catch (Exception error) when (error is IOException or UnauthorizedAccessExceptio
     return 2;
 }
 
-void Play(string scenarioPath, string scriptPath, long? saveAt = null, string folder = "", string? observer = null)
+void Play(string scenarioPath, string scriptPath, long? saveAt = null, string folder = "", string? observer = null, bool showState = false)
 {
     using var scriptFile = File.OpenRead(scriptPath);
     var script = JsonReplaySource.Load(scriptFile);
@@ -65,7 +73,8 @@ void Play(string scenarioPath, string scriptPath, long? saveAt = null, string fo
         replay.ContinueWith(Campaign.Load(scenario, store.Read("replay")));
     }
     replay.StepTo(script.UntilMinute);
-    if (observer is null) Print(replay.Campaign);
+    if (showState) Console.WriteLine(Compare.Json(Observed.Of(replay.Campaign, scenario)));
+    else if (observer is null) Print(replay.Campaign);
     else foreach (var report in replay.Campaign.Reports(observer)) Console.WriteLine(Describe.Report(report));
 }
 

@@ -192,6 +192,11 @@ public sealed class Campaign
     /// <summary>Identifies the complete state. Equal campaigns have equal checksums on every platform.</summary>
     public string Checksum() => StateCodec.Checksum(StateCodec.Encode(fingerprint, state));
 
+    /// <summary>As the checksum, without the marks of who decided. A player and an AI that give the same orders get the same.</summary>
+    public string EffectsChecksum() => StateCodec.Checksum(StateBytes(withDeciders: false));
+
+    internal byte[] StateBytes(bool withDeciders) => StateCodec.Encode(fingerprint, withDeciders ? state : StateCodec.WithoutDeciders(state));
+
     private CampaignState Handle(CampaignState before, SimTime now, CampaignEvent item)
     {
         switch (item)

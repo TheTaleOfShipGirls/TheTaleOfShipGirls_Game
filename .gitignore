@@ -12,3 +12,4 @@ obj/
 saves/
 .vscode/
 .idea/
+__pycache__/

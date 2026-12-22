@@ -74,3 +74,20 @@ Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCO
 # Reports
 
 `Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what.
+
+`--state` in place of `--reports <observer>` prints the state as JSON: places, fuel, departures, arrivals, delays, commitments, promises, letters, trust, the journal, orders with their decider, and all reports. It includes hidden facts and is only for checks.
+
+# Comparison results
+
+`tools/compare.sh <new or empty folder>` plays 24 runs of the convoy sample, writes `runs.json` and checks it. It prints one line for each run and ends with `COMPARE_OK 24`. Exit 1 means a run failed, exit 2 that the runs could not be played or written.
+
+A run is named by branch (`A` on time, `B` kept at home, `C` interrupted), decider (`P` player, `I` AI), step (`N` 7 minutes, `F` one day) and save (`C` continuous, `R` reloaded), for example `C-I-F-R`.
+
+| Field | Meaning |
+| --- | --- |
+| `formatVersion` | 1 |
+| `scenario`, `save`, `scripts` | File name and SHA-256 of each input |
+| `runs` | `name`, `branch`, `decider`, `stepMinutes`, `reloadMinute` (null if continuous), `error` (null if the run finished), `days` and `observed` |
+| `days` | For each day boundary: `minute`, `checksum` of the full state, `effects` (the same without who decided) and `places` of all ships. `from>to` is a ship at sea |
+| `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice |
+| `differences` | For two runs that should be equal: the first differing `day` and `minute`, the `path` in the saved state and both values. `inSmallSteps` is false if they differ only in the longer steps |

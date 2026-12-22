@@ -20,7 +20,7 @@ public static class Describe
 
     private static string Mark(Order order) => order.InstructedBy is null ? "" : " on instruction";
 
-    private static string Command(Command command) => command switch
+    internal static string Command(Command command) => command switch
     {
         DispatchEscort dispatch => $"{dispatch.Escort} to {dispatch.Destination}",
         SailConvoy sail => $"{sail.Convoy} with {string.Join(", ", sail.Escorts)}",
