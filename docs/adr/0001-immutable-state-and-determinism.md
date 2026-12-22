@@ -11,7 +11,7 @@ An order can touch several modules and must apply completely or not at all. View
 - Slice properties use `private init`, so the compiler rejects changes from outside the owning type.
 - State holds no floating-point numbers. Units are explicit and rounding is stated.
 - Collections that affect results iterate in ordinal key order.
-- Simulation does no I/O and never reads a wall clock, culture or environment. A banned-symbol analyzer fails the build.
+- Simulation does no I/O and never reads a wall clock, culture or environment. A banned-symbol analyzer fails the build on the known entry points. The list cannot be exhaustive, so reviews still look for others.
 - Random numbers come from our own generator with one numbered stream per purpose. The built-in seeded generator is not guaranteed stable across .NET versions.
 
 ## Alternatives
