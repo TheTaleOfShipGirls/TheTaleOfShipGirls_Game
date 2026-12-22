@@ -36,6 +36,11 @@ internal static class Bench
         Console.WriteLine($"escorts={escorts} days={days} events={events} seconds={watch.Elapsed.TotalSeconds:F2} "
             + $"events/s={events / watch.Elapsed.TotalSeconds:F0} days/s={days / watch.Elapsed.TotalSeconds:F1} "
             + $"liveMiB={live:F1} allocatedMiB={GC.GetTotalAllocatedBytes() / 1048576.0:F0}");
-        GC.KeepAlive(campaign);
+        watch.Restart();
+        var save = campaign.Save();
+        var saving = watch.Elapsed;
+        watch.Restart();
+        Campaign.Load(scenario, save);
+        Console.WriteLine($"saveMiB={save.Length / 1048576.0:F1} saveSeconds={saving.TotalSeconds:F2} loadSeconds={watch.Elapsed.TotalSeconds:F2}");
     }
 }
