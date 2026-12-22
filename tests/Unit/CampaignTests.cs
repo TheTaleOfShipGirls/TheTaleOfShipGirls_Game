@@ -1,5 +1,6 @@
 using Maritime.Simulation;
 using Maritime.Simulation.Operations;
+using Maritime.Simulation.World;
 using Xunit;
 
 namespace Maritime.Tests;
@@ -160,6 +161,43 @@ public class CampaignTests
         later.AdvanceTo(new(1));
         Assert.NotEqual(plain, later.Checksum());
     }
+
+    [Fact]
+    public void The_checksum_covers_every_part_of_the_state()
+    {
+        var campaign = New();
+        campaign.Submit(new("player", 1, Sail));
+        campaign.AdvanceTo(new(10));
+        var state = campaign.State;
+        var map = new WorldMap(Harbor());
+        var parts = new Dictionary<string, CampaignState>
+        {
+            ["unchanged"] = state,
+            ["stream position"] = state with { Random = state.Random.Draw("dice", 6).Next },
+            ["pending event"] = state with { Schedule = state.Schedule.Take(SimTime.Limit)!.Value.Remaining },
+            ["voyage time"] = state with { Fleet = Fleet.From(Harbor()).Depart(map, Kestrel, Lantern, new(2)).Next },
+            ["location"] = state with { Fleet = Fleet.From(Harbor()) },
+            ["last orders"] = state with { LastOrders = state.LastOrders.Clear() },
+            ["log"] = state with { Log = state.Log.Clear() }
+        };
+        var checksums = parts.Values.Select(part => StateCodec.Checksum(StateCodec.Encode("", part)));
+        Assert.Equal(parts.Count, checksums.Distinct().Count());
+    }
+
+    private sealed record Unsupported : Command;
+
+    [Fact]
+    public void An_unsupported_command_is_refused_before_it_is_queued()
+    {
+        var campaign = New();
+        Assert.Throws<NotSupportedException>(() => campaign.Submit(new("player", 1, new Unsupported())));
+        campaign.AdvanceTo(new(5));
+        Assert.Equal(new(5), campaign.Now);
+    }
+
+    [Fact]
+    public void Issuer_names_that_cannot_be_saved_are_refused() =>
+        Assert.Equal(OrderCodes.Issuer, New().Submit(new("\ud800", 1, Sail)).Rejection);
 
     [Fact]
     public void Time_cannot_run_backwards_or_past_the_limit()
