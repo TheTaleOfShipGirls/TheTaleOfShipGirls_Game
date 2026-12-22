@@ -180,6 +180,7 @@ public class PeopleTests
         At(campaign, 15120);
         Assert.Equal((keeps ? Outcome.Kept : Outcome.Missed, keeps ? 54 : 44), (Commitment(campaign).Outcome, Trust(campaign, Officer)));
         Assert.Equal(!keeps, Commitment(campaign).IsMakersFault);
+        Assert.Equal(keeps, campaign.State.Society.Commitments["me-1"].Cause is null);
     }
 
     [Fact]
@@ -258,6 +259,48 @@ public class PeopleTests
         Assert.Equal((Outcome.Kept, 3), (Promised(campaign).Outcome, Promised(campaign).Supplied));
     }
 
+    [Fact]
+    public void An_officer_whom_someone_else_sent_away_long_before_costs_the_leader_nothing()
+    {
+        // She arrives elsewhere long before the meeting, and nobody brings her back.
+        var campaign = At(Do(Start(), 100, FleetPost, Send("sh-a1", "st-a2")), 15120);
+        Assert.Equal((Outcome.Missed, false, 50), (Commitment(campaign).Outcome, Commitment(campaign).IsMakersFault, Trust(campaign, Officer)));
+        Assert.Contains("Arrived:sh-a1@1300:ARRIVED_IN_TIME", Seen(campaign, Officer));
+    }
+
+    // When she writes
+
+    [Fact]
+    public void A_kept_meeting_brings_a_letter_only_about_a_convoy_that_left_her_behind_before_it()
+    {
+        // The convoy leaves after the meeting.
+        Assert.Null(Mail(At(Do(Start(), 15200, FleetPost, WithoutHer, true), 30000)));
+        // The convoy was never to include her.
+        Assert.Null(Mail(At(Do(Start(WithConvoys(new Convoy("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a3"]))), 14400, FleetPost, Sail("cv-2", "sh-a3"), true), 30000)));
+        // She sailed with it and came back in time.
+        var campaign = Do(Start(), 100, FleetPost, Both, true);
+        Do(campaign, 2000, FleetPost, Send("sh-a1", "st-a1"));
+        Assert.Equal(Outcome.Kept, Commitment(At(campaign, 30000)).Outcome);
+        Assert.Null(Mail(campaign));
+    }
+
+    [Theory]
+    [InlineData(8060, 57600)]     // She lands at 54700. The due minute stays.
+    [InlineData(8800, 100800)]    // She lands at 58400. Thirty days from the answer.
+    public void A_promise_after_a_very_long_voyage_still_gets_time(int distance, long due)
+    {
+        var file = Sample();
+        file = file with
+        {
+            Routes = [.. file.Routes.Select(x => x with { DistanceNm = distance })],
+            Escorts = [.. file.Escorts.Select(x => x with { BurnMilliPerNm = 1 })]
+        };
+        var campaign = At(Do(Start(file), 14400, FleetPost, Both, true), 14400 + distance * 5);
+        Assert.Equal(new SimTime(14400 + distance * 5), Mail(campaign)!.Sent);
+        Do(campaign, campaign.Now.Minutes + 100, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+        Assert.Equal(new SimTime(due), Commitment(campaign, Offer).Due);
+    }
+
     // The new commitment
 
     private static Campaign PromisedAgain(string branch) => Do(Branch(branch, Longer()), 17000, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
@@ -307,6 +350,38 @@ public class PeopleTests
         Assert.Equal(Outcome.Open, Commitment(At(campaign, 57599), Offer).Outcome);
         At(campaign, 57600);
         Assert.Equal((Outcome.Missed, isFault, trust), (Commitment(campaign, Offer).Outcome, Commitment(campaign, Offer).IsMakersFault, Trust(campaign, Officer)));
+    }
+
+    private static ScenarioV2 WithConvoys(params Convoy[] convoys)
+    {
+        var file = Longer();
+        return file with { Fixture = file.Fixture! with { Convoys = [file.Fixture.Convoys[0], .. convoys] } };
+    }
+
+    [Fact]
+    public void Only_the_first_convoy_of_her_own_fleet_can_leave_her_behind()
+    {
+        var file = WithConvoys(new("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a1"]), new("cv-3", "fl-a", "st-a1", "st-a2", ["sh-a5"]), new("cv-4", "fl-d", "st-a1", "st-a2", ["sh-a3"]));
+        file = file with
+        {
+            Fleets = [.. file.Fleets, new("fl-d", "gov-a")],
+            Posts = [.. file.Posts, new("po-ad", Post.FleetKind, "fl-d", "ch-a2")],
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a3" ? x with { Fleet = "fl-d" } : x)]
+        };
+        file = Held(file, Harbor, null);
+        Campaign Again() => Do(Do(Start(file), 14400, FleetPost, WithoutHer, true), 17000, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+
+        // The fleet's own order was first. A later instruction does not move the blame.
+        var campaign = Do(Do(Again(), 20000, FleetPost, Sail("cv-3", "sh-a5")), 21000, FleetPost, Sail("cv-2", "sh-a4", "sh-a1"), true);
+        Assert.Equal(OrderCodes.Elsewhere, Refused(campaign));
+        Do(campaign, 22300, FleetPost, Send("sh-a5", "st-a1"));
+        Do(campaign, 24000, FleetPost, Sail("cv-2", "sh-a5"), true);
+        Assert.Equal((Outcome.Missed, false), (Commitment(At(campaign, 57600), Offer).Outcome, Commitment(campaign, Offer).IsMakersFault));
+
+        // The convoy of another fleet is no reason.
+        campaign = At(Do(Again(), 20000, "po-ad", Sail("cv-4", "sh-a3")), 57600);
+        Assert.True(Commitment(campaign, Offer).IsMakersFault);
+        Assert.Equal(Reasons.NoOrder, campaign.Reports(Officer)[^1].Reason);
     }
 
     // Letters
@@ -425,6 +500,9 @@ public class PeopleTests
         // To confirm the holder withdraws her successor.
         campaign = Do(Do(Start(), 100, Leader, new AppointOfficer(Officer, Receiver)), 200, Leader, new AppointOfficer(Commander, Receiver));
         Assert.Equal(new PostView(Receiver, Commander, null), Held(campaign, Receiver));
+        // To confirm an officer in her post withdraws her own new appointment.
+        campaign = Do(Do(Start(), 100, Leader, new AppointOfficer(Commander, Harbor)), 200, Leader, new AppointOfficer(Commander, Receiver));
+        Assert.Equal((new PostView(Receiver, Commander, null), null), (Held(campaign, Receiver), Held(campaign, Harbor).Appointed));
     }
 
     [Fact]
@@ -626,6 +704,17 @@ public class PeopleTests
         // The delay is known, its end is not.
         Assert.Empty(Forecast(At(struck, 14601), Harbor, idle));
         Assert.Equal(["me-1 Missed by leader", "pr-1 Kept"], Forecast(At(quiet, 14601), Harbor, idle));
+        // After her arrival a forecast is possible again.
+        Do(struck, 17000, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+        Assert.Equal(["offer:me-1 Missed by leader"], Forecast(struck, Harbor, idle));
+    }
+
+    [Fact]
+    public void A_forecast_looks_at_one_order_alone()
+    {
+        var campaign = At(Start(), 14399);
+        Submit(campaign, FleetPost, Both, true);
+        Assert.Equal(["me-1 Kept", "pr-1 Missed"], Forecast(campaign, Harbor, new SetFuelReserve(new("st-a1"), 61)));
     }
 
     // Saves
@@ -671,6 +760,14 @@ public class PeopleTests
 
     private static JsonNode Find(JsonNode state, string list, string id) => state[list]!.AsArray().Single(x => (string)x!["id"]! == id)!;
 
+    private static void CopyDeadline(JsonNode state, int phase)
+    {
+        var copy = state["pending"]!.AsArray().Single(x => x!["commitment"] is not null)!.DeepClone();
+        (copy["phase"], copy["sequence"]) = (phase, (long)state["lastSequence"]! + 1);
+        state["lastSequence"] = (long)state["lastSequence"]! + 1;
+        state["pending"]!.AsArray().Add(copy);
+    }
+
     public static TheoryData<string, Action<JsonNode>> Contradictions => new()
     {
         { "unknown holder", s => Find(s, "posts", FleetPost)["holder"] = "ch-x" },
@@ -694,6 +791,34 @@ public class PeopleTests
         { "offer already missed", s => Find(s, "commitments", Offer)["outcome"] = 3 },
         { "offer due another minute", s => Find(s, "commitments", Offer)["due"] = 57601 },
         { "offer without its deadline", s => s["pending"]!.AsArray().Remove(s["pending"]!.AsArray().Single(x => x!["commitment"] is not null)) },
+        { "deadline twice", s => CopyDeadline(s, 4) },
+        { "deadline again in another phase", s => CopyDeadline(s, 5) },
+        { "offer missed too early", s =>
+            {
+                Find(s, "commitments", Offer)["outcome"] = 3;
+                s["pending"]!.AsArray().Clear();
+            }
+        },
+        { "offer kept and at fault", s =>
+            {
+                (Find(s, "commitments", Offer)["outcome"], Find(s, "commitments", Offer)["isMakersFault"]) = (1, true);
+                s["pending"]!.AsArray().Clear();
+            }
+        },
+        { "promise without its offer", s =>
+            {
+                s["commitments"]!.AsArray().RemoveAt(1);
+                s["pending"]!.AsArray().Clear();
+            }
+        },
+        { "offer made before the letter", s => Find(s, "commitments", Offer)["made"] = 15599 },
+        { "offer made in the future", s => Find(s, "commitments", Offer)["made"] = 17001 },
+        { "letter before the meeting", s => (s["letters"]![0]!["sent"], s["letters"]![0]!["replyBy"]) = (15119, 19439) },
+        { "letter about nothing", s => Find(s, "commitments", "me-1")["isMakersFault"] = false },
+        { "event before the first order", s => s["events"]![0]!["time"] = 0 },
+        { "event of order zero", s => s["events"]![0]!["order"] = "po-af/0" },
+        { "appointed from another government", s => Find(s, "posts", Receiver)["appointed"] = "ch-b1" },
+        { "appointed but unknown", s => Find(s, "posts", Receiver)["appointed"] = "ch-x" },
         { "deadline in another phase", s => s["pending"]!.AsArray().Single(x => x!["commitment"] is not null)!["phase"] = 5 },
         { "letter to someone else", s => s["letters"]![0]!["to"] = "ch-a2" },
         { "letter reopened", s => s["letters"]![0]!.AsObject().Remove("answer") },
@@ -734,6 +859,15 @@ public class PeopleTests
     public void A_ship_at_sea_has_a_departure_and_a_v1_world_has_no_people()
     {
         Refuse(Branch("on-time"), "departure", s => s["events"]!.AsArray().RemoveAt(1));
+        Refuse(Branch("on-time"), "departure at another time", s => s["events"]![0]!["time"] = 14399);
+        Refuse(At(Start(), 100), "meeting kept before its minute", s =>
+        {
+            Find(s, "commitments", "me-1")["outcome"] = 1;
+            s["pending"]!.AsArray().Remove(s["pending"]!.AsArray().Single(x => x!["commitment"] is not null));
+        });
+        var explained = Do(Branch("on-time"), 17000, Chief, new AnswerLetter(Letter, LetterAnswer.Explain));
+        Refuse(explained, "default before its time", s => s["letters"]![0]!["answer"] = 0);
+        Refuse(explained, "letter in the future", s => (s["letters"]![0]!["sent"], s["letters"]![0]!["replyBy"]) = (17001, 21321));
         var campaign = Campaign.Start(CampaignTests.Harbor(), 7);
         Assert.Empty(campaign.View().People.Posts);
         Assert.Empty(campaign.Reports("player"));
@@ -789,6 +923,7 @@ public class PeopleTests
             Campaign.Load(scenario, At(plain, 60000).Save());
             Assert.DoesNotContain(plain.View().People.Commitments, x => x.Outcome == Outcome.Open);
             Assert.DoesNotContain(plain.View().People.Letters, x => x.Answer is null);
+            Assert.All(plain.State.Events, x => Assert.Equal(x.KnownTo.Length, x.KnownTo.Select(seen => seen.Id).Distinct().Count()));
             kinds.UnionWith(plain.State.Events.Select(x => x.Kind));
         }
         Assert.Equal([], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));

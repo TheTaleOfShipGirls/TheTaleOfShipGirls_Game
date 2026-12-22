@@ -33,7 +33,7 @@ Official orders must have personal consequences, and nobody may learn more than 
 - Changes of one minute are added up before the limits apply, so their sequence cannot matter.
 - A view gives a direction in words, never the number.
 
-**Letters.** After a scripted meeting the officer writes to the leader once, when she is docked: about a meeting missed through the leader, or about a planned convoy that the leader sent without her. The leader has three days. **The declared default is no reply**, applied at the deadline. The first answer closes the letter. An explanation settles the miss. A promise opens a commitment due 30 days after the meeting, and keeping it settles the miss. The answer belongs to the person, not to an office.
+**Letters.** After a scripted meeting the officer writes to the leader once, when she is docked: about a meeting missed through the leader, or about a planned convoy that the leader had sent without her by then. The leader has three days. **The declared default is no reply**, applied at the deadline. The first answer closes the letter. An explanation settles the miss. A promise opens a commitment due 30 days after the meeting, and keeping it settles the miss. The answer belongs to the person, not to an office.
 
 **Events and reports.** Each event has a permanent number, its cause and a list of who learns of it, with the reason they are told. A report is what one observer may see of an event, numbered in that observer's own series. It never holds the event number, its cause, who else knows, or whether a player or an AI decided. Only the leader's office reads fuel charged and left. A post keeps its reports when its holder changes, and a person remembers what she learned in a post.
 

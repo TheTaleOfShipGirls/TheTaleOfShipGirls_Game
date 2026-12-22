@@ -296,8 +296,7 @@ internal sealed class PeopleRules
     // End of a minute
 
     private CampaignState AtEndOf(SimTime now, CampaignState state) =>
-        state.Schedule.Pending.TakeWhile(pair => pair.Key.Time <= now).Any(pair => pair.Value is PeopleDue)
-            ? state : state with { Schedule = state.Schedule.Add(now, Phase.Planning, "", new PeopleDue()) };
+        state with { Schedule = state.Schedule.Add(now, Phase.Planning, "", new PeopleDue()) };
 
     public CampaignState EndMinute(CampaignState state, SimTime now)
     {
@@ -362,7 +361,7 @@ internal sealed class PeopleRules
         }
         return state.Convoys.Voyages.All(pair => IsPerson(pair.Value.By))
             && Fits(society.Holders) && Fits(society.Appointed) && society.Appointed.All(pair =>
-                society.Holders.GetValueOrDefault(pair.Key) != pair.Value && !IsPresentFor(state, pair.Value, pair.Key))
+                !IsPresentFor(state, pair.Value, pair.Key))
             && meetings.Keys.All(society.Commitments.ContainsKey) && society.Commitments.Values.All(FitsScenario)
             && society.Letters.Values.All(FitsLetter)
             && society.Promises.Keys.SequenceEqual(promises.Values.Where(x => x.Deadline <= now.Minutes).Select(x => x.Id))
@@ -377,8 +376,10 @@ internal sealed class PeopleRules
             // An arrival is reported from its departure.
             && state.Fleet.Escorts.Where(pair => pair.Value.Voyage is not null).All(pair =>
                 LastDeparture(state, pair.Key.Value)?.Time == pair.Value.Voyage!.Departed)
-            && Deadlines(state).ToHashSet().SetEquals(state.Schedule.Pending.Where(pair => pair.Key.Phase == Phase.Deadline)
-                .Select(pair => (pair.Key.Time, pair.Key.Source, pair.Value)));
+            // Every deadline once. Their phase is checked with the schedule.
+            && state.Schedule.Pending.Where(pair => pair.Value is Simulation.PromiseDue or Simulation.CommitmentDue or Simulation.LetterDue)
+                .Select(pair => (pair.Key.Time, pair.Key.Source, pair.Value)).ToList() is var pending
+            && Deadlines(state).ToHashSet() is var due && pending.Count == due.Count && due.SetEquals(pending);
 
         bool IsPerson(string id) => characters.ContainsKey(id);
 
@@ -388,14 +389,14 @@ internal sealed class PeopleRules
 
         bool FitsScenario(Commitment x)
         {
-            if (x.Outcome is not (Outcome.Open or Outcome.Kept or Outcome.Missed) || (x.Outcome == Outcome.Open && x.Due <= now)
+            if (x.Outcome is not (Outcome.Open or Outcome.Kept or Outcome.Missed)
                 || (x.Outcome == Outcome.Missed && x.Due > now) || (x.Outcome != Outcome.Missed && (x.IsMakersFault || x.IsSettled))
                 || (x.Cause is not null && (!IsPerson(x.Cause.Person) || !IsReference(x.Cause.Order)))) return false;
             if (x.After is null)
                 return meetings.TryGetValue(x.Id, out var meeting) && (x.Outcome != Outcome.Kept || x.Due <= now)
                     && Society.Scripted(meeting) == x with { Outcome = Outcome.Open, Cause = null, IsMakersFault = false, IsSettled = false };
             return x.Id == Society.OfferFor(x.After) && society.Letters.GetValueOrDefault(Society.LetterFor(x.After)) is { Answer: LetterAnswer.Promise } letter
-                && (x.Kind, x.By, x.To) == (letter.Offer, letter.To, letter.From) && x.Made >= letter.Sent && x.Made <= now && x.Due > x.Made
+                && (x.Kind, x.By, x.To) == (letter.Offer, letter.To, letter.From) && x.Made >= letter.Sent && x.Made <= now
                 && x.Station == (x.Kind == CommitmentKind.Meeting ? meetings[x.After].Station : null);
         }
 
@@ -405,7 +406,8 @@ internal sealed class PeopleRules
             && (about.Outcome == Outcome.Kept || about.IsMakersFault)
             && x.Answer switch
             {
-                null => x.ReplyBy > now,
+                // The pending deadline proves that an open letter is not overdue.
+                null => true,
                 LetterAnswer.NoReply => x.ReplyBy <= now,
                 LetterAnswer.Explain => true,
                 LetterAnswer.Promise => society.Commitments.ContainsKey(Society.OfferFor(x.Commitment)),

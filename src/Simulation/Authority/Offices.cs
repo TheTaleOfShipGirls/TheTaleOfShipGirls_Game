@@ -66,7 +66,7 @@ public sealed class Offices
             SetFleetPriority => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
             AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,
             // Whose letter it is, the letter says.
-            AnswerLetter => office.Kind == OfficeKind.Person,
+            AnswerLetter => true,
             _ => false
         };
     }
