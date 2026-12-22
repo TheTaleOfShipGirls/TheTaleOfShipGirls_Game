@@ -228,6 +228,7 @@ public class PeopleTests
         var late = At(Branch("interrupted", file), 15700);
         Assert.Equal((Outcome.Missed, false, 50), (Commitment(late).Outcome, Commitment(late).IsMakersFault, Trust(late, Officer)));
         Assert.Equal(Reasons.DelayedAtSea, late.Reports(Officer)[^1].Reason);
+        Assert.Equal("Delayed sh-a1@15000", Why(late, EventKind.CommitmentJudged));
     }
 
     [Theory]
@@ -617,6 +618,29 @@ public class PeopleTests
             Assert.All(campaign.Reports(observer), x => Assert.Equal((null, null), (x.Facts.Fuel, x.Facts.FuelLeft)));
     }
 
+    private static string Why(Campaign campaign, EventKind kind, string? subject = null)
+    {
+        var item = campaign.State.Events.Last(x => x.Kind == kind && (subject is null || x.Facts.Subject == subject));
+        return item.Cause is not { } id ? "none" : campaign.State.Events[(int)id - 1] is var cause
+            ? $"{cause.Kind} {cause.Facts.Subject ?? cause.Facts.Ship ?? cause.Facts.Convoy}@{cause.Time.Minutes}" : "";
+    }
+
+    [Fact]
+    public void An_event_keeps_what_caused_it_for_the_audit()
+    {
+        var campaign = At(Branch("interrupted"), 30000);
+        Assert.Equal("Interrupted cv-1@15000", Why(campaign, EventKind.Delayed));
+        Assert.Equal("Departed sh-a2@14400", Why(campaign, EventKind.Arrived));
+        Assert.Equal("Delayed sh-a2@15000", Why(campaign, EventKind.PromiseJudged));
+        Assert.Equal("Departed sh-a1@14400", Why(campaign, EventKind.CommitmentJudged));
+        Assert.Equal("CommitmentJudged me-1@15120", Why(campaign, EventKind.LetterSent));
+        Assert.Equal("LetterSent letter:me-1@16320", Why(campaign, EventKind.LetterClosed));
+        Assert.Equal("Departed sh-a2@14400", Why(At(Branch("on-time"), 15840), EventKind.PromiseJudged));
+        Assert.Equal(("none", "none"), (Why(At(Start(), 15840), EventKind.PromiseJudged), Why(At(Start(), 15840), EventKind.CommitmentJudged)));
+        Assert.Equal("Departed sh-a1@20000", Why(Do(PromisedAgain("at-home"), 20000, FleetPost, Sail("cv-2", "sh-a1", "sh-a3")), EventKind.CommitmentJudged, Offer));
+        Assert.Equal("Appointed po-af@100", Why(Do(Start(), 100, Leader, new AppointOfficer(Officer, FleetPost)), EventKind.TookPost));
+    }
+
     [Fact]
     public void Nobody_ashore_can_tell_an_interrupted_convoy_before_it_is_late()
     {
@@ -715,6 +739,7 @@ public class PeopleTests
         var campaign = At(Start(), 14399);
         Submit(campaign, FleetPost, Both, true);
         Assert.Equal(["me-1 Kept", "pr-1 Missed"], Forecast(campaign, Harbor, new SetFuelReserve(new("st-a1"), 61)));
+        Assert.Equal(["me-1 Kept", "pr-1 PartlyKept by leader"], Forecast(campaign, FleetPost, WithoutHer));
     }
 
     // Saves

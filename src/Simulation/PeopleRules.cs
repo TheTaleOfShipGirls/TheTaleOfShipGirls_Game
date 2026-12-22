@@ -126,7 +126,8 @@ internal sealed class PeopleRules
     private CampaignState Close(CampaignState state, SimTime now, Letter letter, LetterAnswer answer, Order? order)
     {
         var reason = order is null ? Reasons.Default : Reasons.Answered;
-        return Record(state with { Society = state.Society.With(letter with { Answer = answer }) }, now, EventKind.LetterClosed, order, null,
+        return Record(state with { Society = state.Society.With(letter with { Answer = answer }) }, now, EventKind.LetterClosed, order,
+            Last(state, EventKind.LetterSent, x => x.Subject == letter.Id),
             new() { Person = letter.From, Subject = letter.Id, Outcome = Code(answer) }, [.. Told(letter.From, reason), .. Told(letter.To, reason)]);
     }
 
@@ -217,6 +218,9 @@ internal sealed class PeopleRules
         return Desks(state, reason, offices.PostOf(fleet.Value), Offices.LeaderOf(offices.GovernmentOf(fleet)));
     }
 
+    private static long? Last(CampaignState state, EventKind kind, Predicate<EventFacts> fits) =>
+        state.Events.FindLast(x => x.Kind == kind && fits(x.Facts))?.Id;
+
     private static EventRecord LastDeparture(CampaignState state, string ship) =>
         state.Events.FindLast(x => x.Kind == EventKind.Departed && x.Facts.Ship == ship)!;
 
@@ -240,15 +244,16 @@ internal sealed class PeopleRules
         var society = state.Society with { Promises = state.Society.Promises.Add(id, new(id, outcome, supplied)) };
         if (isLeaders && society.Holders.GetValueOrDefault(promise.To) is { } commander)
             society = society.Remember(commander, leader!, planned == Outcome.PartlyKept ? Deed.LeftConvoyShort : Deed.FailedConvoy);
-        state = Record(state with { Society = society }, now, EventKind.PromiseJudged, null, null, new()
-        {
-            Convoy = promise.Convoy,
-            Deadline = now,
-            Asked = promise.Escorts,
-            Supplied = supplied,
-            Subject = id,
-            Outcome = Code(outcome)
-        }, [.. Desks(state, known, promise.By, Offices.LeaderOf(office.Government)), .. Desks(state, told, promise.To)]);
+        state = Record(state with { Society = society }, now, EventKind.PromiseJudged, null,
+            Last(state, known == Reasons.RouteInterrupted ? EventKind.Delayed : EventKind.Departed, x => x.Convoy == promise.Convoy), new()
+            {
+                Convoy = promise.Convoy,
+                Deadline = now,
+                Asked = promise.Escorts,
+                Supplied = supplied,
+                Subject = id,
+                Outcome = Code(outcome)
+            }, [.. Desks(state, known, promise.By, Offices.LeaderOf(office.Government)), .. Desks(state, told, promise.To)]);
         return AtEndOf(now, state);
 
         Outcome Judge(int escorts) => escorts >= promise.Escorts ? Outcome.Kept : escorts > 0 ? Outcome.PartlyKept : Outcome.Missed;
@@ -280,7 +285,14 @@ internal sealed class PeopleRules
         var society = state.Society.With(open with { Outcome = isKept ? Outcome.Kept : Outcome.Missed, IsMakersFault = isFault });
         if (isKept && open.After is { } missed) society = Settle(society, missed);
         if (isKept || isFault) society = society.Remember(open.To, open.By, isKept ? Deed.KeptCommitment : Deed.BrokeCommitment);
-        return Record(state with { Society = society }, now, EventKind.CommitmentJudged, null, null, new()
+        var cause = reason switch
+        {
+            Reasons.ByLeader or Reasons.ByOffice => state.Events.Find(x => x.Kind == EventKind.Departed && x.Order == open.Cause!.Order)?.Id,
+            Reasons.DelayedAtSea => Last(state, EventKind.Delayed, x => x.Person == open.To || x.Person == open.By),
+            Reasons.SailedInConvoy => Last(state, EventKind.Departed, x => x.Person == open.To),
+            _ => null
+        };
+        return Record(state with { Society = society }, now, EventKind.CommitmentJudged, null, cause, new()
         {
             Person = open.To,
             Station = open.Station,
@@ -311,7 +323,8 @@ internal sealed class PeopleRules
             if (!IsPresentFor(state, officer, post)) continue;
             var before = state.Society;
             var old = before.Holders.FirstOrDefault(pair => pair.Value == officer).Key;
-            state = Record(state with { Society = before.TakePost(officer, post) }, now, EventKind.TookPost, null, null,
+            state = Record(state with { Society = before.TakePost(officer, post) }, now, EventKind.TookPost, null,
+                Last(state, EventKind.Appointed, x => x.Person == officer && x.Subject == post),
                 new() { Person = officer, Subject = post },
                 [.. Told(officer, Reasons.ByLeader), .. Told(before.Holders.GetValueOrDefault(post), Reasons.ByLeader),
                     .. Desks(state with { Society = before.TakePost(officer, post) }, Reasons.ByLeader,
@@ -327,7 +340,7 @@ internal sealed class PeopleRules
             {
                 Society = state.Society.With(letter),
                 Schedule = state.Schedule.Add(letter.ReplyBy, Phase.Deadline, letter.Id, new LetterDue(letter.Id))
-            }, now, EventKind.LetterSent, null, null, new() { Person = letter.From, Deadline = letter.ReplyBy, Subject = letter.Id },
+            }, now, EventKind.LetterSent, null, Last(state, EventKind.CommitmentJudged, x => x.Subject == meeting.Id), new() { Person = letter.From, Deadline = letter.ReplyBy, Subject = letter.Id },
                 [.. Told(letter.From, Reasons.AfterMeeting), .. Told(letter.To, Reasons.AfterMeeting)]);
         }
         return state;

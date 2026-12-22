@@ -237,15 +237,15 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
         "on-time": both + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 20:00  ch-a0 orders: letter:me-1 answered: EXPLAIN
-CHECKSUM 9f0f019c4d7f2cf5722e54bae170ce24553e794b60929390736fe7f4ab0e87e1 at minute 43200""",
+CHECKSUM 302033c6b3fad33a89553d754297f471a8f5ce9b5c753577e623956e86365034 at minute 43200""",
         "at-home": sails.format("sh-a2") + leaves.format("sh-a2") + """Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 12:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM cfc0089ebef8d6c95656ccbe38c8e25d43996606e61ec9024da5b8f3b865923e at minute 43200""",
+CHECKSUM 182095d4e5b8d0fe6e5aa3d53aaab30b728f73262c0967b45cf1f161c91bd91d at minute 43200""",
         "interrupted": both + """Day 11 10:00  cv-1 is delayed by di-1, now due Day 12 08:00
 Day 12 08:00  sh-a1 arrives at st-a2
 Day 12 08:00  sh-a2 arrives at st-a2
 Day 13 08:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM e878217821d48394aadbf63c19faacff83ef1b05820fbeed83c75f233720ec77 at minute 43200""",
+CHECKSUM 27121093c9667810277cb9deebdc0df772dd2e32408efe70e6a4ea40f4f765f8 at minute 43200""",
     }.items():
         script = root / f"samples/convoy-{name}.json"
         check(script, 0, run, "--fixture", "replay", convoy_path)
