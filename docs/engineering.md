@@ -21,6 +21,8 @@ Posts have holders, a leader's commitments and convoy promises are judged once, 
 - Review of the previous step found that a ship sent to another government's port could never leave. Such orders and such scenarios are now refused.
 - A saved waiting order could disappear unnoticed. The numbers must now reach the last order of the office.
 - The first version always blamed an absent leader for a missed meeting. Both people are now judged alike, by planned times.
+- Events with their observers cost time and space. With 1,000 ships that each sail daily for 30 days, a v2 campaign takes 0.89 s instead of 0.29 s, a save 28.8 MB instead of 6.9 MB, and a load 0.93 s instead of 0.31 s (one run each, one machine).
+- The first run of removing 106 rules one at a time found 35 that no test noticed, and a save with the same deadline twice that loaded and would have crashed. 99 are noticed now. The last changes no result.
 - The convoy samples now include the answer to the letter. The command-line check also pins two observers' reports.
 
 ## 2026-12-22 · Offices, fuel and convoys proposed
