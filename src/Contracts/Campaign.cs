@@ -75,6 +75,12 @@ public sealed record Order(string Issuer, long Number, Command Command)
 {
     /// <summary>The leader's office, if the leader told this post to give the order.</summary>
     public string? InstructedBy { get; init; }
+
+    /// <summary>The leader's office, if the leader was asked, gave no instruction in time, and this is the declared default.</summary>
+    public string? AskedLeader { get; init; }
+
+    /// <summary>The office whose choice this order is.</summary>
+    public string DecidingOffice => InstructedBy ?? AskedLeader ?? Issuer;
     public Decider DecidedBy { get; init; }
 }
 

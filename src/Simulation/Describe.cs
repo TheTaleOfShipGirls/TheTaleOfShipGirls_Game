@@ -18,7 +18,7 @@ public static class Describe
         _ => throw new NotSupportedException(entry.GetType().Name)
     };
 
-    private static string Mark(Order order) => order.InstructedBy is null ? "" : " on instruction";
+    private static string Mark(Order order) => order.InstructedBy is not null ? " on instruction" : order.AskedLeader is not null ? " by default" : "";
 
     internal static string Command(Command command) => command switch
     {

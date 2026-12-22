@@ -142,6 +142,7 @@ internal static partial class StateCodec
     } with
     {
         InstructedBy = order.InstructedBy,
+        AskedLeader = order.AskedLeader,
         DecidedBy = order.DecidedBy == Decider.Unstated ? null : (int)order.DecidedBy
     };
 
@@ -180,7 +181,7 @@ internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequ
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,
-    string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null);
+    string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null);
 internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
     long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
     string? Disruption = null, string[]? Lots = null);

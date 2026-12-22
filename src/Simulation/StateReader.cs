@@ -200,6 +200,7 @@ internal static partial class StateCodec
     })
     {
         InstructedBy = order.InstructedBy,
+        AskedLeader = order.AskedLeader,
         DecidedBy = order.DecidedBy is { } decider ? Enum.IsDefined((Decider)decider) ? (Decider)decider : throw Invalid() : default
     };
 

@@ -15,7 +15,12 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-22 · A leader who does not answer
 
-Planned. If a leader was asked and let the fleet's default order stand, that order counts as the leader's own choice.
+Pull request 15.
+
+If a leader was asked and let the default order stand, that order counts as the leader's own choice and a promise it breaks costs the same as on instruction. Before, silence was the cheaper way to break one. A leader who was never asked still pays nothing. [ADR-0006](adr/0006-people-and-promises.md) is amended.
+
+- An order can name the leader who was asked. Orders without it behave and are saved as before, so `RulesVersion` stays 3, which has not been released.
+- The simulation takes the caller's word that the question was shown.
 
 ## 2026-12-22 · Comparison runs
 
@@ -27,7 +32,7 @@ Pull request 14.
 - "AI" is the same scripted orders with another mark. It says nothing yet about how an AI decides.
 - A second checksum leaves out who decided. Without it, equal effects of a player and an AI could not be shown.
 - If two runs differ, both are repeated in steps of one minute from their last equal day, and the first differing value is named.
-- `samples/convoy-default.json` shows the fleet sailing on its own order. Whether a leader who gives no instruction should lose trust for the missed meeting is still open.
+- `samples/convoy-default.json` shows the fleet sailing on its own order after the leader did not answer.
 
 ## 2026-12-22 · People, promises and reports
 

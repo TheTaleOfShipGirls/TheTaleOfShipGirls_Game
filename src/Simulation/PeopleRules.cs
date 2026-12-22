@@ -54,7 +54,7 @@ internal sealed class PeopleRules
         _ => state.Society.Holders.GetValueOrDefault(office)
     };
 
-    private string Decider(CampaignState state, Order order) => HolderOf(state, order.InstructedBy ?? order.Issuer)!;
+    private string Decider(CampaignState state, Order order) => HolderOf(state, order.DecidingOffice)!;
 
     private EscortState? ShipOf(CampaignState state, string person) =>
         characters[person].Escort is { } ship ? state.Fleet.Escorts[new(ship)] : null;
@@ -250,7 +250,7 @@ internal sealed class PeopleRules
         var leader = offices.LeaderIn(office.Government);
         var isLeaders = voyage is not null && planned != Outcome.Kept && voyage.By == leader;
         string known = outcome == Outcome.Kept ? Reasons.InTime : voyage is null ? Reasons.NotSailed
-            : planned != Outcome.Kept ? isLeaders ? Reasons.ByLeader : Reasons.ByOffice : Reasons.RouteInterrupted;
+            : planned != Outcome.Kept ? isLeaders ? ByLeader(state, order => order.Command is SailConvoy sail && sail.Convoy.Value == promise.Convoy) : Reasons.ByOffice : Reasons.RouteInterrupted;
         // Any other office has only its clock, unless it was told at the sailing.
         var told = known is Reasons.NotSailed or Reasons.RouteInterrupted ? Reasons.NotArrived : known;
         var movers = MoversOf(FleetOf(state, promise));
@@ -277,7 +277,7 @@ internal sealed class PeopleRules
         var due = state.Society.Commitments[id];
         if (due.Kind == CommitmentKind.Meeting && AreTogether(state, due)) return AtEndOf(now, Judged(state, now, due, true, Reasons.BothPresent));
         var reason = IsOnPlan(state, due) ? Reasons.DelayedAtSea : due.Cause is null ? Reasons.NoOrder
-            : due.Cause.Person == due.By ? Reasons.ByLeader : Reasons.ByOffice;
+            : due.Cause.Person == due.By ? ByLeader(state, order => Reference(order) == due.Cause.Order) : Reasons.ByOffice;
         return AtEndOf(now, Judged(state, now, due, false, reason));
     }
 
@@ -294,7 +294,7 @@ internal sealed class PeopleRules
 
     private CampaignState Judged(CampaignState state, SimTime now, Commitment open, bool isKept, string reason)
     {
-        var isFault = !isKept && reason is Reasons.NoOrder or Reasons.ByLeader;
+        var isFault = !isKept && (reason == Reasons.NoOrder || Reasons.IsLeaders(reason));
         var society = state.Society.With(open with { Outcome = isKept ? Outcome.Kept : Outcome.Missed, IsMakersFault = isFault });
         if (isKept && open.After is { } missed) society = Settle(society, missed);
         if (isKept || isFault) society = society.Remember(open.To, open.By, isKept ? Deed.KeptCommitment : Deed.BrokeCommitment);
@@ -305,7 +305,7 @@ internal sealed class PeopleRules
             ? reason : Reasons.NotArrived;
         var cause = reason switch
         {
-            Reasons.ByLeader or Reasons.ByOffice => state.Events.Find(x => x.Kind == EventKind.Departed && x.Order == open.Cause!.Order)?.Id,
+            Reasons.ByLeader or Reasons.LeaderSilent or Reasons.ByOffice => state.Events.Find(x => x.Kind == EventKind.Departed && x.Order == open.Cause!.Order)?.Id,
             Reasons.DelayedAtSea => delays.Max(x => (long?)x.Id),
             Reasons.SailedInConvoy => Last(state, EventKind.Departed, x => x.Person == open.To),
             _ => null
@@ -495,7 +495,7 @@ internal sealed class PeopleRules
     /// <summary>The office learns what became of its order. So does a leader who instructed it.</summary>
     public CampaignState NotCarriedOut(CampaignState state, SimTime now, Order order, EventKind kind, string reason) => !offices.Exist ? state
         : Record(state, now, kind, order, null, new() { Subject = Offices.Subject(order.Command).Id },
-            [.. Desks(state, reason, [order.Issuer, .. order.InstructedBy is { } leader ? new[] { leader } : []])]);
+            [.. Desks(state, reason, [.. new[] { order.Issuer, order.DecidingOffice }.Distinct()])]);
 
     private static CampaignState Record(CampaignState state, SimTime now, EventKind kind, Order? order, long? cause, EventFacts facts, Observer[] knownTo) =>
         state with
@@ -511,7 +511,13 @@ internal sealed class PeopleRules
     private static Observer[] Once(Observer[] observers) => [.. observers.DistinctBy(x => x.Id)];
 
     private static string Reference(Order order) => $"{order.Issuer}/{order.Number}";
-    private static string ByWhom(Order order) => order.InstructedBy is null ? Reasons.ByOffice : Reasons.ByLeader;
+    private static string ByWhom(Order order) => order.InstructedBy is not null ? Reasons.ByLeader
+        : order.AskedLeader is not null ? Reasons.LeaderSilent : Reasons.ByOffice;
+
+    /// <summary>How the leader decided this order: by an instruction or by silence.</summary>
+    private static string ByLeader(CampaignState state, Predicate<Order> isIt) =>
+        state.Log.FindLast(entry => entry is OrderCarriedOut done && isIt(done.Order)) is OrderCarriedOut { Order.AskedLeader: not null }
+            ? Reasons.LeaderSilent : Reasons.ByLeader;
     private string? PersonOf(string ship) => personOf.GetValueOrDefault(ship);
     private static Observer[] Told(string? person, string reason) => person is null ? [] : [new(person, reason)];
     private IEnumerable<Observer> Desks(CampaignState state, string reason, params string[] ids) => ids.Select(id => Desk(state, id, reason));

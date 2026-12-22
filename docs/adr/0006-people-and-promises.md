@@ -11,6 +11,8 @@ Official orders must have personal consequences, and nobody may learn more than 
 
 **Instructions name their source.** An instruction carries the leader's office of the same government. The person who decided an order is that leader, or else the holder of the office.
 
+**Silence is a decision** (added 2026-12-22). A decision put to a leader has a declared default: the post's own order. If the leader was asked and gives no instruction by the deadline, that order names the leader's office that was asked. It then counts as the leader's choice in every judgement, at the same cost as an instruction, and reports give `LEADER_SILENT` as the reason. If nobody asked the leader, the order is the post's own and costs the leader nothing. An instruction still acts before a default of the same minute.
+
 **Commitments.** A leader's commitment to an officer is judged once, after the orders of the minute.
 
 - A scripted meeting is kept if both are at the station in its minute. A meeting offered later is kept in any minute up to its due minute. A place in a convoy is kept when she sails in one.
@@ -44,7 +46,11 @@ Official orders must have personal consequences, and nobody may learn more than 
 ## Alternatives
 - Store a report for every observer: larger saves, and two records that can disagree.
 - Judge a commitment from what happened, not from the planned times: a storm would then cost trust.
+- Charge a leader for every order of a post: leaders would pay for decisions they never saw.
+- Keep the question itself in the state, with its deadline: needed once the game asks many kinds of questions, too much for one.
 - Let the leader answer letters through an office: a successor could then answer private mail.
 
 ## Consequences
 Older saves are refused with `SAVE_RULES`. A commander at sea keeps her post, because no duty needs her presence yet. An offered commitment that is missed costs trust but causes no further letter. An offered meeting is kept at once if both already are at the station.
+
+Whoever gives an order states that the leader was asked, as for an instruction. The simulation cannot check it, so a host must set it only after it showed the question.

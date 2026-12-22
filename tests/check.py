@@ -329,10 +329,12 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     file.unlink()
     check("500", 1, "SAVE_MISSING", *resume)
 
-    # Without an instruction the fleet's own order sails. The office caused the miss, so no letter follows.
-    check(root / "samples/convoy-default.json", 0, """1. Day 11 00:00  DEPARTED ORDERED_BY_OFFICE | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
-2. Day 11 12:00  COMMITMENT_JUDGED ORDERED_BY_OFFICE | subject me-1 | outcome MISSED | person ch-a1 | station st-a1 | deadline Day 11 12:00
-3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59""",
+    # The leader was asked and did not answer. The default sails, and the missed meeting is the leader's.
+    check(root / "samples/convoy-default.json", 0, """1. Day 11 00:00  DEPARTED LEADER_SILENT | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+2. Day 11 12:00  COMMITMENT_JUDGED LEADER_SILENT | subject me-1 | outcome MISSED | person ch-a1 | station st-a1 | deadline Day 11 12:00
+3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+4. Day 11 20:00  LETTER_SENT AFTER_MEETING | subject letter:me-1 | person ch-a1 | deadline Day 14 20:00
+5. Day 14 20:00  LETTER_CLOSED DEFAULT | subject letter:me-1 | outcome NO_REPLY | person ch-a1""",
           "--fixture", "replay", convoy_path, after=("--reports", "ch-a1"))
 
     # The stored save of the comparison is what the sample gives.

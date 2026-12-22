@@ -15,8 +15,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             || (offices.Exist && offices.Find(order.Issuer) is null)) return OrderCodes.Issuer;
         if (!IsKnown(order.Command)) return OrderCodes.Command;
         if (!Texts(order.Command).All(PlainText.CanBeSaved)) return OrderCodes.Text;
-        // Only a station or fleet can be instructed, and only by its own leader.
-        return order.InstructedBy is { } leader && !(offices.Find(order.Issuer) is { Kind: OfficeKind.Station or OfficeKind.Fleet } post
+        // Only for a station or fleet, and only its own leader, who either gave an instruction or did not.
+        if (order.InstructedBy is not null && order.AskedLeader is not null) return OrderCodes.Instruction;
+        return (order.InstructedBy ?? order.AskedLeader) is { } leader && !(offices.Find(order.Issuer) is { Kind: OfficeKind.Station or OfficeKind.Fleet } post
             && leader == Offices.LeaderOf(post.Government)) ? OrderCodes.Instruction : null;
     }
 
@@ -130,7 +131,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
         var refusal = Refusal(state, order.Issuer, order.Command)
-            ?? (order.InstructedBy is { } leader && people.HolderOf(state, leader) is null ? OrderCodes.Vacant : null);
+            ?? (order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant : null);
         if (refusal is { } code)
         {
             if (code == OrderCodes.UnderWay && offices.Exist && HasJustSailed(state, now, order.Command)) code = OrderCodes.Committed;
@@ -148,7 +149,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 };
                 return offices.Exist ? Refuel(state, now, order, [escort], voyage) : state;
             case SailConvoy { Convoy: var convoy, Escorts: var escorts }:
-                var (convoys, fleet, started) = state.Convoys.Sail(map, state.Fleet, convoy, escorts, now, people.HolderOf(state, order.InstructedBy ?? order.Issuer)!);
+                var (convoys, fleet, started) = state.Convoys.Sail(map, state.Fleet, convoy, escorts, now, people.HolderOf(state, order.DecidingOffice)!);
                 return Refuel(state with
                 {
                     Convoys = convoys,

@@ -1,0 +1,195 @@
+using System.Text.Json.Nodes;
+using Maritime.Simulation;
+using Maritime.Simulation.People;
+using Xunit;
+
+namespace Maritime.Tests;
+
+/// <summary>A leader who was asked and did not answer has decided.</summary>
+public class SilenceTests
+{
+    private const string Leader = "leader:gov-a", FleetPost = "po-af", Harbor = "po-a1", Receiver = "po-a2";
+    private const string Chief = "ch-a0", Officer = "ch-a1", Commander = "ch-a3";
+    private static readonly SailConvoy Both = Sail("sh-a1", "sh-a2"), WithoutHer = Sail("sh-a2");
+
+    private enum Source { Office, Instruction, Silence }
+
+    private static SailConvoy Sail(params string[] ships) => new(new("cv-1"), ships.Select(ship => new EscortId(ship)));
+
+    private static Scenario Sample(Func<ScenarioV2, ScenarioV2>? change = null)
+    {
+        using var file = File.OpenRead(Repo.PathTo("samples/convoy.json"));
+        var sample = new JsonScenarioSource(allowFixture: true).Load(file).Details!;
+        return Scenario.From(change is null ? sample : change(sample));
+    }
+
+    private static Order Give(Campaign campaign, Command command, Source source) => new(FleetPost, campaign.NextNumber(FleetPost), command)
+    {
+        InstructedBy = source == Source.Instruction ? Leader : null,
+        AskedLeader = source == Source.Silence ? Leader : null
+    };
+
+    private static Campaign Play(Command command, Source source, long until, Scenario? scenario = null)
+    {
+        var campaign = Campaign.Start(scenario ?? Sample(), 7);
+        campaign.AdvanceTo(new(14399));
+        Assert.True(campaign.Submit(Give(campaign, command, source)).IsQueued);
+        campaign.AdvanceTo(new(until));
+        return campaign;
+    }
+
+    private static CommitmentView Meeting(Campaign campaign) => campaign.View().People.Commitments.Single(x => x.Id == "me-1");
+    private static EventRecord Judgement(Campaign campaign) => campaign.State.Events.Single(x => x.Kind == EventKind.CommitmentJudged);
+    private static int Trust(Campaign campaign, string from) => campaign.State.Society.TrustOf(from, Chief).Value;
+    private static string[] Seen(Campaign campaign, string observer) =>
+        [.. campaign.Reports(observer).Select(x => $"{x.Kind}:{x.Facts.Ship ?? x.Facts.Subject}:{x.Reason}")];
+
+    [Fact]
+    public void Silence_breaks_a_meeting_at_the_same_cost_as_an_instruction()
+    {
+        Campaign silent = Play(Both, Source.Silence, 15600), instructed = Play(Both, Source.Instruction, 15600);
+        Assert.Equal((Outcome.Missed, true), (Meeting(silent).Outcome, Meeting(silent).IsMakersFault));
+        Assert.Equal(44, Trust(silent, Officer));
+        Assert.Equal(instructed.View().People.Commitments, silent.View().People.Commitments);
+        Assert.Equal(instructed.View().People.Letters, silent.View().People.Letters);
+        Assert.Single(silent.View().People.Letters);
+        // The judgement points to the sailing, as for an instruction.
+        Assert.NotNull(Judgement(silent).Cause);
+        Assert.Equal(Judgement(instructed).Cause, Judgement(silent).Cause);
+        Assert.Equal(instructed.State.Society.Trusts, silent.State.Society.Trusts);
+    }
+
+    [Fact]
+    public void Silence_that_leaves_a_convoy_short_costs_the_receiving_commanders_trust()
+    {
+        // The default itself is one escort short of the promise.
+        Assert.Equal(47, Trust(Play(WithoutHer, Source.Instruction, 15840), Commander));
+        Assert.Equal(47, Trust(Play(WithoutHer, Source.Silence, 15840), Commander));
+        Assert.Equal(50, Trust(Play(WithoutHer, Source.Office, 15840), Commander));
+    }
+
+    [Fact]
+    public void Silence_that_keeps_every_promise_costs_nothing()
+    {
+        var campaign = Play(WithoutHer, Source.Silence, 15120, Sample(file => file with
+        {
+            Fixture = file.Fixture! with { Promises = [.. file.Fixture.Promises.Select(x => x with { Escorts = 1 })] }
+        }));
+        campaign.AdvanceTo(new(15840));
+        Assert.Equal((54, 50), (Trust(campaign, Officer), Trust(campaign, Commander)));
+    }
+
+    [Fact]
+    public void A_leader_who_was_never_asked_loses_nothing()
+    {
+        var campaign = Play(Both, Source.Office, 20000);
+        Assert.Equal((Outcome.Missed, false), (Meeting(campaign).Outcome, Meeting(campaign).IsMakersFault));
+        Assert.Equal(50, Trust(campaign, Officer));
+        Assert.Empty(campaign.View().People.Letters);
+    }
+
+    [Fact]
+    public void A_delay_after_a_silent_default_adds_nothing()
+    {
+        var campaign = Play(Both, Source.Silence, 14999);
+        campaign.Disrupt("di-1");
+        campaign.AdvanceTo(new(17000));
+        Assert.Equal((44, 50), (Trust(campaign, Officer), Trust(campaign, Commander)));
+    }
+
+    [Fact]
+    public void Reports_say_that_the_leader_was_silent_and_only_to_those_who_would_hear_of_an_instruction()
+    {
+        Campaign silent = Play(Both, Source.Silence, 16000), instructed = Play(Both, Source.Instruction, 16000);
+        foreach (var observer in new[] { Leader, Chief, Officer, Commander, FleetPost, Harbor, Receiver, "po-b1" })
+            Assert.Equal(Seen(instructed, observer).Select(line => line.Replace(Reasons.ByLeader, Reasons.LeaderSilent)), Seen(silent, observer));
+        Assert.Equal(["Departed:sh-a1:LEADER_SILENT", "CommitmentJudged:me-1:LEADER_SILENT"], Seen(silent, Officer)[..2]);
+
+        var shortOne = Play(WithoutHer, Source.Silence, 15840);
+        Assert.Contains("PromiseJudged:pr-1:LEADER_SILENT", Seen(shortOne, Receiver));
+        Assert.Contains("Assigned:sh-a1:LEADER_SILENT", Seen(shortOne, Officer));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_instruction_of_the_same_minute_replaces_the_default(bool defaultFirst)
+    {
+        var campaign = Campaign.Start(Sample(), 7);
+        campaign.AdvanceTo(new(14399));
+        foreach (var isDefault in new[] { defaultFirst, !defaultFirst })
+            Assert.True(campaign.Submit(Give(campaign, isDefault ? Both : WithoutHer, isDefault ? Source.Silence : Source.Instruction)).IsQueued);
+        campaign.AdvanceTo(new(15120));
+        Assert.Equal(Outcome.Kept, Meeting(campaign).Outcome);
+        Assert.Contains(campaign.View().Log, entry => entry is OrderReplaced { Order.AskedLeader: Leader });
+        // The leader hears that the default no longer stands.
+        Assert.Contains("Replaced:cv-1:NEWER_ORDER", Seen(campaign, Leader));
+    }
+
+    [Fact]
+    public void A_forecast_of_the_default_shows_the_leader_its_cost()
+    {
+        var campaign = Campaign.Start(Sample(), 7);
+        campaign.AdvanceTo(new(14399));
+        foreach (var command in new[] { Both, WithoutHer })
+        {
+            var forecast = campaign.Forecast(Give(campaign, command, Source.Silence));
+            Assert.Equal(campaign.Forecast(Give(campaign, command, Source.Instruction)), forecast);
+            Assert.Contains(forecast, item => item.IsLeadersFault);
+        }
+    }
+
+    [Fact]
+    public void Only_a_posts_own_leader_can_have_been_asked_and_not_beside_an_instruction()
+    {
+        var campaign = Campaign.Start(Sample(), 7);
+        foreach (var order in new Order[]
+        {
+            new(FleetPost, 1, Both) { AskedLeader = "leader:gov-b" },
+            new(FleetPost, 1, Both) { AskedLeader = "po-a1" },
+            new(FleetPost, 1, Both) { AskedLeader = Leader, InstructedBy = Leader },
+            new(Leader, 1, new SetFleetPriority(new("fl-a"), 1)) { AskedLeader = Leader },
+            new(Chief, 1, new AnswerLetter("letter:me-1", LetterAnswer.Explain)) { AskedLeader = Leader }
+        }) Assert.Equal(OrderCodes.Instruction, campaign.Submit(order).Rejection);
+
+        using var file = File.OpenRead(Repo.PathTo("samples/harbor.json"));
+        var old = Campaign.Start(new JsonScenarioSource().Load(file), 7);
+        Assert.Equal(OrderCodes.Instruction, old.Submit(new("player", 1, new DispatchEscort(new("Kestrel"), new("Lantern Bay"))) { AskedLeader = Leader }).Rejection);
+    }
+
+    [Fact]
+    public void Nobody_can_be_asked_in_a_government_without_a_leader()
+    {
+        var campaign = Play(Both, Source.Silence, 14400, Sample(file => file with
+        {
+            Names = System.Collections.Immutable.ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != Chief)],
+            Fixture = file.Fixture! with { Meetings = [] }
+        }));
+        Assert.Equal(OrderCodes.Vacant, Assert.IsType<OrderRefused>(campaign.View().Log[^1]).Code);
+    }
+
+    [Theory]
+    [InlineData(14399)]
+    [InlineData(14400)]
+    [InlineData(15120)]
+    [InlineData(15600)]
+    public void A_save_keeps_who_was_silent(long minute)
+    {
+        var campaign = Campaign.Load(Sample(), Play(WithoutHer, Source.Silence, minute).Save());
+        campaign.AdvanceTo(new(20000));
+        Assert.Equal(Play(WithoutHer, Source.Silence, 20000).Checksum(), campaign.Checksum());
+        Assert.Equal(47, Trust(campaign, Commander));
+    }
+
+    [Fact]
+    public void A_save_with_an_impossible_question_is_refused()
+    {
+        var save = SaveTests.Edited(Play(Both, Source.Silence, 14399).Save(), state =>
+        {
+            foreach (var order in new JsonNode[] { state["waiting"]![0]!, state["lastOrders"]![0]! }) order["askedLeader"] = "leader:gov-b";
+        });
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Sample(), save)).Message);
+    }
+}
