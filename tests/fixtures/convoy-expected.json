@@ -21,10 +21,10 @@
         "fuel": {"st-a1": 176, "st-a2": 40, "st-b1": 90, "st-b2": 50, "st-c1": 180, "st-c2": 60},
         "places": {"sh-a1": "st-a2", "sh-a2": "st-a2", "sh-a3": "st-a1", "sh-a4": "st-a2", "sh-a5": "st-a1"},
         "commitments": [
-          ["me-1", "MEETING", "MISSED", true, true]
+          ["me-1", "MEETING", 15120, "MISSED", true, true]
         ],
         "promises": [
-          ["pr-1", "KEPT", 2, 2]
+          ["pr-1", 15840, "KEPT", 2, 2]
         ],
         "letters": [
           ["letter:me-1", 15600, 19920, "EXPLAIN"]
@@ -89,11 +89,11 @@
         "fuel": {"st-a1": 188, "st-a2": 40, "st-b1": 90, "st-b2": 50, "st-c1": 180, "st-c2": 60},
         "places": {"sh-a1": "st-a1", "sh-a2": "st-a2", "sh-a3": "st-a1", "sh-a4": "st-a2", "sh-a5": "st-a1"},
         "commitments": [
-          ["me-1", "MEETING", "KEPT", false, false],
-          ["offer:me-1", "VOYAGE", "OPEN", false, false]
+          ["me-1", "MEETING", 15120, "KEPT", false, false],
+          ["offer:me-1", "VOYAGE", 57600, "OPEN", false, false]
         ],
         "promises": [
-          ["pr-1", "PARTLY_KEPT", 2, 1]
+          ["pr-1", 15840, "PARTLY_KEPT", 2, 1]
         ],
         "letters": [
           ["letter:me-1", 15120, 19440, "PROMISE"]
@@ -159,11 +159,11 @@
         "fuel": {"st-a1": 176, "st-a2": 40, "st-b1": 90, "st-b2": 50, "st-c1": 180, "st-c2": 60},
         "places": {"sh-a1": "st-a2", "sh-a2": "st-a2", "sh-a3": "st-a1", "sh-a4": "st-a2", "sh-a5": "st-a1"},
         "commitments": [
-          ["me-1", "MEETING", "MISSED", true, false],
-          ["offer:me-1", "MEETING", "OPEN", false, false]
+          ["me-1", "MEETING", 15120, "MISSED", true, false],
+          ["offer:me-1", "MEETING", 57600, "OPEN", false, false]
         ],
         "promises": [
-          ["pr-1", "MISSED", 2, 0]
+          ["pr-1", 15840, "MISSED", 2, 0]
         ],
         "letters": [
           ["letter:me-1", 16320, 20640, "PROMISE"]

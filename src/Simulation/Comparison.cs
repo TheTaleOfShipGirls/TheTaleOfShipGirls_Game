@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
 namespace Maritime.Simulation;
@@ -24,19 +25,24 @@ public sealed record RunPlan(string Branch, ReplayScript Script, Decider Decided
 /// <param name="Effects">The checksum of the state without the marks of who decided.</param>
 public sealed record RunDay(long Minute, string Checksum, string Effects, IReadOnlyDictionary<string, string> Places);
 
-/// <param name="ReloadMinute">When the run really continued from a stored save.</param>
+/// <param name="StepMinutes">The step that was asked for.</param>
+/// <param name="Stops">How often the run really stopped, counted while it ran.</param>
+/// <param name="LongestStep">The most minutes it really advanced at once.</param>
+/// <param name="ReloadMinute">When the run continued from what the store returned.</param>
+/// <param name="ReloadSha256">Of what the store returned.</param>
 /// <param name="Error">Why the run stopped early, or null.</param>
-public sealed record RunResult(string Name, string Branch, string Decider, long StepMinutes, long? ReloadMinute, string? Error,
+public sealed record RunResult(string Name, string Branch, string Decider, long StepMinutes, long Stops, long LongestStep,
+    long? ReloadMinute, string? ReloadSha256, string? Error,
     IReadOnlyList<RunDay> Days, Observed Observed);
 
-/// <param name="Day">The first day boundary at which the runs differ.</param>
+/// <param name="Day">The first compared minute at which the runs differ: a day boundary or the end.</param>
+/// <param name="Minute">The first differing minute, or the same as Day if they do not differ in small steps.</param>
 /// <param name="Path">Where the first differing value is in the saved state. Empty if the difference did not come back.</param>
 /// <param name="InSmallSteps">Whether the runs also differ when both advance one minute at a time.</param>
 public sealed record RunDifference(string First, string Second, long Day, long Minute, string Path, string? FirstValue, string? SecondValue, bool InSmallSteps);
 
 /// <summary>Plays runs from one save and finds where two of them part.</summary>
-/// <param name="reload">Stores a save under a name and reads it back.</param>
-public sealed class Comparison(Scenario scenario, ReadOnlyMemory<byte> save, Func<string, byte[], byte[]> reload)
+public sealed class Comparison(Scenario scenario, ReadOnlyMemory<byte> save, ICampaignStore store)
 {
     /// <summary>A run that stops early still gives a result, with its error.</summary>
     public RunResult Play(RunPlan plan)
@@ -46,21 +52,41 @@ public sealed class Comparison(Scenario scenario, ReadOnlyMemory<byte> save, Fun
         string? error = null;
         try
         {
-            for (var day = NextDay(run.Now); day <= plan.Script.UntilMinute; day += SimTime.MinutesPerDay)
+            // The end counts as a boundary, so that the last part of a day is compared too.
+            while (run.Now < plan.Script.UntilMinute)
             {
-                run.To(day, plan.Step);
-                days.Add(new(day, run.Campaign.Checksum(), run.Campaign.EffectsChecksum(), Observed.PlacesIn(run.Campaign.View())));
+                run.To(Math.Min(NextDay(run.Now), plan.Script.UntilMinute), plan.Step);
+                days.Add(new(run.Now, run.Campaign.Checksum(), run.Campaign.EffectsChecksum(), Observed.PlacesIn(run.Campaign.View())));
             }
-            run.To(plan.Script.UntilMinute, plan.Step);
+            if (plan.ReloadAt is not null && run.ReloadedAt is null) throw new InvalidDataException("NOT_RELOADED");
         }
         catch (Exception failure)
         {
             error = failure is InvalidDataException ? failure.Message : failure.GetType().Name;
         }
-        return new(plan.Name, plan.Branch, plan.DecidedBy == Decider.Ai ? "ai" : "player", plan.Step, run.ReloadedAt, error, days, Observed.Of(run.Campaign, scenario));
+        return new(plan.Name, plan.Branch, plan.DecidedBy == Decider.Ai ? "ai" : "player", plan.Step, run.Stops, run.LongestStep,
+            run.ReloadedAt, run.ReloadSha256, error, days, Observed.Of(run.Campaign, scenario));
     }
 
-    private Run Start(RunPlan plan) => new(plan, new(Campaign.Load(scenario, save), plan.Script), state => Campaign.Load(scenario, reload(plan.Name, state)));
+    private Run Start(RunPlan plan) => new(plan, new(Campaign.Load(scenario, save), plan.Script), scenario, store);
+
+    /// <summary>
+    /// Every difference between runs that should agree. Each is compared with the first of its branch and decider,
+    /// and the first of each decider with the first of its branch by effects alone. Runs that stopped early are left out.
+    /// </summary>
+    public IReadOnlyList<RunDifference> Differences(IReadOnlyList<(RunPlan Plan, RunResult Result)> played)
+    {
+        var found = new List<RunDifference>();
+        foreach (var branch in played.Where(run => run.Result.Error is null).GroupBy(run => run.Plan.Branch))
+        {
+            var groups = branch.GroupBy(run => run.Plan.DecidedBy).Select(group => group.ToList()).ToList();
+            var pairs = groups.SelectMany(group => group.Skip(1).Select(run => (First: group[0], Second: run, WithDeciders: true)))
+                .Concat(groups.Skip(1).Select(group => (First: groups[0][0], Second: group[0], WithDeciders: false)));
+            foreach (var (first, second, withDeciders) in pairs)
+                if (FirstDifference(first.Plan, second.Plan, first.Result, second.Result, withDeciders) is { } difference) found.Add(difference);
+        }
+        return found;
+    }
 
     /// <summary>
     /// The first difference between two runs, or null. Both are repeated, from the last day on which they were
@@ -112,11 +138,14 @@ public sealed class Comparison(Scenario scenario, ReadOnlyMemory<byte> save, Fun
 
     private static long NextDay(long minute) => (minute / SimTime.MinutesPerDay + 1) * SimTime.MinutesPerDay;
 
-    private sealed class Run(RunPlan plan, Replay replay, Func<byte[], Campaign> reload)
+    private sealed class Run(RunPlan plan, Replay replay, Scenario scenario, ICampaignStore store)
     {
         public Campaign Campaign => replay.Campaign;
         public long Now => Campaign.Now.Minutes;
+        public long Stops { get; private set; }
+        public long LongestStep { get; private set; }
         public long? ReloadedAt { get; private set; }
+        public string? ReloadSha256 { get; private set; }
 
         /// <summary>A step ends early at a day boundary, at the reload and at the target. Orders are given on time.</summary>
         public void To(long target, long step)
@@ -125,10 +154,15 @@ public sealed class Comparison(Scenario scenario, ReadOnlyMemory<byte> save, Fun
             {
                 var stop = Math.Min(Math.Min(Now + step, NextDay(Now)), target);
                 if (plan.ReloadAt is { } minute && minute > Now) stop = Math.Min(stop, minute);
+                var before = Now;
                 replay.StepTo(stop);
+                (Stops, LongestStep) = (Stops + 1, Math.Max(LongestStep, Now - before));
                 if (Now != plan.ReloadAt) continue;
-                replay.ContinueWith(reload(Campaign.Save()));
-                ReloadedAt = Now;
+                var slot = plan.Name.ToLowerInvariant();
+                store.Write(slot, Campaign.Save());
+                var stored = store.Read(slot);
+                replay.ContinueWith(Campaign.Load(scenario, stored));
+                (ReloadedAt, ReloadSha256) = (Now, Convert.ToHexStringLower(SHA256.HashData(stored)));
             }
         }
     }

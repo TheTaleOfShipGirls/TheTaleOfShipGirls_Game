@@ -24,12 +24,7 @@ internal static class Compare
     {
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new InvalidDataException("FOLDER_NOT_EMPTY");
         Directory.CreateDirectory(folder);
-        var store = new FileCampaignStore(Path.Combine(folder, "saves"));
-        var comparison = new Comparison(scenario, File.ReadAllBytes(savePath), (name, state) =>
-        {
-            store.Write(name.ToLowerInvariant(), state);
-            return store.Read(name.ToLowerInvariant());
-        });
+        var comparison = new Comparison(scenario, File.ReadAllBytes(savePath), new FileCampaignStore(Path.Combine(folder, "saves")));
         var branches = scripts.Select((path, index) => (Name: $"{(char)('A' + index)}", Path: path)).ToList();
         var plans = branches.SelectMany(branch =>
         {
@@ -38,17 +33,7 @@ internal static class Compare
         }).ToList();
         var played = plans.Select(plan => (Plan: plan, Result: comparison.Play(plan))).ToList();
 
-        // Each run against the first of its branch and decider, then the first AI run against the first player run.
-        var differences = new List<RunDifference>();
-        foreach (var branch in played.GroupBy(run => run.Plan.Branch))
-        {
-            var firsts = branch.GroupBy(run => run.Plan.DecidedBy).Select(group => group.ToList()).ToList();
-            var pairs = firsts.SelectMany(group => group.Skip(1).Select(run => (First: group[0], Second: run, WithDeciders: true)))
-                .Append((First: firsts[0][0], Second: firsts[1][0], WithDeciders: false));
-            foreach (var (first, second, withDeciders) in pairs)
-                if (first.Result.Error is null && second.Result.Error is null
-                    && comparison.FirstDifference(first.Plan, second.Plan, first.Result, second.Result, withDeciders) is { } found) differences.Add(found);
-        }
+        var differences = comparison.Differences(played);
         File.WriteAllText(Path.Combine(folder, "runs.json"), Json(new
         {
             FormatVersion = 1,

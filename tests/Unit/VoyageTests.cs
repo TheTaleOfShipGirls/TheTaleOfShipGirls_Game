@@ -726,4 +726,24 @@ public class VoyageTests
         var fails = new Replay(Start(), new(7, [new(1, Disruption: "di-9")], 10));
         Assert.Equal(OrderCodes.UnknownDisruption, Assert.Throws<InvalidDataException>(() => fails.StepTo(10)).Message);
     }
+
+    [Fact]
+    public void An_order_that_a_missing_leader_instructed_does_not_take_part_in_a_draw()
+    {
+        var file = WithHome(TwoFleets(), 72, 60);
+        var campaign = Start(file with
+        {
+            Names = ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0")],
+            Fixture = file.Fixture! with { Meetings = [] }
+        });
+        var before = campaign.State.Random;
+        Give(campaign, OtherFleetPost, Send("sh-a3"), instruction: true);
+        Step(Give(campaign, FleetPost, Send("sh-a1")));
+        Assert.Equal(OrderCodes.Vacant, Assert.Single(campaign.View().Log.OfType<OrderRefused>()).Code);
+        Assert.Equal("sh-a1", Assert.Single(campaign.View().Log.OfType<EscortDeparted>()).Escort.Value);
+        Assert.Empty(campaign.View().Log.OfType<LotsDrawn>());
+        Assert.Equal(before.Positions, campaign.State.Random.Positions);
+    }
 }
