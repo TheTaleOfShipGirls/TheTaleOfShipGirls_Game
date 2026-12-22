@@ -13,6 +13,10 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-22 · Comparison runs
+
+Planned. One command plays three branches of the convoy sample from one stored save, each for two deciders, two time steps and with or without a reload. All 24 runs must give the result that is expected for their branch.
+
 ## 2026-12-22 · People, promises and reports
 
 Pull request 13.
