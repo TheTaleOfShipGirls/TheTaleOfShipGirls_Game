@@ -43,9 +43,20 @@ public sealed class FileCampaignStoreTests : IDisposable
     public void A_failed_write_leaves_the_slot_untouched(string blocked)
     {
         Store.Write("quick", [1]);
+        Store.Write("quick", [2]);
         Directory.CreateDirectory(Path.Combine(folder, blocked));
+        Assert.ThrowsAny<Exception>(() => Store.Write("quick", [3]));
+        Assert.Equal([2], Store.Read("quick"));
+        Assert.Equal([1], Store.Read("quick", previous: true));
+    }
+
+    [Fact]
+    public void The_new_save_is_in_place_before_the_previous_one_is_replaced()
+    {
+        Store.Write("quick", [1]);
+        Directory.CreateDirectory(Path.Combine(folder, "quick.previous.json"));
         Assert.ThrowsAny<Exception>(() => Store.Write("quick", [2]));
-        Assert.Equal([1], Store.Read("quick"));
+        Assert.Equal([2], Store.Read("quick"));
     }
 
     [Theory]

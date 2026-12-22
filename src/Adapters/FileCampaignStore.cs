@@ -16,14 +16,13 @@ public sealed partial class FileCampaignStore(string folder) : ICampaignStore
             file.Flush(flushToDisk: true);
         }
         if (!File.ReadAllBytes(fresh).AsSpan().SequenceEqual(save)) throw new IOException("The save was not written correctly.");
-        if (File.Exists(target))
-        {
-            // Copy, then rename, so the slot itself always holds a complete save.
-            var copy = PathOf(slot, ".previous.tmp");
-            File.Copy(target, copy, overwrite: true);
-            File.Move(copy, PathOf(slot, ".previous.json"), overwrite: true);
-        }
+        // Put the new save in place before touching the previous one. The slot may be damaged,
+        // so until then the previous save could be the only good copy.
+        var replaces = File.Exists(target);
+        var copy = PathOf(slot, ".previous.tmp");
+        if (replaces) File.Copy(target, copy, overwrite: true);
         File.Move(fresh, target, overwrite: true);
+        if (replaces) File.Move(copy, PathOf(slot, ".previous.json"), overwrite: true);
     }
 
     public byte[] Read(string slot, bool previous = false)

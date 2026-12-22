@@ -12,6 +12,9 @@ internal static partial class StateCodec
     private const int FormatVersion = 1;
     private const int RulesVersion = 1;
 
+    /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
+    private const long LargestCounter = long.MaxValue / 2;
+
     public static byte[] Write(byte[] state)
     {
         using var output = new MemoryStream(state.Length + 128);
@@ -87,14 +90,15 @@ internal static partial class StateCodec
             {
                 EscortDue due => key.Phase == Phase.Completion && key.Source == due.Escort.Value && arrivals.Remove((due.Escort, key.Time)),
                 OrderDue due => key.Phase == Phase.Command && key.Source == due.Order.Issuer && key.Time == now.Plus(1)
-                    && lastOrders.TryGetValue(key.Source, out var last) && due.Order.Number <= last.Number,
+                    && lastOrders.TryGetValue(key.Source, out var last) && (due.Order.Number < last.Number || due.Order == last),
                 _ => false
             };
             if (!fits) throw Invalid();
         }
         var log = saved.Log.Select(Entry).ToImmutableList();
-        if (arrivals.Count > 0 || lastOrders.Values.Any(order => order.Number < 1)
-            || log.Any(entry => entry.Time.Minutes < 0 || entry.Time > now)) throw Invalid();
+        if (arrivals.Count > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
+            || saved.LastSequence > LargestCounter || log.Any(entry => entry.Time.Minutes < 0 || entry.Time > now)
+            || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
         return new(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
             stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log);
     }
