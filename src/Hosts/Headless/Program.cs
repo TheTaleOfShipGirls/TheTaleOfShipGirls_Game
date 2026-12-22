@@ -9,10 +9,10 @@ try
         case ["replay", var scenario, var script]:
             Play(scenario, script);
             return 0;
-        case ["replay", var scenario, var script, "--via-save", var minute, var folder] when long.TryParse(minute, out var at) && at >= 0:
+        case ["replay", var scenario, var script, "--via-save", var minute, var folder] when long.TryParse(minute, out var at) && at >= 0 && folder.Length > 0:
             Play(scenario, script, at, folder);
             return 0;
-        case ["resume", var scenario, var folder, var until] when long.TryParse(until, out var end):
+        case ["resume", var scenario, var folder, var until] when long.TryParse(until, out var end) && folder.Length > 0:
             Resume(scenario, folder, end);
             return 0;
         case ["bench", var escorts, var days] when int.TryParse(escorts, out var count) && int.TryParse(days, out var length)
