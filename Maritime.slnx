@@ -4,4 +4,5 @@
   <Project Path="src/Simulation/Simulation.csproj" />
   <Project Path="src/Hosts/Desktop/Desktop.csproj" />
   <Project Path="src/Hosts/Headless/Headless.csproj" />
+  <Project Path="tests/Unit/Unit.csproj" />
 </Solution>

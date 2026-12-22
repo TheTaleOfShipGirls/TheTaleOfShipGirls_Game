@@ -7,6 +7,7 @@ public sealed class JsonScenarioSource : IScenarioSource
 {
     private static readonly JsonSerializerOptions Options = new()
     {
+        AllowDuplicateProperties = false,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
@@ -17,7 +18,14 @@ public sealed class JsonScenarioSource : IScenarioSource
     {
         try
         {
-            return JsonSerializer.Deserialize<Scenario>(input, Options)
+            using var document = JsonDocument.Parse(input, new() { AllowDuplicateProperties = false });
+            // Check the version first. A newer file may contain fields this reader does not know.
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("schemaVersion", out var version)
+                && version.ValueKind == JsonValueKind.Number
+                && !(version.TryGetInt32(out var number) && number == Scenario.SupportedVersion))
+                throw new InvalidDataException("VERSION");
+            return document.Deserialize<Scenario>(Options)
                 ?? throw new InvalidDataException("INVALID_JSON");
         }
         catch (JsonException error)

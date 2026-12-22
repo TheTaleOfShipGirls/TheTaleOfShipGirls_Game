@@ -1,0 +1,57 @@
+using System.Reflection;
+using System.Xml.Linq;
+using Xunit;
+
+namespace Maritime.Tests;
+
+public class ArchitectureTests
+{
+    [Theory]
+    [InlineData("src/Contracts/Contracts.csproj", "")]
+    [InlineData("src/Simulation/Simulation.csproj", "Contracts")]
+    [InlineData("src/Adapters/Adapters.csproj", "Contracts")]
+    [InlineData("src/Hosts/Headless/Headless.csproj", "Adapters Simulation")]
+    [InlineData("src/Hosts/Desktop/Desktop.csproj", "Adapters Simulation")]
+    public void Projects_reference_only_their_permitted_projects(string project, string permitted)
+    {
+        var actual = Items(project, "ProjectReference").Select(path => Path.GetFileNameWithoutExtension(path)).Order();
+        Assert.Equal(permitted.Split(' ', StringSplitOptions.RemoveEmptyEntries), actual);
+    }
+
+    [Fact]
+    public void Every_source_project_is_covered_by_the_dependency_rule()
+    {
+        var projects = Directory.GetFiles(Repo.PathTo("src"), "*.csproj", SearchOption.AllDirectories);
+        Assert.Equal(5, projects.Length);
+    }
+
+    [Theory]
+    [InlineData("src/Contracts/Contracts.csproj")]
+    [InlineData("src/Simulation/Simulation.csproj")]
+    public void Core_projects_ship_no_packages_and_ban_nondeterministic_calls(string project)
+    {
+        Assert.Equal(["Microsoft.CodeAnalysis.BannedApiAnalyzers"], Items(project, "PackageReference"));
+        Assert.Contains(Items(project, "AdditionalFiles"), path => path.EndsWith("BannedSymbols.txt"));
+    }
+
+    [Fact]
+    public void Core_types_hold_no_floating_point_values()
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
+            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var offenders = new[] { typeof(Scenario).Assembly, typeof(ScenarioCheck).Assembly }
+            .SelectMany(assembly => assembly.GetTypes())
+            .SelectMany(type => type.GetFields(all))
+            .Where(field => HasFloat(field.FieldType))
+            .Select(field => $"{field.DeclaringType}.{field.Name}");
+        Assert.Empty(offenders);
+    }
+
+    private static bool HasFloat(Type type) =>
+        type == typeof(float) || type == typeof(double) || type == typeof(Half) || type == typeof(decimal)
+        || (type.HasElementType && HasFloat(type.GetElementType()!))
+        || type.GetGenericArguments().Any(HasFloat);
+
+    private static IEnumerable<string> Items(string project, string name) =>
+        XDocument.Load(Repo.PathTo(project)).Descendants(name).Select(item => (string)item.Attribute("Include")!);
+}
