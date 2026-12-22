@@ -10,7 +10,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Views are not yet filtered by what an observer knows. There is one observer so far.
 - Contract v1 uses one string as both identifier and display name, and whole knots only.
 
-## 2026-12-22 · Milestone M1 started
+## 2026-12-22 · First playable version started
 
 Goal: a deterministic simulation kernel proven by one escort sailing one route, playable on the desktop and identical in the headless host. It uses scenario v1 without new fields. Delivered in four reviewable steps.
 
@@ -26,6 +26,11 @@ Decisions: [state and determinism](adr/0001-immutable-state-and-determinism.md),
 Review found that the first control check missed 8 of 9 deliberate breakages. It now catches 14 of 14. A check that has never failed proves little.
 
 The desktop host turns real time into whole minutes and holds no rules. The check runs the sample script through the scene at two speeds and compares both with the pinned command-line checksum. A second scripted run presses the real buttons, saves, loads and compares. Neither replaces a person trying the window.
+
+### After the first trial
+
+- After a pull, the engine started an outdated build and failed with "Script inherits from native type". `tools/play.sh` builds first, and the check proves that it replaces an outdated build.
+- Every pinned checksum used plain ASCII names, so a change in text escaping would have gone unnoticed. `samples/names.json` pins unusual names in the command-line host, the scene and the app. The encoder is now set explicitly and writes the same bytes as before.
 
 ### macOS app
 

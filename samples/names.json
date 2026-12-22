@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "stations": ["Île d'Été", "灯台 <北>", "Dock 🚢 & \"Co\" + 1"],
+  "routes": [
+    {"from": "Île d'Été", "to": "灯台 <北>", "distanceNm": 60},
+    {"from": "灯台 <北>", "to": "Dock 🚢 & \"Co\" + 1", "distanceNm": 45}
+  ],
+  "escorts": [
+    {"id": "Möwe <1>", "station": "Île d'Été", "speedKnots": 20},
+    {"id": "カモメ 🐦", "station": "灯台 <北>", "speedKnots": 15}
+  ]
+}

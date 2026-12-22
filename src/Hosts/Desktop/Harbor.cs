@@ -31,8 +31,11 @@ public partial class Harbor : Control
 
     public override void _Ready()
     {
-        using (var input = typeof(Harbor).Assembly.GetManifestResourceStream("harbor.json")
-            ?? throw new InvalidDataException("MISSING_SAMPLE"))
+        var args = OS.GetCmdlineUserArgs();
+        // First, so that a check that fails to start also ends.
+        if (args.Length > 0) GetTree().CreateTimer(30).Timeout += () => UiCheck.Fail(this, "The check took too long.");
+        using (var input = args is ["--replay", var path, ..] ? File.OpenRead(path)
+            : typeof(Harbor).Assembly.GetManifestResourceStream("harbor.json") ?? throw new InvalidDataException("MISSING_SAMPLE"))
             scenario = new JsonScenarioSource().Load(input);
         campaign = Campaign.Start(scenario, seed: 1);
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
@@ -40,7 +43,7 @@ public partial class Harbor : Control
         Build();
         Refresh();
         GD.Print("SCENARIO_OK ", ScenarioCheck.Inspect(scenario));
-        RunCheckIfAsked(OS.GetCmdlineUserArgs());
+        RunCheckIfAsked(args);
     }
 
     public override void _Process(double delta)
@@ -246,10 +249,9 @@ public partial class Harbor : Control
     private void RunCheckIfAsked(string[] args)
     {
         if (args.Length == 0) return;
-        GetTree().CreateTimer(30).Timeout += () => UiCheck.Fail(this, "The check took too long.");
         switch (args)
         {
-            case ["--replay", var path, var rate]:
+            case ["--replay", _, var path, var rate]:
                 using (var input = File.OpenRead(path))
                 {
                     var script = JsonReplaySource.Load(input);

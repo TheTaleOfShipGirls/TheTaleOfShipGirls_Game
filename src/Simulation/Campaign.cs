@@ -51,10 +51,10 @@ public sealed class Campaign
     /// <summary>Queue an order for the next minute. The same order twice is reported and applied once.</summary>
     public Submission Submit(Order order)
     {
-        Preview(order.Command); // Throws now for a command type that could never be handled later.
         if (string.IsNullOrWhiteSpace(order.Issuer) || !PlainText.CanBeSaved(order.Issuer)) return new(OrderCodes.Issuer);
-        if (order.Command is DispatchEscort dispatch
-            && !(PlainText.CanBeSaved(dispatch.Escort.Value) && PlainText.CanBeSaved(dispatch.Destination.Value)))
+        // Refuse now what could never be handled later.
+        if (order.Command is not DispatchEscort dispatch) return new(OrderCodes.Command);
+        if (!(PlainText.CanBeSaved(dispatch.Escort.Value) && PlainText.CanBeSaved(dispatch.Destination.Value)))
             return new(OrderCodes.Text);
         var last = state.LastOrders.GetValueOrDefault(order.Issuer);
         var expected = (last?.Number ?? 0) + 1;
@@ -80,7 +80,7 @@ public sealed class Campaign
     public string? Preview(Command command)
     {
         if (command is not DispatchEscort { Escort: var escort, Destination: var destination })
-            throw new NotSupportedException(command?.GetType().Name);
+            return OrderCodes.Command;
         var next = Now.Plus(1);
         var fleet = escort.Value is not null && state.Fleet.Escorts.TryGetValue(escort, out var found) && found.Voyage?.Arrives == next
             ? state.Fleet.Arrive(escort, next)

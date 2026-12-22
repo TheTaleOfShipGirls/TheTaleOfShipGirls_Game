@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 
 namespace Maritime.Simulation;
 
@@ -9,6 +11,9 @@ internal static partial class StateCodec
 {
     private static readonly JsonSerializerOptions Options = new()
     {
+        // Part of the save format. Everything outside ASCII is escaped, so the bytes do not depend
+        // on which characters a runtime's Unicode version knows.
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin),
         AllowDuplicateProperties = false,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         RespectNullableAnnotations = true,
