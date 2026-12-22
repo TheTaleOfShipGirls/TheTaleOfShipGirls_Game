@@ -61,15 +61,21 @@ public class ArchitectureTests
     }
 
     [Theory]
-    [InlineData("Kernel", "World|Operations|Campaign")]
-    [InlineData("World", "Kernel|Operations|CampaignState")]
-    [InlineData("Operations", "Kernel|CampaignState")]
+    [InlineData("Kernel", "World|Operations")]
+    [InlineData("World", "Kernel|Operations")]
+    [InlineData("Operations", "Kernel")]
     public void Modules_do_not_mention_modules_they_may_not_use(string module, string forbidden)
     {
+        // The parent folder composes modules, so no module may name its types.
+        var composition = string.Join('|', Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs")
+            .SelectMany(File.ReadLines)
+            .Select(line => Regex.Match(line, @"^(?:public|internal) .*?\b(?:class|record|struct) (\w+)").Groups[1].Value)
+            .Where(name => name.Length > 0).Distinct());
+        Assert.Contains("CampaignState", composition);
         var files = Directory.GetFiles(Repo.PathTo($"src/Simulation/{module}"), "*.cs");
         Assert.NotEmpty(files);
         var code = files.SelectMany(File.ReadLines).Where(line => !line.TrimStart().StartsWith("//"));
-        Assert.DoesNotContain(code, line => Regex.IsMatch(line, $@"\b({forbidden})\b"));
+        Assert.DoesNotContain(code, line => Regex.IsMatch(line, $@"\b({forbidden}|{composition})\b"));
     }
 
     [Fact]

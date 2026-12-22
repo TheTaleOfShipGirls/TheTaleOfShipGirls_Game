@@ -6,7 +6,7 @@ public sealed class Replay
     private readonly ReplayScript script;
     private int next;
 
-    /// <exception cref="InvalidDataException">The script's times are out of order.</exception>
+    /// <exception cref="InvalidDataException">The script's times are out of order, or an order could never take effect.</exception>
     public Replay(Campaign campaign, ReplayScript script)
     {
         var earliest = campaign.Now.Minutes;
@@ -15,7 +15,7 @@ public sealed class Replay
             if (order is null || order.AtMinute < earliest) throw new InvalidDataException("REPLAY_TIME");
             earliest = order.AtMinute;
         }
-        if (script.UntilMinute < earliest || script.UntilMinute > SimTime.Limit.Minutes)
+        if (script.UntilMinute < earliest || (script.Orders.Length > 0 && script.UntilMinute == earliest) || script.UntilMinute > SimTime.Limit.Minutes)
             throw new InvalidDataException("REPLAY_TIME");
         (Campaign, this.script) = (campaign, script);
     }

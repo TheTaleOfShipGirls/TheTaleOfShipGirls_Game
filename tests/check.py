@@ -76,6 +76,7 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
     for change, error in [
         ({"extra": 1}, "INVALID_REPLAY"),
         ({"untilMinute": 89}, "REPLAY_TIME"),
+        ({"untilMinute": 90}, "REPLAY_TIME"),
         ({"orders": voyage["orders"][::-1]}, "REPLAY_TIME"),
         ({"orders": [None]}, "REPLAY_TIME"),
     ]:

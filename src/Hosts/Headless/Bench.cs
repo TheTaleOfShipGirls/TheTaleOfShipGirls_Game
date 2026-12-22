@@ -19,9 +19,9 @@ internal static class Bench
         var place = Enumerable.Range(0, escorts).ToArray();
         var ids = scenario.Escorts.Select(escort => new EscortId(escort.Id)).ToArray();
         var watch = Stopwatch.StartNew();
-        for (var hour = 0; hour < days * 24; hour++)
+        for (var hour = 0L; hour < days * 24L; hour++)
         {
-            for (var i = hour % 6; i < escorts; i += 6)
+            for (var i = (int)(hour % 6); i < escorts; i += 6)
             {
                 var order = new DispatchEscort(ids[i], new(Station(place[i] + 1)));
                 if (campaign.Preview(order) is not null) continue;
