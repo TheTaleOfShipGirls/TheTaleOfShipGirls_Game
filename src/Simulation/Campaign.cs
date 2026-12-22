@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.World;
@@ -44,13 +45,16 @@ public sealed class Campaign
     /// <summary>The complete campaign at the last finished minute, including orders still pending.</summary>
     public byte[] Save() => StateCodec.Write(StateCodec.Encode(scenario, state));
 
+    internal CampaignState State => state;
+
     public SimTime Now => state.Schedule.Now;
 
     /// <summary>Queue an order for the next minute. The same order twice is reported and applied once.</summary>
     public Submission Submit(Order order)
     {
-        ArgumentNullException.ThrowIfNull(order.Command);
-        if (string.IsNullOrWhiteSpace(order.Issuer)) return new(OrderCodes.Issuer);
+        Preview(order.Command); // Throws now for a command type that could never be handled later.
+        // Malformed text cannot be saved faithfully, so two issuers could become one.
+        if (string.IsNullOrWhiteSpace(order.Issuer) || order.Issuer.EnumerateRunes().Contains(Rune.ReplacementChar)) return new(OrderCodes.Issuer);
         var last = state.LastOrders.GetValueOrDefault(order.Issuer);
         var expected = (last?.Number ?? 0) + 1;
         if (order.Number > expected) return new(OrderCodes.Gap);
@@ -72,7 +76,7 @@ public sealed class Campaign
     public string? Preview(Command command) => command switch
     {
         DispatchEscort dispatch => state.Fleet.Refusal(map, dispatch.Escort, dispatch.Destination),
-        _ => throw new NotSupportedException(command.GetType().Name)
+        _ => throw new NotSupportedException(command?.GetType().Name)
     };
 
     /// <summary>Finish every minute up to the target. On an unexpected error nothing changes.</summary>
