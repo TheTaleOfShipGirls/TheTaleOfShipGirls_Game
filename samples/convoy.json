@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 2,
+  "names": {
+    "gov-a": "Amber League",
+    "st-a1": "Amber Quay",
+    "st-a2": "Saltmere",
+    "fl-a": "First Flotilla",
+    "ch-a0": "Ines Venn",
+    "sh-a1": "Teal",
+    "sh-a2": "Plover",
+    "sh-a3": "Marrow",
+    "sh-a4": "Lark",
+    "sh-a5": "Fulmar",
+    "ch-a1": "Teal",
+    "ch-a2": "Marrow",
+    "ch-a3": "Lark",
+    "ch-a4": "Fulmar",
+    "gov-b": "Birch Compact",
+    "st-b1": "Birch Haven",
+    "st-b2": "Coldwater",
+    "fl-b": "Lake Squadron",
+    "ch-b0": "Rolf Aster",
+    "sh-b1": "Osprey",
+    "sh-b2": "Dunlin",
+    "sh-b3": "Merlin",
+    "sh-b4": "Siskin",
+    "sh-b5": "Whimbrel",
+    "ch-b1": "Osprey",
+    "ch-b2": "Merlin",
+    "ch-b3": "Siskin",
+    "ch-b4": "Whimbrel",
+    "gov-c": "Cinder Union",
+    "st-c1": "Cinder Point",
+    "st-c2": "Ashmouth",
+    "fl-c": "Ember Group",
+    "ch-c0": "Mara Quill",
+    "sh-c1": "Gannet",
+    "sh-c2": "Skua",
+    "sh-c3": "Curlew",
+    "sh-c4": "Knot",
+    "sh-c5": "Bittern",
+    "ch-c1": "Gannet",
+    "ch-c2": "Curlew",
+    "ch-c3": "Knot",
+    "ch-c4": "Bittern"
+  },
+  "governments": [
+    {"id": "gov-a", "leader": "ch-a0"},
+    {"id": "gov-b", "leader": "ch-b0"},
+    {"id": "gov-c", "leader": "ch-c0"}
+  ],
+  "factions": [
+    {"id": "fa-a1", "government": "gov-a"},
+    {"id": "fa-a2", "government": "gov-a"},
+    {"id": "fa-b1", "government": "gov-b"},
+    {"id": "fa-b2", "government": "gov-b"},
+    {"id": "fa-c1", "government": "gov-c"},
+    {"id": "fa-c2", "government": "gov-c"}
+  ],
+  "stations": [
+    {"id": "st-a1", "government": "gov-a", "fuel": 200, "fuelReserve": 60},
+    {"id": "st-a2", "government": "gov-a", "fuel": 40, "fuelReserve": 20},
+    {"id": "st-b1", "government": "gov-b", "fuel": 90, "fuelReserve": 60},
+    {"id": "st-b2", "government": "gov-b", "fuel": 50, "fuelReserve": 20},
+    {"id": "st-c1", "government": "gov-c", "fuel": 180, "fuelReserve": 60},
+    {"id": "st-c2", "government": "gov-c", "fuel": 60, "fuelReserve": 20}
+  ],
+  "routes": [
+    {"from": "st-a1", "to": "st-a2", "distanceNm": 240},
+    {"from": "st-a2", "to": "st-a1", "distanceNm": 240},
+    {"from": "st-b1", "to": "st-b2", "distanceNm": 240},
+    {"from": "st-b2", "to": "st-b1", "distanceNm": 240},
+    {"from": "st-c1", "to": "st-c2", "distanceNm": 240},
+    {"from": "st-c2", "to": "st-c1", "distanceNm": 240},
+    {"from": "st-a1", "to": "st-b1", "distanceNm": 480},
+    {"from": "st-b1", "to": "st-a1", "distanceNm": 480},
+    {"from": "st-b1", "to": "st-c1", "distanceNm": 480},
+    {"from": "st-c1", "to": "st-b1", "distanceNm": 480}
+  ],
+  "fleets": [
+    {"id": "fl-a", "government": "gov-a"},
+    {"id": "fl-b", "government": "gov-b"},
+    {"id": "fl-c", "government": "gov-c"}
+  ],
+  "escorts": [
+    {"id": "sh-a1", "fleet": "fl-a", "station": "st-a1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-a2", "fleet": "fl-a", "station": "st-a1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-a3", "fleet": "fl-a", "station": "st-a1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-a4", "fleet": "fl-a", "station": "st-a2", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-a5", "fleet": "fl-a", "station": "st-a1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-b1", "fleet": "fl-b", "station": "st-b1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-b2", "fleet": "fl-b", "station": "st-b1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-b3", "fleet": "fl-b", "station": "st-b1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-b4", "fleet": "fl-b", "station": "st-b2", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-b5", "fleet": "fl-b", "station": "st-b1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-c1", "fleet": "fl-c", "station": "st-c1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-c2", "fleet": "fl-c", "station": "st-c1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-c3", "fleet": "fl-c", "station": "st-c1", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-c4", "fleet": "fl-c", "station": "st-c2", "speedKnots": 12, "burnMilliPerNm": 50},
+    {"id": "sh-c5", "fleet": "fl-c", "station": "st-c1", "speedKnots": 12, "burnMilliPerNm": 50}
+  ],
+  "characters": [
+    {"id": "ch-a0", "government": "gov-a", "factions": [], "station": "st-a1"},
+    {"id": "ch-a1", "government": "gov-a", "factions": ["fa-a1", "fa-a2"], "escort": "sh-a1"},
+    {"id": "ch-a2", "government": "gov-a", "factions": ["fa-a1"], "escort": "sh-a3"},
+    {"id": "ch-a3", "government": "gov-a", "factions": ["fa-a2"], "escort": "sh-a4"},
+    {"id": "ch-a4", "government": "gov-a", "factions": ["fa-a1", "fa-a2"], "escort": "sh-a5"},
+    {"id": "ch-b0", "government": "gov-b", "factions": [], "station": "st-b1"},
+    {"id": "ch-b1", "government": "gov-b", "factions": ["fa-b1", "fa-b2"], "escort": "sh-b1"},
+    {"id": "ch-b2", "government": "gov-b", "factions": ["fa-b1"], "escort": "sh-b3"},
+    {"id": "ch-b3", "government": "gov-b", "factions": ["fa-b2"], "escort": "sh-b4"},
+    {"id": "ch-b4", "government": "gov-b", "factions": ["fa-b1", "fa-b2"], "escort": "sh-b5"},
+    {"id": "ch-c0", "government": "gov-c", "factions": [], "station": "st-c1"},
+    {"id": "ch-c1", "government": "gov-c", "factions": ["fa-c1", "fa-c2"], "escort": "sh-c1"},
+    {"id": "ch-c2", "government": "gov-c", "factions": ["fa-c1"], "escort": "sh-c3"},
+    {"id": "ch-c3", "government": "gov-c", "factions": ["fa-c2"], "escort": "sh-c4"},
+    {"id": "ch-c4", "government": "gov-c", "factions": ["fa-c1", "fa-c2"], "escort": "sh-c5"}
+  ],
+  "posts": [
+    {"id": "po-a1", "kind": "station", "of": "st-a1", "holder": "ch-a2"},
+    {"id": "po-a2", "kind": "station", "of": "st-a2", "holder": "ch-a3"},
+    {"id": "po-af", "kind": "fleet", "of": "fl-a", "holder": "ch-a4"},
+    {"id": "po-b1", "kind": "station", "of": "st-b1", "holder": "ch-b2"},
+    {"id": "po-b2", "kind": "station", "of": "st-b2", "holder": "ch-b3"},
+    {"id": "po-bf", "kind": "fleet", "of": "fl-b", "holder": "ch-b4"},
+    {"id": "po-c1", "kind": "station", "of": "st-c1", "holder": "ch-c2"},
+    {"id": "po-c2", "kind": "station", "of": "st-c2", "holder": "ch-c3"},
+    {"id": "po-cf", "kind": "fleet", "of": "fl-c", "holder": "ch-c4"}
+  ],
+  "fixture": {
+    "convoys": [
+      {"id": "cv-1", "fleet": "fl-a", "from": "st-a1", "to": "st-a2", "escorts": ["sh-a1", "sh-a2"]}
+    ],
+    "promises": [
+      {"id": "pr-1", "convoy": "cv-1", "by": "po-af", "to": "po-a2", "escorts": 2, "deadline": 15840}
+    ],
+    "meetings": [
+      {"id": "me-1", "station": "st-a1", "start": 15120, "by": "ch-a0", "to": "ch-a1"}
+    ],
+    "disruptions": [
+      {"id": "di-1", "convoy": "cv-1", "delay": 720}
+    ]
+  }
+}
