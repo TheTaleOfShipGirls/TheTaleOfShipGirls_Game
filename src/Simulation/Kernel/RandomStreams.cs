@@ -19,6 +19,9 @@ public sealed record RandomStreams
     public ImmutableSortedDictionary<string, ulong> Positions { get; private init; } =
         ImmutableSortedDictionary.Create<string, ulong>(StringComparer.Ordinal);
 
+    public static RandomStreams Restore(ulong seed, IEnumerable<KeyValuePair<string, ulong>> positions) =>
+        new(seed) { Positions = positions.ToImmutableSortedDictionary(StringComparer.Ordinal) };
+
     /// <summary>A uniform value from 0 up to, but excluding, the bound.</summary>
     public (int Value, RandomStreams Next) Draw(string stream, int bound)
     {

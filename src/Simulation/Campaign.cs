@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.World;
@@ -31,6 +30,20 @@ public sealed class Campaign
             []));
     }
 
+    /// <exception cref="InvalidDataException">
+    /// The scenario is invalid, or the save cannot be used with it. The message is the code. Nothing is changed.
+    /// </exception>
+    public static Campaign Load(Scenario scenario, ReadOnlyMemory<byte> save)
+    {
+        ScenarioCheck.Inspect(scenario);
+        var map = new WorldMap(scenario);
+        var fingerprint = StateCodec.Fingerprint(scenario);
+        return new(map, fingerprint, StateCodec.Read(save, scenario, fingerprint, map));
+    }
+
+    /// <summary>The complete campaign at the last finished minute, including orders still pending.</summary>
+    public byte[] Save() => StateCodec.Write(StateCodec.Encode(scenario, state));
+
     internal CampaignState State => state;
 
     public SimTime Now => state.Schedule.Now;
@@ -39,8 +52,10 @@ public sealed class Campaign
     public Submission Submit(Order order)
     {
         Preview(order.Command); // Throws now for a command type that could never be handled later.
-        // Malformed text cannot be saved faithfully, so two issuers could become one.
-        if (string.IsNullOrWhiteSpace(order.Issuer) || order.Issuer.EnumerateRunes().Contains(Rune.ReplacementChar)) return new(OrderCodes.Issuer);
+        if (string.IsNullOrWhiteSpace(order.Issuer) || !PlainText.CanBeSaved(order.Issuer)) return new(OrderCodes.Issuer);
+        if (order.Command is DispatchEscort dispatch
+            && !(PlainText.CanBeSaved(dispatch.Escort.Value) && PlainText.CanBeSaved(dispatch.Destination.Value)))
+            return new(OrderCodes.Text);
         var last = state.LastOrders.GetValueOrDefault(order.Issuer);
         var expected = (last?.Number ?? 0) + 1;
         if (order.Number > expected) return new(OrderCodes.Gap);

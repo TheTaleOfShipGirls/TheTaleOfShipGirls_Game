@@ -42,6 +42,7 @@ public readonly record struct Submission(string? Rejection)
 public static class OrderCodes
 {
     public const string Issuer = "ORDER_ISSUER";
+    public const string Text = "ORDER_TEXT";
     public const string Duplicate = "ORDER_DUPLICATE";
     public const string Conflict = "ORDER_CONFLICT";
     public const string Stale = "ORDER_STALE";

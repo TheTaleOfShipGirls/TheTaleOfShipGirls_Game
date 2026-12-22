@@ -35,6 +35,22 @@ public sealed record Fleet
             escort => new EscortId(escort.Id), escort => escort.SpeedKnots)
     };
 
+    /// <exception cref="InvalidDataException">The saved locations do not fit the scenario or the clock.</exception>
+    public static Fleet Restore(Scenario scenario, WorldMap map, SimTime now, IEnumerable<KeyValuePair<EscortId, EscortState>> saved)
+    {
+        var fleet = From(scenario);
+        var escorts = saved.ToImmutableSortedDictionary();
+        if (!escorts.Keys.SequenceEqual(fleet.Escorts.Keys) || !escorts.All(pair => Fits(pair.Key, pair.Value)))
+            throw new InvalidDataException(SaveCodes.Invalid);
+        return fleet with { Escorts = escorts };
+
+        bool Fits(EscortId id, EscortState escort) => escort.Voyage is { } voyage
+            ? map.Distance(voyage.From, voyage.To) is { } miles
+                && voyage.Departed.Minutes >= 0 && voyage.Departed <= now && voyage.Arrives > now
+                && voyage.Arrives == voyage.Departed.Plus(TravelMinutes(miles, fleet.SpeedKnots[id]))
+            : escort.Station is { } station && map.Contains(station);
+    }
+
     /// <summary>The code that prevents a dispatch, or null when it can proceed.</summary>
     public string? Refusal(WorldMap map, EscortId id, StationId destination)
     {

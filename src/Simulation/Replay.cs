@@ -20,8 +20,15 @@ public sealed class Replay
         (Campaign, this.script) = (campaign, script);
     }
 
-    public Campaign Campaign { get; }
+    public Campaign Campaign { get; private set; }
     public bool IsFinished => next == script.Orders.Length && Campaign.Now.Minutes == script.UntilMinute;
+
+    /// <summary>Carry on with a reloaded copy of the same campaign.</summary>
+    public void ContinueWith(Campaign reloaded)
+    {
+        if (reloaded.Checksum() != Campaign.Checksum()) throw new InvalidOperationException("Not the same campaign.");
+        Campaign = reloaded;
+    }
 
     /// <summary>Advance to a minute or the end of the script, giving each order on time.</summary>
     public void StepTo(long minute)

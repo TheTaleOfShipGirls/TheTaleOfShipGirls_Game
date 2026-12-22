@@ -31,6 +31,17 @@ public sealed record Schedule<T>
     /// <summary>The event being handled, if any.</summary>
     private EventKey? Current { get; init; }
 
+    /// <exception cref="InvalidDataException">The saved clock and events contradict each other.</exception>
+    public static Schedule<T> Restore(SimTime now, long lastSequence, IEnumerable<KeyValuePair<EventKey, T>> pending)
+    {
+        var events = pending.ToImmutableSortedDictionary();
+        if (now.Minutes < 0 || now > SimTime.Limit || lastSequence < 0
+            || events.Keys.Any(key => key.Time <= now || !Enum.IsDefined(key.Phase) || key.Sequence < 1 || key.Sequence > lastSequence)
+            || events.Keys.Select(key => key.Sequence).Distinct().Count() != events.Count)
+            throw new InvalidDataException(SaveCodes.Invalid);
+        return new() { Now = now, LastSequence = lastSequence, Pending = events };
+    }
+
     public Schedule<T> Add(SimTime time, Phase phase, string source, T item)
     {
         var allowed = Current is { } current
