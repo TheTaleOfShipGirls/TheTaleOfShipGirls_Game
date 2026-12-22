@@ -465,7 +465,7 @@ internal sealed class PeopleRules
                     && x.IsSettled == (x.Outcome == Outcome.Missed && (society.Letters.GetValueOrDefault(Society.LetterFor(x.Id))?.Answer == LetterAnswer.Explain
                         || society.Commitments.GetValueOrDefault(Society.OfferFor(x.Id))?.Outcome == Outcome.Kept))
                     && Society.Scripted(meeting) == x with { Outcome = Outcome.Open, Cause = null, IsMakersFault = false, IsSettled = false };
-            return x.Id == Society.OfferFor(x.After) && society.Letters.GetValueOrDefault(Society.LetterFor(x.After)) is { Answer: LetterAnswer.Promise } letter
+            return meetings.ContainsKey(x.After) && x.Id == Society.OfferFor(x.After) && society.Letters.GetValueOrDefault(Society.LetterFor(x.After)) is { Answer: LetterAnswer.Promise } letter
                 && (x.Kind, x.By, x.To) == (letter.Offer, letter.To, letter.From) && x.Made >= letter.Sent && x.Made <= now && x.Made <= letter.ReplyBy
                 && x.Due == OfferDue(society.Commitments[x.After], x.Made) && !x.IsSettled
                 && x.Station == (x.Kind == CommitmentKind.Meeting ? meetings[x.After].Station : null);

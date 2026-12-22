@@ -926,8 +926,21 @@ public class PeopleTests
         }
     }
 
+    /// <summary>A letter and its offer, copied for a meeting that does not exist.</summary>
+    private static void Invent(JsonNode state, int kind)
+    {
+        JsonNode offer = Find(state, "commitments", Offer).DeepClone(), letter = state["letters"]![0]!.DeepClone();
+        (offer["id"], offer["after"], offer["kind"]) = ("offer:zz", "zz", kind);
+        if (kind == 1) offer.AsObject().Remove("station");
+        (letter["id"], letter["commitment"], letter["offer"]) = ("letter:zz", "zz", kind);
+        state["commitments"]!.AsArray().Add(offer);
+        state["letters"]!.AsArray().Add(letter);
+    }
+
     public static TheoryData<string, Action<JsonNode>> Contradictions => new()
     {
+        { "meeting offered for nothing", s => Invent(s, 0) },
+        { "voyage offered for nothing", s => Invent(s, 1) },
         { "offer due beyond the end of time", s => MoveOffer(s, 2000000000000) },
         { "offer due early with its deadline", s => MoveOffer(s, 30000) },
         { "offer due late with its deadline", s => MoveOffer(s, 57601) },
