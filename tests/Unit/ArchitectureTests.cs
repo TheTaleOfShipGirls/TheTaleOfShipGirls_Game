@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
@@ -46,6 +47,23 @@ public class ArchitectureTests
             .Select(field => $"{field.DeclaringType}.{field.Name}");
         Assert.Empty(offenders);
     }
+
+    [Theory]
+    [InlineData("Kernel", "World|Operations|Campaign")]
+    [InlineData("World", "Kernel|Operations|CampaignState")]
+    [InlineData("Operations", "Kernel|CampaignState")]
+    public void Modules_do_not_mention_modules_they_may_not_use(string module, string forbidden)
+    {
+        var files = Directory.GetFiles(Repo.PathTo($"src/Simulation/{module}"), "*.cs");
+        Assert.NotEmpty(files);
+        var code = files.SelectMany(File.ReadLines).Where(line => !line.TrimStart().StartsWith("//"));
+        Assert.DoesNotContain(code, line => Regex.IsMatch(line, $@"\b({forbidden})\b"));
+    }
+
+    [Fact]
+    public void Every_simulation_module_is_covered_by_the_module_rule() =>
+        Assert.Equal(["Kernel", "Operations", "World"], Directory.GetDirectories(Repo.PathTo("src/Simulation"))
+            .Select(path => Path.GetFileName(path)).Where(name => name is not ("bin" or "obj")).Order());
 
     private static bool HasFloat(Type type) =>
         type == typeof(float) || type == typeof(double) || type == typeof(Half) || type == typeof(decimal)
