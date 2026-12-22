@@ -20,5 +20,6 @@ codesign --verify --deep --strict "$work/Harbor Check.app"
 APP="$work/Harbor Check.app/Contents/MacOS/Harbor Check" bash tools/scenes.sh
 # Only an app that passed is kept.
 mkdir -p build
+rm -rf "$app" # Another run may have finished meanwhile. Moving onto it would nest the apps.
 mv "$work/Harbor Check.app" "$app"
 echo "PACKAGE_OK $app"
