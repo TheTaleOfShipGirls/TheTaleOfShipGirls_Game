@@ -4,7 +4,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## Outstanding risks
 
-- A packaged macOS application has not been built or tested.
+- The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
 - Views are not yet filtered by what an observer knows. There is one observer so far.
@@ -26,6 +26,14 @@ Decisions: [state and determinism](adr/0001-immutable-state-and-determinism.md),
 Review found that the first control check missed 8 of 9 deliberate breakages. It now catches 14 of 14. A check that has never failed proves little.
 
 The desktop host turns real time into whole minutes and holds no rules. The check runs the sample script through the scene at two speeds and compares both with the pinned command-line checksum. A second scripted run presses the real buttons, saves, loads and compares. Neither replaces a person trying the window.
+
+### macOS app
+
+`tools/package.sh` exports the app and keeps it only if the app itself passes the desktop checks, started from an empty environment. The export brings its own .NET 10 runtime, while the editor here runs on .NET 11. Both reach the pinned checksum.
+
+- Without `Desktop.sln` the engine logs errors, exits 0 and writes an app with no game code.
+- The engine rewrites a project file that inherits its target framework, so `Desktop.csproj` repeats it. The script fails if the export changes a source file.
+- CI does not run this. The templates are a 1.2 GB download, and macOS runners have been scarce.
 
 ### Kernel measurements
 

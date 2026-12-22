@@ -1,5 +1,9 @@
 <Project Sdk="Godot.NET.Sdk/4.8.0">
-  <PropertyGroup><EnableDynamicLoading>true</EnableDynamicLoading></PropertyGroup>
+  <PropertyGroup>
+    <!-- Repeats Directory.Build.props. Without it here, the engine rewrites this file on export. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../../samples/harbor.json" LogicalName="harbor.json" />
     <ProjectReference Include="../../Simulation/Simulation.csproj" />
