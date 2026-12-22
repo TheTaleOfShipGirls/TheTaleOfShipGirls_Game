@@ -23,6 +23,7 @@ Pull request 14.
 - The expected values are in `tests/fixtures/convoy-expected.json`, outside the simulation, so a wrong rule cannot agree with itself. The checksums and the 12 texts beside them are pinned from a run that met the values.
 - "AI" is the same scripted orders with another mark. It says nothing yet about how an AI decides.
 - A second checksum leaves out who decided. Without it, equal effects of a player and an AI could not be shown.
+- Every run stops at midnight to be compared, so the runs cover steps up to one day. A unit test covers one step across all midnights.
 - If two runs differ, both are repeated in steps of one minute from their last equal day, and the first differing value is named.
 - Independent review found that a second run into the same folder judged the old results, and that nothing proved a run used its time step or the save it had stored. Both are measured and checked now.
 - Review of pull request 13 led to three fixes here. A scenario is refused if a leader without a ship promised to meet elsewhere, or if a promise joins posts of another government than the convoy. An order instructed by a missing leader no longer takes part in a draw for fuel.
