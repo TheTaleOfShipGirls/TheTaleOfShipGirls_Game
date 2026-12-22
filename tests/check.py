@@ -16,14 +16,14 @@ Day 1 00:01  sh-a3 sails for st-a2, ordered by po-ad
 Day 1 00:01  sh-a3 leaves st-a1 for st-a2 with 12 t, due Day 1 20:01
 Day 1 00:01  po-af on instruction could not send sh-a1 to st-a2: FUEL_RESERVE
 Day 1 00:01  po-af replaced order 1 by order 2
-Day 1 00:01  po-af could not send sh-a2 to st-b1: FUEL_RESERVE
+Day 1 00:01  po-af could not send sh-a2 to st-b1: FOREIGN_DESTINATION
 Day 1 00:02  di-1 has no effect
 Day 1 00:02  leader:gov-a orders: fl-d has priority 2
-CHECKSUM bf412f52d22982bc908c0712b1de7071810658d0731d8f9b2eda6ff255268b2b at minute 5"""
+CHECKSUM 1943e8c14cb518af4fd9b41a8c9c9c006155852ad0442dc85f86c303f20c0096 at minute 5"""
 
 
-def check(path, code, message, *before):
-    p = subprocess.run(["dotnet", host, *before, path], capture_output=True, text=True, encoding="utf-8", timeout=15)
+def check(path, code, message, *before, after=()):
+    p = subprocess.run(["dotnet", host, *before, path, *after], capture_output=True, text=True, encoding="utf-8", timeout=15)
     result = (p.returncode, p.stdout.strip(), p.stderr.strip())
     expected = (code, "" if code else message, message if code else "")
     if result != expected:
@@ -131,6 +131,7 @@ with tempfile.TemporaryDirectory() as directory:
         (["escorts", 0, "station"], "gov-a", "LOCATION"),
         (["escorts", 0, "speedKnots"], 0, "SPEED"),
         (["escorts", 0, "burnMilliPerNm"], 0, "BURN"),
+        (["escorts", 2, "station"], "st-b1", "FOREIGN"),
         (["escorts", 0, "fleet"], "st-a1", "FLEET"),
         (["characters", 0, "station"], ..., "PRESENCE"),
         (["characters", 0, "station"], "st-x", "PRESENCE"),
@@ -153,9 +154,11 @@ with tempfile.TemporaryDirectory() as directory:
         (["posts", 0, "holder"], "ch-b2", "HOLDER"),
         (["posts", 0, "holder"], "ch-a0", "HOLDER"),
         (["posts", 2, "holder"], "ch-b4", "HOLDER"),
+        (["posts", 2, "holder"], "ch-a2", "HOLDER"),
         (["routes"], convoy["routes"][1:], "CONVOY"),
         (["fixture", "convoys", 0, "fleet"], "fl-b", "CONVOY"),
         (["fixture", "convoys", 0, "to"], "st-c1", "CONVOY"),
+        (["fixture", "convoys", 0, "to"], "st-b1", "CONVOY"),
         (["fixture", "convoys", 0, "escorts"], [], "CONVOY"),
         (["fixture", "convoys", 0, "escorts"], ["sh-a1", "sh-a1"], "CONVOY"),
         (["fixture", "convoys", 0, "escorts"], ["sh-a4"], "CONVOY"),
@@ -170,6 +173,8 @@ with tempfile.TemporaryDirectory() as directory:
         (["fixture", "meetings", 0, "by"], "ch-a1", "MEETING"),
         (["fixture", "meetings", 0, "by"], "ch-x", "MEETING"),
         (["fixture", "meetings", 0, "to"], "po-a1", "MEETING"),
+        (["fixture", "meetings", 0, "to"], "ch-b1", "MEETING"),
+        (["fixture", "meetings", 0, "station"], "st-b1", "MEETING"),
         (["fixture", "meetings", 0, "start"], 0, "MEETING"),
         (["fixture", "disruptions", 0, "convoy"], "cv-2", "DISRUPTION"),
         (["fixture", "disruptions", 0, "delay"], 0, "DISRUPTION"),
@@ -186,13 +191,11 @@ with tempfile.TemporaryDirectory() as directory:
         check(path, 1, error, "--fixture")
     path.write_text(json.dumps(convoy).replace('"gov-a": ', '"gov-a": "Twice", "gov-a": ', 1))
     check(path, 1, "INVALID_JSON", "--fixture")
-    # Allowed: an empty post, no names, no fuel, a ship visiting
-    # another station, fuel at the reserve, the longest identifier, a promise that cannot be kept, null for no station.
+    # Allowed: an empty post, no names, no fuel, fuel at the reserve, the longest identifier, a promise that cannot be kept, null for no station.
     for place, value in [
         (["posts", 0, "holder"], None),
         (["names"], {}),
         (["stations", 0], dict(convoy["stations"][0], fuel=0, fuelReserve=0)),
-        (["escorts", 2, "station"], "st-b1"),
         (["stations", 0, "fuel"], 60),
         (["fixture", "disruptions", 0, "id"], "a" * 64),
         (["fixture", "promises", 0, "escorts"], 3),
@@ -233,24 +236,43 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
     for name, run in {
         "on-time": both + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
-CHECKSUM d36aed6b7c250f11b5bffd2f7acfc1e4cfec14d84f3de71ac503891ad0fdb1c7 at minute 43200""",
+Day 12 20:00  ch-a0 orders: letter:me-1 answered: EXPLAIN
+CHECKSUM 9f0f019c4d7f2cf5722e54bae170ce24553e794b60929390736fe7f4ab0e87e1 at minute 43200""",
         "at-home": sails.format("sh-a2") + leaves.format("sh-a2") + """Day 11 20:00  sh-a2 arrives at st-a2
-CHECKSUM 4cf8dfbe63a85765ae560d0abac523e45d607a29928421582df9ecae9e267ae7 at minute 43200""",
+Day 12 12:00  ch-a0 orders: letter:me-1 answered: PROMISE
+CHECKSUM cfc0089ebef8d6c95656ccbe38c8e25d43996606e61ec9024da5b8f3b865923e at minute 43200""",
         "interrupted": both + """Day 11 10:00  cv-1 is delayed by di-1, now due Day 12 08:00
 Day 12 08:00  sh-a1 arrives at st-a2
 Day 12 08:00  sh-a2 arrives at st-a2
-CHECKSUM 7b39aaa4d3278a360e47ed0e604564b5c27551f75f3fce23d04bc3fa4554a189 at minute 43200""",
+Day 13 08:00  ch-a0 orders: letter:me-1 answered: PROMISE
+CHECKSUM e878217821d48394aadbf63c19faacff83ef1b05820fbeed83c75f233720ec77 at minute 43200""",
     }.items():
         script = root / f"samples/convoy-{name}.json"
         check(script, 0, run, "--fixture", "replay", convoy_path)
-        for minute in "14399", "15000":
+        for minute in "14399", "15000", "17800":
             check(Path(directory) / name, 0, run, "--fixture", "replay", convoy_path, script, "--via-save", minute)
         check("43200", 0, run, "--fixture", "resume", convoy_path, Path(directory) / name)
+
+    # What the receiving station and the officer were told. Neither learns more than they could know.
+    for name, observer, reports in [
+        ("at-home", "po-a2", """1. Day 11 00:00  ASSIGNED ORDERED_BY_LEADER | outcome WITHDRAWN | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+2. Day 11 00:00  DEPARTED CONVOY_SAILED | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+4. Day 12 00:00  PROMISE_JUDGED ORDERED_BY_LEADER | subject pr-1 | outcome PARTLY_KEPT | convoy cv-1 | asked 2 | supplied 1 | deadline Day 12 00:00"""),
+        ("interrupted", "ch-a1", """1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+2. Day 11 10:00  DELAYED ROUTE_INTERRUPTED | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00
+3. Day 11 12:00  COMMITMENT_JUDGED ORDERED_BY_LEADER | subject me-1 | outcome MISSED | person ch-a1 | station st-a1 | deadline Day 11 12:00
+4. Day 12 08:00  ARRIVED DELAYED_AT_SEA | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+5. Day 12 08:00  LETTER_SENT AFTER_MEETING | subject letter:me-1 | person ch-a1 | deadline Day 15 08:00
+6. Day 13 08:00  LETTER_CLOSED ANSWERED | subject letter:me-1 | outcome PROMISE | person ch-a1 | office ch-a0 | given Day 13 07:59"""),
+        ("interrupted", "po-b1", ""),
+    ]:
+        check(root / f"samples/convoy-{name}.json", 0, reports, "--fixture", "replay", convoy_path, after=("--reports", observer))
 
     # Every other kind of order and log line. Two fleets of one government want the last fuel.
     data = copy.deepcopy(convoy)
     data["fleets"].append({"id": "fl-d", "government": "gov-a"})
-    data["posts"].append({"id": "po-ad", "kind": "fleet", "of": "fl-d", "holder": None})
+    data["posts"].append({"id": "po-ad", "kind": "fleet", "of": "fl-d", "holder": "ch-a1"})
     data["escorts"][2]["fleet"] = "fl-d"
     mixed = Path(directory) / "mixed.json"
     mixed.write_text(json.dumps(data))
@@ -258,7 +280,7 @@ CHECKSUM 7b39aaa4d3278a360e47ed0e604564b5c27551f75f3fce23d04bc3fa4554a189 at min
         {"atMinute": 0, "issuer": "po-a1", "station": "st-a1", "fuelReserve": 188},
         {"atMinute": 0, "issuer": "po-af", "escort": "sh-a2", "destination": "st-a2"},
         {"atMinute": 0, "issuer": "po-af", "escort": "sh-a2", "destination": "st-b1"},
-        {"atMinute": 0, "issuer": "po-af", "escort": "sh-a1", "destination": "st-a2", "instruction": True, "decidedBy": "ai"},
+        {"atMinute": 0, "issuer": "po-af", "escort": "sh-a1", "destination": "st-a2", "instructedBy": "leader:gov-a", "decidedBy": "ai"},
         {"atMinute": 0, "issuer": "po-ad", "escort": "sh-a3", "destination": "st-a2"},
         {"atMinute": 1, "issuer": "leader:gov-a", "fleet": "fl-d", "priority": 2},
         {"atMinute": 1, "disruption": "di-1"},

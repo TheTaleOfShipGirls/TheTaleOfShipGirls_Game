@@ -10,5 +10,7 @@ public sealed record ReplayOrder(
     string? Convoy = null, string[]? Escorts = null,
     string? Station = null, int? FuelReserve = null,
     string? Fleet = null, int? Priority = null,
-    bool Instruction = false, string? DecidedBy = null,
+    string? Officer = null, string? Post = null,
+    string? Letter = null, string? Answer = null,
+    string? InstructedBy = null, string? DecidedBy = null,
     string? Disruption = null);

@@ -16,7 +16,7 @@ Orders of one minute were handled by issuer name, so a name could decide who got
 | Set the fuel reserve | the station | that station |
 | Set a fleet's priority | the fleet | the leader |
 
-- A leader can instruct a station or fleet. The instruction is an order of that office, with a mark.
+- A leader can instruct a station or fleet. The instruction is an order of that office that names the leader's office.
 - An office is not a person. Whether a player or an AI decided is recorded and never read by a rule.
 
 **One minute.** Orders of a minute are handled together: leaders, then stations, then fleets. Within an office, instructions come first, then order numbers.
@@ -40,4 +40,4 @@ Orders of one minute were handled by issuer name, so a name could decide who got
 - Cancel the voyage and start another after an interruption: it would depart and be charged twice.
 
 ## Consequences
-Older saves are refused with `SAVE_RULES`. A ship in another government's port cannot refuel there yet. Vacant posts can still give orders until the rules for people exist. A voyage records its delay, which leaves room for later rules for ships that cannot continue.
+Older saves are refused with `SAVE_RULES`. A ship cannot refuel in another government's port, so she cannot be sent there. Vacant posts give no orders. Both follow from [ADR-0006](0006-people-and-promises.md). A voyage records its delay, which leaves room for later rules for ships that cannot continue.

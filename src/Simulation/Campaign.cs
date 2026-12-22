@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Maritime.Simulation.Authority;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
+using Maritime.Simulation.People;
 using Maritime.Simulation.Supply;
 using Maritime.Simulation.World;
 
@@ -15,6 +16,9 @@ public sealed class Campaign
 {
     private readonly Offices offices;
     private readonly OrderRules rules;
+    private readonly PeopleRules people;
+    private readonly Scenario scenario;
+    private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
     private readonly string fingerprint;
     private CampaignState state;
@@ -22,7 +26,9 @@ public sealed class Campaign
     private Campaign(Scenario scenario, WorldMap map, string fingerprint, CampaignState state)
     {
         offices = new(scenario.Details);
-        rules = new(map, offices);
+        people = new(scenario, offices);
+        rules = new(map, offices, people);
+        (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
     }
@@ -31,7 +37,7 @@ public sealed class Campaign
     public static Campaign Start(Scenario scenario, ulong seed)
     {
         ScenarioCheck.Inspect(scenario);
-        return new(scenario, new(scenario), StateCodec.Fingerprint(scenario), new(
+        var campaign = new Campaign(scenario, new(scenario), StateCodec.Fingerprint(scenario), new(
             Schedule<CampaignEvent>.Empty,
             new RandomStreams(seed),
             Fleet.From(scenario),
@@ -41,7 +47,11 @@ public sealed class Campaign
             Convoys.From(scenario),
             FuelStores.From(scenario),
             ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-            ImmutableSortedSet.Create<string>(StringComparer.Ordinal)));
+            ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
+            Society.From(scenario),
+            []));
+        campaign.state = campaign.people.Begin(campaign.state);
+        return campaign;
     }
 
     /// <exception cref="InvalidDataException">
@@ -132,11 +142,56 @@ public sealed class Campaign
         state.Waiting,
         state.Log,
         [.. state.Fuel.Stations.Select(pair => new StationView(pair.Key, pair.Value.Tonnes, pair.Value.Reserve))],
-        [.. state.Convoys.Plans.Select(pair => View(pair.Key, pair.Value, state.Convoys.Voyages.GetValueOrDefault(pair.Key)))]);
+        [.. state.Convoys.Plans.Select(pair => View(pair.Key, pair.Value, state.Convoys.Voyages.GetValueOrDefault(pair.Key)))],
+        ViewPeople());
+
+    private PeopleView ViewPeople() => new(
+        [.. (scenario.Details?.Posts ?? []).Select(post => post.Id).Order(StringComparer.Ordinal).Select(post =>
+            new PostView(post, state.Society.Holders.GetValueOrDefault(post), state.Society.Appointed.GetValueOrDefault(post)))],
+        [.. state.Society.Commitments.Values.Select(x => new CommitmentView(x.Id, x.Kind, x.By, x.To, x.Station, x.Due, x.Outcome, x.IsMakersFault, x.IsSettled))],
+        [.. state.Society.Letters.Values.Select(x => new LetterView(x.Id, x.From, x.To, x.Commitment, x.Offer, x.Sent, x.ReplyBy, x.Answer))],
+        [.. (scenario.Details?.Fixture?.Promises ?? []).OrderBy(x => x.Id, StringComparer.Ordinal).Select(x => new PromiseView(x.Id, x.Convoy, x.By, x.To,
+            x.Escorts, new(x.Deadline), state.Society.Promises.GetValueOrDefault(x.Id)?.Outcome ?? Outcome.Open, state.Society.Promises.GetValueOrDefault(x.Id)?.Supplied ?? 0))],
+        [.. state.Society.Trusts.Values.Select(x => new StandingView(x.From, x.To, x.Value < Trust.Start ? Standing.Cooler : Standing.Warmer))]);
+
+    /// <summary>
+    /// What a post, a leader's office or a person has been told, oldest first. A person's list includes
+    /// what she learned while she held a post.
+    /// </summary>
+    public IReadOnlyList<Report> Reports(string observer) => [.. people.Reports(state, observer)];
+
+    /// <summary>
+    /// How the open commitments and convoy promises would end if this order were given now and no other order
+    /// followed. Waiting orders are ignored. Anything that depends on a ship already delayed is left out,
+    /// because her new arrival is not known. Empty if the order would not be accepted.
+    /// </summary>
+    public IReadOnlyList<Forecast> Forecast(Order order)
+    {
+        var trial = new Campaign(scenario, map, fingerprint, state with
+        {
+            Waiting = [],
+            // Nobody can know of an interruption that is about to strike.
+            Schedule = state.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
+                .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item))
+        });
+        if (!trial.Submit(order).IsQueued) return [];
+        var late = state.Convoys.Voyages.Where(pair => pair.Value.Delay > 0 && pair.Value.Arrives > Now).ToList();
+        var delayed = late.SelectMany(pair => pair.Value.Escorts).Select(ship => ship.Value).ToHashSet();
+        var commitments = state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && !(scenario.Details!.Characters
+            .Any(person => person.Id == x.To && person.Escort is { } ship && delayed.Contains(ship)))).ToList();
+        var promises = (scenario.Details?.Fixture?.Promises ?? []).Where(x => !state.Society.Promises.ContainsKey(x.Id)
+            && !late.Exists(pair => pair.Key.Value == x.Convoy)).ToList();
+        var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
+        trial.AdvanceTo(end);
+        return [.. commitments.Select(x => trial.state.Society.Commitments[x.Id]).Select(x => new Forecast(x.Id, x.Outcome, x.IsMakersFault))
+            .Concat(promises.Select(x => new Forecast(x.Id, trial.state.Society.Promises[x.Id].Outcome,
+                trial.state.Events.Exists(item => item.Kind == EventKind.PromiseJudged && item.Facts.Subject == x.Id && item.KnownTo[0].Reason == Reasons.ByLeader))))
+            .OrderBy(x => x.Id, StringComparer.Ordinal)];
+    }
 
     private static ConvoyView View(ConvoyId id, Convoy plan, ConvoyVoyage? voyage) => new(
         id, new(plan.From), new(plan.To), voyage is null ? [.. plan.Escorts.Select(ship => new EscortId(ship)).Order()] : voyage.Escorts,
-        voyage?.Departed, voyage?.Arrives.Plus(-voyage.Delay), voyage?.Arrives);
+        [.. plan.Escorts.Select(ship => new EscortId(ship)).Order()], voyage?.Departed, voyage?.Arrives.Plus(-voyage.Delay), voyage?.Arrives);
 
     /// <summary>Identifies the complete state. Equal campaigns have equal checksums on every platform.</summary>
     public string Checksum() => StateCodec.Checksum(StateCodec.Encode(fingerprint, state));
@@ -149,31 +204,41 @@ public sealed class Campaign
                 return rules.CarryOut(before, now);
             case EscortDue { Escort: var escort }:
                 var docked = before.Fleet.Arrive(escort, now);
-                return before with
+                var station = docked.Escorts[escort].Station!.Value;
+                return people.Arrived(before with
                 {
                     Fleet = docked,
-                    Log = before.Log.Add(new EscortArrived(now, escort, docked.Escorts[escort].Station!.Value))
-                };
+                    Log = before.Log.Add(new EscortArrived(now, escort, station))
+                }, now, [escort], station.Value, null);
             case ConvoyDue { Convoy: var convoy }:
-                var ships = before.Convoys.Voyages[convoy].Escorts;
-                return before with
+                var ended = before.Convoys.Voyages[convoy];
+                var (ships, port) = (ended.Escorts, before.Convoys.Plans[convoy].To);
+                return people.Arrived(before with
                 {
                     Fleet = ships.Aggregate(before.Fleet, (fleet, ship) => fleet.Arrive(ship, now)),
                     Log = before.Log.AddRange(ships.Select(ship =>
-                        new EscortArrived(now, ship, new(before.Convoys.Plans[convoy].To))))
-                };
+                        new EscortArrived(now, ship, new(port))))
+                }, now, ships, port, ended);
             case DisruptionDue { Disruption: var id }:
                 var struck = new ConvoyId(disruptions[id].Convoy);
                 if (!before.Convoys.IsAtSea(struck, now))
                     return before with { Log = before.Log.Add(new DisruptionIgnored(now, id)) };
                 var (convoys, slowed, arrives) = before.Convoys.Postpone(before.Fleet, struck, disruptions[id].Delay, now);
-                return before with
+                return people.Delayed(before with
                 {
                     Convoys = convoys,
                     Fleet = slowed,
                     Schedule = before.Schedule.Move(new ConvoyDue(struck), arrives),
                     Log = before.Log.Add(new ConvoyDelayed(now, struck, id, arrives))
-                };
+                }, now, struck);
+            case PromiseDue due:
+                return people.PromiseDue(before, now, due.Promise);
+            case CommitmentDue due:
+                return people.CommitmentDue(before, now, due.Commitment);
+            case LetterDue due:
+                return people.LetterDue(before, now, due.Letter);
+            case PeopleDue:
+                return people.EndMinute(before, now);
             default:
                 throw new NotSupportedException(item.GetType().Name);
         }

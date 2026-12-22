@@ -1,7 +1,8 @@
 {
   "seed": 7,
   "orders": [
-    {"atMinute": 14399, "issuer": "po-af", "convoy": "cv-1", "escorts": ["sh-a1", "sh-a2"], "instruction": true, "decidedBy": "player"}
+    {"atMinute": 14399, "issuer": "po-af", "convoy": "cv-1", "escorts": ["sh-a1", "sh-a2"], "instructedBy": "leader:gov-a", "decidedBy": "player"},
+    {"atMinute": 17039, "issuer": "ch-a0", "letter": "letter:me-1", "answer": "explain", "decidedBy": "player"}
   ],
   "untilMinute": 43200
 }

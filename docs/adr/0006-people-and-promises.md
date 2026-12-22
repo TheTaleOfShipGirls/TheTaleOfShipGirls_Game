@@ -14,8 +14,8 @@ Official orders must have personal consequences, and nobody may learn more than 
 **Commitments.** A leader's commitment to an officer is judged once, after the orders of the minute.
 
 - A scripted meeting is kept if both are at the station in its minute. A meeting offered later is kept in any minute up to its due minute. A place in a convoy is kept when she sails in one.
-- The leader is the cause of a miss if the first order that broke the commitment was decided by the leader, or if there was no such order. An order of someone else is recorded and costs the leader nothing.
-- An order that would have brought her back in time mends the commitment. A later delay is then the cause, not the leader.
+- Only planned times decide who caused a miss. The order that made them miss it is the cause, until another order would bring both there in time.
+- The leader is at fault if the leader decided that order, or if no order broke it and nobody acted in time. An order of someone else is recorded and costs the leader nothing. Neither does a delay. A refused order counts as no order.
 
 **Convoy promises** are judged once at their deadline: kept, partly kept or missed. The receiving commander loses trust only if a leader decided the sailing order and that order, on its planned times, could not keep the promise. A delay adds nothing.
 
@@ -35,9 +35,9 @@ Official orders must have personal consequences, and nobody may learn more than 
 
 **Letters.** After a scripted meeting the officer writes to the leader once, when she is docked: about a meeting missed through the leader, or about a planned convoy that the leader sent without her. The leader has three days. **The declared default is no reply**, applied at the deadline. The first answer closes the letter. An explanation settles the miss. A promise opens a commitment due 30 days after the meeting, and keeping it settles the miss. The answer belongs to the person, not to an office.
 
-**Events and reports.** Each event has a permanent number, its cause and a list of who learns of it, with the reason they are told. A report is what one observer may see of an event, numbered in that observer's own series. It never holds the event number, its cause, who else knows, or whether a player or an AI decided. A post keeps its reports when its holder changes, and a person remembers what she learned in a post.
+**Events and reports.** Each event has a permanent number, its cause and a list of who learns of it, with the reason they are told. A report is what one observer may see of an event, numbered in that observer's own series. It never holds the event number, its cause, who else knows, or whether a player or an AI decided. Only the leader's office reads fuel charged and left. A post keeps its reports when its holder changes, and a person remembers what she learned in a post.
 
-**Forecast.** Before an order is given, a copy of the campaign carries it out without interruptions and reports how open commitments and promises would end. It leaves out anything that depends on a ship already delayed, because the leader does not know her new arrival.
+**Forecast.** Before an order is given, a copy of the campaign carries it out without interruptions and reports how open commitments and promises would end. It leaves out anything that depends on a ship already delayed, because the leader does not know her new arrival. It says who would be at fault.
 
 **Foreign stations.** No ship may start in, or be sent to, a station of another government. She could not refuel there.
 

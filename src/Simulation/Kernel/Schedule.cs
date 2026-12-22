@@ -52,6 +52,9 @@ public sealed record Schedule<T>
         return this with { LastSequence = key.Sequence, Pending = Pending.Add(key, item) };
     }
 
+    /// <summary>Remove the one event equal to this item.</summary>
+    public Schedule<T> Cancel(T item) => this with { Pending = Pending.Remove(Pending.Single(pair => Equals(pair.Value, item)).Key) };
+
     /// <summary>Give the one event equal to this item another time. It keeps its phase and source.</summary>
     public Schedule<T> Move(T item, SimTime time)
     {

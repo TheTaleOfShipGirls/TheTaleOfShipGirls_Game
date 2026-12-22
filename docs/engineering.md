@@ -7,10 +7,21 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
-- Views are not yet filtered by what an observer knows. There is one observer so far.
+- `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything and are for tests and the present desktop only.
+- Events are kept in full, for every observer, and need the same summarizing as the log.
+- Trust numbers are provisional.
 - Speeds are whole knots, so close speeds can round apart.
-- A ship in another government's port cannot refuel, so she cannot leave. Nothing refills a station.
-- A vacant post can still give orders. That ends with the rules for people.
+- Ships cannot visit another government. Nothing refills a station.
+
+## 2026-12-22 · People, promises and reports proposed
+
+Posts have holders, a leader's commitments and convoy promises are judged once, trust follows from who caused a miss, and an officer writes one letter with a deadline. Every event states who learns of it and why. See [ADR-0006](adr/0006-people-and-promises.md).
+
+- `RulesVersion` is 3, so older saves are refused. v1 results are unchanged.
+- Review of the previous step found that a ship sent to another government's port could never leave. Such orders and such scenarios are now refused.
+- A saved waiting order could disappear unnoticed. The numbers must now reach the last order of the office.
+- The first version always blamed an absent leader for a missed meeting. Both people are now judged alike, by planned times.
+- The convoy samples now include the answer to the letter. The command-line check also pins two observers' reports.
 
 ## 2026-12-22 · Offices, fuel and convoys proposed
 

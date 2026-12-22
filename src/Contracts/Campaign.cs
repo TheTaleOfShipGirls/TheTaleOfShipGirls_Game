@@ -71,8 +71,8 @@ public enum Decider { Unstated, Player, Ai }
 /// </summary>
 public sealed record Order(string Issuer, long Number, Command Command)
 {
-    /// <summary>The leader told this office to give the order.</summary>
-    public bool IsInstruction { get; init; }
+    /// <summary>The leader's office, if the leader told this post to give the order.</summary>
+    public string? InstructedBy { get; init; }
     public Decider DecidedBy { get; init; }
 }
 
@@ -108,7 +108,15 @@ public static class OrderCodes
     public const string Committed = "SHIP_COMMITTED";
     public const string Elsewhere = "ESCORT_ELSEWHERE";
     public const string FuelReserve = "FUEL_RESERVE";
-    public const string ForeignPort = "FOREIGN_PORT";
+    public const string ForeignDestination = "FOREIGN_DESTINATION";
+    public const string Vacant = "OFFICE_VACANT";
+    public const string UnknownOfficer = "UNKNOWN_OFFICER";
+    public const string UnknownPost = "UNKNOWN_POST";
+    public const string UnknownLetter = "UNKNOWN_LETTER";
+    public const string NotAnOfficer = "NOT_AN_OFFICER";
+    public const string AlreadyAppointed = "ALREADY_APPOINTED";
+    public const string AlreadyAnswered = "ALREADY_ANSWERED";
+    public const string Expired = "EXPIRED";
 }
 
 public abstract record CampaignEntry(SimTime Time);
@@ -141,9 +149,9 @@ public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voy
 
 public sealed record StationView(StationId Id, int Fuel, int Reserve);
 
-/// <summary>Departed and later values are null until the convoy sails. The planned arrival never changes.</summary>
+/// <summary>Plan is the fleet's own plan. Escorts are the ships that sailed, or the plan before. Departed and later values are null until the convoy sails. The planned arrival never changes.</summary>
 public sealed record ConvoyView(ConvoyId Id, StationId From, StationId To, IReadOnlyList<EscortId> Escorts,
-    SimTime? Departed, SimTime? Planned, SimTime? Arrives);
+    IReadOnlyList<EscortId> Plan, SimTime? Departed, SimTime? Planned, SimTime? Arrives);
 
 /// <summary>Stations and convoys are empty in a v1 world.</summary>
 public sealed record CampaignView(
@@ -152,4 +160,5 @@ public sealed record CampaignView(
     IReadOnlyList<Order> Pending,
     IReadOnlyList<CampaignEntry> Log,
     IReadOnlyList<StationView> Stations,
-    IReadOnlyList<ConvoyView> Convoys);
+    IReadOnlyList<ConvoyView> Convoys,
+    PeopleView People);
