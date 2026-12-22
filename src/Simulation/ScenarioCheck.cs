@@ -4,9 +4,10 @@ public static class ScenarioCheck
 {
     public static string Inspect(Scenario world)
     {
-        if (world.SchemaVersion != Scenario.SupportedVersion) throw new InvalidDataException("VERSION");
+        if (world.SchemaVersion != (world.Details is null ? Scenario.SupportedVersion : ScenarioV2.Version)) throw new InvalidDataException("VERSION");
         if (world.Stations.Length < 2 || world.Routes.Length == 0 || world.Escorts.Length == 0)
             throw new InvalidDataException("INCOMPLETE");
+        if (world.Details is { } file) Simulation.ScenarioV2Check.Identifiers(file);
         var stations = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in world.Stations)
         {
@@ -31,6 +32,7 @@ public static class ScenarioCheck
             if (!stations.Contains(escort.Station)) throw new InvalidDataException("LOCATION");
             if (escort.SpeedKnots <= 0) throw new InvalidDataException("SPEED");
         }
+        if (world.Details is { } details) return Simulation.ScenarioV2Check.Inspect(details);
         return $"Stations={stations.Count} Routes={edges.Count} Escorts={ids.Count}";
     }
 

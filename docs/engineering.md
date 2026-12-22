@@ -8,7 +8,11 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
 - Views are not yet filtered by what an observer knows. There is one observer so far.
-- Contract v1 uses one string as both identifier and display name, and whole knots only.
+- Scenario v2 is read and checked, but no rules use it yet. Speeds are whole knots, so close speeds can round apart.
+
+## 2026-12-22 · Scenario v2 proposed
+
+Voyages that cost fuel and orders that come from an office need facts v1 does not have. v2 adds them beside v1, which keeps its results. See [ADR-0004](adr/0004-scenario-v2.md). The reader and checks exist. A campaign refuses v2 until its rules do.
 
 ## 2026-12-22 · First playable version started
 

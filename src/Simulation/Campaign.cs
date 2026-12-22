@@ -21,7 +21,7 @@ public sealed class Campaign
     /// <exception cref="InvalidDataException">The scenario is invalid. The message is its code.</exception>
     public static Campaign Start(Scenario scenario, ulong seed)
     {
-        ScenarioCheck.Inspect(scenario);
+        RequirePlayable(scenario);
         return new(new WorldMap(scenario), StateCodec.Fingerprint(scenario), new(
             Schedule<CampaignEvent>.Empty,
             new RandomStreams(seed),
@@ -35,10 +35,17 @@ public sealed class Campaign
     /// </exception>
     public static Campaign Load(Scenario scenario, ReadOnlyMemory<byte> save)
     {
-        ScenarioCheck.Inspect(scenario);
+        RequirePlayable(scenario);
         var map = new WorldMap(scenario);
         var fingerprint = StateCodec.Fingerprint(scenario);
         return new(map, fingerprint, StateCodec.Read(save, scenario, fingerprint, map));
+    }
+
+    /// <remarks>Fuel and offices have no rules yet. Ignoring them would give wrong results that look right.</remarks>
+    private static void RequirePlayable(Scenario scenario)
+    {
+        ScenarioCheck.Inspect(scenario);
+        if (scenario.Details is not null) throw new InvalidDataException("RULES");
     }
 
     /// <summary>The complete campaign at the last finished minute, including orders still pending.</summary>

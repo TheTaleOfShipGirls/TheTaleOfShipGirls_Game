@@ -20,12 +20,15 @@ try
             Bench.Run(count, length);
             return 0;
         case [var path] when path is not ("replay" or "resume" or "bench"):
-            using (var input = File.OpenRead(path))
-                Console.WriteLine(ScenarioCheck.Inspect(new JsonScenarioSource().Load(input)));
+            Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path)));
+            return 0;
+        case ["--fixture", var path]:
+            Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path, allowFixture: true)));
             return 0;
         default:
             Console.Error.WriteLine("""
                 Usage: Headless <scenario.json>
+                       Headless --fixture <scenario.json>
                        Headless replay <scenario.json> <script.json>
                        Headless replay <scenario.json> <script.json> --via-save <minute> <folder>
                        Headless resume <scenario.json> <folder> <until minute>
@@ -70,10 +73,10 @@ static void Resume(string scenarioPath, string folder, long until)
     Print(campaign);
 }
 
-static Scenario LoadScenario(string path)
+static Scenario LoadScenario(string path, bool allowFixture = false)
 {
     using var file = File.OpenRead(path);
-    return new JsonScenarioSource().Load(file);
+    return new JsonScenarioSource(allowFixture).Load(file);
 }
 
 static void Print(Campaign campaign)

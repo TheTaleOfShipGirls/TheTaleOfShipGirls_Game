@@ -106,6 +106,15 @@ public class SaveTests
     }
 
     [Fact]
+    public void A_scenario_whose_rules_do_not_exist_yet_neither_starts_nor_loads()
+    {
+        using var sample = File.OpenRead(Repo.PathTo("samples/convoy.json"));
+        var convoy = new JsonScenarioSource(allowFixture: true).Load(sample);
+        Assert.Equal("RULES", Assert.Throws<InvalidDataException>(() => Campaign.Start(convoy, 1)).Message);
+        Assert.Equal("RULES", Assert.Throws<InvalidDataException>(() => Campaign.Load(convoy, Busy().Save())).Message);
+    }
+
+    [Fact]
     public void A_save_from_another_scenario_is_refused()
     {
         var other = Harbor with { Escorts = [new("Kestrel", "Driftbank", 21), new("Heron", "Driftbank", 17)] };
