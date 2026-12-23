@@ -112,9 +112,9 @@ internal sealed class ConvoyCheck
             await Look($"{name}-8-letter");
             await Use($"answer-{answer}");
             Expect(All().OfType<Label>().Any(x => x.Text.StartsWith("Answer given", StringComparison.Ordinal)), "says that the answer was given");
-            await Press(Key.Escape);
-            await Press(Key.Escape);
-            Expect(!Has("window") && !Has("inbox"), "Esc closes one thing after the other");
+            await CloseTop();
+            await CloseTop();
+            Expect(!Has("window") && !Has("inbox"), "closes one thing after the other");
         }
         await To(43199);
         await Everything(name + "-9-late");
@@ -144,12 +144,12 @@ internal sealed class ConvoyCheck
                     await Use($"item-{item.Key}");
                     Expect(Has("window"), $"opens {item.Subject}");
                     await Look($"{name}-{item.Key.Replace(':', '-')}");
-                    await Press(Key.Escape);
+                    await CloseTop();
                     Expect(!Has("window") && scene.FocusKey() == $"item-{item.Key}", $"returns to {item.Subject}");
                 }
             }
-            await Press(Key.Escape);
-            Expect(!Has("inbox") && !Has("window"), "Esc closes it");
+            await CloseTop();
+            Expect(!Has("inbox") && !Has("window"), "closes it");
         }
         foreach (var station in Desk.Map.Stations)
         {
@@ -332,9 +332,15 @@ internal sealed class ConvoyCheck
         await Press(Key.Enter);
     }
 
-    private async Task Click(string key)
+    private async Task CloseTop()
     {
-        var control = Convoy.Find<Control>(scene, key) ?? throw new InvalidOperationException($"Failed: {key} is on the screen.");
+        if (byKeyboard) await Press(Key.Escape);
+        else await Click("close", Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox"));
+    }
+
+    private async Task Click(string key, Control? within = null)
+    {
+        var control = Convoy.Find<Control>(within ?? scene, key) ?? throw new InvalidOperationException($"Failed: {key} is on the screen.");
         for (var parent = control.GetParent(); parent is not null; parent = parent.GetParent())
         {
             // A player turns the wheel until it is in sight.
@@ -348,7 +354,7 @@ internal sealed class ConvoyCheck
             }
         }
         Expect(IsInSight(control), $"{key} can be seen");
-        var center = Center(key);
+        var center = control.GetGlobalRect().GetCenter();
         Mouse(center, true);
         Mouse(center, false);
         await Frames(2);
