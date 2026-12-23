@@ -1,16 +1,16 @@
 # Play the convoy sample
 
-You lead the Amber League, an invented state. You make one decision, see what it does and compare it with the other choice. At the fastest speed a run takes four minutes, plus the time you pause to read.
+You lead the Amber League, an invented state. You make one decision, see what it does and compare it with the other choice. At the fastest speed a run takes four minutes, plus the time you pause to read. After the letter nothing more happens, so the last three minutes only wait for the end.
 
 ## Start it
 
-**From a checkout.** Install the .NET SDK and Godot named in the [README](../README.md), then run
+**From a checkout.** Install the .NET SDK and Godot named in the [README](../README.md), then run this. On Linux, set `GODOT` as the README says.
 
 ```bash
 bash tools/play.sh
 ```
 
-**As a Mac app**, on Apple Silicon. Build it once, then open it like any other app.
+**As a Mac app**, on Apple Silicon. In Godot, first install the export templates: Editor > Manage Export Templates. Then build the app once and open it like any other.
 
 ```bash
 bash tools/package.sh
@@ -20,7 +20,7 @@ bash tools/package.sh
 open "build/Harbor Check.app"
 ```
 
-The app still has the name of an older sample. It opens the convoy. It is not signed, so it runs only on the Mac that built it.
+The app still has the name of an older sample. It opens the convoy. It has no signature for distribution, so macOS blocks it on other computers.
 
 ## Play it
 
@@ -28,7 +28,9 @@ The app still has the name of an older sample. It opens the convoy. It is not si
 2. Press **Next: Escort decision** in the top bar. Convoy CV-1 needs an escort. You promised two ships to Lark at Saltmere, and you promised to meet Teal at Amber Quay at noon. Teal is one of the two.
 3. Read what each choice would do, pick one and confirm it. Or start the clock: you are asked once more, and then the fleet's own plan stands as your choice.
 4. Let the clock run. Reports come into the inbox. Teal writes a letter and waits three days for an answer.
-5. On day 31 the run ends with a comparison. Play again from the same save and choose differently. The last three runs stand side by side.
+5. On day 31 the run ends with a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan.
+
+To stop on the way, save. **Resume the last save** on the first page goes on from there.
 
 | Key | Does |
 | --- | --- |
@@ -49,7 +51,7 @@ Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/
 | Teal stays | Calm | Only Plover sails |
 | Both sail, interrupted | Interrupted | Teal and Plover sail, and something happens at sea |
 
-Giving no instruction is a decision too. It sails like the first branch and counts as your choice.
+Giving no instruction is a decision too. It sails like the first branch, or like the third in the interrupted passage, and counts as your choice. You can also keep Teal at home in the interrupted passage, or send single ships. The sample has no pinned result for that.
 
 <details>
 <summary>What happens in each. Play first.</summary>
@@ -73,7 +75,7 @@ Scripts play every branch with clicks and with keys, and measure every screen fo
 
 - whether the texts are clear, and whether you can say afterwards who decided what and why;
 - whether three speeds feel right, and whether anything moves too fast to read;
-- whether the window closes as you expect with its own button and with `Cmd+Q`. It should ask first, unless nothing would be lost;
+- whether the window closes as you expect with its own button and with `Cmd+Q`. It should ask first while a run is open, even one just saved. It closes at once on the first page and after a finished run that was stored;
 - whether it looks right on your display, and after you make the window larger;
 - whether a screen reader can use it.
 

@@ -12,7 +12,6 @@ export GODOT
 app='build/Harbor Check.app'
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-rm -rf "$app"
 sources() { git status --porcelain; git diff; }
 before=$(sources)
 "$GODOT" --headless --path src/Hosts/Desktop --import >"$work/import.log" 2>&1 || { cat "$work/import.log" >&2; exit 1; }
@@ -22,7 +21,7 @@ before=$(sources)
 [[ $(sources) == "$before" ]] || { git status --short >&2; echo 'The export changed the sources.' >&2; exit 1; }
 codesign --verify --deep --strict "$work/Harbor Check.app"
 APP="$work/Harbor Check.app/Contents/MacOS/Harbor Check" bash tools/scenes.sh
-# Only an app that passed is kept.
+# Only an app that passed takes the place of an earlier one.
 mkdir -p build
 rm -rf "$app" # Another run may have finished meanwhile. Moving onto it would nest the apps.
 mv "$work/Harbor Check.app" "$app"
