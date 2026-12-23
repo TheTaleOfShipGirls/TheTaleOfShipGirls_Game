@@ -1,6 +1,6 @@
 # Play the convoy sample
 
-You lead the Amber League, an invented state. You make one decision, see what it does and compare it with the other choice. At the fastest speed a run takes four minutes, plus the time you pause to read. After the letter nothing more happens, so the last three minutes only wait for the end.
+You lead the Amber League, an invented state. You make one decision, see what it does and compare it with the other choice. At the fastest speed a run takes four minutes, plus the time you pause to read. Once the convoy is in and the letter is closed nothing more happens, so the last three minutes only wait for the end.
 
 ## Start it
 
@@ -28,7 +28,7 @@ The app still has the name of an older sample. It opens the convoy. It has no si
 2. Press **Next: Escort decision** in the top bar. Convoy CV-1 needs an escort. You promised two ships to Lark at Saltmere, and you promised to meet Teal at Amber Quay at noon. Teal is one of the two.
 3. Read what each choice would do, pick one and confirm it. Or start the clock: you are asked once more, and then the fleet's own plan stands as your choice.
 4. Let the clock run. Reports come into the inbox. Teal writes a letter and waits three days for an answer.
-5. On day 31 the run ends with a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan.
+5. On day 31 the run ends with a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan. All runs outside the three branches below share one place.
 
 To stop on the way, save. **Resume the last save** on the first page goes on from there.
 
