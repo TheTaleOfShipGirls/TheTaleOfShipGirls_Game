@@ -240,6 +240,9 @@ public partial class Convoy : Control
         if (Find<ProvenLabel>(this, "question") is not { WasDrawn: true }) return;
         question!.Accept();
         EndDialog();
+        // The decision is made. An instruction chosen before must not follow it by accident.
+        choice = null;
+        if (view.Window == Window.Decision) CloseSheet("window");
         SetSpeed(lastSpeed);
     }
 
@@ -414,9 +417,10 @@ public partial class Convoy : Control
 
     internal string? FocusKey() => GetViewport().GuiGetFocusOwner() is { } owner ? Patch.KeyOf(owner) : null;
 
+    /// <summary>Never to a button that decides something: Enter pressed once too often would press it.</summary>
     private void Focus(string? key)
     {
-        if (key is not null && Find<Control>(this, key) is { } control && CanFocus(control)) control.GrabFocus();
+        if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control)) control.GrabFocus();
         else FocusFirst();
     }
 
@@ -426,12 +430,11 @@ public partial class Convoy : Control
         var top = Find<Control>(this, dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.Panel is not null ? "panel" : "page") ?? this;
         var all = All(top).Where(CanFocus).ToList();
         var first = all.Find(x => Patch.KeyOf(x) != "close");
-        // Enter pressed once too often must not answer a letter.
-        if (first is null || IsAnswer(Patch.KeyOf(first))) first = all.FirstOrDefault();
+        if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
         first?.GrabFocus();
     }
 
-    private static bool IsAnswer(string? key) => key?.StartsWith("answer-", StringComparison.Ordinal) == true;
+    private static bool Decides(string? key) => key is "confirm" or "let-stand" || key?.StartsWith("answer-", StringComparison.Ordinal) == true;
 
     private static bool CanFocus(Control control) => control.IsVisibleInTree() && control.GetFocusModeWithOverride() == FocusModeEnum.All && control is not Act { Disabled: true };
 

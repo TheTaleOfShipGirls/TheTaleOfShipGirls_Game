@@ -211,8 +211,22 @@ internal sealed class ConvoyCheck
         await Press(Key.Key1);
         Expect(Has("question") && Desk.Orders.Count == 0, "a speed key gives no order");
         await Press(Key.Escape);
-        await Use("pick-convoy-0");
-        await Use("confirm");
+        // The question comes up while an instruction is chosen but not confirmed.
+        foreach (var way in new[] { "decide", "wait", "let-stand" })
+        {
+            await Use("pick-convoy-1");
+            Convoy.Find<Act>(scene, "confirm")!.GrabFocus();
+            await Press(Key.Key1);
+            Convoy.Find<Act>(scene, way)!.GrabFocus();
+            await Press(Key.Enter);
+            scene.SetSpeed(0);
+            Expect(!Has("question") && scene.FocusKey() != "confirm", $"{way} does not lead back to Confirm");
+            await Press(Key.Enter);
+            // Accepting the plan is an order of its own.
+            Expect(Desk.Orders.Count == (way == "let-stand" ? 1 : 0), $"Enter pressed twice on {way} gives no instruction");
+        }
+        Expect(!Has("window") && Desk.Question is null, "accepting the plan closes the instruction window");
+        while (Has("window") || Has("inbox") || Has("panel")) await Press(Key.Escape);
     }
 
     /// <summary>At the fastest speed the focus stays, and a press and its release still meet the same button.</summary>
@@ -278,6 +292,7 @@ internal sealed class ConvoyCheck
         await Look("refused-2-ships");
         await Use("pick-sh-a1:st-a2");
         await Look("refused-3-warning");
+        Expect(Says("would be refused"), "warns of an order that would be refused");
         await Use("confirm");
         await To(14401);
         Expect(Has("news") && All().OfType<Label>().Any(x => x.Text.StartsWith("Order refused", StringComparison.Ordinal)), "says that an order was refused");
@@ -346,7 +361,15 @@ internal sealed class ConvoyCheck
         await Frames(2);
         await Press(Key.Enter);
         Expect(!Has("news") && IsOpen(), "Enter for a notice that ran out answers no letter");
-        await CloseTop();
+        // The same letter is opened again from the inbox, and the inbox closed.
+        Convoy.Find<Act>(scene, "answer-Explain")!.GrabFocus();
+        await Press(Key.I);
+        await Use($"item-{Letter}");
+        Convoy.Find<Act>(Convoy.Find<Control>(scene, "inbox")!, "close")!.GrabFocus();
+        await Press(Key.Enter);
+        await Press(Key.Enter);
+        Expect(!Has("inbox") && !Says("Answer given"), "Enter pressed twice on Close answers no letter");
+        while (Has("window") || Has("inbox") || Has("panel")) await Press(Key.Escape);
     }
 
     /// <summary>Each Close button closes its own sheet, long text scrolls by key, and a larger window is filled.</summary>
@@ -368,6 +391,7 @@ internal sealed class ConvoyCheck
         await Press(Key.I);
         await Press(Key.J);
         await Press(Key.I);
+        Expect(!All().OfType<Act>().Any(x => x.Text == "Close (Esc)"), "names Esc only where it does the same as Close");
         await CloseTop();
         Expect(!Has("window") && !Has("inbox"), "Close brings back no earlier sheet");
         await Use("station-st-a2");
