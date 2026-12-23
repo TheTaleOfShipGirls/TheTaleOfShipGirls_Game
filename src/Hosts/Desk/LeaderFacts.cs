@@ -75,16 +75,18 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>The same without orders for a ship at sea, because their result could tell when she arrives.</summary>
     public IReadOnlyList<Order> Waiting => [.. Given.Where(x => !AtSea(x.Command).Any())];
 
-    /// <summary>The waiting orders for a ship at sea.</summary>
-    public IEnumerable<Command> Unsure => Given.Select(x => x.Command).Where(x => AtSea(x).Any());
+    /// <summary>The waiting orders for a ship at sea that this command would not replace. They act before it, if at all.</summary>
+    public IEnumerable<Command> UnsureBefore(Command command) => Given.Select(x => x.Command).Where(x => AtSea(x).Any() && !Replaces(command, x));
 
     /// <summary>The waiting order that this command would replace, or null.</summary>
-    public Command? ReplacedBy(Command command) => Given.Select(x => x.Command).LastOrDefault(x => (x, command) switch
+    public Command? ReplacedBy(Command command) => Given.Select(x => x.Command).LastOrDefault(x => Replaces(command, x));
+
+    private static bool Replaces(Command command, Command waiting) => (waiting, command) switch
     {
         (SailConvoy a, SailConvoy b) => a.Convoy == b.Convoy,
         (DispatchEscort a, DispatchEscort b) => a.Escort == b.Escort,
         _ => false
-    });
+    };
 
     /// <summary>
     /// The code that would refuse this instruction beside her waiting orders, or null. For a ship at sea it is the
