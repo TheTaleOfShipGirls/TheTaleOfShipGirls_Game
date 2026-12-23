@@ -1,6 +1,6 @@
 # Harbor Check
 
-A naval strategy starter with a synthetic two-station scenario. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. The desktop scene runs the same campaign with pause, three speeds, orders, save and load.
+A naval strategy starter with a synthetic two-station scenario. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. The desktop window plays a convoy sample as its leader sees it: decide on the escort, read reports, answer a letter and compare finished runs.
 
 ## Run from the repository root
 
@@ -30,9 +30,11 @@ Equal orders give equal checksums on every platform. Add `--via-save 100 <folder
 
 `bash tools/compare.sh <empty folder>` plays 32 runs of the convoy sample that must agree, and writes what each one did to `runs.json`.
 
-On the desktop, choose an escort and a station, then press Dispatch. `P` pauses and `1` to `3` set the speed. A 360-minute voyage takes 72, 12 or 3 seconds. Saves go to the engine's user data folder, outside the checkout.
+In the window, choose a passage and decide on the escort. Every button works with the mouse or with `Tab` and `Enter`. `P` pauses and goes on, `1` to `3` set the speed, `I`, `O`, `R` and `J` open the inbox, orders, promises and journal, and `Esc` closes what was opened last. The clock starts paused and stops at the decision until you have made it. Saves go to the engine's user data folder, outside the checkout.
 
-![A voyage under way](docs/images/harbor.png)
+![The convoy at sea](docs/images/convoy.png)
+
+`bash tools/play.sh -- --harbor` starts the older scene with one escort, which the replay checks use. `bash tools/play.sh -- --convoy-check <folder>` plays the convoy checks in a visible window and saves a picture of every screen in an existing folder.
 
 On a Mac with Apple Silicon, `bash tools/package.sh` builds `build/Harbor Check.app` and runs the desktop checks inside it. It needs GODOT and the export templates for Godot 4.8 .NET, which the editor installs from Editor > Manage Export Templates. The app is not signed for distribution, so macOS blocks it on other computers.
 

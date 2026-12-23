@@ -1,7 +1,10 @@
 config_version=5
 [application]
 config/name="Harbor Check"
-run/main_scene="res://Harbor.tscn"
+run/main_scene="res://Convoy.tscn"
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
 [dotnet]
 project/assembly_name="Desktop"
 [rendering]

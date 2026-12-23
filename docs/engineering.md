@@ -14,9 +14,21 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-23 · A window for the convoy sample
+
+Pull request 17.
+
+`Convoy.tscn` draws the desk's screens and is the scene that starts. A person can play the sample from its stored save to the comparison of finished runs. See [ADR-0008](adr/0008-how-the-convoy-window-is-built.md).
+
+- The check plays all four endings twice, with clicks and with keys, to their pinned checksums. It measures every control of every screen at 1280×720.
+- A layout that shows its scroll bar only when needed never settled: with the bar the text wrapped anew and needed another height. The engine then ran out of memory. The bar's room is now always kept.
+- Pictures showed what measuring did not: a chosen speed that looked like the focus, a time broken across two lines, and an area that nothing painted.
+- The harbour scene stays for its replay checks and starts with an argument, because an exported app takes no scene on its command line.
+- Station positions are written into the drawing, because scenarios have none. A second scenario needs them from somewhere else.
+
 ## 2026-12-23 · A desk for the leader
 
-Pull request 16. The library is done. The scene that draws it follows.
+Pull request 16.
 
 `src/Hosts/Desk` turns a campaign into what one leader sees, without engine code. It plays the convoy sample from the stored save, and every branch ends with the pinned checksum of the comparison runs. See [ADR-0007](adr/0007-what-the-screens-may-read.md).
 

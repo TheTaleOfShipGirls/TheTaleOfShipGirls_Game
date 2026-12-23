@@ -9,7 +9,7 @@ The desk hands out screens as records with their text. A window has to draw them
 The desk also trusts the window on one point: accepting the fleet's plan counts as the leader's choice, so the question must really have been on the screen.
 
 ## Decision
-- **Second scene, not a new host.** `Convoy.tscn` becomes the scene that starts. The harbour scene stays for its replay checks and starts by name.
+- **Second scene, not a new host.** `Convoy.tscn` becomes the scene that starts. The harbour scene stays for its replay checks and starts with an argument.
 - **The scene draws and holds no facts.** It knows which window is open, the speed and where stations lie on the drawing. Everything else comes from the desk each time. It may not use the simulation. A test checks that.
 - **Built in code, then compared.** After each change the scene builds the controls it wants and compares them with those on the screen. Equal controls stay and take the new text. Only different ones are replaced. So focus, scrolling and a half-finished click survive.
 - **The question is shown before it can be accepted.** The button that accepts does nothing until the engine has drawn the question's text inside the window.
@@ -21,4 +21,4 @@ The desk also trusts the window on one point: accepting the fleet's plan counts 
 - A picture comparison in the check: finds more, but fonts differ between systems, and every change of wording fails it.
 
 ## Consequences
-Every refresh builds controls that are mostly thrown away. That is measured, and only what is open is built. The drawing's positions fit this one sample, because scenarios hold no positions. Pictures still need a person who looks at them.
+Every refresh builds controls that are mostly thrown away. With the most on the screen one refresh took about 1 ms on an Apple Silicon Mac. Only what is open is built. The drawing's positions fit this one sample, because scenarios hold no positions. Pictures still need a person who looks at them.

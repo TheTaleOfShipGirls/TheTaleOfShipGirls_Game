@@ -13,7 +13,7 @@ public class ArchitectureTests
     [InlineData("src/Adapters/Adapters.csproj", "Contracts")]
     [InlineData("src/Hosts/Desk/Desk.csproj", "Simulation")]
     [InlineData("src/Hosts/Headless/Headless.csproj", "Adapters Simulation")]
-    [InlineData("src/Hosts/Desktop/Desktop.csproj", "Adapters Simulation")]
+    [InlineData("src/Hosts/Desktop/Desktop.csproj", "Adapters Desk Simulation")]
     public void Projects_reference_only_their_permitted_projects(string project, string permitted)
     {
         var actual = Items(project, "ProjectReference").Select(path => Path.GetFileNameWithoutExtension(path)).Order();
@@ -95,6 +95,17 @@ public class ArchitectureTests
 
     private static IEnumerable<string> Items(string project, string name) =>
         XDocument.Load(Repo.PathTo(project)).Descendants(name).Select(item => (string)item.Attribute("Include")!);
+
+    /// <summary>The convoy scene draws what the desk hands out. See ADR-0008.</summary>
+    [Fact]
+    public void Only_the_harbour_scene_uses_the_simulation()
+    {
+        string[] Users(string banned) => [.. Directory.GetFiles(Repo.PathTo("src/Hosts/Desktop"), "*.cs").Where(file => File.ReadLines(file)
+            .Any(line => !line.TrimStart().StartsWith("//") && Regex.IsMatch(line, $@"\b({banned})\b"))).Select(file => Path.GetFileName(file)).Order()];
+        Assert.Equal(["Harbor.cs", "UiCheck.cs"], Users("Simulation|Campaign|SailConvoy|DispatchEscort"));
+        // Only the check may compare a run with its pinned end.
+        Assert.Equal(["ConvoyCheck.cs", "Harbor.cs", "UiCheck.cs"], Users("Checksum"));
+    }
 
     /// <summary>What a leader is shown has to pass through one class. See ADR-0007.</summary>
     [Fact]

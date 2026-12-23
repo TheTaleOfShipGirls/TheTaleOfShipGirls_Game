@@ -1,0 +1,459 @@
+using Godot;
+
+namespace Maritime.Desktop;
+
+/// <summary>
+/// Plays the convoy sample with real keys and clicks, and measures every screen on the way. Run by tools/scenes.sh.
+/// With a folder and a display it also saves pictures.
+/// </summary>
+internal sealed class ConvoyCheck
+{
+    private const string Letter = "letter:me-1";
+    /// <summary>The checksums of the comparison runs, from tests/fixtures/convoy-expected.json.</summary>
+    private static readonly (string Name, string Start, string? Choice, long AnswerAt, string? Answer, string Checksum)[] Branches =
+    [
+        ("both", "calm", "convoy-0", 17039, "Explain", "302033c6b3fad33a89553d754297f471a8f5ce9b5c753577e623956e86365034"),
+        ("one", "calm", "convoy-1", 16559, "Promise", "182095d4e5b8d0fe6e5aa3d53aaab30b728f73262c0967b45cf1f161c91bd91d"),
+        ("interrupted", "interrupted", "convoy-0", 17759, "Promise", "27121093c9667810277cb9deebdc0df772dd2e32408efe70e6a4ea40f4f765f8"),
+        ("default", "calm", null, 0, null, "35722ba01fc23a05dde7f9aae28bd3024e8c7c41fc50a9a8b56faa45b5613345")
+    ];
+
+    private readonly Convoy scene;
+    private readonly string? pictures;
+    private bool byKeyboard;
+    private int measured;
+
+    private ConvoyCheck(Convoy scene, string? pictures) => (this.scene, this.pictures) = (scene, pictures);
+
+    public static void Fail(Convoy scene, string message)
+    {
+        GD.PushError(message);
+        scene.GetTree().Quit(1);
+    }
+
+    public static async void Run(Convoy scene, string? pictures)
+    {
+        // A new folder, so an old save can neither help nor be overwritten.
+        var folder = Directory.CreateTempSubdirectory("convoy-check-");
+        string? failure = null;
+        try
+        {
+            scene.Store = new FileCampaignStore(folder.FullName);
+            scene.GoToStart();
+            var check = new ConvoyCheck(scene, pictures);
+            await check.Frames(5);
+            await check.PlayAll();
+            GD.Print($"{check.measured} controls measured.");
+        }
+        catch (Exception error)
+        {
+            failure = error is InvalidOperationException ? error.Message : error.ToString();
+        }
+        folder.Delete(recursive: true);
+        if (failure is not null)
+        {
+            Fail(scene, failure);
+            return;
+        }
+        GD.Print("CONVOY_CHECK_OK");
+        scene.GetTree().Quit();
+    }
+
+    private async Task PlayAll()
+    {
+        Expect(IsOff("resume") && IsOff("compare"), "a first start offers no save and no comparison");
+        await Look("start");
+        foreach (var keyboard in new[] { false, true })
+        {
+            byKeyboard = keyboard;
+            foreach (var branch in Branches) await PlayBranch(branch.Name, branch.Start, branch.Choice, branch.AnswerAt, branch.Answer, branch.Checksum);
+        }
+        await Question();
+        await RunningClock();
+        await Refusal();
+        await Saves();
+    }
+
+    private async Task PlayBranch(string name, string start, string? choice, long answerAt, string? answer, string checksum)
+    {
+        await Use(start);
+        Expect(Desk.Now.Minutes == 14399 && scene.Pacer.Rate == 0, "starts at the save, paused");
+        await Look($"{name}-1-map");
+        if (choice is null)
+        {
+            await Use("speed-1");
+            Expect(Has("question") && Desk.Now.Minutes == 14399, "asks before the plan stands");
+            await Look($"{name}-2-question");
+            await Use("let-stand");
+            Expect(!Has("question") && scene.Pacer.Rate == 5, "goes on at the chosen speed");
+            await Use("speed-0");
+        }
+        else
+        {
+            await Use("next");
+            Expect(IsOff("confirm"), "nothing is chosen for the player");
+            await Look($"{name}-2-decision");
+            await Use($"pick-{choice}");
+            await Look($"{name}-3-chosen");
+            await Use("confirm");
+            Expect(!Has("window") && Desk.Orders.Count == 1, "gives the instruction");
+            await Look($"{name}-4-given");
+        }
+        await To(14401);
+        await Use("convoy");
+        await Look($"{name}-5-sailed");
+        await Everything(name + "-6-sailed");
+        if (answer is not null)
+        {
+            await To(answerAt);
+            await Everything(name + "-7-letter");
+            await Use("inbox-button");
+            await Use($"item-{Letter}");
+            await Look($"{name}-8-letter");
+            await Use($"answer-{answer}");
+            Expect(All().OfType<Label>().Any(x => x.Text.StartsWith("Answer given", StringComparison.Ordinal)), "says that the answer was given");
+            await Press(Key.Escape);
+            await Press(Key.Escape);
+            Expect(!Has("window") && !Has("inbox"), "Esc closes one thing after the other");
+        }
+        await To(43199);
+        await Everything(name + "-9-late");
+        scene.Step(100);
+        await Frames(3);
+        Expect(Desk.Now.Minutes == 43200 && Has("comparison"), "ends with the comparison");
+        await Look($"{name}-10-comparison");
+        Expect(Desk.Checksum == checksum, $"the branch {name} ends like its pinned run, not with {Desk.Checksum}");
+        await Use("again");
+        Expect(Has("calm"), "returns to the start");
+    }
+
+    /// <summary>Open every screen and every item, measure it and close it again.</summary>
+    private async Task Everything(string name)
+    {
+        foreach (var (key, button) in new[] { (Key.O, "orders-button"), (Key.R, "promises-button"), (Key.J, "journal-button"), (Key.I, "inbox-button") })
+        {
+            if (byKeyboard) await Press(key);
+            else await Click(button);
+            var isInbox = key == Key.I;
+            Expect(Has(isInbox ? "inbox" : "window") && FocusIn(isInbox ? "inbox" : "window"), $"{key} opens its screen and takes the focus");
+            await Look($"{name}-{key}");
+            if (isInbox)
+            {
+                foreach (var item in Desk.Inbox.SelectMany(x => x.Items).ToList())
+                {
+                    await Use($"item-{item.Key}");
+                    Expect(Has("window"), $"opens {item.Subject}");
+                    await Look($"{name}-{item.Key.Replace(':', '-')}");
+                    await Press(Key.Escape);
+                    Expect(!Has("window") && scene.FocusKey() == $"item-{item.Key}", $"returns to {item.Subject}");
+                }
+            }
+            await Press(Key.Escape);
+            Expect(!Has("inbox") && !Has("window"), "Esc closes it");
+        }
+        foreach (var station in Desk.Map.Stations)
+        {
+            await Use($"station-{station.Id}");
+            Expect(Has("panel"), "opens a station");
+            await Look($"{name}-{station.Id}");
+        }
+        await Use("station-st-a1");
+        for (var index = 0; Has($"panel-link-{index}"); index++)
+        {
+            await Use($"panel-link-{index}");
+            await Look($"{name}-panel-{index}");
+            await Use("station-st-a1");
+        }
+    }
+
+    /// <summary>The plan stands only after its question was drawn, and digits choose nothing in a window.</summary>
+    private async Task Question()
+    {
+        byKeyboard = false;
+        await Use("calm");
+        scene.SetSpeed(3);
+        // Before the next frame, so the engine has not drawn the question yet.
+        scene.AcceptPlan();
+        Expect(Desk.Question is not null && Has("question"), "a question that was not shown cannot be accepted");
+        await Frames(2);
+        await Press(Key.Key2);
+        await Press(Key.I);
+        Expect(Has("question") && Desk.Now.Minutes == 14399 && !Has("inbox"), "nothing goes on behind the question");
+        for (var i = 0; i < 6; i++)
+        {
+            await Press(Key.Tab);
+            Expect(FocusIn("dialog"), "Tab stays inside the question");
+        }
+        await Press(Key.Escape);
+        Expect(!Has("question") && scene.Pacer.Rate == 0 && Desk.Question is not null, "Esc leaves the decision open");
+        await Press(Key.P);
+        await Use("decide");
+        Expect(Has("confirm"), "leads to the decision");
+        await Press(Key.Key1);
+        Expect(Has("question") && Desk.Orders.Count == 0, "a speed key gives no order");
+        await Press(Key.Escape);
+        await Use("pick-convoy-0");
+        await Use("confirm");
+    }
+
+    /// <summary>At the fastest speed the focus stays, and a press and its release still meet the same button.</summary>
+    private async Task RunningClock()
+    {
+        var rates = new List<int>();
+        foreach (var key in new[] { Key.Key1, Key.Key2, Key.Key3 })
+        {
+            await Press(key);
+            var before = Desk.Now;
+            await Until(() => Desk.Now > before);
+            rates.Add(scene.Pacer.Rate);
+        }
+        Expect(rates.SequenceEqual([5, 30, 120]), "each key sets its speed");
+        await Press(Key.I);
+        var focus = scene.FocusKey();
+        Expect(focus?.StartsWith("item-", StringComparison.Ordinal) == true, "the inbox takes the focus");
+        var time = Desk.Now.Minutes;
+        await Until(() => Desk.Now.Minutes > time + 60);
+        Expect(scene.FocusKey() == focus, "the focus survives the clock");
+        var center = Center("orders-button");
+        Mouse(center, true);
+        time = Desk.Now.Minutes;
+        await Until(() => Desk.Now.Minutes > time + 10);
+        Mouse(center, false);
+        await Frames(1);
+        Expect(Has("window"), "a slow click works while the clock runs");
+        await Press(Key.P);
+        time = Desk.Now.Minutes;
+        await Frames(10);
+        Expect(Desk.Now.Minutes == time && scene.Pacer.Rate == 0, "P pauses");
+        await Press(Key.P);
+        Expect(scene.Pacer.Rate == 120, "P goes on at the last speed");
+        await Press(Key.P);
+        // How long one refresh takes, with the most on the screen.
+        await To(17000);
+        await Press(Key.I);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        const int rounds = 100;
+        var orphans = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
+        for (var i = 0; i < rounds; i++) scene.Refresh();
+        GD.Print($"One refresh takes {watch.Elapsed.TotalMilliseconds / rounds:F2} ms.");
+        Expect(Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) == orphans, "a refresh leaves no controls behind");
+        await Leave();
+    }
+
+    private async Task Refusal()
+    {
+        await Use("calm");
+        await Use("next");
+        await Use("pick-convoy-0");
+        await Use("confirm");
+        scene.Follow(new(Maritime.Desk.Place.Fleet, "fl-a", ""));
+        await Frames(2);
+        await Look("refused-1-fleet");
+        await Use("instruct");
+        await Use("kind-ship");
+        await Look("refused-2-ships");
+        await Use("pick-sh-a1:st-a2");
+        await Look("refused-3-warning");
+        await Use("confirm");
+        await To(14401);
+        Expect(Has("news") && All().OfType<Label>().Any(x => x.Text.StartsWith("Order refused", StringComparison.Ordinal)), "says that an order was refused");
+        await To(16000);
+        Expect(Has("news"), "a refusal stays until it is dismissed");
+        await Use("orders-button");
+        await Use("order-po-af:2");
+        await Look("refused-4-order");
+        Expect(All().OfType<Label>().Any(x => x.Text.Contains("SHIP_COMMITTED", StringComparison.Ordinal)), "gives the reason");
+        await Press(Key.Escape);
+        await Press(Key.Escape);
+        await Use("news-dismiss");
+        await Leave();
+    }
+
+    private async Task Saves()
+    {
+        await Use("interrupted");
+        await Use("next");
+        await Use("pick-convoy-0");
+        await Use("confirm");
+        await To(14900);
+        await Use("save");
+        await To(14950);
+        await Press(Key.S, command: true);
+        Expect(All().OfType<Label>().Any(x => x.Text == "Saved."), "says that it saved");
+        await To(17000);
+        var expected = Desk.Checksum;
+        await Leave();
+        await Look("saves-1-start");
+        await Use("resume");
+        Expect(Desk.Now.Minutes == 14950, "resumes the last save");
+        await To(17000);
+        Expect(Desk.Checksum == expected, "goes on as before");
+        await Leave();
+        scene.Store.Write("convoy", [1]);
+        scene.GoToStart();
+        await Frames(2);
+        Expect(IsOff("resume"), "does not offer a damaged save");
+        await Look("saves-2-damaged");
+        await Use("resume-previous");
+        Expect(Desk.Now.Minutes == 14950, "resumes the save before a damaged one");
+        await Leave();
+        await Use("compare");
+        await Look("saves-3-comparison");
+        await Press(Key.Escape);
+        Expect(Has("calm"), "Esc returns to the start");
+    }
+
+    private async Task Leave()
+    {
+        await Use("menu");
+        await Look("leave");
+        await Use("leave");
+        Expect(Has("calm"), "leaves the run");
+    }
+
+    // The player's hands
+
+    private Desk.Desk Desk => scene.Desk!;
+
+    private async Task Use(string key)
+    {
+        if (!byKeyboard)
+        {
+            await Click(key);
+            return;
+        }
+        for (var i = 0; scene.FocusKey() != key; i++)
+        {
+            Expect(i < 80, $"Tab reaches {key}");
+            await Press(Key.Tab);
+        }
+        var focused = scene.GetViewport().GuiGetFocusOwner();
+        Expect(IsInSight(focused), $"{key} is in sight when it has the focus");
+        await Press(Key.Enter);
+    }
+
+    private async Task Click(string key)
+    {
+        var control = Convoy.Find<Control>(scene, key) ?? throw new InvalidOperationException($"Failed: {key} is on the screen.");
+        for (var parent = control.GetParent(); parent is not null; parent = parent.GetParent())
+        {
+            // A player turns the wheel until it is in sight.
+            if (parent is not Scroll scroll) continue;
+            for (var i = 0; !IsInSight(control) && i < 100; i++)
+            {
+                var up = control.GetGlobalRect().Position.Y < scroll.GetGlobalRect().Position.Y;
+                foreach (var pressed in new[] { true, false })
+                    Push(new InputEventMouseButton { Position = scroll.GetGlobalRect().GetCenter(), ButtonIndex = up ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = pressed, Factor = 1 });
+                await Frames(1);
+            }
+        }
+        Expect(IsInSight(control), $"{key} can be seen");
+        var center = Center(key);
+        Mouse(center, true);
+        Mouse(center, false);
+        await Frames(2);
+    }
+
+    private Vector2 Center(string key) => Convoy.Find<Control>(scene, key)!.GetGlobalRect().GetCenter();
+
+    private void Mouse(Vector2 at, bool pressed)
+    {
+        Push(new InputEventMouseMotion { Position = at });
+        Push(new InputEventMouseButton { Position = at, ButtonIndex = MouseButton.Left, Pressed = pressed, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
+    }
+
+    private async Task Press(Key key, bool command = false)
+    {
+        foreach (var pressed in new[] { true, false })
+            Push(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, CommandOrControlAutoremap = command });
+        await Frames(2);
+    }
+
+    private void Push(InputEvent input) => scene.GetViewport().PushInput(input, inLocalCoords: true);
+
+    private async Task To(long minute)
+    {
+        scene.Step(minute - Desk.Now.Minutes);
+        await Frames(2);
+        Expect(Desk.Now.Minutes == minute, $"reaches minute {minute}");
+    }
+
+    // What the player sees
+
+    private IEnumerable<Control> All() => Convoy.All(scene).Where(x => x.IsVisibleInTree());
+    private bool Has(string key) => All().Any(x => Patch.KeyOf(x) == key);
+    private bool IsOff(string key) => Convoy.Find<Act>(scene, key) is not { Disabled: false };
+    private bool FocusIn(string key) => scene.GetViewport().GuiGetFocusOwner() is { } owner && Convoy.Find<Control>(scene, key) is { } parent && (owner == parent || parent.IsAncestorOf(owner));
+
+    private static bool IsInSight(Control control)
+    {
+        var area = control.GetGlobalRect();
+        for (var parent = control.GetParent() as Control; parent is not null; parent = parent.GetParent() as Control)
+            if (parent is Scroll or Convoy && !parent.GetGlobalRect().Grow(1).Encloses(area)) return false;
+        return true;
+    }
+
+    /// <summary>Nothing may be cut off, too small, or lie over its neighbour.</summary>
+    private async Task Look(string name)
+    {
+        await Frames(3);
+        Expect(scene.Size == new Vector2(1280, 720), $"the check runs at 1280×720, not {scene.Size}");
+        foreach (var control in All())
+        {
+            measured++;
+            var what = $"{name}: {Patch.KeyOf(control) ?? (control as Label)?.Text ?? control.GetType().Name}";
+            var area = control.GetGlobalRect();
+            var needs = control.GetCombinedMinimumSize();
+            Expect(area.Size.X >= needs.X - 1 && area.Size.Y >= needs.Y - 1, $"{what} has the room it needs, {needs}, not {area.Size}");
+            if (control is Label or Act) Expect(control.GetThemeFontSize("font_size") >= Desktop.Look.Small, $"{what} is large enough to read");
+            if (control is Act) Expect(area.Size.X >= Desktop.Look.Target && area.Size.Y >= Desktop.Look.Target, $"{what} is large enough to click, not {area.Size}");
+            if (Patch.KeyOf(control) is "window" or "inbox" or "panel")
+                Expect(Math.Abs(area.Size.X - (control.OffsetRight - control.OffsetLeft)) < 1, $"{what} keeps its width, not {area.Size.X}");
+            // Up to the next scrolling part everything must fit. Beyond it, only the width must.
+            for (var parent = control.GetParent() as Control; parent is not null; parent = parent.GetParent() as Control)
+            {
+                var room = parent.GetGlobalRect().Grow(1);
+                if (parent is Scroll)
+                {
+                    Expect(area.Position.X >= room.Position.X && area.End.X <= room.End.X, $"{what} fits the width of its list");
+                    break;
+                }
+                Expect(room.Encloses(area), $"{what} stays inside {Patch.KeyOf(parent) ?? parent.GetType().Name}, {area} in {room}");
+            }
+        }
+        var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>()).ToList();
+        foreach (var (one, other) in signs.SelectMany((x, i) => signs.Skip(i + 1).Select(y => (x, y))))
+            Expect(!one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
+        if (Desk is { } desk && Convoy.Find<Act>(scene, "convoy") is { } marker && desk.Map.Convoy is { IsAtSea: true } convoy)
+        {
+            var sea = (Sea)marker.GetParent();
+            var middle = sea.GetGlobalRect().Position + (Sea.PlaceOf(convoy.From) + Sea.PlaceOf(convoy.To)) / 2 * sea.Size;
+            Expect(marker.GetGlobalRect().GetCenter().DistanceTo(middle) < 2, $"{name}: the convoy stands at the middle of its route");
+        }
+        // Whatever was opened last must lie on top. The pointer finds what covers it.
+        var top = Convoy.Find<Control>(scene, "dialog") ?? Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "panel") ?? scene;
+        foreach (var button in Convoy.All(top).OfType<Act>().Where(IsInSight).ToList())
+        {
+            Push(new InputEventMouseMotion { Position = button.GetGlobalRect().GetCenter() });
+            Expect(scene.GetViewport().GuiGetHoveredControl() == button, $"{name}: nothing covers {Patch.KeyOf(button)}");
+        }
+        if (pictures is null || DisplayServer.GetName() == "headless") return;
+        await scene.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        scene.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(pictures, $"{(byKeyboard ? "k" : "m")}-{name}.png"));
+    }
+
+    private async Task Until(Func<bool> done)
+    {
+        while (!done()) await Frames(1);
+    }
+
+    private async Task Frames(int count)
+    {
+        for (var i = 0; i < count; i++) await scene.ToSignal(scene.GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    private static void Expect(bool condition, string what)
+    {
+        if (!condition) throw new InvalidOperationException($"Failed: {what}.");
+    }
+}
