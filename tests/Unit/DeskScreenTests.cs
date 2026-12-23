@@ -474,7 +474,9 @@ public class DeskScreenTests
     /// </summary>
     [Theory]
     [InlineData(null, null)]
+    [InlineData("plan", null)]
     [InlineData("both", null)]
+    [InlineData("both, then sh-a1", null)]
     [InlineData("one", null)]
     [InlineData("sh-a1", "st-a2")]
     [InlineData("sh-a2", "st-a2")]
@@ -486,20 +488,31 @@ public class DeskScreenTests
         {
             var desk = Open();
             if (first is null) return desk;
-            if (station is null) Sails(desk, first == "both" ? Both : WithoutHer);
+            if (first == "plan") Assert.True(desk.Question!.Accept());
+            else if (station is null) Sails(desk, first == "one" ? WithoutHer : Both);
             else Gives(desk, first, station);
+            if (first == "both, then sh-a1") Gives(desk, "sh-a1", "st-a2");
             return desk;
         }
         var ships = Prepared().Ships.SelectMany(ship => ship.Destinations.Select(x => (ship.Ship, x.Station))).ToList();
         Assert.Equal(5, ships.Count);
         var warnings = 0;
+        var number = Prepared().Orders.Count + 1;
         for (var index = 0; index < 2 + ships.Count; index++)
         {
             var desk = Prepared();
             var choice = index < 2 ? desk.Decision.Choices[index] : desk.Ship(ships[index - 2].Ship, ships[index - 2].Station);
             string? Effect(string label) => choice.Effects.SingleOrDefault(x => x.Label == label)?.Text;
             var given = index < 2 ? desk.InstructConvoy(choice.Escorts) : desk.InstructShip(ships[index - 2].Ship, ships[index - 2].Station);
-            Assert.True(given.IsQueued);
+            Assert.Equal(given.IsQueued, Effect("Effect")?.Contains("waiting order stays", StringComparison.Ordinal) is not true);
+            if (!given.IsQueued)
+            {
+                warnings++;
+                Assert.Contains(given.Rejection!, choice.Warning, StringComparison.Ordinal);
+                desk.Advance(1);
+                Assert.Equal("✓ In force", desk.Orders.Single(x => x.Key == "po-af:1").State);
+                continue;
+            }
             if (desk.Question is { } question)
             {
                 var stays = Effect("Convoy CV-1") is not null || first is "sh-a1" or "sh-a2";
@@ -510,11 +523,13 @@ public class DeskScreenTests
             }
             desk.Advance(1);
             if (choice.Warning is not null && first is not null) Assert.Equal("✓ In force", desk.Orders.Single(x => x.Key == "po-af:1").State);
-            Assert.Equal(choice.Warning is null ? "✓ In force" : "✕ Refused", desk.Orders.Single(x => x.Key == $"po-af:{(first is null ? 1 : 2)}").State);
+            Assert.Equal(choice.Warning is null ? "✓ In force" : "✕ Refused", desk.Orders.Single(x => x.Key == $"po-af:{number}").State);
+            // An accepted plan is lost if one of its ships is sent away, and the desk has said so.
+            if (first == "plan" && index >= 2) Assert.Equal(Effect("Convoy CV-1") is null ? "✓ In force" : "✕ Refused", desk.Orders.Single(x => x.Key == "po-af:1").State);
             if (choice.Warning is { } warning)
             {
                 warnings++;
-                Assert.Contains(desk.Campaign.View().Log.OfType<OrderRefused>().Single(x => x.Order.Number == (first is null ? 1 : 2)).Code, warning, StringComparison.Ordinal);
+                Assert.Contains(desk.Campaign.View().Log.OfType<OrderRefused>().Single(x => x.Order.Number == number).Code, warning, StringComparison.Ordinal);
                 continue;
             }
             var left = desk.Campaign.View().Log.OfType<EscortDeparted>().Where(x => choice.Escorts.Contains(x.Escort.Value)).ToList();
@@ -534,7 +549,7 @@ public class DeskScreenTests
             if (index < 2)
                 Assert.StartsWith(desk.Promises.Single(x => x.Id == "pr-1").State == "✓ Kept" ? "Stays on course" : "Partly kept", Effect("Promise"), StringComparison.Ordinal);
         }
-        Assert.Equal(first is "both" or "one" or "sh-a1" or "sh-a2", warnings > 0);
+        Assert.Equal(first is "both" or "one" or "both, then sh-a1" or "sh-a1" or "sh-a2", warnings > 0);
     }
 
     /// <summary>Whatever is ordered, every screen can be drawn, and the interruption stays hidden until it strikes.</summary>

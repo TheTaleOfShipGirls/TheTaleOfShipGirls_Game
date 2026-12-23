@@ -42,6 +42,9 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>No order of hers for the convoy waits or has acted.</summary>
     public bool IsUndecided => !Orders.Any(x => x.Order.Command is SailConvoy sail && sail.Convoy.Value == Convoy.Id && x.Entry is null or OrderCarriedOut);
 
+    /// <summary>The fleet's plan is what will happen, accepted or not, because no instruction for the convoy waits or has acted.</summary>
+    public bool IsPlanStanding => IsUndecided || Waiting.Any(x => x.Command is SailConvoy) && Waiting.All(x => x.Command is not SailConvoy || x.InstructedBy is null);
+
     /// <summary>What an officer of hers writes to her about his or her own post: only what that post was told.</summary>
     public IReadOnlyList<Report> ToldTo(Post post) => IsOwn(post)
         ? campaign.Reports(post.Id) : throw new ArgumentException("Another government's post.", nameof(post));
@@ -84,6 +87,10 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     public string? RefusalOf(Command command) =>
         // The minute before a late ship arrives must look like any other, also for a ship that arrives on time.
         IsAtSea(command) ? OrderCodes.UnderWay : campaign.Preview(Instruction(command), Waiting);
+
+    /// <summary>Whether this waiting order will act if a new convoy order replaces the one that waits.</summary>
+    public bool ActsBesideNewSailing(DispatchEscort waiting) =>
+        campaign.Preview(Instruction(waiting), [.. Waiting.Where(x => x.Command is not SailConvoy)]) is null;
 
     /// <summary>How her promises would end by planned times if the fleet got this instruction beside her waiting orders.</summary>
     public IReadOnlyList<Forecast> Expect(Command command) => campaign.Forecast(Instruction(command), Waiting);

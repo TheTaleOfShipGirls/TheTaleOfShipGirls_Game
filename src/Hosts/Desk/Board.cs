@@ -243,7 +243,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         if (facts.PortOf(ship) is not { } port) return "Is at sea.";
         if (sailing.Contains(ship.Id)) return $"Leaves {story.NameOf(port)} {At(now.Plus(1))}.";
         var other = facts.Waiting.Select(x => x.Command).OfType<DispatchEscort>().LastOrDefault(x => x.Escort.Value == ship.Id);
-        return other is not null && facts.RefusalOf(other) is null
+        return other is not null && facts.ActsBesideNewSailing(other)
             ? $"Leaves {story.NameOf(port)} for {story.NameOf(other.Destination.Value)} {At(now.Plus(1))}, by your other order." : $"Stays at {story.NameOf(port)}.";
     }
 
@@ -278,7 +278,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         };
         if (shipId == story.OfficersShip.Id && facts.Expect(command).Any(x => x.Id == story.Meeting.Id && x.Outcome == Outcome.Missed))
             lines.Add(new("Meeting", $"Your meeting with {story.NameOf(story.Officer)} cannot happen."));
-        if (now.Minutes < demonstration.DecideBefore && facts.IsUndecided && story.Plan.Escorts.Contains(shipId))
+        if (now.Minutes < demonstration.DecideBefore && facts.IsPlanStanding && story.Plan.Escorts.Contains(shipId))
             lines.Add(new(story.Name, $"The fleet's plan needs {story.NameOf(shipId)} and could then not be carried out."));
         return new(title, false, [shipId], lines, null);
     }
