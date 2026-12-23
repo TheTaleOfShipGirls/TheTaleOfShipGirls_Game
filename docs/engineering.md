@@ -24,6 +24,7 @@ Pull request 17.
 - A layout that shows its scroll bar only when needed never settled: with the bar the text wrapped anew and needed another height. The engine then ran out of memory. The bar's room is now always kept.
 - Pictures showed what measuring did not: a chosen speed that looked like the focus, a time broken across two lines, and an area that nothing painted.
 - Independent review found that a failed save could hide behind an older notice, that a Close button closed another sheet, and that a button could change its meaning while it was held down. The check had noticed 6 of the 18 faults planted in the review. It now also computes contrast from the theme, lets a save fail, scrolls by key and resizes the window.
+- The second review round found that `Enter` meant for a notice that had just gone could answer a letter. When a control goes away by itself, the focus now goes to something that decides nothing, and a letter opens with the focus on Close. Close removes one sheet, and only `Esc` goes back.
 - The harbour scene stays for its replay checks and starts with an argument, because an exported app takes no scene on its command line.
 - Station positions are written into the drawing, because scenarios have none. A second scenario needs them from somewhere else.
 

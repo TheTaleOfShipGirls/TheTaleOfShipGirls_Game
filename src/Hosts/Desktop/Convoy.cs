@@ -36,7 +36,7 @@ public partial class Convoy : Control
     private int speed, lastSpeed = 2;
     private string? choice, message, resumeText;
     private string introduction = "", startClock = "";
-    private bool isSingle, canResume, canResumePrevious;
+    private bool isSingle, isStored, canResume, canResumePrevious;
     private IReadOnlyList<Column> finished = [];
     private News? news;
     private int told;
@@ -109,8 +109,8 @@ public partial class Convoy : Control
             return;
         }
         if (key.AltPressed || key.CtrlPressed || key.MetaPressed) return;
-        // By position, because the digit row gives other signs on some keyboards.
-        var digit = key.PhysicalKeycode switch { Key.Key1 or Key.Kp1 => 1, Key.Key2 or Key.Kp2 => 2, Key.Key3 or Key.Kp3 => 3, _ => 0 };
+        // By position, because the digit row gives other signs on some keyboards. Some keyboards on a screen give no position.
+        var digit = (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode) switch { Key.Key1 or Key.Kp1 => 1, Key.Key2 or Key.Kp2 => 2, Key.Key3 or Key.Kp3 => 3, _ => 0 };
         if (digit > 0)
         {
             SetSpeed(digit);
@@ -189,11 +189,12 @@ public partial class Convoy : Control
     private void Finish()
     {
         SetSpeed(0);
-        message = null;
+        (message, isStored) = (null, false);
         finished = [Desk!.Column!];
         try
         {
             Desk.Remember();
+            isStored = true;
             finished = FinishedRuns.Read(Store);
         }
         catch (Exception error) when (IsFileProblem(error))
@@ -242,6 +243,9 @@ public partial class Convoy : Control
         SetSpeed(lastSpeed);
     }
 
+    /// <summary>The line on the screen.</summary>
+    private News? Shown => news is { IsAnswer: true } ? news : urgent.FirstOrDefault() ?? news;
+
     private void Tell(IReadOnlyList<Notice> notices)
     {
         var refused = notices.Where(x => x.IsUrgent).Select(x => new News(++told, x)).ToList();
@@ -287,13 +291,13 @@ public partial class Convoy : Control
 
     private void ToggleInbox()
     {
-        if (view is { HasInbox: true, Window: null }) Back();
-        else Go(view with { HasInbox = true, Window = null });
+        if (view is { HasInbox: true, Window: null }) CloseSheet("inbox");
+        else Go(view with { HasInbox = true, Window = null, Id = "" });
     }
 
     private void Toggle(Window window, string id = "")
     {
-        if (view.Window == window) Back();
+        if (view.Window == window) CloseSheet("window");
         else Go(view with { Window = window, Id = id });
     }
 
@@ -353,28 +357,39 @@ public partial class Convoy : Control
         if (screen != Screen.Run || view == Nothing) return;
         if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
         view = before.View;
+        if (view == Nothing) earlier.Clear();
         Refresh();
         Focus(before.Focus);
     }
 
-    /// <summary>Close one sheet. What lies on top of it stays.</summary>
+    /// <summary>
+    /// Close this sheet and no other. Only Esc goes back to what was open before, and it never brings back a sheet
+    /// that was closed.
+    /// </summary>
     private void CloseSheet(string sheet)
     {
-        if (sheet == "window" || view.Window is null && (sheet == "inbox" || !view.HasInbox))
-        {
-            Back();
-            return;
-        }
-        View Without(View x) => sheet == "inbox" ? x with { HasInbox = false } : x with { Panel = null };
-        view = Without(view);
-        var rest = new Stack<(View View, string? Focus)>();
-        foreach (var (before, focus) in earlier.Reverse())
-            if (Without(before) is var left && left != view && (rest.Count == 0 || rest.Peek().View != left)) rest.Push((left, focus));
+        var before = earlier.Reverse().ToList();
+        view = Without(sheet, view);
+        var opener = before.Find(x => x.View == view).Focus ?? (view == Nothing ? panelOpener : null);
         earlier.Clear();
-        foreach (var entry in rest.Reverse()) earlier.Push(entry);
+        foreach (var (old, focus) in before)
+        {
+            var left = Without(sheet, old);
+            if (left == view || view == Nothing) break;
+            if (earlier.Count == 0 || earlier.Peek().View != left) earlier.Push((left, focus));
+        }
         Refresh();
-        FocusFirst();
+        Focus(opener);
     }
+
+    private static View Without(string sheet, View open) => sheet switch
+    {
+        "window" => open with { Window = null, Id = "" },
+        "inbox" => open with { HasInbox = false },
+        _ => open with { Panel = null }
+    };
+
+    private bool ClosesWithEsc(string sheet) => (earlier.TryPeek(out var before) ? before.View : Nothing) == Without(sheet, view);
 
     private void ShowComparison()
     {
@@ -410,8 +425,13 @@ public partial class Convoy : Control
     {
         var top = Find<Control>(this, dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.Panel is not null ? "panel" : "page") ?? this;
         var all = All(top).Where(CanFocus).ToList();
-        (all.FirstOrDefault(x => Patch.KeyOf(x) != "close") ?? all.FirstOrDefault())?.GrabFocus();
+        var first = all.Find(x => Patch.KeyOf(x) != "close");
+        // Enter pressed once too often must not answer a letter.
+        if (first is null || IsAnswer(Patch.KeyOf(first))) first = all.FirstOrDefault();
+        first?.GrabFocus();
     }
+
+    private static bool IsAnswer(string? key) => key?.StartsWith("answer-", StringComparison.Ordinal) == true;
 
     private static bool CanFocus(Control control) => control.IsVisibleInTree() && control.GetFocusModeWithOverride() == FocusModeEnum.All && control is not Act { Disabled: true };
 
@@ -430,8 +450,11 @@ public partial class Convoy : Control
             Screen.Comparison => [ComparisonPage()],
             _ => [RunPage(), .. dialog == Dialog.None ? Array.Empty<Control>() : [DialogPage()]]
         });
-        // The control that had the focus is gone. Its successor has the same key.
-        if (had && GetViewport().GuiGetFocusOwner() is null) Focus(focus);
+        if (!had || GetViewport().GuiGetFocusOwner() is not null) return;
+        // The control that had the focus is gone, and the player did not ask for that. The next Enter may be meant
+        // for it, so it must meet something that decides nothing.
+        if (focus?.StartsWith("news-", StringComparison.Ordinal) == true && dialog == Dialog.None) Focus("speed-0");
+        else Focus(focus);
     }
 
     /// <summary>Keep text readable on high-density displays.</summary>

@@ -229,6 +229,9 @@ internal sealed class ConvoyCheck
             Expect(chosen.Count == 1 && Patch.KeyOf(chosen[0]) == $"speed-{rates.Count}" && !Says("PAUSED"), "shows the speed");
         }
         Expect(rates.SequenceEqual([5, 30, 120]), "each key sets its speed");
+        Push(new InputEventKey { Keycode = Key.Key1, Pressed = true });
+        Expect(scene.Pacer.Rate == 5, "a digit without a position sets the speed too");
+        await Press(Key.Key3);
         await Press(Key.I);
         var focus = scene.FocusKey();
         Expect(focus?.StartsWith("item-", StringComparison.Ordinal) == true, "the inbox takes the focus");
@@ -305,11 +308,45 @@ internal sealed class ConvoyCheck
         await Use("orders-button");
         await Use("order-po-af:2");
         await Look("refused-4-order");
+        await Click("close", Convoy.Find<Control>(scene, "window"));
+        Expect(!Has("window"), "Close on an order does not open the list again");
+        await Use("orders-button");
+        await Use("order-po-af:2");
         Expect(All().OfType<Label>().Any(x => x.Text.Contains("SHIP_COMMITTED", StringComparison.Ordinal)), "gives the reason");
         await Press(Key.Escape);
         await Press(Key.Escape);
-        await Click(NewsKey("dismiss"));
+        await Notices(store);
         await Leave();
+    }
+
+    /// <summary>Enter that is meant for a notice never answers a letter, however the notice goes away.</summary>
+    private async Task Notices(CheckStore store)
+    {
+        bool IsOpen() => Has("answer-Explain") && !Says("Answer given");
+        store.IsBroken = true;
+        await Use("save");
+        store.IsBroken = false;
+        scene.Follow(new(Maritime.Desk.Place.Reading, Letter, ""));
+        await Frames(2);
+        Expect(IsOpen() && scene.FocusKey() == "close", "a letter opens without an answer under the focus");
+        await Press(Key.Enter);
+        Expect(!Has("window"), "Enter pressed twice closes the letter again");
+        scene.Follow(new(Maritime.Desk.Place.Reading, Letter, ""));
+        await Frames(2);
+        Convoy.Find<Act>(scene, NewsKey("dismiss"))!.GrabFocus();
+        await Press(Key.Enter);
+        Expect(NewsText().StartsWith("Order refused", StringComparison.Ordinal) && scene.FocusKey() == NewsKey("dismiss"), "the focus goes on to the next notice");
+        await Press(Key.Enter);
+        Expect(!Has("news") && scene.FocusKey() == "speed-0", "the focus goes to Pause after the last notice");
+        await Press(Key.Enter);
+        Expect(IsOpen(), "Enter for a dismissed notice answers no letter");
+        await Use("save");
+        Convoy.Find<Act>(scene, NewsKey("dismiss"))!.GrabFocus();
+        scene._Process(10);
+        await Frames(2);
+        await Press(Key.Enter);
+        Expect(!Has("news") && IsOpen(), "Enter for a notice that ran out answers no letter");
+        await CloseTop();
     }
 
     /// <summary>Each Close button closes its own sheet, long text scrolls by key, and a larger window is filled.</summary>
@@ -328,6 +365,18 @@ internal sealed class ConvoyCheck
         await Click("close", Convoy.Find<Control>(scene, "inbox"));
         Expect(Has("window") && !Has("inbox"), "Close on the inbox leaves the window open");
         while (Has("window") || Has("inbox")) await Press(Key.Escape);
+        await Press(Key.I);
+        await Press(Key.J);
+        await Press(Key.I);
+        await CloseTop();
+        Expect(!Has("window") && !Has("inbox"), "Close brings back no earlier sheet");
+        await Use("station-st-a2");
+        await Press(Key.O);
+        await Press(Key.I);
+        await CloseTop();
+        Expect(Has("panel") && !Has("window") && !Has("inbox"), "Close on the inbox leaves the panel");
+        await Press(Key.Escape);
+        Expect(!Has("panel") && !Has("window"), "Esc then closes the panel");
 
         await Press(Key.I);
         await Use("item-decision");
@@ -344,7 +393,16 @@ internal sealed class ConvoyCheck
         await Press(Key.Escape);
 
         var window = scene.GetWindow();
-        var size = window.Size;
+        var (size, least) = (window.Size, window.MinSize);
+        (window.MinSize, window.Size) = (Vector2I.Zero, size / 5);
+        await Press(Key.Key1);
+        await Frames(5);
+        Expect(!scene.GetViewportRect().Encloses(Convoy.Find<Control>(scene, "question")!.GetGlobalRect()), "the question does not fit into a tiny window");
+        scene.AcceptPlan();
+        Expect(Has("question") && Desk.Question is not null, "a question outside the window cannot be accepted");
+        (window.Size, window.MinSize) = (size, least);
+        await Frames(5);
+        await Use("wait");
         window.Size = size * 5 / 4;
         await Frames(5);
         var body = Convoy.Find<Control>(scene, "body")!.GetGlobalRect();
@@ -386,8 +444,23 @@ internal sealed class ConvoyCheck
         await Use("resume-previous");
         Expect(Desk.Now.Minutes == 14950, "resumes the save before a damaged one");
         await Leave();
+        // A run that ends while nothing can be stored is not thrown away without a word.
+        await Use("calm");
+        await Use("speed-1");
+        await Use("let-stand");
+        await Use("speed-0");
+        var store = (CheckStore)scene.Store;
+        store.IsBroken = true;
+        scene.Step(43200);
+        await Frames(2);
+        await Use("close");
+        await Use("menu");
+        Expect(Has("dialog") && Says("could not be stored"), "asks before an unstored run is lost");
+        await Look("saves-3-unstored");
+        store.IsBroken = false;
+        await Use("leave");
         await Use("compare");
-        await Look("saves-3-comparison");
+        await Look("saves-4-comparison");
         await Press(Key.Escape);
         Expect(Has("calm"), "Esc returns to the start");
     }
@@ -523,6 +596,12 @@ internal sealed class ConvoyCheck
         var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>()).ToList();
         foreach (var (one, other) in signs.SelectMany((x, i) => signs.Skip(i + 1).Select(y => (x, y))))
             Expect(!one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
+        foreach (var drawn in All().OfType<Sea>())
+        {
+            var way = drawn.Map.Convoy;
+            var ends = new[] { Sea.PlaceOf(way.From) * drawn.Size, Sea.PlaceOf(way.To) * drawn.Size };
+            Expect(drawn.Marked.Count == (way.IsAtSea ? 1 : 0) && drawn.Marked.All(x => ends.Contains(x.From) && ends.Contains(x.To) && x.From != x.To), $"{name}: marks the convoy's route while it is at sea");
+        }
         if (Desk is { } desk && Convoy.Find<Act>(scene, "convoy") is { } marker && desk.Map.Convoy is { IsAtSea: true } convoy)
         {
             var sea = (Sea)marker.GetParent();

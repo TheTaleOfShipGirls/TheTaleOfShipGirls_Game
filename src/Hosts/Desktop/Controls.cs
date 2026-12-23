@@ -140,6 +140,7 @@ internal static class Patch
         switch (shown, wanted)
         {
             case (Scroll old, Scroll scroll):
+                old.FollowFocus = scroll.FollowFocus;
                 if (old.Highest != scroll.Highest)
                 {
                     old.Highest = scroll.Highest;

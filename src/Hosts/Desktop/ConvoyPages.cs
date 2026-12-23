@@ -50,8 +50,8 @@ public partial class Convoy
                 Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark"),
                 Press("menu", "Menu", () =>
                 {
-                    // Nothing is lost by leaving a finished run.
-                    if (Desk.IsFinished) GoToStart();
+                    // Nothing is lost by leaving a finished run that was stored.
+                    if (Desk.IsFinished && isStored) GoToStart();
                     else Ask(Dialog.Leave);
                 }, "Dark"))));
 
@@ -250,7 +250,7 @@ public partial class Convoy
 
     private Control NewsLine()
     {
-        var shown = news is { IsAnswer: true } answer ? answer : urgent.FirstOrDefault() ?? news!;
+        var shown = Shown!;
         var waiting = urgent.Count(x => x != shown);
         var text = shown.Notice.Text + (shown.Others > 0 ? $". And {shown.Others} more in the inbox." : waiting > 0 ? $" ({waiting} more)" : "");
         var line = Say(text, wraps: false);
@@ -260,11 +260,15 @@ public partial class Convoy
             {
                 news = null;
                 Follow(link);
+                // Its target may be open already.
+                Refresh();
             }) : null,
             Press($"news-dismiss-{shown.Number}", "Dismiss", () =>
             {
                 if (!urgent.Remove(shown)) news = null;
                 Refresh();
+                // The player goes through them one by one.
+                if (Shown is { } next) Focus($"news-dismiss-{next.Number}");
             })));
     }
 
@@ -281,7 +285,8 @@ public partial class Convoy
             }), Press("let-stand", "Go on. This is my choice", AcceptPlan), Press("wait", "Stay paused (Esc)", EndDialog)));
         }
         else
-            content.With(Say("Leave this run?", "Title"), Say("Your last save is kept. What happened since then is lost."),
+            content.With(Say("Leave this run?", "Title"), Say(Desk!.IsFinished ? "This run is finished, but it could not be stored for later comparison. It is lost if you leave."
+                    : "Your last save is kept. What happened since then is lost."),
                 Row(Press("stay", "Stay (Esc)", EndDialog), Press("leave", "Leave without saving", GoToStart)));
         content.CustomMinimumSize = new(620, 0);
         var sheet = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("dialog").With(content);
@@ -320,9 +325,13 @@ public partial class Convoy
 
     private Control Sheet(string key, string title, float height, params Control[] content)
     {
-        var close = Press("close", "Close (Esc)", () => CloseSheet(key));
+        // Esc goes back, which is not always the same.
+        var close = Press("close", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
+        var scroll = Scrolled($"{key}-scroll", height - 70, new VBoxContainer().Wide().With(content));
+        // A scrolling part inside it follows the focus itself.
+        scroll.FollowFocus = !All(scroll).OfType<Scroll>().Any();
         return new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed(key).With(new VBoxContainer().With(
-            Row(Say(title, "Title"), close), Scrolled($"{key}-scroll", height - 70, new VBoxContainer().Wide().With(content))));
+            Row(Say(title, "Title"), close), scroll));
     }
 
     private static Scroll Scrolled(string key, float highest, Control content) => new Scroll { Highest = highest }.Keyed(key).Wide().With(content);

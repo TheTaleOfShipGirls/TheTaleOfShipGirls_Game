@@ -20,6 +20,9 @@ public partial class Sea : Control
 
     public MapScreen Map { get; private set; } = null!;
 
+    /// <summary>Between which points the last drawing marked a convoy.</summary>
+    public List<(Vector2 From, Vector2 To)> Marked { get; } = [];
+
     public Sea() => MouseFilter = MouseFilterEnum.Pass;
 
     public void Show(MapScreen map)
@@ -32,6 +35,7 @@ public partial class Sea : Control
 
     public override void _Draw()
     {
+        Marked.Clear();
         DrawRect(new(Vector2.Zero, Size), Look.Water);
         foreach (var route in Map.Routes)
         {
@@ -40,6 +44,7 @@ public partial class Sea : Control
             if (route.HasConvoy)
             {
                 // A double line, so that it differs by more than its colour.
+                Marked.Add((from, to));
                 DrawLine(from + side, to + side, Look.Amber, 2, true);
                 DrawLine(from - side, to - side, Look.Amber, 2, true);
             }
