@@ -418,7 +418,7 @@ internal sealed class PeopleRules
                 && item.Time.Minutes >= 1 && item.Time <= now && item.Cause is null or >= 1 && !(item.Cause >= item.Id)
                 && item.KnownTo.Length == 0 == (item.Kind == EventKind.Interrupted)
                 && item.KnownTo.All(seen => seen is not null && offices.Find(seen.Id) is not null && (seen.Holder is null || IsPerson(seen.Holder)))
-                && (item.Order is null || IsReference(item.Order))).All(fits => fits)
+                && (item.Order is null || IsReference(item.Order)) && item.Facts.Office == item.Order?[..item.Order.LastIndexOf('/')]).All(fits => fits)
             && events.Zip(events.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time)
             && state.Log.Select(Told).OfType<(EventKind, SimTime, string)>().SequenceEqual(events.Where(item => item.Kind is EventKind.Departed or EventKind.Arrived
                     or EventKind.Interrupted or EventKind.Refused or EventKind.Replaced or EventKind.Appointed)
@@ -506,8 +506,8 @@ internal sealed class PeopleRules
         };
 
     /// <summary>
-    /// Only the leader and the office that asked know of a silence. Everyone else hears that the leader decided,
-    /// as for an instruction.
+    /// Only the leader and the office that asked are told of a silence. Everyone else hears that the leader decided,
+    /// as for an instruction. Reports adds what a person already knows.
     /// </summary>
     private Observer[] Discreet(CampaignState state, string? asker, Observer[] knownTo)
     {
@@ -538,18 +538,28 @@ internal sealed class PeopleRules
 
     public static string Code(Enum value) => string.Concat(value.ToString().Select((c, i) => char.IsUpper(c) && i > 0 ? $"_{c}" : $"{char.ToUpperInvariant(c)}"));
 
-    /// <summary>The events one post, office or person learned of. A person also remembers what she learned in a post.</summary>
+    /// <summary>
+    /// The events one post, office or person learned of. A person also remembers what she learned in a post. Told
+    /// twice of one event, she reads the reason that says more, and she does not forget that an order was a silence.
+    /// </summary>
     public IEnumerable<Report> Reports(CampaignState state, string observer)
     {
         var number = 0L;
+        var silences = new HashSet<string>();
         foreach (var item in state.Events)
         {
-            var seen = item.KnownTo.FirstOrDefault(x => x.Id == observer) ?? item.KnownTo.FirstOrDefault(x => x.Holder == observer);
-            if (seen is null) continue;
+            var reason = item.KnownTo.Where(x => x.Id == observer).Concat(item.KnownTo.Where(x => x.Holder == observer)).Select(x => x.Reason)
+                .MinBy(x => x switch { Reasons.LeaderSilent => 0, Reasons.NotArrived => 2, _ => 1 });
+            if (reason is null) continue;
+            if ((item.Order ?? (item.Cause is { } id ? state.Events[(int)id - 1].Order : null)) is { } order)
+            {
+                if (reason == Reasons.LeaderSilent) silences.Add(order);
+                else if (reason == Reasons.ByLeader && silences.Contains(order)) reason = Reasons.LeaderSilent;
+            }
             var isIssuer = item.Order is not null && item.KnownTo.Any(x => x.Id == item.Facts.Office && (x.Id == observer || x.Holder == observer));
             // Only a leader's office reads the fuel accounts.
             var isLeader = item.KnownTo.Any(x => (x.Id == observer || x.Holder == observer) && offices.Find(x.Id)!.Kind == OfficeKind.Leader);
-            yield return new(++number, item.Kind, item.Time, seen.Reason, isLeader ? item.Facts : item.Facts with { Fuel = null, FuelLeft = null },
+            yield return new(++number, item.Kind, item.Time, reason, isLeader ? item.Facts : item.Facts with { Fuel = null, FuelLeft = null },
                 isIssuer ? long.Parse(item.Order![(item.Order!.LastIndexOf('/') + 1)..], System.Globalization.CultureInfo.InvariantCulture) : null);
         }
     }

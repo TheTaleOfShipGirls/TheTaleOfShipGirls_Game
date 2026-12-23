@@ -782,7 +782,8 @@ public class DeskScreenTests
             var store = new DeskStore();
             var (calm, struck) = (Open(), Open(RunKind.Interrupted, store: store));
             var bodies = new Dictionary<string, string>();
-            for (var left = 5000; !struck.IsFinished; left--)
+            // The longest of these runs takes 98 steps. Every step draws every screen, so a high limit would never end.
+            for (var left = 200; !struck.IsFinished; left--)
             {
                 Assert.True(left > 0, "The run stands still.");
                 var action = random.Next(8);

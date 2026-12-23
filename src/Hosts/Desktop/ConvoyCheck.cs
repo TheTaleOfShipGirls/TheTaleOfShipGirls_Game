@@ -174,6 +174,15 @@ internal sealed class ConvoyCheck
             await CloseTop();
             Expect(!Has("inbox") && !Has("window"), "closes it");
         }
+        // Following a station closes the inbox, and Esc builds it anew. It must show the item that has the focus again.
+        await Press(Key.I);
+        var last = $"item-{Desk.Inbox[^1].Items[^1].Key}";
+        Convoy.Find<Act>(scene, last)!.GrabFocus();
+        scene.Follow(new(Maritime.Desk.Place.Station, "st-a2", ""));
+        await Press(Key.Escape);
+        await Frames(2);
+        Expect(scene.FocusKey() == last && IsInSight(scene.GetViewport().GuiGetFocusOwner()), "the last inbox item is in sight when it gets the focus back");
+        await Press(Key.Escape);
         foreach (var station in Desk.Map.Stations)
         {
             await Use($"station-{station.Id}");
@@ -201,6 +210,13 @@ internal sealed class ConvoyCheck
         scene.AcceptPlan();
         Expect(Desk.Question is not null && Has("question"), "a question that was not shown cannot be accepted");
         await Frames(2);
+        // The desk still holds the question that was read, so only the label can notice this.
+        var text = Convoy.Find<ProvenLabel>(scene, "question")!;
+        text.Text += " It has changed.";
+        scene.AcceptPlan();
+        Expect(Desk.Question is not null && Has("question"), "a changed text must be drawn before it can be accepted");
+        await Frames(2);
+        Expect(text.WasDrawn, "the changed text is drawn");
         await Press(Key.Key2);
         await Press(Key.I);
         Expect(Has("question") && Desk.Now.Minutes == 14399 && !Has("inbox"), "nothing goes on behind the question");
@@ -303,7 +319,10 @@ internal sealed class ConvoyCheck
         Expect(!scene.GetTree().AutoAcceptQuit, "the engine leaves closing to the scene");
         quits = 0;
         Convoy.Find<Act>(scene, "journal-button")!.GrabFocus();
-        await CloseWindow();
+        // A double click on the window's button.
+        foreach (var _ in new[] { 1, 2 }) scene.Notification((int)Node.NotificationWMCloseRequest);
+        Expect(quits == 0, "a second close in the same frame does not go through");
+        await Frames(2);
         Expect(quits == 0 && Has("leave") && Says("Leave this run?"), "closing the window asks before a run is lost");
         await CloseWindow();
         Expect(quits == 1, "closing it again goes through");

@@ -42,6 +42,8 @@ public partial class Convoy : Control
     private int told;
     private string? panelOpener;
     private double newsLeft;
+    private ulong askedAt;
+    private int unsettled;
 
     internal ICampaignStore Store { get; set; } = null!;
     internal Desk.Desk? Desk { get; private set; }
@@ -52,6 +54,8 @@ public partial class Convoy : Control
 
     public override void _Ready()
     {
+        // First, because a close request can come before the harbour scene has taken over.
+        Quit = () => GetTree().Quit();
         var args = OS.GetCmdlineUserArgs();
         if (args is [Harbor.Argument, ..])
         {
@@ -60,7 +64,7 @@ public partial class Convoy : Control
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Harbor.tscn");
             return;
         }
-        // First, so that a check that fails to start also ends.
+        // Before the rest, so that a check that fails to start also ends.
         if (args.Length > 0) GetTree().CreateTimer(400).Timeout += () => ConvoyCheck.Fail(this, "The check took too long.");
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
@@ -69,7 +73,6 @@ public partial class Convoy : Control
         Theme = Look.Theme();
         RenderingServer.SetDefaultClearColor(Water);
         GetTree().AutoAcceptQuit = false;
-        Quit = () => GetTree().Quit();
         FitToScreen();
         Resized += Refresh;
         GoToStart();
@@ -80,6 +83,11 @@ public partial class Convoy : Control
 
     public override void _Process(double delta)
     {
+        if (unsettled > 0)
+        {
+            unsettled--;
+            ShowFocus();
+        }
         if (screen != Screen.Run || Desk is null) return;
         if (news is not null && (newsLeft -= delta) <= 0)
         {
@@ -91,16 +99,21 @@ public partial class Convoy : Control
         if (minutes > 0) Step(minutes);
     }
 
-    /// <summary>Closing the window ends a run like the menu does, so it asks first. Closing it again goes through.</summary>
+    /// <summary>
+    /// Closing the window ends a run like the menu does, so it asks first. Closing it again goes through, but not in
+    /// the same frame, before the question could be drawn.
+    /// </summary>
     public override void _Notification(int what)
     {
         if (what != NotificationWMCloseRequest || !IsNodeReady()) return;
-        if (Desk is null || IsKept || (dialog == Dialog.Leave && isQuitting))
+        var isAsked = dialog == Dialog.Leave && isQuitting;
+        if (Desk is null || IsKept || (isAsked && Engine.GetProcessFrames() > askedAt))
         {
             Quit();
             return;
         }
-        isQuitting = true;
+        if (isAsked) return;
+        (isQuitting, askedAt) = (true, Engine.GetProcessFrames());
         Ask(Dialog.Leave);
     }
 
@@ -458,8 +471,20 @@ public partial class Convoy : Control
     /// <summary>Never to a button that decides something: Enter pressed once too often would press it.</summary>
     private void Focus(string? key)
     {
-        if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control)) control.GrabFocus();
+        if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control))
+        {
+            control.GrabFocus();
+            // A list scrolls to what gets the focus, but by its old places. The new ones take up to two frames.
+            unsettled = 2;
+        }
         else FocusFirst();
+    }
+
+    private void ShowFocus()
+    {
+        if (GetViewport().GuiGetFocusOwner() is not { } focused) return;
+        for (var parent = focused.GetParent(); parent is not null; parent = parent.GetParent())
+            if (parent is Scroll { FollowFocus: true } scroll) scroll.EnsureControlVisible(focused);
     }
 
     /// <summary>Move the focus into what was opened last.</summary>

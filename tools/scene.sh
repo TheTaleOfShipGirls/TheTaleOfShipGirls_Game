@@ -2,6 +2,8 @@
 # Run the desktop scene headlessly. Godot exits 0 after an unhandled exception, so inspect the log.
 # Limit: the engine does not log an exception lost in an unobserved background task.
 # Set APP to test an exported app in place of the editor build.
+# The scene ends itself after 400 seconds. LIMIT, in seconds, also ends one that hangs. An alarm survives exec and
+# needs nothing from the scene. macOS has no timeout command.
 # Usage: scene.sh <expected line> [scene arguments...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,11 +20,13 @@ if [[ -n ${APP:-} ]]; then
 else
     run=("$GODOT" --headless --path src/Hosts/Desktop)
 fi
-if (($#)); then
-    "${run[@]}" -- "$@" 2>&1 | tee "$log"
-else
-    "${run[@]}" --quit-after 5 2>&1 | tee "$log"
-fi
+limit=${LIMIT:-450}
+if (($#)); then run+=(-- "$@"); else run+=(--quit-after 5); fi
+status=0
+perl -e 'alarm shift; exec @ARGV or die "Cannot start $ARGV[0]\n"' "$limit" "${run[@]}" 2>&1 | tee "$log" || status=$?
+# 128 and the number of the signal.
+((status != 142)) || echo "The scene hung and was ended after $limit seconds." >&2
+((status == 0)) || exit "$status"
 if [[ -n $home && -z $(ls -A "$home") ]]; then
     echo 'The app did not use its temporary home folder.' >&2
     exit 1

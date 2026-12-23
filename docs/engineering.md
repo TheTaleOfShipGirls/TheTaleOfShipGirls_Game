@@ -14,9 +14,20 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-23 · Points left open by the convoy reviews
+
+Pull request 19.
+
+- One person could read two reasons for one order: the leader's silence at the sailing, and an instruction at the judgement, after giving up the post in between. A leader who also held a post could miss the silence altogether. ADR-0006 now has one rule for both. The stored events did not change.
+- An edited save whose event named another office than its order loaded and later crashed. It is refused now.
+- A rebuilt inbox showed its top although the focus was on an item further down. The list scrolls to it once the layout is done.
+- Two close requests in one frame, as from a double click, closed the window before its question was drawn.
+- `tools/scene.sh` ends a scene that hangs. Before, only a timer inside the scene did.
+- A fault that stopped the clock made one random test draw every screen 5,000 times. Its longest real run takes 98 steps, so it now stops at 200.
+
 ## 2026-12-23 · A window for the convoy sample
 
-Pull request 17.
+Merged at 21:41 UTC, pull request 17.
 
 `Convoy.tscn` draws the desk's screens and is the scene that starts. A person can play the sample from its stored save to the comparison of finished runs. See [ADR-0008](adr/0008-how-the-convoy-window-is-built.md).
 
@@ -32,7 +43,7 @@ Pull request 17.
 
 ## 2026-12-23 · A desk for the leader
 
-Pull request 16.
+Merged at 21:21 UTC, pull request 16.
 
 `src/Hosts/Desk` turns a campaign into what one leader sees, without engine code. It plays the convoy sample from the stored save, and every branch ends with the pinned checksum of the comparison runs. See [ADR-0007](adr/0007-what-the-screens-may-read.md).
 

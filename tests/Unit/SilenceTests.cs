@@ -123,6 +123,78 @@ public class SilenceTests
         Assert.Contains("PromiseJudged:pr-1:ORDERED_BY_LEADER", Seen(Play(WithoutHer, Source.Silence, 15840), Receiver));
     }
 
+    private static ScenarioV2 Held(ScenarioV2 file, params (string Post, string? Holder)[] posts) =>
+        file with { Posts = [.. file.Posts.Select(x => posts.FirstOrDefault(post => post.Post == x.Id) is { Post: not null } to ? x with { Holder = to.Holder } : x)] };
+
+    private static Campaign Appoint(Campaign campaign, string officer, string post)
+    {
+        Assert.True(campaign.Submit(new(Leader, campaign.NextNumber(Leader), new AppointOfficer(officer, post))).IsQueued);
+        return campaign;
+    }
+
+    /// <summary>She commands the fleet when it asks, sails with it, and loses the post at sea.</summary>
+    [Fact]
+    public void Who_knew_of_the_silence_still_knows_it_without_the_post()
+    {
+        var campaign = Appoint(Play(Both, Source.Silence, 14500, Sample(file => Held(file, (FleetPost, Officer)))), "ch-a4", FleetPost);
+        campaign.AdvanceTo(new(15600));
+        Assert.Contains("TookPost:po-af:ORDERED_BY_LEADER", Seen(campaign, "ch-a4"));
+        Assert.Contains("Departed:sh-a1:LEADER_SILENT", Seen(campaign, Officer));
+        Assert.Contains("CommitmentJudged:me-1:LEADER_SILENT", Seen(campaign, Officer));
+    }
+
+    /// <summary>He commands the fleet when it asks and the receiving port when the promise is judged. The port learns nothing from him.</summary>
+    [Fact]
+    public void Who_moves_to_another_post_knows_it_and_the_new_post_does_not()
+    {
+        var campaign = Appoint(Play(WithoutHer, Source.Silence, 14500, Sample(file => Held(file, (FleetPost, Commander), (Receiver, null)))), Commander, Receiver);
+        campaign.AdvanceTo(new(15840));
+        Assert.Contains("PromiseJudged:pr-1:LEADER_SILENT", Seen(campaign, Commander));
+        Assert.Contains("PromiseJudged:pr-1:ORDERED_BY_LEADER", Seen(campaign, Receiver));
+    }
+
+    /// <summary>She takes the fleet after the sailing. From then on she reads what the post is told, not what it was told before.</summary>
+    [Fact]
+    public void Who_takes_the_post_later_learns_of_the_silence_from_the_next_report()
+    {
+        var campaign = Appoint(Play(WithoutHer, Source.Silence, 14500), "ch-a2", FleetPost);
+        campaign.AdvanceTo(new(15840));
+        Assert.DoesNotContain(Seen(campaign, "ch-a2"), line => line.StartsWith("Departed:", StringComparison.Ordinal) && line.EndsWith(Reasons.LeaderSilent, StringComparison.Ordinal));
+        Assert.Contains("Departed:sh-a2:LEADER_SILENT", Seen(campaign, FleetPost));
+        Assert.Equal(["Departed:sh-a2:LEADER_SILENT"], Seen(campaign, "ch-a4").Where(line => line.StartsWith("Departed:", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The leader also commands the port that made the promise, and is named there first.</summary>
+    [Theory]
+    [InlineData(false, "LEADER_SILENT", "ORDERED_BY_LEADER")]
+    [InlineData(true, "ROUTE_INTERRUPTED", "NOT_ARRIVED")]
+    public void A_leader_with_a_post_reads_the_reason_that_says_more(bool isDelayed, string leaders, string ports)
+    {
+        var scenario = Sample(file => Held(file, (Harbor, Chief)) with
+        {
+            Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a3" } : x.Id == "ch-a2" ? x with { Escort = "sh-a2" } : x)],
+            Fixture = file.Fixture! with { Promises = [.. file.Fixture.Promises.Select(x => x with { By = Harbor })] }
+        });
+        var campaign = Play(isDelayed ? Both : WithoutHer, Source.Silence, 14999, scenario);
+        if (isDelayed) campaign.Disrupt("di-1");
+        campaign.AdvanceTo(new(15840));
+        Assert.Contains($"PromiseJudged:pr-1:{leaders}", Seen(campaign, Chief));
+        Assert.Contains($"PromiseJudged:pr-1:{leaders}", Seen(campaign, Leader));
+        Assert.Contains($"PromiseJudged:pr-1:{ports}", Seen(campaign, Harbor));
+    }
+
+    /// <summary>Loading accepted such an office once, and the judgement then failed on it.</summary>
+    [Theory]
+    [InlineData("nobody")]
+    [InlineData("po-a1")]
+    [InlineData(null)]
+    public void A_save_whose_event_names_another_giver_is_refused(string? office)
+    {
+        var save = SaveTests.Edited(Play(Both, Source.Silence, 14400).Save(), state =>
+            state["events"]!.AsArray().Single(x => (string?)x!["facts"]!["ship"] == "sh-a1")!["facts"]!["office"] = office);
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Sample(), save)).Message);
+    }
+
     [Fact]
     public void A_replay_keeps_who_was_asked()
     {
