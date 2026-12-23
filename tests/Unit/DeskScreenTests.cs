@@ -472,7 +472,7 @@ public class DeskScreenTests
         Sails(desk, Both);
         To(desk, minute);
         var choice = desk.Ship("sh-a1", "st-a1")!;
-        Assert.Equal("Teal is at sea. This order is refused unless every ship it needs is in port when it acts. (ESCORT_UNDER_WAY)", choice.Warning);
+        Assert.Equal("Teal is at sea. This order is refused unless every ship it needs is in port when it acts. Even then it can be refused for another reason. (ESCORT_UNDER_WAY)", choice.Warning);
         Assert.Equal("None if it is refused. Otherwise it is carried out.", Assert.Single(choice.Effects).Text);
         Gives(desk, "sh-a1", "st-a1");
         // The second would be refused at Saltmere and would first cancel the good one.
@@ -481,7 +481,7 @@ public class DeskScreenTests
         Assert.Equal("None. Your waiting order stays: Send Teal to Amber Quay.", Assert.Single(second.Effects).Text);
         Assert.Equal(OrderCodes.UnderWay, desk.InstructShip("sh-a1", "st-a2").Rejection);
         // An order for another ship can lose its fuel to the one that may act.
-        Assert.Contains("your waiting order for Teal", desk.Ship("sh-a4", "st-a1")!.Effects.Single(x => x.Label == "Not known").Text, StringComparison.Ordinal);
+        Assert.Contains("Send Teal to Amber Quay", desk.Ship("sh-a4", "st-a1")!.Effects.Single(x => x.Label == "Not known").Text, StringComparison.Ordinal);
         desk.Advance(1);
         Assert.Equal(state, desk.Orders[0].State);
         Assert.Equal(2, desk.Orders.Count);
@@ -521,12 +521,12 @@ public class DeskScreenTests
         var desk = Open();
         DeskTests.LetStand(desk);
         Sails(desk, WithoutHer);
-        Assert.Equal([("You", "… Waiting", "takes effect Day 11 · 00:00"), ("You let the fleet's plan stand", "… Waiting", "takes effect Day 11 · 00:00")],
+        Assert.Equal([("You", "… Waiting", "takes effect Day 11 · 00:00"), ("You, by letting the fleet's plan stand", "… Waiting", "takes effect Day 11 · 00:00")],
             desk.Orders.Select(x => (x.DecidedBy, x.State, x.Since)));
         Assert.All(desk.Orders, x => Assert.Equal(("Day 10 · 23:59", "First Flotilla command"), (x.Given, x.Through)));
         desk.Advance(1);
         // The plan did not stand in the end, so its row must not say that it did.
-        Assert.Equal([("You", "✓ In force", "Day 11 · 00:00"), ("You let the fleet's plan stand", "↺ Replaced", "Day 11 · 00:00")],
+        Assert.Equal([("You", "✓ In force", "Day 11 · 00:00"), ("You, by letting the fleet's plan stand", "↺ Replaced", "Day 11 · 00:00")],
             desk.Orders.Select(x => (x.DecidedBy, x.State, x.Since)).Order());
         Assert.All(desk.Orders, x => Assert.Equal("Day 10 · 23:59", x.Given));
         To(desk, 15600);
@@ -640,6 +640,122 @@ public class DeskScreenTests
                 Assert.StartsWith(desk.Promises.Single(x => x.Id == "pr-1").State == "✓ Kept" ? "Stays on course" : "Partly kept", Effect("Promise"), StringComparison.Ordinal);
         }
         Assert.Equal(first is "both" or "one" or "both, then sh-a1" or "sh-a1" or "sh-a2", warnings > 0);
+    }
+
+    /// <summary>A convoy order waits for a ship that is on her way back. It may take a ship or fuel from an order given after it.</summary>
+    [Theory]
+    [InlineData("sh-a1", "sh-a2")]
+    [InlineData("sh-a2", "sh-a1")]
+    public void A_waiting_convoy_order_for_a_ship_at_sea_is_named_as_not_known(string away, string other)
+    {
+        var desk = Open();
+        Gives(desk, away, "st-a2");
+        DeskTests.LetStand(desk);
+        desk.Advance(1);
+        To(desk, Arrival(desk)!.Value);
+        Gives(desk, away, "st-a1");
+        desk.Advance(1);
+        To(desk, Arrival(desk)!.Value - 1);
+        Sails(desk, Both);
+        var choice = desk.Ship(other, "st-a2")!;
+        Assert.Null(choice.Warning);
+        Assert.Equal("Whether your waiting order acts first and takes fuel or a ship that this one needs: Sail Convoy CV-1 with Teal and Plover.",
+            choice.Effects.Single(x => x.Label == "Not known").Text);
+        // Orders for the same convoy replace the waiting one, so that one cannot act first.
+        Assert.DoesNotContain(desk.Decision.Choices.SelectMany(x => x.Effects), x => x.Label == "Not known");
+        Gives(desk, other, "st-a2");
+        desk.Advance(1);
+        Assert.Equal(["✕ Refused", "✓ In force"], desk.Orders.Take(2).Select(x => x.State));
+    }
+
+    [Fact]
+    public void A_convoy_choice_names_a_waiting_order_for_a_ship_at_sea()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a1", "st-a2");
+        DeskTests.LetStand(desk);
+        desk.Advance(100);
+        Gives(desk, "sh-a1", "st-a1");
+        Assert.Contains("Send Teal to Amber Quay", desk.Decision.Choices[1].Effects.Single(x => x.Label == "Not known").Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_text_names_the_minute_in_which_an_order_acts()
+    {
+        var desk = Open();
+        Assert.Equal("Takes effect Day 11 · 00:00, one minute after you confirm.", desk.Decision.TakesEffect);
+        Sails(desk, Both);
+        To(desk, 15600);
+        desk.Answer(Letter, LetterAnswer.Explain);
+        Assert.Contains("It takes effect at Day 11 · 20:01.", desk.Read(Letter)!.Note, StringComparison.Ordinal);
+        desk.Advance(1);
+        Assert.Equal("Day 11 · 20:01", desk.Orders[0].Since);
+    }
+
+    /// <summary>The minute in which the next ship of any government arrives. Only a test may know it.</summary>
+    private static long? Arrival(Desk.Desk desk) => desk.Campaign.View().Escorts.Select(x => x.Voyage?.Arrives.Minutes).Min();
+
+    /// <summary>In random situations, half of them one minute before an arrival, every offered order ends as the desk said.</summary>
+    [Fact]
+    public void Whatever_the_desk_says_about_an_order_comes_true()
+    {
+        var (sure, unsure, refused, kept) = (0, 0, 0, 0);
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var random = new Random(seed);
+            var store = new DeskStore();
+            var desk = Open(random.Next(2) == 0 ? RunKind.Calm : RunKind.Interrupted, store: store);
+            for (var step = 0; step < 30; step++)
+            {
+                if (random.Next(2) == 0)
+                {
+                    var offered = Offers(desk);
+                    offered[random.Next(offered.Count)].Give(desk);
+                }
+                else if (random.Next(2) == 0 && Arrival(desk) is { } arrival) desk.Advance(arrival - 1 - desk.Now.Minutes);
+                else desk.Advance(random.Next(1, 700));
+                if (desk.Question is { } question) Assert.True(question.Text.Length > 0 && question.Accept());
+                desk.Save();
+                for (var index = 0; index < Offers(desk).Count; index++)
+                {
+                    var copy = Desk.Desk.Resume(desk.Script, store);
+                    var (choice, give) = Offers(copy)[index];
+                    var before = copy.Orders.Count;
+                    var given = give(copy);
+                    if (choice.Effects.Any(x => x.Text.Contains("waiting order stays", StringComparison.Ordinal)))
+                    {
+                        Assert.Contains(given.Rejection!, choice.Warning, StringComparison.Ordinal);
+                        kept++;
+                        continue;
+                    }
+                    Assert.True(given.IsQueued);
+                    copy.Advance(1);
+                    // The newest number, because orders of one minute are not listed in the order they were given.
+                    var state = copy.Orders.Where(x => x.Key.StartsWith("po-af:", StringComparison.Ordinal)).MaxBy(x => long.Parse(x.Key[6..]))!.State;
+                    Assert.Equal(before + 1, copy.Orders.Count);
+                    if (choice.Warning is { } warning && !warning.Contains("at sea. This", StringComparison.Ordinal))
+                    {
+                        Assert.Equal("✕ Refused", state);
+                        refused++;
+                    }
+                    else if (choice.Warning is not null || choice.Effects.Any(x => x.Label == "Not known")) unsure++;
+                    else
+                    {
+                        Assert.Equal("✓ In force", state);
+                        sure++;
+                    }
+                }
+            }
+        }
+        Assert.True(sure > 100 && unsure > 100 && refused > 100 && kept > 100, $"{sure} {unsure} {refused} {kept}");
+
+        static List<(Choice Choice, Func<Desk.Desk, Submission> Give)> Offers(Desk.Desk desk) =>
+        [
+            .. desk.Decision.Choices.Select(x => (x, (Func<Desk.Desk, Submission>)(to => to.InstructConvoy(x.Escorts)))),
+            .. from ship in new[] { "sh-a1", "sh-a2", "sh-a3", "sh-a4" }
+               from station in new[] { "st-a1", "st-a2" }
+               select (desk.Ship(ship, station)!, (Func<Desk.Desk, Submission>)(to => to.InstructShip(ship, station)))
+        ];
     }
 
     /// <summary>Whatever is ordered, every screen can be drawn, and the interruption stays hidden until it strikes.</summary>

@@ -35,10 +35,10 @@ Pull request 16.
 `src/Hosts/Desk` turns a campaign into what one leader sees, without engine code. It plays the convoy sample from the stored save, and every branch ends with the pinned checksum of the comparison runs. See [ADR-0007](adr/0007-what-the-screens-may-read.md).
 
 - Runs that differ only in something the leader was not told give equal screens: a coming interruption, the length of a delay, another government's order.
-- Each choice shows its forecast. `Campaign.Forecast` and a new `Campaign.Preview` can take the leader's waiting orders into account. A test gives every order after seven different first orders and finds what the desk said.
+- Each choice shows its forecast. `Campaign.Forecast` and a new `Campaign.Preview` can take the leader's waiting orders into account. A test gives every order after eight different first situations and finds what the desk said.
 - Independent review played runs beside the four expected ones and found a crash and a dozen false sentences, such as a delay told to someone who was not delayed. The pinned texts had not shown them. Random runs now draw every screen.
 - A second review found four more. The question could be accepted without reading it. An old report named a port that a ship reached later. A save made before the interruption could resume as the other kind of run, because both kinds are equal until then. An order for a ship at sea was called useless in the one minute in which it acts. The run and its save are now one file, reports never change, and a test in random runs holds them to it.
-- The minute in which a ship arrives is never shown, so an order for a ship at sea carries the same warning in every minute: it is refused unless she is in port when it acts.
+- The minute in which a ship arrives is never shown, so an order for a ship at sea carries the same warning in every minute: it is refused unless she is in port when it acts. A test gives every offered order in random situations, half of them one minute before an arrival, and compares what happens with what the desk said.
 - The ban on wall clock, unnumbered chance and file access covers the desk too.
 - `tests/fixtures/desk-texts.txt` holds every text of four endings. Read the difference before accepting a new version.
 - The desk is made for this one sample. It knows its deadline, its disruption and its end. A second scenario needs that data from somewhere else.
