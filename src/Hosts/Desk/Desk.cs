@@ -1,0 +1,99 @@
+using Maritime.Simulation;
+
+namespace Maritime.Desk;
+
+/// <summary>
+/// One run as the leader plays it. It gives orders through offices, keeps the script of the run and hands out
+/// screens. The scene draws them and sends input back.
+/// </summary>
+public sealed class Desk
+{
+    private readonly Demonstration demonstration;
+    private readonly ICampaignStore store;
+    private readonly RunKind kind;
+    private readonly HashSet<string> read;
+
+    private Desk(Demonstration demonstration, ICampaignStore store, Campaign campaign, RunKind kind, IEnumerable<string> read)
+    {
+        (this.demonstration, this.store, Campaign, this.kind) = (demonstration, store, campaign, kind);
+        this.read = [.. read];
+        Facts = new(campaign, demonstration);
+    }
+
+    /// <summary>For checks. A scene must not read it.</summary>
+    public string Checksum => Campaign.Checksum();
+    public SimTime Now => Campaign.Now;
+    public bool IsFinished => Now.Minutes >= demonstration.End;
+    internal Campaign Campaign { get; }
+    internal LeaderFacts Facts { get; }
+
+    public static Desk Open(Demonstration demonstration, ICampaignStore store, RunKind kind) =>
+        new(demonstration, store, Campaign.Load(demonstration.Scenario, demonstration.Start), kind, []);
+
+    /// <exception cref="InvalidDataException">The message is a code. Nothing is changed.</exception>
+    public static Desk Resume(Demonstration demonstration, ICampaignStore store)
+    {
+        var (save, entry) = RunFile.Read(store);
+        return new(demonstration, store, Campaign.Load(demonstration.Scenario, save), entry.Kind, entry.Read);
+    }
+
+    public void Save() => RunFile.Write(store, Campaign.Save(), kind, read.Order(StringComparer.Ordinal));
+
+    /// <summary>
+    /// The question to show before the decision's last minute passes without an instruction, or null.
+    /// Time stands still until the leader instructs the fleet or accepts it.
+    /// </summary>
+    public Question? Question => Now.Minutes == demonstration.DecideBefore - 1 && Facts.IsUndecided ? new(this) : null;
+
+    /// <summary>Advance by at most this many minutes. The clock stops at an open question and at the end.</summary>
+    public void Advance(long minutes)
+    {
+        var target = Math.Min(Now.Minutes + minutes, demonstration.End);
+        while (Now.Minutes < target && Question is null)
+        {
+            // Every stop is a minute at which the run itself does something.
+            var stop = target;
+            foreach (var minute in new[] { demonstration.DecideBefore - 1, demonstration.InterruptAfter })
+                if (minute > Now.Minutes) stop = Math.Min(stop, minute);
+            // A resumed run can stand at that very minute with the disruption already given. A second one is ignored.
+            if (kind == RunKind.Interrupted && Now.Minutes == demonstration.InterruptAfter) Campaign.Disrupt(demonstration.Interruption);
+            Campaign.AdvanceTo(new(stop));
+        }
+    }
+
+    /// <summary>Tell the fleet to sail its convoy with these escorts.</summary>
+    public Submission InstructConvoy(IEnumerable<string> escorts) =>
+        Give(new SailConvoy(new(Facts.Convoy.Id), escorts.Select(ship => new EscortId(ship))), instructed: true);
+
+    /// <summary>Tell the fleet to send one ship.</summary>
+    public Submission InstructShip(string ship, string station) => Give(new DispatchEscort(new(ship), new(station)), instructed: true);
+
+    public Submission Answer(string letter, LetterAnswer answer) =>
+        Campaign.Submit(new(Facts.Leader, Campaign.NextNumber(Facts.Leader), new AnswerLetter(letter, answer)) { DecidedBy = Decider.Player });
+
+    /// <summary>Only a question that was shown may call this.</summary>
+    internal Submission LetPlanStand() => Give(new SailConvoy(new(Facts.Convoy.Id), Facts.Convoy.Escorts.Select(ship => new EscortId(ship))), instructed: false);
+
+    private Submission Give(Command command, bool instructed) =>
+        Campaign.Submit(new(Facts.FleetPost.Id, Campaign.NextNumber(Facts.FleetPost.Id), command)
+        {
+            InstructedBy = instructed ? Facts.LeadersOffice : null,
+            AskedLeader = instructed ? null : Facts.LeadersOffice,
+            DecidedBy = Decider.Player
+        });
+}
+
+/// <summary>
+/// The leader is asked once more before the default applies. Accepting it makes the fleet's plan the leader's
+/// choice, so show the text before you offer the button.
+/// </summary>
+public sealed class Question
+{
+    private readonly Desk desk;
+    internal Question(Desk desk) => this.desk = desk;
+
+    public string Text => "The escort decision is due this minute. If you go on without an instruction, the fleet's plan stands.";
+
+    /// <returns>Whether the plan was ordered. It is not if the leader has instructed the fleet since.</returns>
+    public bool Accept() => desk.Question is not null && desk.LetPlanStand().IsQueued;
+}

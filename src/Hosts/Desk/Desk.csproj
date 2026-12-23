@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Maritime.Desk</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Simulation/Simulation.csproj" />
+    <InternalsVisibleTo Include="Unit" />
+  </ItemGroup>
+</Project>

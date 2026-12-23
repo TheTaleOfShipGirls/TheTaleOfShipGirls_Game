@@ -9,8 +9,8 @@ The desktop shows one escort and prints the campaign's whole state. The convoy s
 ## Decision
 - **A library between campaign and scene.** `src/Hosts/Desk` turns a campaign into what the leader sees: the clock, stations, convoy, inbox, promises, orders, journal and comparison, as plain records with their text. It has no engine code, so unit tests cover it. The scene draws these records, sends input back and holds no text about the campaign.
 - **One class reads the campaign.** It uses the reports of the leader and of the leader's office, the state of the leader's own stations and ships in port, and the fixed scenario. Fleets at sea come from reports only. An architecture test keeps `Campaign.View` out of the scene.
-- **When the leader was asked.** The decision is open from the first minute of the run. Passing its last minute without an instruction needs a confirmation that names the default. Only that confirmation lets the desk give the fleet's order with `AskedLeader`. The simulation cannot check this, so a test does.
-- **A run remembers how it began.** The interrupted run is a scripted disruption that the host gives. A save does not say that it is still to come. The desk stores the kind of run and the save's checksum in a second file beside the save. If that file is missing or belongs to another save, the save is refused with a sentence. Otherwise a resumed run could lose its interruption without a word.
+- **When the leader was asked.** The decision is open from the first minute of the run. Passing its last minute without an instruction needs a confirmation that names the default. The desk hands out that question as an object, and only the object can give the fleet's order with `AskedLeader`. The scene must have shown it first. The simulation cannot check either.
+- **A run remembers how it began.** The interrupted run is a scripted disruption that the host gives. A save does not say that it is still to come. The desk stores the kind of run and the save's SHA-256 in a second file beside the save, and refuses the save with `RUN_MISSING` if that file is not there, `RUN_UNREADABLE` if it cannot be read and `RUN_MISMATCH` if it does not name the save. Otherwise a resumed run could lose its interruption without a word. The file names the save it replaces too and is written first, so a crash between the two writes leaves a pair that works. This is for scripted test runs only. It is not a general feature of saves.
 - **Finished runs.** The desk stores the comparison values of a finished run on this machine. A column is shown only for a run the player finished.
 
 ## Alternatives
@@ -19,4 +19,4 @@ The desktop shows one escort and prints the campaign's whole state. The convoy s
 - Put the texts into Simulation: the headless host could print them, but wording would then change with the rules' version.
 
 ## Consequences
-There is one more project. Every new fact on a screen needs a line in the desk, which is the point. Two files make up a resumable run, and a crash between writing them leaves a save that is refused. The previous pair then has to stay usable.
+There is one more project. Every new fact on a screen needs a line in the desk, which is the point. Two files make up a resumable run, so a save copied without its companion is refused.

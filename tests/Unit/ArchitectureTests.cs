@@ -11,6 +11,7 @@ public class ArchitectureTests
     [InlineData("src/Contracts/Contracts.csproj", "")]
     [InlineData("src/Simulation/Simulation.csproj", "Contracts")]
     [InlineData("src/Adapters/Adapters.csproj", "Contracts")]
+    [InlineData("src/Hosts/Desk/Desk.csproj", "Simulation")]
     [InlineData("src/Hosts/Headless/Headless.csproj", "Adapters Simulation")]
     [InlineData("src/Hosts/Desktop/Desktop.csproj", "Adapters Simulation")]
     public void Projects_reference_only_their_permitted_projects(string project, string permitted)
@@ -23,7 +24,7 @@ public class ArchitectureTests
     public void Every_source_project_is_covered_by_the_dependency_rule()
     {
         var projects = Directory.GetFiles(Repo.PathTo("src"), "*.csproj", SearchOption.AllDirectories);
-        Assert.Equal(5, projects.Length);
+        Assert.Equal(6, projects.Length);
     }
 
     [Theory]
@@ -44,7 +45,7 @@ public class ArchitectureTests
             Assert.Empty(Items(path, "Reference"));
             Assert.Equal(path.EndsWith("Desktop.csproj") ? "Godot.NET.Sdk/4.8.0" : "Microsoft.NET.Sdk", sdk);
         }
-        foreach (var project in new[] { "Adapters/Adapters", "Hosts/Headless/Headless", "Hosts/Desktop/Desktop" })
+        foreach (var project in new[] { "Adapters/Adapters", "Hosts/Desk/Desk", "Hosts/Headless/Headless", "Hosts/Desktop/Desktop" })
             Assert.Empty(Items($"src/{project}.csproj", "PackageReference"));
     }
 
