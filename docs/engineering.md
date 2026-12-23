@@ -5,6 +5,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 ## Outstanding risks
 
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
+- About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
