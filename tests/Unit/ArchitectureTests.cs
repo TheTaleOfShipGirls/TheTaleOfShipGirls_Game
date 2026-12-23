@@ -11,6 +11,7 @@ public class ArchitectureTests
     [InlineData("src/Contracts/Contracts.csproj", "")]
     [InlineData("src/Simulation/Simulation.csproj", "Contracts")]
     [InlineData("src/Adapters/Adapters.csproj", "Contracts")]
+    [InlineData("src/Hosts/Desk/Desk.csproj", "Simulation")]
     [InlineData("src/Hosts/Headless/Headless.csproj", "Adapters Simulation")]
     [InlineData("src/Hosts/Desktop/Desktop.csproj", "Adapters Simulation")]
     public void Projects_reference_only_their_permitted_projects(string project, string permitted)
@@ -23,13 +24,14 @@ public class ArchitectureTests
     public void Every_source_project_is_covered_by_the_dependency_rule()
     {
         var projects = Directory.GetFiles(Repo.PathTo("src"), "*.csproj", SearchOption.AllDirectories);
-        Assert.Equal(5, projects.Length);
+        Assert.Equal(6, projects.Length);
     }
 
     [Theory]
     [InlineData("src/Contracts/Contracts.csproj")]
     [InlineData("src/Simulation/Simulation.csproj")]
-    public void Core_projects_ship_no_packages_and_ban_nondeterministic_calls(string project)
+    [InlineData("src/Hosts/Desk/Desk.csproj")]
+    public void Core_projects_and_the_desk_ship_no_packages_and_ban_nondeterministic_calls(string project)
     {
         Assert.Equal(["Microsoft.CodeAnalysis.BannedApiAnalyzers"], Items(project, "PackageReference"));
         Assert.Contains(Items(project, "AdditionalFiles"), path => path.EndsWith("BannedSymbols.txt"));
@@ -94,4 +96,15 @@ public class ArchitectureTests
 
     private static IEnumerable<string> Items(string project, string name) =>
         XDocument.Load(Repo.PathTo(project)).Descendants(name).Select(item => (string)item.Attribute("Include")!);
+
+    /// <summary>What a leader is shown has to pass through one class. See ADR-0007.</summary>
+    [Fact]
+    public void Only_one_class_of_the_desk_reads_the_campaign()
+    {
+        var folder = Repo.PathTo("src/Hosts/Desk");
+        // The class has other names for these, so any receiver counts.
+        string[] reads = [".View(", ".Reports(", ".Forecast(", ".Preview(", ".State."];
+        var readers = Directory.GetFiles(folder, "*.cs").Where(file => reads.Any(read => File.ReadAllText(file).Contains(read, StringComparison.Ordinal)));
+        Assert.Equal(["LeaderFacts.cs"], readers.Select(Path.GetFileName));
+    }
 }

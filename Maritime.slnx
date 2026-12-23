@@ -2,6 +2,7 @@
   <Project Path="src/Adapters/Adapters.csproj" />
   <Project Path="src/Contracts/Contracts.csproj" />
   <Project Path="src/Simulation/Simulation.csproj" />
+  <Project Path="src/Hosts/Desk/Desk.csproj" />
   <Project Path="src/Hosts/Desktop/Desktop.csproj" />
   <Project Path="src/Hosts/Headless/Headless.csproj" />
   <Project Path="tests/Unit/Unit.csproj" />

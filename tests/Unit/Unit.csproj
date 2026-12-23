@@ -9,6 +9,7 @@
     <!-- Engine-free source from the desktop host. -->
     <Compile Include="../../src/Hosts/Desktop/Pacer.cs" Link="Pacer.cs" />
     <ProjectReference Include="../../src/Simulation/Simulation.csproj" />
+    <ProjectReference Include="../../src/Hosts/Desk/Desk.csproj" />
     <ProjectReference Include="../../src/Adapters/Adapters.csproj" />
   </ItemGroup>
 </Project>

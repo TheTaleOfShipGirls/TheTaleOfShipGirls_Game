@@ -7,12 +7,27 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
-- `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything and are for tests and the present desktop only.
+- `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Events are kept in full, for every observer, and need the same summarizing as the log.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and observers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
+
+## 2026-12-23 · A desk for the leader
+
+Pull request 16. The library is done. The scene that draws it follows.
+
+`src/Hosts/Desk` turns a campaign into what one leader sees, without engine code. It plays the convoy sample from the stored save, and every branch ends with the pinned checksum of the comparison runs. See [ADR-0007](adr/0007-what-the-screens-may-read.md).
+
+- Runs that differ only in something the leader was not told give equal screens: a coming interruption, the length of a delay, another government's order.
+- Each choice shows its forecast. `Campaign.Forecast` and a new `Campaign.Preview` can take the leader's waiting orders into account. A test gives every order after eight different first situations and finds what the desk said.
+- Independent review played runs beside the four expected ones and found a crash and a dozen false sentences, such as a delay told to someone who was not delayed. The pinned texts had not shown them. Random runs now draw every screen.
+- A second review found four more. The question could be accepted without reading it. An old report named a port that a ship reached later. A save made before the interruption could resume as the other kind of run, because both kinds are equal until then. An order for a ship at sea was called useless in the one minute in which it acts. The run and its save are now one file, reports never change, and a test in random runs holds them to it.
+- The minute in which a ship arrives is never shown, so an order for a ship at sea carries the same warning in every minute: it is refused unless she is in port when it acts. A test gives every offered order in random situations, half of them one minute before an arrival, and compares what happens with what the desk said.
+- The ban on wall clock, unnumbered chance and file access covers the desk too.
+- `tests/fixtures/desk-texts.txt` holds every text of four endings. Read the difference before accepting a new version.
+- The desk is made for this one sample. It knows its deadline, its disruption and its end. A second scenario needs that data from somewhere else.
 
 ## 2026-12-22 · A leader who does not answer
 

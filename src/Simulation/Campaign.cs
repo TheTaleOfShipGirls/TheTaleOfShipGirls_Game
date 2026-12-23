@@ -123,6 +123,32 @@ public sealed class Campaign
         return rules.Refusal(state with { Fleet = fleet }, office, command);
     }
 
+    /// <summary>
+    /// The code that would refuse this order if it were given now together with these others of the same office, or null.
+    /// </summary>
+    public string? Preview(Order order, params IReadOnlyList<Order> others)
+    {
+        var (trial, number) = Trial(order, others);
+        if (number == 0) return OrderCodes.Command;
+        trial.AdvanceTo(Now.Plus(1));
+        return trial.state.Log.OfType<OrderRefused>().FirstOrDefault(x => x.Order.Issuer == order.Issuer && x.Order.Number == number)?.Code;
+    }
+
+    /// <summary>A copy in which only these orders wait, with fresh numbers. The number of the first is 0 if it cannot be given.</summary>
+    private (Campaign Trial, long Number) Trial(Order order, IEnumerable<Order> others)
+    {
+        var trial = new Campaign(scenario, map, fingerprint, state with
+        {
+            Waiting = [],
+            // Nobody can know of an interruption that is about to strike.
+            Schedule = state.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
+                .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item))
+        });
+        foreach (var other in others) trial.Submit(other with { Number = trial.NextNumber(other.Issuer) });
+        var number = trial.NextNumber(order.Issuer);
+        return (trial, trial.Submit(order with { Number = number }).IsQueued ? number : 0);
+    }
+
     /// <summary>Finish every minute up to the target. On an unexpected error nothing changes.</summary>
     public void AdvanceTo(SimTime target)
     {
@@ -161,21 +187,16 @@ public sealed class Campaign
     public IReadOnlyList<Report> Reports(string observer) => [.. people.Reports(state, observer)];
 
     /// <summary>
-    /// How open commitments and convoy promises would end if this order were given now and no other order
-    /// followed. It covers only what the person who decides the order answers for. Waiting orders are ignored.
+    /// How open commitments and convoy promises would end if this order were given now, with these others of the
+    /// same office, and no other followed. It covers only what the person who decides the order answers for.
+    /// Orders that wait and are not named are ignored.
     /// Anything that depends on a ship already delayed is left out, because her new arrival is not known.
     /// Empty if the order could not be given.
     /// </summary>
-    public IReadOnlyList<Forecast> Forecast(Order order)
+    public IReadOnlyList<Forecast> Forecast(Order order, params IReadOnlyList<Order> others)
     {
-        var trial = new Campaign(scenario, map, fingerprint, state with
-        {
-            Waiting = [],
-            // Nobody can know of an interruption that is about to strike.
-            Schedule = state.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
-                .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item))
-        });
-        if (!trial.Submit(order).IsQueued) return [];
+        var (trial, number) = Trial(order, others);
+        if (number == 0) return [];
         var (commitments, promises) = people.Foreseeable(state, people.HolderOf(state, order.DecidingOffice));
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
         trial.AdvanceTo(end);

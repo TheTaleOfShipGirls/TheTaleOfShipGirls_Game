@@ -1,0 +1,116 @@
+using Maritime.Simulation;
+
+namespace Maritime.Desk;
+
+/// <summary>
+/// The only reader of the campaign for the screens. Everything here is something the leader knows: her own
+/// reports, orders, promises and letters, and the stock, ships in port and officers of her own stations.
+/// Nothing about other governments or a new arrival time may be added.
+/// </summary>
+internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration)
+{
+    private readonly ScenarioV2 world = demonstration.Scenario.Details ?? throw new ArgumentException("A v2 scenario is needed.", nameof(demonstration));
+
+    public ScenarioV2 World => world;
+    public string Government => demonstration.Government;
+    public string Leader => world.Governments.Single(x => x.Id == Government).Leader!;
+    public string LeadersOffice => "leader:" + Government;
+    public Convoy Convoy => world.Fixture!.Convoys.First(x => world.Fleets.Single(fleet => fleet.Id == x.Fleet).Government == Government);
+    public Post FleetPost => world.Posts.Single(x => x.Kind == Post.FleetKind && x.Of == Convoy.Fleet);
+
+    public SailConvoy Sail(IEnumerable<string> escorts) => new(new(Convoy.Id), escorts.Select(ship => new EscortId(ship)));
+
+    public IReadOnlyList<Report> Reports => campaign.Reports(Leader);
+
+    /// <summary>Orders she gave, or let stand, with their result. Oldest first. A waiting order has no entry.</summary>
+    public IReadOnlyList<(Order Order, CampaignEntry? Entry)> Orders
+    {
+        get
+        {
+            var view = campaign.View();
+            return [.. view.Log.Select(entry => (Order: entry switch
+            {
+                OrderCarriedOut x => x.Order,
+                OrderRefused x => x.Order,
+                OrderReplaced x => x.Order,
+                _ => null
+            }, Entry: (CampaignEntry?)entry)).Where(x => x.Order is not null && IsHers(x.Order)).Select(x => (x.Order!, x.Entry)),
+                .. view.Pending.Where(IsHers).Select(order => (order, (CampaignEntry?)null))];
+        }
+    }
+
+    /// <summary>No order of hers for the convoy waits or has acted.</summary>
+    public bool IsUndecided => !Orders.Any(x => x.Order.Command is SailConvoy sail && sail.Convoy.Value == Convoy.Id && x.Entry is null or OrderCarriedOut);
+
+    /// <summary>The fleet's plan is what will happen, accepted or not, because no instruction for the convoy waits or has acted.</summary>
+    public bool IsPlanStanding => IsUndecided || Given.Any(x => x.Command is SailConvoy) && Given.All(x => x.Command is not SailConvoy || x.InstructedBy is null);
+
+    /// <summary>What an officer of hers writes to her about his or her own post: only what that post was told.</summary>
+    public IReadOnlyList<Report> ToldTo(Post post) => IsOwn(post)
+        ? campaign.Reports(post.Id) : throw new ArgumentException("Another government's post.", nameof(post));
+
+    public IReadOnlyList<CommitmentView> Commitments => [.. campaign.View().People.Commitments.Where(x => x.By == Leader)];
+    public IReadOnlyList<LetterView> Letters => [.. campaign.View().People.Letters.Where(x => x.To == Leader)];
+
+    /// <summary>What her fleet promised in her name.</summary>
+    public PromiseView? Promise => campaign.View().People.Promises.FirstOrDefault(x => x.Convoy == Convoy.Id);
+    public Standing StandingOf(string person) =>
+        campaign.View().People.Standings.FirstOrDefault(x => x.From == person && x.To == Leader)?.Standing ?? Standing.Unchanged;
+
+    public string? HolderOf(Post post) => IsOwn(post) ? campaign.View().People.Posts.Single(x => x.Id == post.Id).Holder : null;
+
+    /// <summary>Stock and reserve of her own station, or null.</summary>
+    public StationView? Stock(string station) =>
+        IsOwnStation(station) ? campaign.View().Stations.Single(x => x.Id.Value == station) : null;
+
+    /// <summary>The port her ship lies in, or null at sea. Where at sea, and until when, is not told.</summary>
+    public string? PortOf(Ship ship) => ShipsOfHers.Contains(ship)
+        ? campaign.View().Escorts.Single(x => x.Id.Value == ship.Id).Station?.Value : throw new ArgumentException("Another government's ship.", nameof(ship));
+
+    public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
+
+    /// <summary>Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.</summary>
+    private IReadOnlyList<Order> Given => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id).Select(x => x.Order)];
+
+    /// <summary>The same without orders for a ship at sea, because their result could tell when she arrives.</summary>
+    public IReadOnlyList<Order> Waiting => [.. Given.Where(x => !AtSea(x.Command).Any())];
+
+    /// <summary>The waiting orders for a ship at sea that this command would not replace. They act before it, if at all.</summary>
+    public IEnumerable<Command> UnsureBefore(Command command) => Given.Select(x => x.Command).Where(x => AtSea(x).Any() && !Replaces(command, x));
+
+    /// <summary>The waiting order that this command would replace, or null.</summary>
+    public Command? ReplacedBy(Command command) => Given.Select(x => x.Command).LastOrDefault(x => Replaces(command, x));
+
+    private static bool Replaces(Command command, Command waiting) => (waiting, command) switch
+    {
+        (SailConvoy a, SailConvoy b) => a.Convoy == b.Convoy,
+        (DispatchEscort a, DispatchEscort b) => a.Escort == b.Escort,
+        _ => false
+    };
+
+    /// <summary>
+    /// The code that would refuse this instruction beside her waiting orders, or null. For a ship at sea it is the
+    /// code of every minute but the last one, which must look like any other.
+    /// </summary>
+    public string? RefusalOf(Command command) => AtSea(command).Any() ? OrderCodes.UnderWay : campaign.Preview(Instruction(command), Waiting);
+
+    /// <summary>Whether this waiting order will act if a new convoy order replaces the one that waits.</summary>
+    public bool ActsBesideNewSailing(DispatchEscort waiting) =>
+        campaign.Preview(Instruction(waiting), [.. Waiting.Where(x => x.Command is not SailConvoy)]) is null;
+
+    /// <summary>How her promises would end by planned times if the fleet got this instruction beside her waiting orders.</summary>
+    public IReadOnlyList<Forecast> Expect(Command command) => campaign.Forecast(Instruction(command), Waiting);
+
+    /// <summary>The ships of hers that this command moves and that are at sea now.</summary>
+    public IEnumerable<Ship> AtSea(Command command)
+    {
+        IEnumerable<EscortId> moved = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => [] };
+        return ShipsOfHers.Where(ship => moved.Any(x => x.Value == ship.Id) && PortOf(ship) is null);
+    }
+
+    private Order Instruction(Command command) => new(FleetPost.Id, 1, command) { InstructedBy = LeadersOffice };
+
+    public bool IsOwnStation(string station) => world.Stations.Single(x => x.Id == station).Government == Government;
+    private bool IsOwn(Post post) => post.Kind == Post.StationKind ? IsOwnStation(post.Of) : world.Fleets.Single(x => x.Id == post.Of).Government == Government;
+    private bool IsHers(Order order) => order.DecidingOffice == LeadersOffice || order.Issuer == Leader;
+}
