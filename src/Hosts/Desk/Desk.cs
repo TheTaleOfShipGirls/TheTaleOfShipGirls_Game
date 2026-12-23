@@ -37,7 +37,8 @@ public sealed class Desk
     public IReadOnlyList<InboxGroup> Inbox => Board.Inbox();
     public Decision Decision => Board.Decision();
     public IReadOnlyList<ShipChoice> Ships => Board.Ships();
-    public Choice Ship(string ship, string station) => Board.Ship(ship, station);
+    /// <returns>Null for a ship that is not the leader's, or an unknown station.</returns>
+    public Choice? Ship(string ship, string station) => Board.Ship(ship, station);
     public IReadOnlyList<OrderRow> Orders => Board.Orders();
     public IReadOnlyList<PromiseRow> Promises => Board.Promises();
     public Reading Journal => Board.Journal();
@@ -66,11 +67,8 @@ public sealed class Desk
     /// <exception cref="InvalidDataException">The message is a code. Nothing is changed.</exception>
     public static Desk Resume(Demonstration demonstration, ICampaignStore store, bool previous = false)
     {
-        var save = RunFile.ReadSave(store, previous);
-        // A damaged save must be named as such, not as one that lacks its companion.
-        var campaign = Campaign.Load(demonstration.Scenario, save);
-        var entry = RunFile.EntryOf(store, save);
-        return new(demonstration, store, campaign, entry.Kind, entry.Read);
+        var (file, kind) = RunFile.Load(store, previous);
+        return new(demonstration, store, Campaign.Load(demonstration.Scenario, file.Save), kind, file.Read);
     }
 
     public void Save() => RunFile.Write(store, Campaign.Save(), kind, read.Order(StringComparer.Ordinal));
@@ -121,7 +119,7 @@ public sealed class Desk
     public Submission Answer(string letter, LetterAnswer answer) => !Facts.Letters.Any(x => x.Id == letter && x.Answer is null)
         ? new(OrderCodes.UnknownLetter) : Campaign.Submit(new(Facts.Leader, Campaign.NextNumber(Facts.Leader), new AnswerLetter(letter, answer)) { DecidedBy = Decider.Player });
 
-    /// <summary>Only a question that was shown may call this.</summary>
+    /// <summary>Only a question whose text was read may call this.</summary>
     internal Submission LetPlanStand() => Give(Facts.Sail(Facts.Convoy.Escorts), instructed: false);
 
     internal string DefaultText => Board.Default;
@@ -137,15 +135,18 @@ public sealed class Desk
 
 /// <summary>
 /// The leader is asked once more before the default applies. Accepting it makes the fleet's plan the leader's
-/// choice, so show the text before you offer the button.
+/// choice, so it can be accepted only after this object has handed out the text that still holds. Whether the
+/// player saw it is up to the scene.
 /// </summary>
 public sealed class Question
 {
     private readonly Desk desk;
+    private string? told;
     internal Question(Desk desk) => this.desk = desk;
 
-    public string Text => $"The escort decision is due this minute. {desk.DefaultText}";
+    public string Text => told = Current;
+    private string Current => $"The escort decision is due this minute. {desk.DefaultText}";
 
-    /// <returns>Whether the plan was ordered. It is not if the leader has instructed the fleet since.</returns>
-    public bool Accept() => desk.Question is not null && desk.LetPlanStand().IsQueued;
+    /// <returns>Whether the plan was ordered. It is not if the leader has instructed the fleet since, or if the text was not read or has changed.</returns>
+    public bool Accept() => desk.Question is not null && told == Current && desk.LetPlanStand().IsQueued;
 }

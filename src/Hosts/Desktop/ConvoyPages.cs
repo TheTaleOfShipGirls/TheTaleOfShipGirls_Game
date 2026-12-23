@@ -202,7 +202,7 @@ public partial class Convoy
         {
             foreach (var (key, ship, station) in singles)
             {
-                var option = Desk.Ship(ship, station);
+                var option = Desk.Ship(ship, station)!;
                 options.AddChild(Pick(key, option.Title));
                 if (key != choice) continue;
                 options.AddChild(Effects(option));

@@ -30,7 +30,8 @@ public class ArchitectureTests
     [Theory]
     [InlineData("src/Contracts/Contracts.csproj")]
     [InlineData("src/Simulation/Simulation.csproj")]
-    public void Core_projects_ship_no_packages_and_ban_nondeterministic_calls(string project)
+    [InlineData("src/Hosts/Desk/Desk.csproj")]
+    public void Core_projects_and_the_desk_ship_no_packages_and_ban_nondeterministic_calls(string project)
     {
         Assert.Equal(["Microsoft.CodeAnalysis.BannedApiAnalyzers"], Items(project, "PackageReference"));
         Assert.Contains(Items(project, "AdditionalFiles"), path => path.EndsWith("BannedSymbols.txt"));
@@ -45,7 +46,7 @@ public class ArchitectureTests
             Assert.Empty(Items(path, "Reference"));
             Assert.Equal(path.EndsWith("Desktop.csproj") ? "Godot.NET.Sdk/4.8.0" : "Microsoft.NET.Sdk", sdk);
         }
-        foreach (var project in new[] { "Adapters/Adapters", "Hosts/Desk/Desk", "Hosts/Headless/Headless", "Hosts/Desktop/Desktop" })
+        foreach (var project in new[] { "Adapters/Adapters", "Hosts/Headless/Headless", "Hosts/Desktop/Desktop" })
             Assert.Empty(Items($"src/{project}.csproj", "PackageReference"));
     }
 

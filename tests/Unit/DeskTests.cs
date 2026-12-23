@@ -25,6 +25,14 @@ public class DeskTests
         Assert.Equal(minute, desk.Now.Minutes);
     }
 
+    /// <summary>Read the question, then accept the fleet's plan.</summary>
+    internal static void LetStand(Desk.Desk desk)
+    {
+        var question = desk.Question!;
+        Assert.NotEmpty(question.Text);
+        Assert.True(question.Accept());
+    }
+
     private static string Pinned(string branch)
     {
         var file = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Repo.PathTo("tests/fixtures/convoy-expected.json")))!;
@@ -41,9 +49,10 @@ public class DeskTests
     {
         var desk = Open(kind);
         Assert.True(desk.InstructConvoy(withHer ? Both : WithoutHer).IsQueued);
-        while (desk.Now.Minutes < answerAt) desk.Advance(Math.Min(step, answerAt - desk.Now.Minutes));
+        for (var left = 43200 / step + 1; left > 0 && desk.Now.Minutes < answerAt; left--) desk.Advance(Math.Min(step, answerAt - desk.Now.Minutes));
         Assert.True(desk.Answer(Letter, answer).IsQueued);
-        while (!desk.IsFinished) desk.Advance(step);
+        // A run that stands still must fail and not hang.
+        for (var left = 43200 / step + 1; left > 0 && !desk.IsFinished; left--) desk.Advance(step);
         Assert.Equal(43200, desk.Now.Minutes);
         Assert.Equal(Pinned(branch), desk.Checksum);
     }
@@ -56,6 +65,7 @@ public class DeskTests
         Assert.Equal(14399, desk.Now.Minutes);
         var question = desk.Question;
         Assert.NotNull(question);
+        Assert.NotEmpty(question.Text);
         Assert.True(question.Accept());
         Assert.Null(desk.Question);
         Assert.False(question.Accept());
@@ -69,7 +79,7 @@ public class DeskTests
     public void A_run_that_accepts_the_default_ends_like_the_pinned_run()
     {
         var desk = Open();
-        Assert.True(desk.Question!.Accept());
+        LetStand(desk);
         desk.Advance(100_000);
         Assert.Equal(Pinned("D"), desk.Checksum);
     }
@@ -79,11 +89,30 @@ public class DeskTests
     {
         var desk = Open();
         var question = desk.Question!;
+        Assert.NotEmpty(question.Text);
         desk.InstructConvoy(WithoutHer);
         Assert.Null(desk.Question);
         Assert.False(question.Accept());
         desk.Advance(1);
         Assert.Null(Assert.Single(desk.Campaign.View().Log.OfType<OrderCarriedOut>()).Order.AskedLeader);
+    }
+
+    [Fact]
+    public void A_question_cannot_be_accepted_unless_its_text_was_read()
+    {
+        var desk = Open();
+        Assert.False(desk.Question!.Accept());
+        Assert.Empty(desk.Orders);
+        // Another question object does not know what this one told.
+        Assert.NotEmpty(desk.Question.Text);
+        Assert.False(desk.Question.Accept());
+        // An order can make the fleet's plan impossible. Then the text says something else and has to be read again.
+        var question = desk.Question;
+        Assert.Contains("the fleet's plan stands", question.Text, StringComparison.Ordinal);
+        Assert.True(desk.InstructShip("sh-a1", "st-a2").IsQueued);
+        Assert.False(question.Accept());
+        Assert.Contains("stays in port", question.Text, StringComparison.Ordinal);
+        Assert.True(question.Accept());
     }
 
     [Fact]
@@ -144,20 +173,10 @@ public class DeskTests
             To(desk, 14500);
             desk.Save();
             var file = Path.Combine(folder.FullName, "convoy.json");
-            File.WriteAllText(file, File.ReadAllText(file).Replace("\"now\":14500", "\"now\":14501", StringComparison.Ordinal));
-            Assert.Equal(SaveCodes.Corrupt, Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message);
+            File.WriteAllText(file, File.ReadAllText(file)[..^40]);
+            Assert.Equal(RunCodes.Unreadable, Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message);
             var resumed = Desk.Desk.Resume(Demo, store, previous: true);
             Assert.Equal(first, resumed.Checksum);
-            // A crash after the first of the two writes. The good save must not lose its entry.
-            var broken = new DeskStore();
-            foreach (var slot in new[] { "convoy", "convoy-run" }) broken.Slots[slot] = store.Read(slot);
-            broken.Slots["convoy.previous"] = store.Read("convoy", previous: true);
-            var again = Desk.Desk.Resume(Demo, broken, previous: true);
-            To(again, 14399);
-            again.InstructConvoy(WithoutHer);
-            broken.WritesLeft = 1;
-            Assert.Throws<IOException>(again.Save);
-            Assert.Equal(first, Desk.Desk.Resume(Demo, broken, previous: true).Checksum);
             // Saving again replaces the damaged one.
             resumed.Save();
             Assert.Equal(first, Desk.Desk.Resume(Demo, store).Checksum);
@@ -171,49 +190,86 @@ public class DeskTests
     private static string Refused(DeskStore store) => Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message;
 
     [Fact]
-    public void A_save_without_its_companion_is_refused()
+    public void A_missing_save_is_named() => Assert.Equal(SaveCodes.Missing, Refused(new()));
+
+    /// <summary>Until the interruption, the campaigns of both kinds of run are equal.</summary>
+    [Fact]
+    public void Each_save_resumes_as_its_own_kind_of_run()
     {
         var store = new DeskStore();
-        Assert.Equal(SaveCodes.Missing, Refused(store));
-        var desk = Open(RunKind.Interrupted, store);
-        desk.Save();
-        var companion = store.Slots["convoy-run"];
+        var (calm, struck) = (Open(RunKind.Calm, store), Open(RunKind.Interrupted, store));
+        Assert.Equal(calm.Campaign.Save(), struck.Campaign.Save());
+        int Delays(bool previous)
+        {
+            var desk = Desk.Desk.Resume(Demo, store, previous);
+            desk.InstructConvoy(Both);
+            To(desk, 15100);
+            return desk.Campaign.View().Log.OfType<ConvoyDelayed>().Count();
+        }
+        calm.Save();
+        struck.Save();
+        Assert.Equal((1, 0), (Delays(previous: false), Delays(previous: true)));
+        calm.Save();
+        Assert.Equal((0, 1), (Delays(previous: false), Delays(previous: true)));
+    }
 
-        store.Slots.Remove("convoy-run");
-        Assert.Equal(RunCodes.Missing, Refused(store));
+    [Theory]
+    [InlineData("\"Calm\"", "\"Interrupted\"")]
+    [InlineData("\"Calm\"", "\"calm\"")]
+    [InlineData("\"Calm\"", "\" Calm \"")]
+    [InlineData("\"Calm\"", "\"Calm, Interrupted\"")]
+    [InlineData("\"Calm\"", "\"Stormy\"")]
+    [InlineData("\"Calm\"", "0")]
+    [InlineData("\"Calm\"", "null")]
+    [InlineData("\"Kind\":\"Calm\",", "")]
+    [InlineData("\"Kind\":\"Calm\",", "\"Kind\":\"Interrupted\",\"Kind\":\"Calm\",")]
+    [InlineData("\"Kind\":\"Calm\",", "\"More\":1,\"Kind\":\"Calm\",")]
+    [InlineData("\"Read\":[]", "\"Read\":[null]")]
+    [InlineData("\"Read\":[]", "\"Read\":null")]
+    [InlineData("\"Read\":[]", "\"Read\":[\"decision\"]")]
+    [InlineData("\"Read\":[]", "\"Read\": []")]
+    [InlineData("\"Save\":\"", "\"Save\":\"AAAA")]
+    public void A_stored_run_that_was_changed_is_refused(string from, string to)
+    {
+        var store = new DeskStore();
+        Open(RunKind.Calm, store).Save();
+        var text = Encoding.UTF8.GetString(store.Slots["convoy"]);
+        Assert.Contains(from, text, StringComparison.Ordinal);
+        store.Slots["convoy"] = Encoding.UTF8.GetBytes(text.Replace(from, to, StringComparison.Ordinal));
+        Assert.Equal(RunCodes.Unreadable, Refused(store));
+    }
 
-        // Another save of the same run, copied over this one.
-        store.Slots["convoy-run"] = companion;
-        desk.InstructConvoy(Both);
-        store.Slots["convoy"] = desk.Campaign.Save();
-        Assert.Equal(RunCodes.Mismatch, Refused(store));
-        store.Slots["convoy-run"] = "[]"u8.ToArray();
-        Assert.Equal(RunCodes.Mismatch, Refused(store));
+    /// <summary>A kind that was changed together with its checksum is still accepted only if it is written exactly.</summary>
+    [Theory]
+    [InlineData("calm")]
+    [InlineData(" Interrupted ")]
+    [InlineData("Calm, Interrupted")]
+    [InlineData("0")]
+    public void Only_the_exact_name_of_a_kind_is_accepted(string kind)
+    {
+        var store = new DeskStore();
+        Open(RunKind.Calm, store).Save();
+        var file = RunFile.Load(store, previous: false).File with { Kind = kind, Checksum = "" };
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(file));
+        store.Slots["convoy"] = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(file with { Checksum = Convert.ToHexStringLower(hash) });
+        Assert.Equal(RunCodes.Unreadable, Refused(store));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("[null]")]
-    [InlineData("""[{"Save":"x","Kind":"Stormy","Read":[]}]""")]
-    [InlineData("""[{"Save":"x","Kind":1,"Read":[]}]""")]
-    [InlineData("""[{"Save":"x","Read":[]}]""")]
-    [InlineData("""[{"Save":null,"Kind":"Calm","Read":[]}]""")]
-    [InlineData("""[{"Save":"x","Kind":"Calm","Read":[null]}]""")]
-    [InlineData("""[{"Save":"x","Kind":"Calm","Read":[],"More":1}]""")]
-    public void A_damaged_companion_is_refused(string text)
+    [InlineData("[]")]
+    [InlineData("a campaign's own save")]
+    public void Something_else_in_the_place_of_a_stored_run_is_refused(string text)
     {
         var store = new DeskStore();
-        Open(RunKind.Interrupted, store).Save();
-        store.Slots["convoy-run"] = Encoding.UTF8.GetBytes(text);
+        store.Slots["convoy"] = text.StartsWith('a') ? Open().Campaign.Save() : Encoding.UTF8.GetBytes(text);
         Assert.Equal(RunCodes.Unreadable, Refused(store));
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void A_save_that_stops_halfway_leaves_the_old_run_usable(int writes)
+    [Fact]
+    public void A_save_that_fails_leaves_the_old_run_usable()
     {
         var store = new DeskStore();
         var desk = Open(RunKind.Interrupted, store);
@@ -221,14 +277,9 @@ public class DeskTests
         var old = desk.Checksum;
         desk.InstructConvoy(Both);
         To(desk, 14500);
-        store.WritesLeft = writes;
+        store.WritesLeft = 0;
         Assert.Throws<IOException>(desk.Save);
-        store.WritesLeft = int.MaxValue;
-        var resumed = Desk.Desk.Resume(Demo, store);
-        Assert.Equal(old, resumed.Checksum);
-        resumed.InstructConvoy(Both);
-        To(resumed, 15000);
-        Assert.Single(resumed.Campaign.View().Log.OfType<ConvoyDelayed>());
+        Assert.Equal(old, Desk.Desk.Resume(Demo, store).Checksum);
     }
 }
 
@@ -240,6 +291,7 @@ internal sealed class DeskStore : ICampaignStore
     public void Write(string slot, ReadOnlySpan<byte> save)
     {
         if (WritesLeft-- <= 0) throw new IOException("The disk is full.");
+        if (Slots.TryGetValue(slot, out var old)) Slots[slot + ".previous"] = old;
         Slots[slot] = save.ToArray();
     }
     public byte[] Read(string slot, bool previous = false) => Slots.GetValueOrDefault(previous ? slot + ".previous" : slot) ?? throw new InvalidDataException(SaveCodes.Missing);

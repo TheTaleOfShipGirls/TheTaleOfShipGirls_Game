@@ -118,13 +118,14 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             new(Place.Promises, "", "Promises"), new(Place.Journal, story.Officer, "Journal")];
         var reading = new Reading(item.Subject, item.Times, "", null, [], links);
         if (facts.Letters.FirstOrDefault(x => x.Id == key) is { } letter) return Letter(letter, reading);
-        var body = key.Split(':')[0] switch
+        var kind = key.Split(':')[0];
+        var body = kind switch
         {
             "national" => texts.National(item.Reached),
             "station" => texts.Station(item.Reached),
             _ => Notice(key)
         };
-        return reading with { Body = body };
+        return reading with { Body = body, Note = kind == "national" ? texts.StandingNow(story) : null };
     }
 
     private Reading Letter(LetterView letter, Reading reading)
@@ -236,7 +237,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         if (forecast.GetValueOrDefault(story.Promise.Id) is { } promise)
             lines.Add(new("Promise", promise.Outcome == Outcome.Kept ? "Stays on course."
                 : $"{Of(promise.Outcome)[2..]}. {Fault(promise)}" + (promise.IsLeadersFault ? $" {story.HolderName(story.Receiver)} would be cooler towards you." : "")));
-        return new(title, isDefault, ships, lines, null);
+        return new(title, isDefault, ships, [.. lines, .. NotKnown()], null);
 
         static string Fault(Forecast forecast) => forecast.IsLeadersFault ? "You would be the cause." : "You would not be the cause.";
     }
@@ -252,21 +253,35 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     }
 
     private Choice Refused(Command command, string title, bool isDefault, string[] ships, string warning) => new(title, isDefault, ships,
-        [new("Effect", facts.ReplacedBy(command) is { } waiting ? $"None. Your waiting order stays: {What(waiting)}." : "None. A refused order changes nothing.")], warning);
+        [new("Effect", facts.ReplacedBy(command) is { } waiting ? $"None. Your waiting order stays: {What(waiting)}."
+            : facts.AtSea(command).Any() ? "None if it is refused. Otherwise it is carried out." : "None. A refused order changes nothing.")], warning);
 
-    /// <summary>A refusal the leader can see coming, from the present state and her own waiting orders.</summary>
-    private string? Foreseen(Command command) =>
-        facts.RefusalOf(command) is { } code ? $"This order would be refused: {Refusal(code)} ({code})" : null;
+    /// <summary>
+    /// A refusal the leader can see coming, from the present state and her own waiting orders. A ship at sea may be in
+    /// port one minute later, when the order acts. Nobody can tell the leader, so the text says the same in every minute.
+    /// </summary>
+    private string? Foreseen(Command command)
+    {
+        if (facts.RefusalOf(command) is not { } code) return null;
+        // The desk does not take an order that would first cancel a waiting one.
+        return facts.AtSea(command).Select(x => x.Id).ToList() is { Count: > 0 } ships && facts.ReplacedBy(command) is null
+            ? $"{story.NamesOf(ships)} {(ships.Count == 1 ? "is" : "are")} at sea. This order is refused unless every ship it needs is in port when it acts. ({code})"
+            : $"This order would be refused: {Refusal(code)} ({code})";
+    }
+
+    /// <summary>An order for a ship at sea may act after all, before this one.</summary>
+    private Line[] NotKnown() => facts.Unsure.SelectMany(facts.AtSea).Select(x => x.Id).Distinct().ToList() is { Count: > 0 } ships
+        ? [new("Not known", $"Whether your waiting order for {story.NamesOf(ships)} acts first and uses fuel that this one needs.")] : [];
 
     public IReadOnlyList<ShipChoice> Ships() => [.. facts.ShipsOfHers.Where(ship => ship.Fleet == story.Plan.Fleet)
         .Select(ship => (Ship: ship, Port: facts.PortOf(ship))).Where(x => x.Port is not null)
         .Select(x => new ShipChoice(x.Ship.Id, story.NameOf(x.Ship.Id), [.. facts.World.Routes
             .Where(route => route.From == x.Port && facts.IsOwnStation(route.To)).Select(route => (route.To, story.NameOf(route.To)))]))];
 
-    /// <summary>What sending one ship would mean.</summary>
-    public Choice Ship(string shipId, string station)
+    /// <summary>What sending one ship would mean. Null for a ship that is not hers, or an unknown station.</summary>
+    public Choice? Ship(string shipId, string station)
     {
-        var ship = facts.ShipsOfHers.Single(x => x.Id == shipId);
+        if (facts.ShipsOfHers.FirstOrDefault(x => x.Id == shipId) is not { } ship || facts.World.Stations.All(x => x.Id != station)) return null;
         var command = new DispatchEscort(new(shipId), new(station));
         var title = $"Send {story.NameOf(shipId)} to {story.NameOf(station)}";
         if (Foreseen(command) is { } warning) return Refused(command, title, false, [shipId], warning);
@@ -284,14 +299,14 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             lines.Add(new("Meeting", $"Your meeting with {story.NameOf(story.Officer)} cannot happen."));
         if (now.Minutes < demonstration.DecideBefore && facts.IsPlanStanding && story.Plan.Escorts.Contains(shipId))
             lines.Add(new(story.Name, $"The fleet's plan needs {story.NameOf(shipId)} and could then not be carried out."));
-        return new(title, false, [shipId], lines, null);
+        return new(title, false, [shipId], [.. lines, .. NotKnown()], null);
     }
 
     public IReadOnlyList<OrderRow> Orders() => [.. facts.Orders.Reverse().Select(x =>
     {
         var (order, entry) = x;
         var row = new OrderRow($"{order.Issuer}:{order.Number}", Given(order, entry), order.Issuer == facts.Leader ? "You, in person" : $"{story.NameOf(story.Plan.Fleet)} command",
-            What(order.Command), "", entry is null ? $"takes effect {At(now.Plus(1))}" : At(entry.Time), order.AskedLeader is null ? "You" : "No instruction: the fleet's plan stood", null);
+            What(order.Command), "", entry is null ? $"takes effect {At(now.Plus(1))}" : At(entry.Time), order.AskedLeader is null ? "You" : "You let the fleet's plan stand", null);
         return entry switch
         {
             null => row with { State = "… Waiting" },

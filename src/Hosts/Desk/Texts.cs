@@ -34,14 +34,15 @@ internal sealed class Texts(LeaderFacts facts)
                 + (story.Delayed is null ? "" : " Nothing more was charged for the delay."));
         }
         text += Block("Promises", PromiseLine(story), MeetingLine(story));
-        // Only the present standing is known, so an old report must not pass it off as the standing of its day.
-        text += Block("Standing", $"As you read this: {story.NameOf(story.Officer)}: {Of(facts.StandingOf(story.Officer))}."
-            + (facts.HolderOf(story.Receiver) is { } receiver ? $" {story.NameOf(receiver)}: {Of(facts.StandingOf(receiver))}." : ""));
         text += Block("People", $"{story.NameOf(story.Officer)}: {story.Whereabouts(story.OfficersShip)}.");
         text += Block("Counted", Counted(story) + ".");
         if (story.Delayed is not null) text += Block("Not known", "What interrupted the route. No report of the cause has reached you.");
         return text;
     }
+
+    /// <summary>Only the present standing is known, so it stands beside a report and not in it.</summary>
+    public string StandingNow(Story story) => $"Standing as you read this: {story.NameOf(story.Officer)}: {Of(facts.StandingOf(story.Officer))}."
+        + (facts.HolderOf(story.Receiver) is { } receiver ? $" {story.NameOf(receiver)}: {Of(facts.StandingOf(receiver))}." : "");
 
     /// <summary>The receiving commander writes only what the post was told, up to the minute of writing.</summary>
     public string Station(SimTime asOf)

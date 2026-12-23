@@ -285,7 +285,6 @@ public partial class Convoy : Control
     private static string Explain(Exception error) => error switch
     {
         InvalidDataException { Message: SaveCodes.Missing } => "There is no save yet.",
-        InvalidDataException { Message: RunCodes.Missing or RunCodes.Mismatch } => $"The save lacks the file that says how its run began. ({error.Message})",
         InvalidDataException => $"The file cannot be used. ({error.Message})",
         _ => "The file could not be read or written."
     };
