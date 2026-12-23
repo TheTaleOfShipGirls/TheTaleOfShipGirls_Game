@@ -1,4 +1,4 @@
-"""Checks the 24 comparison runs against values that the simulation does not know. Run tools/compare.sh.
+"""Checks the 32 comparison runs against values that the simulation does not know. Run tools/compare.sh.
 
 The values in fixtures/convoy-expected.json follow from the rules. Work them out by hand when a rule changes.
 The checksums and texts are pinned from a run that met the values."""
@@ -106,7 +106,7 @@ def judge(results, expected, saved):
     for name in "scenario", "save":
         if results[name]["sha256"] != expected["inputs"][name]:
             found[name] = ["another file"]
-    if [script["sha256"] for script in results["scripts"]] != [expected["inputs"][branch] for branch in "ABC"]:
+    if [script["sha256"] for script in results["scripts"]] != [expected["inputs"][branch] for branch in "ABCD"]:
         found["scripts"] = ["another file"]
     for difference in results["differences"]:
         found["{first} and {second}".format(**difference)] = [
@@ -118,7 +118,7 @@ def judge(results, expected, saved):
         if run["name"] in runs:
             found[run["name"]].append("listed twice")
         runs[run["name"]] = run
-    for branch in "ABC":
+    for branch in "ABCD":
         first = branch_first = None
         for decider, step, reload in MODES:
             name = f"{branch}-{'P' if decider == 'player' else 'I'}-{'N' if step == 7 else 'F'}-{'R' if reload else 'C'}"

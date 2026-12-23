@@ -98,16 +98,41 @@ public class SilenceTests
     }
 
     [Fact]
-    public void Reports_say_that_the_leader_was_silent_and_only_to_those_who_would_hear_of_an_instruction()
+    public void Only_the_leader_and_the_office_that_asked_learn_of_the_silence()
     {
-        Campaign silent = Play(Both, Source.Silence, 16000), instructed = Play(Both, Source.Instruction, 16000);
-        foreach (var observer in new[] { Leader, Chief, Officer, Commander, FleetPost, Harbor, Receiver, "po-b1" })
-            Assert.Equal(Seen(instructed, observer).Select(line => line.Replace(Reasons.ByLeader, Reasons.LeaderSilent)), Seen(silent, observer));
-        Assert.Equal(["Departed:sh-a1:LEADER_SILENT", "CommitmentJudged:me-1:LEADER_SILENT"], Seen(silent, Officer)[..2]);
+        var telling = 0;
+        foreach (var command in new[] { Both, WithoutHer })
+        {
+            Campaign silent = Play(command, Source.Silence, 16000), instructed = Play(command, Source.Instruction, 16000);
+            // To everyone else a silent leader looks like one who gave the instruction.
+            foreach (var observer in new[] { Officer, "ch-a2", Commander, Harbor, Receiver, "po-b1" })
+            {
+                Assert.Equal(instructed.Reports(observer), silent.Reports(observer));
+                telling += silent.Reports(observer).Count(x => x.Reason == Reasons.ByLeader);
+            }
+            foreach (var observer in new[] { Leader, Chief, FleetPost, "ch-a4" })
+            {
+                Assert.Equal(Seen(instructed, observer).Select(line => line.Replace(Reasons.ByLeader, Reasons.LeaderSilent)), Seen(silent, observer));
+                Assert.Contains(Seen(silent, observer), line => line.EndsWith(Reasons.LeaderSilent, StringComparison.Ordinal));
+            }
+            Assert.Contains($"CommitmentJudged:me-1:{(command == Both ? Reasons.LeaderSilent : Reasons.BothPresent)}", Seen(silent, Chief));
+        }
+        Assert.True(telling > 0);
 
-        var shortOne = Play(WithoutHer, Source.Silence, 15840);
-        Assert.Contains("PromiseJudged:pr-1:LEADER_SILENT", Seen(shortOne, Receiver));
-        Assert.Contains("Assigned:sh-a1:LEADER_SILENT", Seen(shortOne, Officer));
+        // The receiving commander is still told that the leader left the convoy short.
+        Assert.Contains("PromiseJudged:pr-1:ORDERED_BY_LEADER", Seen(Play(WithoutHer, Source.Silence, 15840), Receiver));
+    }
+
+    [Fact]
+    public void A_replay_keeps_who_was_asked()
+    {
+        using var file = File.OpenRead(Repo.PathTo("samples/convoy-default.json"));
+        var script = JsonReplaySource.Load(file);
+        var replay = new Replay(Campaign.Start(Sample(), script.Seed), script);
+        replay.StepTo(script.UntilMinute);
+        var order = Assert.Single(replay.Campaign.View().Log.OfType<OrderCarriedOut>()).Order;
+        Assert.Equal((null, Leader), (order.InstructedBy, order.AskedLeader));
+        Assert.Equal(44, Trust(replay.Campaign, Officer));
     }
 
     [Theory]
@@ -140,7 +165,7 @@ public class SilenceTests
         campaign.Submit(Give(campaign, new SailConvoy(new("cv-2"), [new("sh-a3")]), Source.Instruction));
         campaign.AdvanceTo(new(15840));
         Assert.Equal(2, campaign.View().Log.OfType<OrderCarriedOut>().Count());
-        Assert.Contains("CommitmentJudged:me-1:LEADER_SILENT", Seen(campaign, Officer));
+        Assert.Contains("CommitmentJudged:me-1:LEADER_SILENT", Seen(campaign, Chief));
         Assert.Contains("PromiseJudged:pr-1:LEADER_SILENT", Seen(campaign, Leader));
     }
 

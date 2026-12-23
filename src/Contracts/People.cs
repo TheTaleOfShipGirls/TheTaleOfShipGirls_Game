@@ -64,7 +64,7 @@ public enum EventKind
 public static class Reasons
 {
     public const string ByLeader = "ORDERED_BY_LEADER";
-    /// <summary>The leader was asked and did not answer, so the default order stood.</summary>
+    /// <summary>The leader was asked and did not answer, so the default order stood. Only the leader and the office that asked read it.</summary>
     public const string LeaderSilent = "LEADER_SILENT";
     public const string ByOffice = "ORDERED_BY_OFFICE";
     public const string ConvoySailed = "CONVOY_SAILED";

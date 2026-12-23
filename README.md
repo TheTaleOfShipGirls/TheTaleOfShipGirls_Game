@@ -28,7 +28,7 @@ dotnet run --project src/Hosts/Headless -- replay samples/harbor.json samples/vo
 
 Equal orders give equal checksums on every platform. Add `--via-save 100 <folder>` to save and reload at minute 100 on the way. `resume samples/harbor.json <folder> 500` continues that save in a new process. It gives no further orders, so save after the last one in the script to compare results. [ADR-0003](docs/adr/0003-save-format.md) lists the refusal codes. `bench <escorts> <days>` runs a synthetic load. Use a Release build for timings.
 
-`bash tools/compare.sh <empty folder>` plays 24 runs of the convoy sample that must agree, and writes what each one did to `runs.json`.
+`bash tools/compare.sh <empty folder>` plays 32 runs of the convoy sample that must agree, and writes what each one did to `runs.json`.
 
 On the desktop, choose an escort and a station, then press Dispatch. `P` pauses and `1` to `3` set the speed. A 360-minute voyage takes 72, 12 or 3 seconds. Saves go to the engine's user data folder, outside the checkout.
 

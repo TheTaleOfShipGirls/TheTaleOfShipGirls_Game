@@ -24,7 +24,6 @@ Pull request 16. The library is done. The scene that draws it follows.
 - Each choice shows its forecast. A test plays both and finds what they said.
 - `tests/fixtures/desk-texts.txt` holds every text of four endings. Read the difference before accepting a new version.
 - The desk is made for this one sample. It knows its deadline, its disruption and its end. A second scenario needs that data from somewhere else.
-- The comparison now pins the reports of every observer, so a report that reaches another government is noticed, and whether the leader was asked.
 
 ## 2026-12-22 · A leader who does not answer
 
@@ -33,8 +32,10 @@ Pull request 15.
 If a leader was asked and let the default order stand, that order counts as the leader's own choice and a promise it breaks costs the same as on instruction. Before, silence was the cheaper way to break one. A leader who was never asked still pays nothing. [ADR-0006](adr/0006-people-and-promises.md) is amended.
 
 - An order can name the leader who was asked. Orders without it are saved as before.
-- Two things change for other orders too. A fleet whose order is refused anyway no longer draws lots, so a draw beside such a fleet can end differently. And a missing leader is always the reason given, whether or not fuel is short. `RulesVersion` stays 3, because it has not been released.
+- Two things change for other orders too. A fleet whose order is refused anyway no longer draws lots, so a draw beside such a fleet can end differently. And a missing leader is always the reason given, whether or not fuel is short. `RulesVersion` stays 3 only because it has never been released.
 - The simulation takes the caller's word that the question was shown.
+- Only the leader and the office that asked learn that the leader was silent. To everyone else it reads like an instruction.
+- The comparison has a fourth branch, the default after silence, and plays 32 runs. Before, none of its runs used the new field, and it noticed none of 14 planted faults. It now also pins the reports of every observer.
 
 ## 2026-12-22 · Comparison runs
 

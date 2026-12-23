@@ -66,6 +66,15 @@ public class DeskTests
     }
 
     [Fact]
+    public void A_run_that_accepts_the_default_ends_like_the_pinned_run()
+    {
+        var desk = Open();
+        Assert.True(desk.Question!.Accept());
+        desk.Advance(100_000);
+        Assert.Equal(Pinned("D"), desk.Checksum);
+    }
+
+    [Fact]
     public void A_question_cannot_be_accepted_after_an_instruction()
     {
         var desk = Open();
