@@ -14,24 +14,36 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-22 · A leader who does not answer
+
+Pull request 15.
+
+If a leader was asked and let the default order stand, that order counts as the leader's own choice and a promise it breaks costs the same as on instruction. Before, silence was the cheaper way to break one. A leader who was never asked still pays nothing. [ADR-0006](adr/0006-people-and-promises.md) is amended.
+
+- An order can name the leader who was asked. Orders without it are saved as before.
+- Two things change for other orders too. A fleet whose order is refused anyway no longer draws lots, so a draw beside such a fleet can end differently. And a missing leader is always the reason given, whether or not fuel is short. `RulesVersion` stays 3 only because it has never been released.
+- The simulation takes the caller's word that the question was shown.
+- Only the leader and the office that asked learn that the leader was silent. To everyone else it reads like an instruction.
+- The comparison has a fourth branch, the default after silence, and plays 32 runs. Before, none of its runs used the new field, and it noticed none of 14 planted faults. It now also pins the reports of every observer.
+
 ## 2026-12-22 · Comparison runs
 
 Pull request 14.
 
 `tools/compare.sh <folder>` plays three branches of the convoy sample from one stored save, each for two deciders, two time steps and with or without a reload. All 24 runs give the values expected for their branch. `tools/check.sh` plays them too.
 
-- The expected values are in `tests/fixtures/convoy-expected.json`, outside the simulation, so a wrong rule cannot agree with itself. The checksums and the 12 texts beside them are pinned from a run that met the values.
+- The expected values are in `tests/fixtures/convoy-expected.json`, outside the simulation, so a wrong rule cannot agree with itself. The checksums, one of them over every day of a run, and the 15 texts beside them are pinned from a run that met the values.
 - "AI" is the same scripted orders with another mark. It says nothing yet about how an AI decides.
 - A second checksum leaves out who decided. Without it, equal effects of a player and an AI could not be shown.
 - Every run stops at midnight to be compared, so the runs cover steps up to one day. A unit test covers one step across all midnights.
 - If two runs differ, both are repeated in steps of one minute from their last equal day, and the first differing value is named.
 - Independent review found that a second run into the same folder judged the old results, and that nothing proved a run used its time step or the save it had stored. Both are measured and checked now.
-- Review of pull request 13 led to three fixes here. A scenario is refused if a leader without a ship promised to meet elsewhere, or if a promise joins posts of another government than the convoy. An order instructed by a missing leader no longer takes part in a draw for fuel.
-- `samples/convoy-default.json` shows the fleet sailing on its own order. Whether a leader who gives no instruction should lose trust for the missed meeting is still open.
+- Review of pull request 13 led to three fixes here. A scenario is refused if a leader without a ship promised to meet elsewhere, or if a promise joins posts of another government than the convoy. An order instructed by a missing leader no longer causes a draw for fuel. Pull request 15 completes this: only fleets whose orders can be carried out draw lots.
+- `samples/convoy-default.json` shows the fleet sailing on its own order after the leader did not answer.
 
 ## 2026-12-22 · People, promises and reports
 
-Pull request 13.
+Merged at 20:56 UTC, pull request 13.
 
 Posts have holders, a leader's commitments and convoy promises are judged once, trust follows from who caused a miss, and an officer writes one letter with a deadline. Every event states who learns of it and why. See [ADR-0006](adr/0006-people-and-promises.md).
 

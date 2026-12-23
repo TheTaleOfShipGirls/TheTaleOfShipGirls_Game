@@ -727,8 +727,10 @@ public class VoyageTests
         Assert.Equal(OrderCodes.UnknownDisruption, Assert.Throws<InvalidDataException>(() => fails.StepTo(10)).Message);
     }
 
-    [Fact]
-    public void An_order_that_a_missing_leader_instructed_does_not_take_part_in_a_draw()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_order_that_names_a_missing_leader_does_not_take_part_in_a_draw(bool isInstruction)
     {
         var file = WithHome(TwoFleets(), 72, 60);
         var campaign = Start(file with
@@ -739,11 +741,57 @@ public class VoyageTests
             Fixture = file.Fixture! with { Meetings = [] }
         });
         var before = campaign.State.Random;
-        Give(campaign, OtherFleetPost, Send("sh-a3"), instruction: true);
+        Assert.True(campaign.Submit(new(OtherFleetPost, 1, Send("sh-a3"))
+        {
+            InstructedBy = isInstruction ? Leader : null,
+            AskedLeader = isInstruction ? null : Leader
+        }).IsQueued);
         Step(Give(campaign, FleetPost, Send("sh-a1")));
         Assert.Equal(OrderCodes.Vacant, Assert.Single(campaign.View().Log.OfType<OrderRefused>()).Code);
         Assert.Equal("sh-a1", Assert.Single(campaign.View().Log.OfType<EscortDeparted>()).Escort.Value);
         Assert.Empty(campaign.View().Log.OfType<LotsDrawn>());
         Assert.Equal(before.Positions, campaign.State.Random.Positions);
+    }
+
+    [Fact]
+    public void Only_fleets_whose_orders_can_be_carried_out_draw_lots()
+    {
+        var file = WithHome(TwoFleets(), 72, 60);
+        var campaign = Start(file with
+        {
+            Names = ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0"), file.Characters.Single(x => x.Id == "ch-a1") with { Id = "ch-a5", Escort = "sh-a2" }],
+            Fleets = [.. file.Fleets, new("fl-e", "gov-a")],
+            Posts = [.. file.Posts, new("po-ax", Post.FleetKind, "fl-e", "ch-a5")],
+            Escorts = [.. file.Escorts.Select(ship => ship.Id == "sh-a5" ? ship with { Fleet = "fl-e" } : ship)],
+            Fixture = file.Fixture! with { Meetings = [], Convoys = [file.Fixture.Convoys[0]] }
+        });
+        Give(campaign, FleetPost, Send("sh-a1"));
+        Give(campaign, OtherFleetPost, Send("sh-a3"));
+        Step(Give(campaign, "po-ax", Send("sh-a5"), instruction: true));
+        Assert.Equal(new[] { FleetPost, OtherFleetPost }.Order(), Assert.Single(campaign.View().Log.OfType<LotsDrawn>()).Offices.Order());
+        Assert.Contains(campaign.View().Log.OfType<OrderRefused>(), refused => (refused.Order.Issuer, refused.Code) == ("po-ax", OrderCodes.Vacant));
+        Assert.Single(campaign.View().Log.OfType<EscortDeparted>());
+    }
+
+    [Theory]
+    [InlineData(FleetPost, "sh-a1", OtherFleetPost, "sh-a3")]
+    [InlineData(OtherFleetPost, "sh-a3", FleetPost, "sh-a1")]
+    public void A_missing_leader_is_the_reason_whichever_fleet_acts_first(string own, string ship, string instructed, string other)
+    {
+        // Enough for one voyage. Only one fleet can sail, so there is no draw.
+        var file = WithHome(TwoFleets(), 75, 60);
+        var campaign = Start(file with
+        {
+            Names = ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0")],
+            Fixture = file.Fixture! with { Meetings = [] }
+        });
+        Give(campaign, own, Send(ship));
+        Step(Give(campaign, instructed, Send(other), instruction: true));
+        Assert.Equal(ship, Assert.Single(campaign.View().Log.OfType<EscortDeparted>()).Escort.Value);
+        Assert.Equal(OrderCodes.Vacant, Assert.Single(campaign.View().Log.OfType<OrderRefused>()).Code);
     }
 }

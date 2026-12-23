@@ -1,7 +1,7 @@
 # ADR-0006 — People, promises and who knows what
 
 ## Status
-Proposed, 2026-12-22. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
+Accepted, 2026-12-22, with pull request 13. The part on silence is proposed with pull request 15. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
 
 ## Context
 Official orders must have personal consequences, and nobody may learn more than they could know. Offices exist, but not the people who hold them.
@@ -10,6 +10,8 @@ Official orders must have personal consequences, and nobody may learn more than 
 **Holding a post.** A post without a holder gives no orders. The leader appoints an officer to a post. She takes it at the end of the first minute in which she is present, and the old holder acts until then. Present means docked at that station, or for a fleet docked anywhere. Going to sea later does not cost her the post. An officer holds one post, so taking a new one empties the old one.
 
 **Instructions name their source.** An instruction carries the leader's office of the same government. The person who decided an order is that leader, or else the holder of the office.
+
+**Silence is a decision** (added 2026-12-22). A decision put to a leader has a declared default: the post's own order. If the leader was asked and gives no instruction by the deadline, that order names the leader's office that was asked. It then counts as the leader's choice in every judgement, at the same cost as an instruction. The leader and the office that asked read `LEADER_SILENT` as the reason. Everyone else reads `ORDERED_BY_LEADER`, because a report does not reveal how the leader came to a decision. If nobody asked the leader, the order is the post's own and costs the leader nothing. An instruction still acts before a default of the same minute.
 
 **Commitments.** A leader's commitment to an officer is judged once, after the orders of the minute.
 
@@ -44,9 +46,17 @@ Official orders must have personal consequences, and nobody may learn more than 
 ## Alternatives
 - Store a report for every observer: larger saves, and two records that can disagree.
 - Judge a commitment from what happened, not from the planned times: a storm would then cost trust.
+- Charge a leader for every order of a post: leaders would pay for decisions they never saw.
+- Keep the question itself in the state, with its deadline: needed once the game asks many kinds of questions, too much for one.
 - Let the leader answer letters through an office: a successor could then answer private mail.
 
 ## Consequences
 Older saves are refused with `SAVE_RULES`. A commander at sea keeps her post, because no duty needs her presence yet. An offered commitment that is missed costs trust but causes no further letter. An offered meeting is kept at once if both already are at the station. A promise is then worth more than an explanation. That stays until a rule says when an offered meeting takes place.
 
-**What a save is trusted for.** Loading checks identifiers, times, deadlines and that events, log, judgements and letters fit each other. It does not check the reason, the other facts or the observers of an event, or a trust value between 0 and 100. Only replaying the campaign could prove them. The checksum finds accidental damage there. Someone who edits a save and renews its checksum changes only their own game.
+Whoever gives an order states that the leader was asked, as for an instruction. The simulation cannot check it, so a host must set it only after it showed the question. If the same office gives the order again in the same minute without the mark, that order replaces the marked one and clears the cost. The simulation trusts the office, so the screens must not allow it. A default to do nothing cannot be marked yet, because there is no order to carry the mark. Keeping a convoy in port therefore costs a leader nothing, by silence or otherwise.
+
+If the leader's post is vacant, a marked default is refused with `OFFICE_VACANT` and the convoy stays in port. This is intended: nobody was there to ask, so the mark is wrong. The post gives the order without the mark, and it costs nobody anything.
+
+`RulesVersion` stays 3 although results of existing orders can change: a fleet whose order is refused no longer joins the draw for fuel, and `OFFICE_VACANT` now comes before other reasons. That is acceptable only because version 3 has never been released. After a release, such a change needs a new number.
+
+**What a save is trusted for.** Loading checks identifiers, times, deadlines and that events, log, judgements and letters fit each other. It does not check the reason, the cause, the decider, the other facts or the observers of an event, whether a promise was kept as its event says, a trust value between 0 and 100, or whether the fuel in store matches the log. Only replaying the campaign could prove them. The checksum finds accidental damage there. Someone who edits a save and renews its checksum changes only their own game.

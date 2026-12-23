@@ -64,10 +64,10 @@ A developer format for tests and comparisons, not for published data. It has no 
 
 - In a v1 world the issuer is any name, and only a ship can be dispatched. In a v2 world it is a post, or `leader:` and a government, for example `leader:gov-a`, or a character for her own letters.
 - The letter about the meeting `me-1` is `letter:me-1`.
-- Orders can have `instructedBy`, the office of the leader who told a post to give it, for example `leader:gov-a`, and `decidedBy`: `player` or `ai`. No result depends on `decidedBy`.
+- Orders can have `instructedBy`, the office of the leader who told a post to give it, for example `leader:gov-a`, and `decidedBy`: `player` or `ai`. In place of `instructedBy`, `askedLeader` names the leader's office that was asked and did not answer in time. The order is then the declared default and counts as that leader's choice. Leave it out if nobody asked the leader. No result depends on `decidedBy`.
 - Orders of one minute act in the sequence of [ADR-0005](../docs/adr/0005-offices-and-voyages.md), and in v1 in the sequence of the file.
 
-Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office or character. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (only a post can be instructed, and only by its own leader), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
+Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office or character. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (`instructedBy` or `askedLeader` for something other than a post, for another government's leader, or both at once), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
 
 Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1.
 
@@ -79,9 +79,9 @@ Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCO
 
 # Comparison results
 
-`tools/compare.sh <new or empty folder>` plays 24 runs of the convoy sample, writes `runs.json` and checks it. Every run stops at each day boundary to be compared, so no step is longer than a day. It prints one line for each run and ends with `COMPARE_OK 24`. Exit 1 means a run failed, exit 2 that the runs could not be played or written.
+`tools/compare.sh <new or empty folder>` plays 32 runs of the convoy sample, writes `runs.json` and checks it. Every run stops at each day boundary to be compared, so no step is longer than a day. It prints one line for each run and ends with `COMPARE_OK 32`. Exit 1 means a run failed, exit 2 that the runs could not be played or written.
 
-A run is named by branch (`A` on time, `B` kept at home, `C` interrupted), decider (`P` player, `I` AI), step (`N` 7 minutes, `F` one day) and save (`C` continuous, `R` reloaded), for example `C-I-F-R`.
+A run is named by branch (`A` on time, `B` kept at home, `C` interrupted, `D` the fleet's default after the leader did not answer), decider (`P` player, `I` AI), step (`N` 7 minutes, `F` one day) and save (`C` continuous, `R` reloaded), for example `C-I-F-R`.
 
 | Field | Meaning |
 | --- | --- |

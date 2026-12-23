@@ -176,12 +176,12 @@ public sealed class Campaign
                 .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item))
         });
         if (!trial.Submit(order).IsQueued) return [];
-        var (commitments, promises) = people.Foreseeable(state, people.HolderOf(state, order.InstructedBy ?? order.Issuer));
+        var (commitments, promises) = people.Foreseeable(state, people.HolderOf(state, order.DecidingOffice));
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
         trial.AdvanceTo(end);
         return [.. commitments.Select(x => trial.state.Society.Commitments[x.Id]).Select(x => new Forecast(x.Id, x.Outcome, x.IsMakersFault))
             .Concat(promises.Select(x => new Forecast(x.Id, trial.state.Society.Promises[x.Id].Outcome,
-                trial.state.Events.Exists(item => item.Kind == EventKind.PromiseJudged && item.Facts.Subject == x.Id && item.KnownTo[0].Reason == Reasons.ByLeader))))
+                trial.state.Events.Exists(item => item.Kind == EventKind.PromiseJudged && item.Facts.Subject == x.Id && Reasons.IsLeaders(item.KnownTo[0].Reason)))))
             .OrderBy(x => x.Id, StringComparer.Ordinal)];
     }
 

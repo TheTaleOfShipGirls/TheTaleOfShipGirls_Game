@@ -228,7 +228,7 @@ public class ComparisonTests
         var campaign = Campaign.Load(Sample(), Start);
         campaign.Submit(new("po-af", 1, new DispatchEscort(new("sh-a1"), new("st-a2"))) { DecidedBy = Decider.Ai });
         var before = Observed.Of(campaign, Sample());
-        Assert.Equal(new("po-af", 1, null, "AI", "sh-a1 to st-a2", null, "WAITING"), Assert.Single(before.Orders));
+        Assert.Equal(new("po-af", 1, null, null, "AI", "sh-a1 to st-a2", null, "WAITING"), Assert.Single(before.Orders));
         campaign.AdvanceTo(new(14500));
         var after = Observed.Of(campaign, Sample());
         Assert.Equal("st-a1>st-a2", after.Places["sh-a1"]);

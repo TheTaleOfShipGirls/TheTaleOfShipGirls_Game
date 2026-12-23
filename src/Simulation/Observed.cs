@@ -13,7 +13,7 @@ public sealed record SeenTrust(string From, string To, int Value, string Shown);
 public sealed record SeenEntry(string Person, long Minute, string Kind, string? Outcome, string Reason);
 
 /// <summary>Result is CARRIED_OUT, REPLACED, WAITING or the code of a refusal. An order that waits has no minute.</summary>
-public sealed record SeenOrder(string Office, long Number, string? InstructedBy, string DecidedBy, string Order, long? Minute, string Result);
+public sealed record SeenOrder(string Office, long Number, string? InstructedBy, string? AskedLeader, string DecidedBy, string Order, long? Minute, string Result);
 
 /// <summary>
 /// Everything a check needs to know about one campaign, in plain values. It holds hidden facts such as trust
@@ -82,7 +82,7 @@ public sealed record Observed(
     };
 
     private static SeenOrder Order(Order order, SimTime? time, string result) =>
-        new(order.Issuer, order.Number, order.InstructedBy, Code(order.DecidedBy), Describe.Command(order.Command), time?.Minutes, result);
+        new(order.Issuer, order.Number, order.InstructedBy, order.AskedLeader, Code(order.DecidedBy), Describe.Command(order.Command), time?.Minutes, result);
 
     private static string Code(Enum value) => PeopleRules.Code(value);
 }

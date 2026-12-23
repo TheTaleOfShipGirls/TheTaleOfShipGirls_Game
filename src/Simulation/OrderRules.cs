@@ -15,8 +15,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             || (offices.Exist && offices.Find(order.Issuer) is null)) return OrderCodes.Issuer;
         if (!IsKnown(order.Command)) return OrderCodes.Command;
         if (!Texts(order.Command).All(PlainText.CanBeSaved)) return OrderCodes.Text;
-        // Only a station or fleet can be instructed, and only by its own leader.
-        return order.InstructedBy is { } leader && !(offices.Find(order.Issuer) is { Kind: OfficeKind.Station or OfficeKind.Fleet } post
+        // Only for a station or fleet, and only its own leader, who either gave an instruction or did not.
+        if (order.InstructedBy is not null && order.AskedLeader is not null) return OrderCodes.Instruction;
+        return (order.InstructedBy ?? order.AskedLeader) is { } leader && !(offices.Find(order.Issuer) is { Kind: OfficeKind.Station or OfficeKind.Fleet } post
             && leader == Offices.LeaderOf(post.Government)) ? OrderCodes.Instruction : null;
     }
 
@@ -100,6 +101,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             if (scarce.Any(origin => wanted.Where(want => want.Need.Origin == origin && fleets.Contains(want.Issuer))
                 .Select(want => want.Issuer).Distinct().Count() > 1))
             {
+                // An order that is refused anyway takes no fuel, so it goes first and has no part in the draw.
+                ranked.AddRange(fleets.Where(id => wanted.All(want => want.Issuer != id)));
+                fleets = [.. fleets.Except(ranked)];
                 for (var left = fleets.Count; left > 1; left--)
                 {
                     var (pick, random) = state.Random.Draw("fuel-lots", left);
@@ -127,8 +131,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return (origin, ships.Sum(ship => state.Fleet.FuelFor(ship, miles)));
     }
 
-    private string? Refusal(CampaignState state, Order order) => Refusal(state, order.Issuer, order.Command)
-        ?? (order.InstructedBy is { } leader && people.HolderOf(state, leader) is null ? OrderCodes.Vacant : null);
+    // The missing leader comes first. Otherwise the fleet that acted before would decide which reason is given.
+    private string? Refusal(CampaignState state, Order order) =>
+        order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
+            : Refusal(state, order.Issuer, order.Command);
 
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
@@ -150,7 +156,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 };
                 return offices.Exist ? Refuel(state, now, order, [escort], voyage) : state;
             case SailConvoy { Convoy: var convoy, Escorts: var escorts }:
-                var (convoys, fleet, started) = state.Convoys.Sail(map, state.Fleet, convoy, escorts, now, people.HolderOf(state, order.InstructedBy ?? order.Issuer)!);
+                var (convoys, fleet, started) = state.Convoys.Sail(map, state.Fleet, convoy, escorts, now, people.HolderOf(state, order.DecidingOffice)!);
                 return Refuel(state with
                 {
                     Convoys = convoys,

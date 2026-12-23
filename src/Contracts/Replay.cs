@@ -12,5 +12,5 @@ public sealed record ReplayOrder(
     string? Fleet = null, int? Priority = null,
     string? Officer = null, string? Post = null,
     string? Letter = null, string? Answer = null,
-    string? InstructedBy = null, string? DecidedBy = null,
+    string? InstructedBy = null, string? AskedLeader = null, string? DecidedBy = null,
     string? Disruption = null);

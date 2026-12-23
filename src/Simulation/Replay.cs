@@ -67,6 +67,7 @@ public sealed class Replay
         })
         {
             InstructedBy = order.InstructedBy,
+            AskedLeader = order.AskedLeader,
             DecidedBy = order.DecidedBy switch { null => Decider.Unstated, "player" => Decider.Player, "ai" => Decider.Ai, _ => throw Malformed() }
         };
     }

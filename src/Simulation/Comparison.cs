@@ -27,7 +27,7 @@ public sealed record RunDay(long Minute, string Checksum, string Effects, IReadO
 
 /// <param name="StepMinutes">The step that was asked for.</param>
 /// <param name="Stops">How often the run really stopped, counted while it ran.</param>
-/// <param name="LongestStep">The most minutes it really advanced at once.</param>
+/// <param name="LongestStep">The most minutes the comparison advanced it at once.</param>
 /// <param name="ReloadMinute">When the run continued from what the store returned.</param>
 /// <param name="ReloadSha256">Of what the store returned.</param>
 /// <param name="Error">Why the run stopped early, or null.</param>
