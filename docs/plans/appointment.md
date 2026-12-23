@@ -13,12 +13,12 @@ First Flotilla has no commander, so it gives no orders. Convoy CV-1 should sail 
 | Officer | Fit for the fleet | When she takes the post | What it costs |
 | --- | --- | --- | --- |
 | Teal | Best | When she docks, hours after the first convoy should have left | The first convoy sails late and the promise is missed |
-| Marrow | Good | At once | Amber Quay has no commander. Unless someone takes that post in time, nobody lowers the reserve and the second convoy is refused its fuel |
+| Marrow | Good | At once | Amber Quay has no commander. Nobody lowers the reserve and the second convoy is refused its fuel |
 | Lark | Weakest | At once | Nothing in this sample. Saltmere is without a commander, and nothing waits there |
 
 Appointing nobody is the fourth branch. Both convoys stay in port.
 
-A player who sees it coming appoints someone to Amber Quay as well. Only an officer who is there or comes there can take that post, so it can be Teal once she has docked. That is meant to be found, and the preview says when she would take it.
+**One decision only.** The player fills the fleet post, from these three. The desk offers no appointment to another post, and nobody else. Otherwise Fulmar, who has just given up the fleet and is still in port, could take it back or follow Marrow at Amber Quay, and the choice would cost nothing. This is a limit of the sample, not a rule of the simulation, and the comparison says in one line why Fulmar is not offered.
 
 **Who gives the other orders.** The script, for the offices, each at a planned minute:
 
@@ -28,7 +28,7 @@ A player who sees it coming appoints someone to Amber Quay as well. Only an offi
 | Reserve is lowered | Amber Quay | Day 12, one day before the second convoy |
 | Second convoy sails | Fleet | Day 13 |
 
-None is the leader's choice, so none costs standing. If the post is empty, its order is refused with `OFFICE_VACANT`. The empty post is then the cause of what follows, and the reports can say so. The player appoints and gives no other order in this sample.
+None is the leader's choice, so none costs standing. If the post is empty, its order is refused with `OFFICE_VACANT`. The empty post is then the cause of what follows, and the reports can say so. The player gives no other order than the appointment.
 
 | Branch | First convoy | Reserve | Second convoy |
 | --- | --- | --- | --- |
@@ -59,9 +59,9 @@ None is the leader's choice, so none costs standing. If the post is empty, its o
 
 ## Scope
 
-**In.** Three officers of the player's own government, one fleet post to fill, four branches from one stored save. The player appoints, to any post of the government, and gives no other order. Four screens: the list of posts, the comparison of the three, one officer's page and the order with its preview.
+**In.** Three officers of the player's own government, one fleet post to fill, four branches from one stored save. The player gives this one appointment and may replace it with a newer one. Four screens: the list of posts, the comparison of the three, one officer's page and the order with its preview.
 
-**Out.** Foreign candidates, several posts for one officer, workload, experience, traits, trust as part of a rating, refusal by the officer, effects on anyone's standing, portraits, battle, and any AI that appoints.
+**Out.** Appointments to other posts, foreign candidates, several posts for one officer, workload, experience, traits, trust as part of a rating, refusal by the officer, effects on anyone's standing, portraits, battle, and any AI that appoints.
 
 ## Rules to add
 
@@ -90,8 +90,8 @@ None is the leader's choice, so none costs standing. If the post is empty, its o
 | Layer | What it proves |
 | --- | --- |
 | Unit | 2, 6 and 7. Scenario files with a wrong scale, unknown ability or weights that do not add up are refused with a code |
-| Comparison runs | 4 and 5, with expected values written by hand before the first run |
-| Desk | 1 and 3. Every offered order is given in random situations and ends as the preview said, as for the convoy. Runs that differ only in what the leader cannot know give equal screens |
+| Comparison runs | 4 and 5, and both edges of the reserve, with expected values written by hand before the first run |
+| Desk | 1 and 3. No other officer and no other post is offered. Every offered order is given in random situations and ends as the preview said, as for the convoy. Runs that differ only in what the leader cannot know give equal screens |
 | Window check | 9, for all four branches |
 | Regression | 8, with the present checks |
 | By hand | Whether a person can say afterwards why she chose, and what it cost. No script can judge that |
@@ -105,7 +105,7 @@ Faults are planted for each new rule, and an independent reviewer plants others.
 3. The desk: facts, texts and preview. This includes separating what is about the convoy from what every demonstration needs.
 4. The four screens in the window.
 
-Steps 1 and 2 add nothing a player sees. The event changes the rules number, so older saves are refused. **Hard to undo:** the scenario fields of step 1, once someone else produces such files.
+Steps 1 and 2 add nothing a player sees. The event changes the rules number, so older saves are refused and the stored start of the convoy sample is made again. **Hard to undo:** the scenario fields of step 1, once someone else produces such files.
 
 ## Questions to answer first
 
