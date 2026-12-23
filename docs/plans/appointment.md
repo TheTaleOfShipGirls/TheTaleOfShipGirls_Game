@@ -8,23 +8,38 @@ The player fills one empty post from three officers. Each is the best choice for
 
 ## The situation
 
-First Flotilla has no commander, so it gives no orders. Convoy CV-1 should sail within hours, and two escorts are promised to Saltmere. A second convoy is to leave Amber Quay days later. It can only take its fuel if the commander of Amber Quay lowers the port's reserve first.
+First Flotilla has no commander, so it gives no orders. Convoy CV-1 should sail within hours, and two escorts are promised to Saltmere. A second convoy is to leave Amber Quay days later. It gets its fuel only after the commander of Amber Quay has lowered the port's reserve.
 
 | Officer | Fit for the fleet | When she takes the post | What it costs |
 | --- | --- | --- | --- |
 | Teal | Best | When she docks, hours after the first convoy should have left | The first convoy sails late and the promise is missed |
-| Marrow | Good | At once | Amber Quay has no commander. Unless someone follows her, nobody lowers the reserve and the second convoy is refused its fuel |
+| Marrow | Good | At once | Amber Quay has no commander. Unless someone takes that post in time, nobody lowers the reserve and the second convoy is refused its fuel |
 | Lark | Weakest | At once | Nothing in this sample. Saltmere is without a commander, and nothing waits there |
 
 Appointing nobody is the fourth branch. Both convoys stay in port.
 
-A player who sees it coming can have the reserve lowered before Marrow leaves, or appoint someone to Amber Quay. That is meant to be found.
+A player who sees it coming appoints someone to Amber Quay as well. Only an officer who is there or comes there can take that post, so it can be Teal once she has docked. That is meant to be found, and the preview says when she would take it.
 
-**Who orders the convoys.** The fleet's own orders, given by the script as soon as the fleet has a commander. They are not the leader's choice, so they cost no standing. The reserve is a request of Amber Quay that the leader instructs or not.
+**Who gives the other orders.** The script, for the offices, each at a planned minute:
 
-**How the save is made.** A scenario cannot place a ship at sea, and a fleet without a commander cannot send one. So the script that makes the save lets another officer command the fleet first, sends Teal out, and then moves that officer away. The reports show it, and it is the story: the fleet lost its commander while Teal was at sea.
+| Order | Office | When |
+| --- | --- | --- |
+| First convoy sails | Fleet | At its planned minute, or as soon as the fleet has a commander |
+| Reserve is lowered | Amber Quay | Day 12, one day before the second convoy |
+| Second convoy sails | Fleet | Day 13 |
 
-Every step uses rules that exist. An independent reviewer played the four branches of the first convoy on today's code. The second convoy and its reserve are not tried yet, and step 2 begins with them.
+None is the leader's choice, so none costs standing. If the post is empty, its order is refused with `OFFICE_VACANT`. The empty post is then the cause of what follows, and the reports can say so. The player appoints and gives no other order in this sample.
+
+| Branch | First convoy | Reserve | Second convoy |
+| --- | --- | --- | --- |
+| Teal | Late, promise missed | Lowered | Sails |
+| Marrow | On time, promise kept | Refused, post empty | Refused, `FUEL_RESERVE` |
+| Lark | On time, promise kept | Lowered | Sails |
+| Nobody | Stays in port, promise missed | Lowered | Stays in port |
+
+**How the save is made.** A scenario cannot place a ship at sea, and a fleet without a commander cannot send one. So Fulmar commands the fleet first and sends Teal from Saltmere to Amber Quay. Then Fulmar is appointed to Amber Quay, and a minute later Marrow back to it, which leaves the fleet empty. The reports show it.
+
+**Tried on today's code.** An independent reviewer played these branches with a temporary test, with the reserve order given by hand. It was removed afterwards, so step 2 builds them anew. Amber Quay holds 200 t, the convoys take 24 t and 12 t, and the reserve is 170 t, lowered to 60 t. **Only 165 to 176 t works.** At 164 t the second convoy needs no help, and at 177 t the first is refused as well. A test has to hold both edges, or a change of any fuel value breaks the sample without a sign.
 
 ## What exists and what is missing
 
@@ -44,7 +59,7 @@ Every step uses rules that exist. An independent reviewer played the four branch
 
 ## Scope
 
-**In.** Three officers of the player's own government, one fleet post, four branches from one stored save. Four screens: the list of posts, the comparison of the three, one officer's page and the order with its preview.
+**In.** Three officers of the player's own government, one fleet post to fill, four branches from one stored save. The player appoints, to any post of the government, and gives no other order. Four screens: the list of posts, the comparison of the three, one officer's page and the order with its preview.
 
 **Out.** Foreign candidates, several posts for one officer, workload, experience, traits, trust as part of a rating, refusal by the officer, effects on anyone's standing, portraits, battle, and any AI that appoints.
 
@@ -53,7 +68,7 @@ Every step uses rules that exist. An independent reviewer played the four branch
 1. **Abilities.** A character of the scenario may have whole-number abilities from 1 to 20. A post says which it reads and with which weights, in tenths that add up to ten. Both are scenario data. This needs scenario version 3, because [ADR-0004](../adr/0004-scenario-v2.md) raises the version for every change now and older builds refuse unknown fields. Files of version 2 stay valid and have no ratings.
 2. **Rating.** One pure function: the weighted sum in tenths, with whole numbers only. 13.5 is stored and compared as 135. Two officers less than a point apart are shown as "little to choose".
 3. **Knowledge.** The leader reads exact abilities of the leader's own officers and nothing about others. `LeaderFacts` remains the only class of the desk that reads the state.
-4. **An appointment that is overtaken is reported.** If another officer is appointed to a post for which one still waits, an event tells the first one and the leader. An officer who has already taken the post and is replaced does not get her old post back, and the preview says so before.
+4. **An appointment that is overtaken is reported.** If another officer is appointed to a post for which one still waits, or the waiting one is appointed elsewhere, an event tells her and the leader. This changes ADR-0006. An officer who has already taken the post and is replaced does not get her old post back, and the preview says so before.
 5. **Nothing else changes.** A rating changes no result in this slice unless question 1 is answered otherwise, and the screen then says so.
 
 ## Acceptance criteria
@@ -86,11 +101,11 @@ Faults are planted for each new rule, and an independent reviewer plants others.
 ## Steps, one pull request each
 
 1. Abilities and post needs in the scenario, their checks, the rating, an ADR.
-2. The sample with its save, four scripts and expected results.
+2. The event for an overtaken appointment, with its part of ADR-0006. The sample with its save, four scripts and expected results.
 3. The desk: facts, texts and preview. This includes separating what is about the convoy from what every demonstration needs.
 4. The four screens in the window.
 
-Steps 1 and 2 add nothing a player sees and can be taken back alone. **Hard to undo:** the scenario fields of step 1, once someone else produces such files.
+Steps 1 and 2 add nothing a player sees. The event changes the rules number, so older saves are refused. **Hard to undo:** the scenario fields of step 1, once someone else produces such files.
 
 ## Questions to answer first
 
