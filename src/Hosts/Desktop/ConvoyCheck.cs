@@ -32,7 +32,7 @@ internal sealed class ConvoyCheck
     private readonly Convoy scene;
     private readonly string? pictures;
     private bool byKeyboard;
-    private int measured;
+    private int measured, quits;
 
     private ConvoyCheck(Convoy scene, string? pictures) => (this.scene, this.pictures) = (scene, pictures);
 
@@ -52,6 +52,7 @@ internal sealed class ConvoyCheck
             scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
             scene.GoToStart();
             var check = new ConvoyCheck(scene, pictures);
+            scene.Quit = () => check.quits++;
             await check.Frames(5);
             await check.PlayAll();
             GD.Print($"{check.measured} controls measured.");
@@ -138,6 +139,9 @@ internal sealed class ConvoyCheck
         await Look($"{name}-10-comparison");
         foreach (var row in Convoy.Find<Control>(scene, "comparison")!.GetChild(0).GetChildren().OfType<Label>().Skip(4).Chunk(4))
             Expect(row[0].Text.StartsWith('≠') == (row.Skip(1).Select(x => x.Text).Where(x => x != "").Distinct().Count() > 1), $"marks {row[0].Text} if the runs differ");
+        quits = 0;
+        await CloseWindow();
+        Expect(quits == 1 && !Has("dialog"), "a stored run is closed without a question");
         await Use("close");
         Expect(IsOff("speed-1"), "a finished run does not go on");
         await Use("compare-now");
@@ -296,11 +300,38 @@ internal sealed class ConvoyCheck
     private async Task Quitting()
     {
         while (Has("window") || Has("inbox")) await Press(Key.Escape);
-        scene.Notification((int)Node.NotificationWMCloseRequest);
-        await Frames(2);
-        Expect(Has("leave") && Says("Leave this run?"), "closing the window asks before a run is lost");
+        Expect(!scene.GetTree().AutoAcceptQuit, "the engine leaves closing to the scene");
+        quits = 0;
+        Convoy.Find<Act>(scene, "journal-button")!.GrabFocus();
+        await CloseWindow();
+        Expect(quits == 0 && Has("leave") && Says("Leave this run?"), "closing the window asks before a run is lost");
+        await CloseWindow();
+        Expect(quits == 1, "closing it again goes through");
         await Press(Key.Escape);
-        Expect(!Has("dialog"), "Esc keeps the window open");
+        Expect(!Has("dialog") && scene.FocusKey() == "journal-button", "Esc keeps the window open");
+        await CloseWindow();
+        await Use("leave");
+        Expect(quits == 2 && Has("leave"), "leaving closes the window that was to be closed");
+        await Press(Key.Escape);
+        await Leave();
+        Expect(quits == 2, "leaving by the menu goes to the start");
+        await CloseWindow();
+        Expect(quits == 3, "closing the window at the start goes through");
+        await Use("calm");
+        Convoy.Find<Act>(scene, "journal-button")!.GrabFocus();
+        scene.SetSpeed(1);
+        await Frames(2);
+        await CloseWindow();
+        Expect(Has("leave") && !Has("question"), "the question gives way to closing the window");
+        await Press(Key.Escape);
+        Expect(!Has("dialog") && scene.FocusKey() == "journal-button", "the focus returns to where it was before both");
+        // Another order while the question is open makes it out of date. No button can do that.
+        scene.SetSpeed(1);
+        await Frames(2);
+        Desk.InstructConvoy(Desk.Decision.Choices[0].Escorts);
+        scene.AcceptPlan();
+        Expect(Has("question") && Desk.Orders.Count == 1 && scene.Pacer.Rate == 0, "an outdated question cannot be accepted");
+        await Press(Key.Escape);
         await Leave();
         await Use("calm");
         // A save could stand before the decision's last minute. The question comes up by itself then.
@@ -310,6 +341,12 @@ internal sealed class ConvoyCheck
         await Frames(2);
         await Use("let-stand");
         await Use("speed-0");
+    }
+
+    private async Task CloseWindow()
+    {
+        scene.Notification((int)Node.NotificationWMCloseRequest);
+        await Frames(2);
     }
 
     private async Task Refusal()
@@ -533,6 +570,17 @@ internal sealed class ConvoyCheck
         store.IsBroken = true;
         scene.Step(43200);
         await Frames(2);
+        await Use("again");
+        Expect(Has("dialog") && Has("comparison") && Says("could not be stored"), "asks before an unstored run is played again");
+        await Look("saves-3-again");
+        await Press(Key.Tab);
+        Expect(FocusIn("dialog"), "Tab stays inside the question over the comparison");
+        await Press(Key.Escape);
+        Expect(!Has("dialog") && Has("comparison") && scene.FocusKey() == "again", "Esc returns to the comparison");
+        quits = 0;
+        await CloseWindow();
+        Expect(quits == 0 && Has("leave"), "asks before an unstored run is closed");
+        await Press(Key.Escape);
         await Use("close");
         await Use("menu");
         Expect(Has("dialog") && Says("could not be stored"), "asks before an unstored run is lost");

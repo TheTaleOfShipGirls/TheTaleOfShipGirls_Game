@@ -47,6 +47,9 @@ public partial class Convoy : Control
     internal Desk.Desk? Desk { get; private set; }
     internal Pacer Pacer { get; } = new();
 
+    /// <summary>The check puts something else here, because it has to go on.</summary>
+    internal Action Quit { get; set; } = null!;
+
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
@@ -66,6 +69,7 @@ public partial class Convoy : Control
         Theme = Look.Theme();
         RenderingServer.SetDefaultClearColor(Water);
         GetTree().AutoAcceptQuit = false;
+        Quit = () => GetTree().Quit();
         FitToScreen();
         Resized += Refresh;
         GoToStart();
@@ -93,16 +97,21 @@ public partial class Convoy : Control
         if (what != NotificationWMCloseRequest || !IsNodeReady()) return;
         if (Desk is null || IsKept || (dialog == Dialog.Leave && isQuitting))
         {
-            GetTree().Quit();
+            Quit();
             return;
         }
-        screen = Screen.Run;
         isQuitting = true;
         Ask(Dialog.Leave);
     }
 
     /// <summary>Nothing is lost by leaving a finished run that was stored.</summary>
     private bool IsKept => Desk!.IsFinished && isStored;
+
+    private void LeaveRun()
+    {
+        if (Desk is null || IsKept) GoToStart();
+        else Ask(Dialog.Leave);
+    }
 
     internal void Step(long minutes)
     {
@@ -479,8 +488,8 @@ public partial class Convoy : Control
         Patch.Children(this, screen switch
         {
             Screen.Start => [StartPage()],
-            Screen.Comparison => [ComparisonPage()],
-            _ => [RunPage(), .. dialog == Dialog.None ? Array.Empty<Control>() : [DialogPage()]]
+            Screen.Comparison => [ComparisonPage(), .. DialogPage()],
+            _ => [RunPage(), .. DialogPage()]
         });
         if (!had || GetViewport().GuiGetFocusOwner() is not null) return;
         // The control that had the focus is gone, and the player did not ask for that. The next Enter may be meant

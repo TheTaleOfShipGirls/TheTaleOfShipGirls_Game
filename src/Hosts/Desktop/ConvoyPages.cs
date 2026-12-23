@@ -51,11 +51,7 @@ public partial class Convoy
                 Press("journal-button", "Journal (J)", () => Toggle(Window.Journal), Chosen(Window.Journal)),
                 new Control().Wide(),
                 Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark"),
-                Press("menu", "Menu", () =>
-                {
-                    if (IsKept) GoToStart();
-                    else Ask(Dialog.Leave);
-                }, "Dark"))));
+                Press("menu", "Menu", LeaveRun, "Dark"))));
 
         string Chosen(Window window) => view.Window == window ? "DarkChosen" : "Dark";
     }
@@ -275,8 +271,10 @@ public partial class Convoy
             })));
     }
 
-    private Control DialogPage()
+    /// <summary>The open dialog over everything else, or nothing.</summary>
+    private Control[] DialogPage()
     {
+        if (dialog == Dialog.None) return [];
         var content = new VBoxContainer();
         if (dialog == Dialog.Question)
         {
@@ -292,12 +290,12 @@ public partial class Convoy
                     : "Your last save is kept. What happened since then is lost."),
                 Row(Press("stay", "Stay (Esc)", EndDialog), Press("leave", "Leave without saving", () =>
                 {
-                    if (isQuitting) GetTree().Quit();
+                    if (isQuitting) Quit();
                     else GoToStart();
                 })));
         content.CustomMinimumSize = new(620, 0);
         var sheet = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("dialog").With(content);
-        return new ColorRect { Color = new(0, 0, 0, 0.55f) }.Keyed("shade").At(0, 0, 1, 1).With(new CenterContainer().At(0, 0, 1, 1).With(sheet));
+        return [new ColorRect { Color = new(0, 0, 0, 0.55f) }.Keyed("shade").At(0, 0, 1, 1).With(new CenterContainer().At(0, 0, 1, 1).With(sheet))];
     }
 
     private Control ComparisonPage()
@@ -314,7 +312,7 @@ public partial class Convoy
             grid.AddChild(Say((differs ? "≠ " : "") + finished[0].Rows[row].Label, differs ? "Label" : "Quiet", wraps: false));
             for (var index = 0; index < most; index++) grid.AddChild(Say(index < texts.Count ? texts[index] : ""));
         }
-        return new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
+        var page = new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
             Say("Runs from the same save, at their end", "Title"),
             message is null ? null : Say(message, "Warning"),
             Scrolled("comparison", Size.Y - 170, grid),
@@ -325,7 +323,9 @@ public partial class Convoy
                 view = Nothing;
                 earlier.Clear();
                 ToggleInbox();
-            }), Press("again", "Play again from the save", GoToStart), Press("close", "Close (Esc)", Close))));
+            }), Press("again", "Play again from the save", LeaveRun), Press("close", "Close (Esc)", Close))));
+        if (dialog != Dialog.None) page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        return page;
     }
 
     // Parts

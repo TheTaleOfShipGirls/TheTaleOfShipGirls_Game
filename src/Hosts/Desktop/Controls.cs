@@ -36,12 +36,14 @@ public partial class RowAct : Act
 /// <summary>A text that knows whether the engine has drawn it, whole and inside the window.</summary>
 public partial class ProvenLabel : Label
 {
-    public bool WasDrawn { get; private set; }
+    private string? drawn;
+
+    public bool WasDrawn => Text != "" && drawn == Text;
 
     public override void _Draw()
     {
         var area = GetGlobalRect();
-        WasDrawn |= Text != "" && area.HasArea() && area.Size.Y >= GetMinimumSize().Y && GetViewportRect().Encloses(area);
+        if (area.HasArea() && area.Size.Y >= GetMinimumSize().Y && GetViewportRect().Encloses(area)) drawn = Text;
     }
 }
 
