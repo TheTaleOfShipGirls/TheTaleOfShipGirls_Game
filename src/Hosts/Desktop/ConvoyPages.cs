@@ -33,6 +33,9 @@ public partial class Convoy
         return page;
     }
 
+    /// <summary>Another target is another button, so that a held click cannot open what it was not meant for.</summary>
+    internal static string NextKey(Link link) => $"next-{link.Place}-{link.Id}";
+
     private Control Bar()
     {
         var bar = Desk!.Top;
@@ -41,7 +44,7 @@ public partial class Convoy
         return new PanelContainer { ThemeTypeVariation = "Bar", CustomMinimumSize = new(0, BarHeight) }.Keyed("bar").With(new VBoxContainer().With(
             Row([Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 110), .. speeds,
                 Desk.IsFinished ? Press("compare-now", "The run is finished. Compare runs", ShowComparison, "Dark")
-                    : bar.Next is null ? null : Press("next", bar.Next, () => Follow(bar.NextLink!), "Dark")]),
+                    : bar.Next is null ? null : Press(NextKey(bar.NextLink!), bar.Next, () => Follow(bar.NextLink!), "Dark")]),
             Row(Press("inbox-button", $"Inbox (I) · {bar.NewItems} new", ToggleInbox, view.HasInbox ? "DarkChosen" : "Dark"),
                 Press("orders-button", $"Orders (O) · {bar.Orders}", () => Toggle(Window.Orders), Chosen(Window.Orders)),
                 Press("promises-button", $"Promises (R) · {bar.OpenPromises} open", () => Toggle(Window.Promises), Chosen(Window.Promises)),
@@ -50,8 +53,7 @@ public partial class Convoy
                 Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark"),
                 Press("menu", "Menu", () =>
                 {
-                    // Nothing is lost by leaving a finished run that was stored.
-                    if (Desk.IsFinished && isStored) GoToStart();
+                    if (IsKept) GoToStart();
                     else Ask(Dialog.Leave);
                 }, "Dark"))));
 
@@ -92,7 +94,8 @@ public partial class Convoy
         }
         sea.AddChild(marker);
         var key = map.Stations.GroupBy(x => x.Mark).Select(x => $"{x.Key} {x.First().Government}{(x.First().IsYours ? ", yours" : "")}");
-        sea.AddChild(Say($"{string.Join("     ", key)}     ═ route with your convoy", "OnDark", wraps: false).At(0, 1, 0, 1, 12, -30, 12, -6));
+        sea.AddChild(Row(Say(string.Join("     ", key) + "    ", "OnDark", wraps: false), new RouteSign(), Say("route with your convoy", "OnDark", wraps: false))
+            .Keyed("legend").At(0, 1, 0, 1, 12, -30, 12, -6));
         return sea;
     }
 
@@ -287,7 +290,11 @@ public partial class Convoy
         else
             content.With(Say("Leave this run?", "Title"), Say(Desk!.IsFinished ? "This run is finished, but it could not be stored for later comparison. It is lost if you leave."
                     : "Your last save is kept. What happened since then is lost."),
-                Row(Press("stay", "Stay (Esc)", EndDialog), Press("leave", "Leave without saving", GoToStart)));
+                Row(Press("stay", "Stay (Esc)", EndDialog), Press("leave", "Leave without saving", () =>
+                {
+                    if (isQuitting) GetTree().Quit();
+                    else GoToStart();
+                })));
         content.CustomMinimumSize = new(620, 0);
         var sheet = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("dialog").With(content);
         return new ColorRect { Color = new(0, 0, 0, 0.55f) }.Keyed("shade").At(0, 0, 1, 1).With(new CenterContainer().At(0, 0, 1, 1).With(sheet));
@@ -326,7 +333,7 @@ public partial class Convoy
     private Control Sheet(string key, string title, float height, params Control[] content)
     {
         // Esc goes back, which is not always the same.
-        var close = Press("close", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
+        var close = Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
         var scroll = Scrolled($"{key}-scroll", height - 70, new VBoxContainer().Wide().With(content));
         // A scrolling part inside it follows the focus itself.
         scroll.FollowFocus = !All(scroll).OfType<Scroll>().Any();

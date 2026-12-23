@@ -102,8 +102,10 @@ internal sealed class ConvoyCheck
         }
         else
         {
-            await Use("next");
+            await Use(Next);
             Expect(IsOff("confirm"), "nothing is chosen for the player");
+            foreach (var (option, index) in Desk.Decision.Choices.Select((x, index) => (x, index)))
+                Expect(Convoy.Find<Act>(scene, $"pick-convoy-{index}")!.Text.Contains("DEFAULT", StringComparison.Ordinal) == option.IsDefault, "names the fleet's own plan as the default");
             await Look($"{name}-2-decision");
             await Use($"pick-{choice}");
             await Look($"{name}-3-chosen");
@@ -239,8 +241,7 @@ internal sealed class ConvoyCheck
             var before = Desk.Now;
             await Until(() => Desk.Now > before);
             rates.Add(scene.Pacer.Rate);
-            var chosen = All().OfType<Act>().Where(x => Patch.KeyOf(x)?.StartsWith("speed-", StringComparison.Ordinal) == true && x.ThemeTypeVariation == "DarkChosen").ToList();
-            Expect(chosen.Count == 1 && Patch.KeyOf(chosen[0]) == $"speed-{rates.Count}" && !Says("PAUSED"), "shows the speed");
+            Expect(ChosenSpeed() == $"speed-{rates.Count}" && !Says("PAUSED"), "shows the speed");
         }
         Expect(rates.SequenceEqual([5, 30, 120]), "each key sets its speed");
         Push(new InputEventKey { Keycode = Key.Key1, Pressed = true });
@@ -262,10 +263,23 @@ internal sealed class ConvoyCheck
         await Press(Key.P);
         time = Desk.Now.Minutes;
         await Frames(10);
-        Expect(Desk.Now.Minutes == time && scene.Pacer.Rate == 0 && Says("PAUSED"), "P pauses");
+        Expect(Desk.Now.Minutes == time && scene.Pacer.Rate == 0 && Says("PAUSED") && ChosenSpeed() == "speed-0", "P pauses");
         await Press(Key.P);
         Expect(scene.Pacer.Rate == 120, "P goes on at the last speed");
+        // A key that is held down acts once.
+        foreach (var isEcho in new[] { false, true, true, true })
+            Push(new InputEventKey { Keycode = Key.P, PhysicalKeycode = Key.P, Pressed = true, Echo = isEcho });
+        Push(new InputEventKey { Keycode = Key.P, PhysicalKeycode = Key.P, Pressed = false });
+        await Frames(2);
+        Expect(scene.Pacer.Rate == 0 && ChosenSpeed() == "speed-0", "a held P pauses and does not go on");
         await Press(Key.P);
+        // Time stands behind a dialog.
+        await Use("menu");
+        time = Desk.Now.Minutes;
+        await Frames(20);
+        Expect(Has("dialog") && Desk.Now.Minutes == time && Says("PAUSED") && ChosenSpeed() == "speed-0", "the clock stands behind a dialog");
+        await Press(Key.Escape);
+        await Quitting();
         // How long one refresh takes, with the most on the screen.
         await To(17000);
         await Press(Key.I);
@@ -278,10 +292,30 @@ internal sealed class ConvoyCheck
         await Leave();
     }
 
+    /// <summary>Closing the window from outside asks like the menu does.</summary>
+    private async Task Quitting()
+    {
+        while (Has("window") || Has("inbox")) await Press(Key.Escape);
+        scene.Notification((int)Node.NotificationWMCloseRequest);
+        await Frames(2);
+        Expect(Has("leave") && Says("Leave this run?"), "closing the window asks before a run is lost");
+        await Press(Key.Escape);
+        Expect(!Has("dialog"), "Esc keeps the window open");
+        await Leave();
+        await Use("calm");
+        // A save could stand before the decision's last minute. The question comes up by itself then.
+        scene.Pacer.Rate = 120;
+        await Until(() => Has("question"));
+        Expect(scene.Pacer.Rate == 0 && Desk.Now.Minutes == 14399, "a running clock stops and asks");
+        await Frames(2);
+        await Use("let-stand");
+        await Use("speed-0");
+    }
+
     private async Task Refusal()
     {
         await Use("calm");
-        await Use("next");
+        await Use(Next);
         await Use("pick-convoy-0");
         await Use("confirm");
         scene.Follow(new(Maritime.Desk.Place.Fleet, "fl-a", ""));
@@ -296,6 +330,14 @@ internal sealed class ConvoyCheck
         await Use("confirm");
         await To(14401);
         Expect(Has("news") && All().OfType<Label>().Any(x => x.Text.StartsWith("Order refused", StringComparison.Ordinal)), "says that an order was refused");
+        // The next deadline changes while its button is held down.
+        var deadline = Next;
+        var pressed = Center(deadline);
+        Mouse(pressed, true);
+        await To(15200);
+        Mouse(pressed, false);
+        await Frames(2);
+        Expect(Next != deadline && !Has("window"), "a held click does not open the deadline that followed");
         // While a link is held down, the officer's letter arrives and puts another link in its place.
         scene.Follow(new(Maritime.Desk.Place.Person, "ch-a1", ""));
         await Frames(2);
@@ -323,7 +365,7 @@ internal sealed class ConvoyCheck
         await Use("orders-button");
         await Use("order-po-af:2");
         await Look("refused-4-order");
-        await Click("close", Convoy.Find<Control>(scene, "window"));
+        await Click("close-window");
         Expect(!Has("window"), "Close on an order does not open the list again");
         await Use("orders-button");
         await Use("order-po-af:2");
@@ -343,7 +385,7 @@ internal sealed class ConvoyCheck
         store.IsBroken = false;
         scene.Follow(new(Maritime.Desk.Place.Reading, Letter, ""));
         await Frames(2);
-        Expect(IsOpen() && scene.FocusKey() == "close", "a letter opens without an answer under the focus");
+        Expect(IsOpen() && scene.FocusKey() == "close-window", "a letter opens without an answer under the focus");
         await Press(Key.Enter);
         Expect(!Has("window"), "Enter pressed twice closes the letter again");
         scene.Follow(new(Maritime.Desk.Place.Reading, Letter, ""));
@@ -365,7 +407,7 @@ internal sealed class ConvoyCheck
         Convoy.Find<Act>(scene, "answer-Explain")!.GrabFocus();
         await Press(Key.I);
         await Use($"item-{Letter}");
-        Convoy.Find<Act>(Convoy.Find<Control>(scene, "inbox")!, "close")!.GrabFocus();
+        Convoy.Find<Act>(scene, "close-inbox")!.GrabFocus();
         await Press(Key.Enter);
         await Press(Key.Enter);
         Expect(!Has("inbox") && !Says("Answer given"), "Enter pressed twice on Close answers no letter");
@@ -378,14 +420,14 @@ internal sealed class ConvoyCheck
         await Use("calm");
         await Use("station-st-a2");
         await Press(Key.I);
-        await Click("close", Convoy.Find<Control>(scene, "panel"));
+        await Click("close-panel");
         Expect(Has("inbox") && !Has("panel"), "Close on the panel leaves the inbox open");
         await Press(Key.Escape);
         Expect(!Has("inbox") && !Has("panel"), "a closed panel does not come back");
         await Press(Key.J);
         await Press(Key.I);
         await Press(Key.J);
-        await Click("close", Convoy.Find<Control>(scene, "inbox"));
+        await Click("close-inbox");
         Expect(Has("window") && !Has("inbox"), "Close on the inbox leaves the window open");
         while (Has("window") || Has("inbox")) await Press(Key.Escape);
         await Press(Key.I);
@@ -401,6 +443,15 @@ internal sealed class ConvoyCheck
         Expect(Has("panel") && !Has("window") && !Has("inbox"), "Close on the inbox leaves the panel");
         await Press(Key.Escape);
         Expect(!Has("panel") && !Has("window"), "Esc then closes the panel");
+        await Use("station-st-a2");
+        await Press(Key.I);
+        Convoy.Find<Act>(scene, "close-inbox")!.GrabFocus();
+        await Press(Key.O);
+        await Click("close-window");
+        Expect(scene.FocusKey() == "close-inbox", "the focus returns to the Close button it came from");
+        await Press(Key.Enter);
+        Expect(Has("panel") && !Has("inbox"), "Enter closes the sheet whose Close has the focus");
+        await Press(Key.Escape);
 
         await Press(Key.I);
         await Use("item-decision");
@@ -443,7 +494,7 @@ internal sealed class ConvoyCheck
     private async Task Saves()
     {
         await Use("interrupted");
-        await Use("next");
+        await Use(Next);
         await Use("pick-convoy-0");
         await Use("confirm");
         await To(14900);
@@ -451,7 +502,9 @@ internal sealed class ConvoyCheck
         await To(14950);
         await Press(Key.S, command: true);
         Expect(All().OfType<Label>().Any(x => x.Text == "Saved."), "says that it saved");
+        Convoy.Find<Act>(scene, Next)!.GrabFocus();
         await To(17000);
+        Expect(scene.FocusKey() == "speed-0", "the focus goes to Pause when its deadline has passed");
         var expected = Desk.Checksum;
         await Leave();
         await Look("saves-1-start");
@@ -500,6 +553,7 @@ internal sealed class ConvoyCheck
     // The player's hands
 
     private Desk.Desk Desk => scene.Desk!;
+    private string Next => Convoy.NextKey(Desk.Top.NextLink!);
 
     private async Task Use(string key)
     {
@@ -521,12 +575,12 @@ internal sealed class ConvoyCheck
     private async Task CloseTop()
     {
         if (byKeyboard) await Press(Key.Escape);
-        else await Click("close", Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "panel"));
+        else await Click(Has("window") ? "close-window" : Has("inbox") ? "close-inbox" : "close-panel");
     }
 
-    private async Task Click(string key, Control? within = null)
+    private async Task Click(string key)
     {
-        var control = Convoy.Find<Control>(within ?? scene, key) ?? throw new InvalidOperationException($"Failed: {key} is on the screen.");
+        var control = Convoy.Find<Control>(scene, key) ?? throw new InvalidOperationException($"Failed: {key} is on the screen.");
         for (var parent = control.GetParent(); parent is not null; parent = parent.GetParent())
         {
             // A player turns the wheel until it is in sight.
@@ -576,6 +630,8 @@ internal sealed class ConvoyCheck
     private bool Says(string text) => All().OfType<Label>().Any(x => x.Text.Contains(text, StringComparison.Ordinal));
     private string NewsText() => Convoy.All(Convoy.Find<Control>(scene, "news")!).OfType<Label>().First().Text;
     private string NewsKey(string button) => Convoy.All(Convoy.Find<Control>(scene, "news")!).Select(Patch.KeyOf).First(x => x?.StartsWith($"news-{button}", StringComparison.Ordinal) == true)!;
+    /// <summary>The highlighted speed. Exactly one must be.</summary>
+    private string? ChosenSpeed() => Patch.KeyOf(All().OfType<Act>().Single(x => Patch.KeyOf(x)?.StartsWith("speed-", StringComparison.Ordinal) == true && x.ThemeTypeVariation == "DarkChosen"));
     private bool Has(string key) => All().Any(x => Patch.KeyOf(x) == key);
     private bool IsOff(string key) => Convoy.Find<Act>(scene, key) is not { Disabled: false };
     private bool FocusIn(string key) => scene.GetViewport().GuiGetFocusOwner() is { } owner && Convoy.Find<Control>(scene, key) is { } parent && (owner == parent || parent.IsAncestorOf(owner));

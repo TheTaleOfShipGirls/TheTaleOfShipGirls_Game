@@ -36,7 +36,7 @@ public partial class Convoy : Control
     private int speed, lastSpeed = 2;
     private string? choice, message, resumeText;
     private string introduction = "", startClock = "";
-    private bool isSingle, isStored, canResume, canResumePrevious;
+    private bool isQuitting, isSingle, isStored, canResume, canResumePrevious;
     private IReadOnlyList<Column> finished = [];
     private News? news;
     private int told;
@@ -65,6 +65,7 @@ public partial class Convoy : Control
         (introduction, startClock) = (first.Introduction, first.Top.Clock);
         Theme = Look.Theme();
         RenderingServer.SetDefaultClearColor(Water);
+        GetTree().AutoAcceptQuit = false;
         FitToScreen();
         Resized += Refresh;
         GoToStart();
@@ -81,15 +82,33 @@ public partial class Convoy : Control
             news = null;
             Refresh();
         }
-        if (dialog != Dialog.None) return;
+        // The pacer stands while a dialog is open.
         var minutes = Pacer.Take(delta);
         if (minutes > 0) Step(minutes);
     }
+
+    /// <summary>Closing the window ends a run like the menu does, so it asks first. Closing it again goes through.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMCloseRequest || !IsNodeReady()) return;
+        if (Desk is null || IsKept || (dialog == Dialog.Leave && isQuitting))
+        {
+            GetTree().Quit();
+            return;
+        }
+        screen = Screen.Run;
+        isQuitting = true;
+        Ask(Dialog.Leave);
+    }
+
+    /// <summary>Nothing is lost by leaving a finished run that was stored.</summary>
+    private bool IsKept => Desk!.IsFinished && isStored;
 
     internal void Step(long minutes)
     {
         Tell(Desk!.Advance(minutes));
         if (Desk.IsFinished) Finish();
+        else if (Pacer.Rate > 0 && Desk.Question is not null) AskFirst();
         else Refresh();
     }
 
@@ -208,10 +227,9 @@ public partial class Convoy : Control
     {
         if (index > 0) lastSpeed = index;
         if (index > 0 && Desk!.IsFinished) return;
-        if (index > 0 && Desk!.Question is { } open)
+        if (index > 0 && Desk!.Question is not null)
         {
-            question = open;
-            Ask(Dialog.Question);
+            AskFirst();
             return;
         }
         speed = index;
@@ -219,9 +237,16 @@ public partial class Convoy : Control
         Refresh();
     }
 
+    private void AskFirst()
+    {
+        question = Desk!.Question;
+        Ask(Dialog.Question);
+    }
+
     private void Ask(Dialog which)
     {
-        beforeDialog = FocusKey();
+        // One dialog can follow another.
+        if (dialog == Dialog.None) beforeDialog = FocusKey();
         (dialog, speed, Pacer.Rate) = (which, 0, 0);
         Refresh();
         FocusFirst();
@@ -229,7 +254,7 @@ public partial class Convoy : Control
 
     private void EndDialog()
     {
-        dialog = Dialog.None;
+        (dialog, isQuitting) = (Dialog.None, false);
         Refresh();
         Focus(beforeDialog);
     }
@@ -238,7 +263,12 @@ public partial class Convoy : Control
     internal void AcceptPlan()
     {
         if (Find<ProvenLabel>(this, "question") is not { WasDrawn: true }) return;
-        question!.Accept();
+        if (!question!.Accept())
+        {
+            // The text has changed. Show the new one.
+            Refresh();
+            return;
+        }
         EndDialog();
         // The decision is made. An instruction chosen before must not follow it by accident.
         choice = null;
@@ -428,7 +458,7 @@ public partial class Convoy : Control
     {
         var top = Find<Control>(this, dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.Panel is not null ? "panel" : "page") ?? this;
         var all = All(top).Where(CanFocus).ToList();
-        var first = all.Find(x => Patch.KeyOf(x) != "close");
+        var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
         if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
         first?.GrabFocus();
     }
@@ -455,7 +485,7 @@ public partial class Convoy : Control
         if (!had || GetViewport().GuiGetFocusOwner() is not null) return;
         // The control that had the focus is gone, and the player did not ask for that. The next Enter may be meant
         // for it, so it must meet something that decides nothing.
-        if (focus?.StartsWith("news-", StringComparison.Ordinal) == true && dialog == Dialog.None) Focus("speed-0");
+        if (focus is not null && (focus.StartsWith("news-", StringComparison.Ordinal) || focus.StartsWith("next-", StringComparison.Ordinal)) && dialog == Dialog.None) Focus("speed-0");
         else Focus(focus);
     }
 

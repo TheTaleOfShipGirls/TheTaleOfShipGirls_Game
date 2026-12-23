@@ -68,3 +68,14 @@ public partial class Sea : Control
 
     private Vector2 Point(string station) => Places[station] * Size;
 }
+
+/// <summary>A piece of the convoy's route for the legend.</summary>
+public partial class RouteSign : Control
+{
+    public RouteSign() => (CustomMinimumSize, MouseFilter) = (new(28, 0), MouseFilterEnum.Ignore);
+
+    public override void _Draw()
+    {
+        foreach (var side in new[] { -3, 3 }) DrawLine(new(0, Size.Y / 2 + side), new(Size.X, Size.Y / 2 + side), Look.Amber, 2, true);
+    }
+}
