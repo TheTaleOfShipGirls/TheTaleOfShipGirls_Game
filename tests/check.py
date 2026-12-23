@@ -341,13 +341,13 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     check(root / "samples/convoy-default.json", 0, "Day 11 00:00  po-af by default orders: cv-1 with sh-a1, sh-a2\n" + leaves.format("sh-a1") + leaves.format("sh-a2")
           + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
-CHECKSUM eb577dff904e720966edeb8fdd4635820bc6ccf5a136ee73fcdfdedb2daf0086 at minute 43200""", "--fixture", "replay", convoy_path)
+CHECKSUM 9db2f021b6f252e9e424afd2728f1774fb3f19543c2ecc7bef9e55ac7f87a05f at minute 43200""", "--fixture", "replay", convoy_path)
     shown = subprocess.run(["dotnet", host, "--fixture", "replay", convoy_path, root / "samples/convoy-default.json", "--state"], capture_output=True, text=True, timeout=15)
     assert [order["askedLeader"] for order in json.loads(shown.stdout)["orders"]] == ["leader:gov-a"], shown
 
-    # The leader was asked and did not answer. The default sails, and the missed meeting is the leader's.
-    check(root / "samples/convoy-default.json", 0, """1. Day 11 00:00  DEPARTED LEADER_SILENT | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
-2. Day 11 12:00  COMMITMENT_JUDGED LEADER_SILENT | subject me-1 | outcome MISSED | person ch-a1 | station st-a1 | deadline Day 11 12:00
+    # The leader was asked and did not answer. The default sails. The officer hears that the leader decided.
+    check(root / "samples/convoy-default.json", 0, """1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
+2. Day 11 12:00  COMMITMENT_JUDGED ORDERED_BY_LEADER | subject me-1 | outcome MISSED | person ch-a1 | station st-a1 | deadline Day 11 12:00
 3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59
 4. Day 11 20:00  LETTER_SENT AFTER_MEETING | subject letter:me-1 | person ch-a1 | deadline Day 14 20:00
 5. Day 14 20:00  LETTER_CLOSED DEFAULT | subject letter:me-1 | outcome NO_REPLY | person ch-a1""",
@@ -361,11 +361,11 @@ CHECKSUM eb577dff904e720966edeb8fdd4635820bc6ccf5a136ee73fcdfdedb2daf0086 at min
     stored = root / "tests/fixtures/convoy-14399.json"
     assert (before / "replay.json").read_bytes() == stored.read_bytes()
 
-    # The 24 runs. Then the comparison must notice every kind of fault.
+    # The 32 runs. Then the comparison must notice every kind of fault.
     folder = Path(directory) / "runs"
-    branches = [root / f"samples/convoy-{name}.json" for name in ("on-time", "at-home", "interrupted")]
+    branches = [root / f"samples/convoy-{name}.json" for name in ("on-time", "at-home", "interrupted", "default")]
     run = ["--fixture", "compare", convoy_path, stored, "14700", folder, *branches]
-    check(run[-1], 0, "RUNS 24, stopped early 0, differences 0", *run[:-1])
+    check(run[-1], 0, "RUNS 32, stopped early 0, differences 0", *run[:-1])
     check(run[-1], 1, "FOLDER_NOT_EMPTY", *run[:-1])
     results = (folder / "runs.json").read_text()
     assert directory not in results and str(root) not in results
@@ -376,7 +376,7 @@ CHECKSUM eb577dff904e720966edeb8fdd4635820bc6ccf5a136ee73fcdfdedb2daf0086 at min
     changes = {
         "missing run": lambda runs: runs.pop(5),
         "repeated run": lambda runs: runs.append(runs[5]),
-        "unexpected run": lambda runs: runs.append(runs[5] | {"name": "D-P-N-C"}),
+        "unexpected run": lambda runs: runs.append(runs[5] | {"name": "E-P-N-C"}),
         "stopped run": lambda runs: runs[5].update(error="SAVE_CORRUPT"),
         "wrong step": lambda runs: runs[5].update(stepMinutes=1440),
         "no reload": lambda runs: runs[5].update(reloadMinute=None),
@@ -404,7 +404,10 @@ CHECKSUM eb577dff904e720966edeb8fdd4635820bc6ccf5a136ee73fcdfdedb2daf0086 at min
         "used fuel": lambda runs: runs[5]["observed"]["fuel"].update({"st-a1": 164}),
         "wrong decider": lambda runs: runs[5]["observed"]["orders"][0].update(decidedBy="PLAYER"),
         **{f"{name} counted twice": lambda runs, name=name: runs[21]["observed"][name].append(runs[21]["observed"][name][0]) for name in lists},
-        **{f"text for {name}": lambda runs, name=name: runs[21]["observed"]["reports"][name].pop() for name in compare.OBSERVERS},
+        **{f"text for {name}": lambda runs, name=name: runs[21]["observed"]["reports"][name].pop() for name in expected["branches"]["C"]["reports"]},
+        "text for another government": lambda runs: runs[21]["observed"]["reports"].update({"po-b1": ["1. Day 11 00:00  DEPARTED"]}),
+        "a question to the leader": lambda runs: runs[5]["observed"]["orders"][0].update(askedLeader="leader:gov-a"),
+        "a question that was lost": lambda runs: runs[29]["observed"]["orders"][0].update(askedLeader=None),
     }
     for name, change in changes.items():
         altered = json.loads(results)

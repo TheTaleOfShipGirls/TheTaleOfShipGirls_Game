@@ -79,9 +79,9 @@ Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCO
 
 # Comparison results
 
-`tools/compare.sh <new or empty folder>` plays 24 runs of the convoy sample, writes `runs.json` and checks it. Every run stops at each day boundary to be compared, so no step is longer than a day. It prints one line for each run and ends with `COMPARE_OK 24`. Exit 1 means a run failed, exit 2 that the runs could not be played or written.
+`tools/compare.sh <new or empty folder>` plays 32 runs of the convoy sample, writes `runs.json` and checks it. Every run stops at each day boundary to be compared, so no step is longer than a day. It prints one line for each run and ends with `COMPARE_OK 32`. Exit 1 means a run failed, exit 2 that the runs could not be played or written.
 
-A run is named by branch (`A` on time, `B` kept at home, `C` interrupted), decider (`P` player, `I` AI), step (`N` 7 minutes, `F` one day) and save (`C` continuous, `R` reloaded), for example `C-I-F-R`.
+A run is named by branch (`A` on time, `B` kept at home, `C` interrupted, `D` the fleet's default after the leader did not answer), decider (`P` player, `I` AI), step (`N` 7 minutes, `F` one day) and save (`C` continuous, `R` reloaded), for example `C-I-F-R`.
 
 | Field | Meaning |
 | --- | --- |

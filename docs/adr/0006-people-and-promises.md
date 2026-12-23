@@ -11,7 +11,7 @@ Official orders must have personal consequences, and nobody may learn more than 
 
 **Instructions name their source.** An instruction carries the leader's office of the same government. The person who decided an order is that leader, or else the holder of the office.
 
-**Silence is a decision** (added 2026-12-22). A decision put to a leader has a declared default: the post's own order. If the leader was asked and gives no instruction by the deadline, that order names the leader's office that was asked. It then counts as the leader's choice in every judgement, at the same cost as an instruction, and reports give `LEADER_SILENT` as the reason. If nobody asked the leader, the order is the post's own and costs the leader nothing. An instruction still acts before a default of the same minute.
+**Silence is a decision** (added 2026-12-22). A decision put to a leader has a declared default: the post's own order. If the leader was asked and gives no instruction by the deadline, that order names the leader's office that was asked. It then counts as the leader's choice in every judgement, at the same cost as an instruction. The leader and the office that asked read `LEADER_SILENT` as the reason. Everyone else reads `ORDERED_BY_LEADER`, because a report does not reveal how the leader came to a decision. If nobody asked the leader, the order is the post's own and costs the leader nothing. An instruction still acts before a default of the same minute.
 
 **Commitments.** A leader's commitment to an officer is judged once, after the orders of the minute.
 
@@ -53,6 +53,10 @@ Official orders must have personal consequences, and nobody may learn more than 
 ## Consequences
 Older saves are refused with `SAVE_RULES`. A commander at sea keeps her post, because no duty needs her presence yet. An offered commitment that is missed costs trust but causes no further letter. An offered meeting is kept at once if both already are at the station. A promise is then worth more than an explanation. That stays until a rule says when an offered meeting takes place.
 
-Whoever gives an order states that the leader was asked, as for an instruction. The simulation cannot check it, so a host must set it only after it showed the question. Those who would hear of an instruction also hear that the leader was silent, because they judge the leader by it. A default to do nothing cannot be marked yet, because there is no order to carry the mark. Keeping a convoy in port therefore costs a leader nothing, by silence or otherwise.
+Whoever gives an order states that the leader was asked, as for an instruction. The simulation cannot check it, so a host must set it only after it showed the question. If the same office gives the order again in the same minute without the mark, that order replaces the marked one and clears the cost. The simulation trusts the office, so the screens must not allow it. A default to do nothing cannot be marked yet, because there is no order to carry the mark. Keeping a convoy in port therefore costs a leader nothing, by silence or otherwise.
+
+If the leader's post is vacant, a marked default is refused with `OFFICE_VACANT` and the convoy stays in port. This is intended: nobody was there to ask, so the mark is wrong. The post gives the order without the mark, and it costs nobody anything.
+
+`RulesVersion` stays 3 although results of existing orders can change: a fleet whose order is refused no longer joins the draw for fuel, and `OFFICE_VACANT` now comes before other reasons. That is acceptable only because version 3 has never been released. After a release, such a change needs a new number.
 
 **What a save is trusted for.** Loading checks identifiers, times, deadlines and that events, log, judgements and letters fit each other. It does not check the reason, the cause, the decider, the other facts or the observers of an event, whether a promise was kept as its event says, a trust value between 0 and 100, or whether the fuel in store matches the log. Only replaying the campaign could prove them. The checksum finds accidental damage there. Someone who edits a save and renews its checksum changes only their own game.

@@ -1,4 +1,4 @@
-"""Checks the 24 comparison runs against values that the simulation does not know. Run tools/compare.sh.
+"""Checks the 32 comparison runs against values that the simulation does not know. Run tools/compare.sh.
 
 The values in fixtures/convoy-expected.json follow from the rules. Work them out by hand when a rule changes.
 The checksums and texts are pinned from a run that met the values."""
@@ -10,7 +10,6 @@ import sys
 expected_path = Path(__file__).resolve().parent / "fixtures/convoy-expected.json"
 DAYS = list(range(14400, 43201, 1440))
 HOME = "st-a1"
-OBSERVERS = "po-a1", "po-a2", "po-af", "ch-a1", "ch-a0"
 MODES = [(decider, step, reload) for decider in ("player", "ai") for step in (7, 1440) for reload in (None, 14700)]
 
 
@@ -33,7 +32,7 @@ def values(run):
         # Trust that never changed is not stored. It is 50.
         "trust": rows("trust", "from", "to", "value", "shown"),
         "journal": rows("journal", "person", "minute", "kind", "outcome", "reason"),
-        "orders": rows("orders", "office", "number", "instructedBy", "order", "minute", "result"),
+        "orders": rows("orders", "office", "number", "instructedBy", "askedLeader", "order", "minute", "result"),
     }
 
 
@@ -92,8 +91,10 @@ def faults(run, expected, first, branch_first):
         yield "effects checksum"
     if [history(run, "checksum"), history(run, "effects")] != [want["history"][run["decider"]], want["history"]["effects"]]:
         yield "a checksum of an earlier day"
-    for observer in OBSERVERS:
-        if run["observed"]["reports"].get(observer) != want["reports"][observer]:
+    # Whoever is not listed was told nothing.
+    seen = run["observed"]["reports"]
+    for observer in sorted(seen.keys() | want["reports"].keys()):
+        if seen.get(observer) != want["reports"].get(observer):
             yield f"reports to {observer}"
 
 
@@ -105,7 +106,7 @@ def judge(results, expected, saved):
     for name in "scenario", "save":
         if results[name]["sha256"] != expected["inputs"][name]:
             found[name] = ["another file"]
-    if [script["sha256"] for script in results["scripts"]] != [expected["inputs"][branch] for branch in "ABC"]:
+    if [script["sha256"] for script in results["scripts"]] != [expected["inputs"][branch] for branch in "ABCD"]:
         found["scripts"] = ["another file"]
     for difference in results["differences"]:
         found["{first} and {second}".format(**difference)] = [
@@ -117,7 +118,7 @@ def judge(results, expected, saved):
         if run["name"] in runs:
             found[run["name"]].append("listed twice")
         runs[run["name"]] = run
-    for branch in "ABC":
+    for branch in "ABCD":
         first = branch_first = None
         for decider, step, reload in MODES:
             name = f"{branch}-{'P' if decider == 'player' else 'I'}-{'N' if step == 7 else 'F'}-{'R' if reload else 'C'}"

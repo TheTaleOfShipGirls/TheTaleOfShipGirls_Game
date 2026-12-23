@@ -497,12 +497,25 @@ internal sealed class PeopleRules
         : Record(state, now, kind, order, null, new() { Subject = Offices.Subject(order.Command).Id },
             [.. Desks(state, reason, [.. new[] { order.Issuer, order.DecidingOffice }.Distinct()])]);
 
-    private static CampaignState Record(CampaignState state, SimTime now, EventKind kind, Order? order, long? cause, EventFacts facts, Observer[] knownTo) =>
+    private CampaignState Record(CampaignState state, SimTime now, EventKind kind, Order? order, long? cause, EventFacts facts, Observer[] knownTo) =>
         state with
         {
             Events = state.Events.Add(new(state.Events.Count + 1, kind, now, order?.DecidedBy ?? default,
-                order is null ? facts : facts with { Office = order.Issuer, Given = now.Plus(-1) }, Once(knownTo), order is null ? null : Reference(order), cause))
+                order is null ? facts : facts with { Office = order.Issuer, Given = now.Plus(-1) }, Once(Discreet(state, order?.Issuer ?? (cause is { } id ? state.Events[(int)id - 1].Facts.Office : null), knownTo)),
+                order is null ? null : Reference(order), cause))
         };
+
+    /// <summary>
+    /// Only the leader and the office that asked know of a silence. Everyone else hears that the leader decided,
+    /// as for an instruction.
+    /// </summary>
+    private Observer[] Discreet(CampaignState state, string? asker, Observer[] knownTo)
+    {
+        if (asker is null || Array.TrueForAll(knownTo, x => x.Reason != Reasons.LeaderSilent)) return knownTo;
+        string[] aware = [asker, Offices.LeaderOf(offices.Find(asker)!.Government)];
+        return [.. knownTo.Select(x => x.Reason != Reasons.LeaderSilent || aware.Contains(x.Id) || aware.Any(office => HolderOf(state, office) == x.Id)
+            ? x : x with { Reason = Reasons.ByLeader })];
+    }
 
     /// <summary>A later event of the same order.</summary>
     private static CampaignState Again(CampaignState state, SimTime now, EventKind kind, EventRecord cause, EventFacts facts, Observer[] knownTo) =>
