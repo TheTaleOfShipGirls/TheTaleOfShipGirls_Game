@@ -40,5 +40,38 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>No order of hers for the convoy waits or has acted.</summary>
     public bool IsUndecided => !Orders.Any(x => x.Order.Command is SailConvoy sail && sail.Convoy.Value == Convoy.Id && x.Entry is null or OrderCarriedOut);
 
+    /// <summary>What an officer of hers writes to her about his or her own post: only what that post was told.</summary>
+    public IReadOnlyList<Report> ToldTo(Post post) => IsOwn(post)
+        ? campaign.Reports(post.Id) : throw new ArgumentException("Another government's post.", nameof(post));
+
+    public IReadOnlyList<CommitmentView> Commitments => [.. campaign.View().People.Commitments.Where(x => x.By == Leader)];
+    public IReadOnlyList<LetterView> Letters => [.. campaign.View().People.Letters.Where(x => x.To == Leader)];
+
+    /// <summary>What her fleet promised in her name.</summary>
+    public PromiseView? Promise => campaign.View().People.Promises.FirstOrDefault(x => x.Convoy == Convoy.Id);
+    public Standing StandingOf(string person) =>
+        campaign.View().People.Standings.FirstOrDefault(x => x.From == person && x.To == Leader)?.Standing ?? Standing.Unchanged;
+
+    public string? HolderOf(Post post) => IsOwn(post) ? campaign.View().People.Posts.Single(x => x.Id == post.Id).Holder : null;
+
+    /// <summary>Stock and reserve of her own station, or null.</summary>
+    public StationView? Stock(string station) =>
+        IsOwnStation(station) ? campaign.View().Stations.Single(x => x.Id.Value == station) : null;
+
+    /// <summary>The port her ship lies in, or null at sea. Where at sea, and until when, is not told.</summary>
+    public string? PortOf(Ship ship) => ShipsOfHers.Contains(ship)
+        ? campaign.View().Escorts.Single(x => x.Id.Value == ship.Id).Station?.Value : throw new ArgumentException("Another government's ship.", nameof(ship));
+
+    public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
+
+    /// <summary>The code that would refuse an order of the fleet now, or null.</summary>
+    public string? Preview(Command command) => campaign.Preview(command, FleetPost.Id);
+
+    /// <summary>How her promises would end by planned times if the fleet got this instruction.</summary>
+    public IReadOnlyList<Forecast> Forecast(Command command) =>
+        campaign.Forecast(new(FleetPost.Id, campaign.NextNumber(FleetPost.Id), command) { InstructedBy = LeadersOffice });
+
+    public bool IsOwnStation(string station) => world.Stations.Single(x => x.Id == station).Government == Government;
+    private bool IsOwn(Post post) => post.Kind == Post.StationKind ? IsOwnStation(post.Of) : world.Fleets.Single(x => x.Id == post.Of).Government == Government;
     private bool IsHers(Order order) => order.DecidingOffice == LeadersOffice || order.Issuer == Leader;
 }

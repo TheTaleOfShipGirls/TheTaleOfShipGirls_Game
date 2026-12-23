@@ -38,8 +38,8 @@
           ["ch-a1", 15120, "COMMITMENT_JUDGED", "MISSED", "ORDERED_BY_LEADER"]
         ],
         "orders": [
-          ["po-af", 1, "leader:gov-a", "cv-1 with sh-a1, sh-a2", 14400, "CARRIED_OUT"],
-          ["ch-a0", 1, null, "letter:me-1 answered: EXPLAIN", 17040, "CARRIED_OUT"]
+          ["po-af", 1, "leader:gov-a", null, "cv-1 with sh-a1, sh-a2", 14400, "CARRIED_OUT"],
+          ["ch-a0", 1, null, null, "letter:me-1 answered: EXPLAIN", 17040, "CARRIED_OUT"]
         ]
       },
       "checksums": {
@@ -53,6 +53,31 @@
         "effects": "bca0a77e8313ba5bd7ec9ad74e9f4354105039a942d8738efe216498ecc0166b"
       },
       "reports": {
+        "ch-a2": [
+          "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"
+        ],
+        "ch-a3": [
+          "1. Day 11 00:00  DEPARTED CONVOY_SAILED | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED CONVOY_SAILED | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "4. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "5. Day 12 00:00  PROMISE_JUDGED ARRIVED_IN_TIME | subject pr-1 | outcome KEPT | convoy cv-1 | asked 2 | supplied 2 | deadline Day 12 00:00"
+        ],
+        "ch-a4": [
+          "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "4. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "5. Day 12 00:00  PROMISE_JUDGED ARRIVED_IN_TIME | subject pr-1 | outcome KEPT | convoy cv-1 | asked 2 | supplied 2 | deadline Day 12 00:00"
+        ],
+        "leader:gov-a": [
+          "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | fuel 12 | left 176 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | fuel 12 | left 176 | office po-af | given Day 10 23:59",
+          "3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "4. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "5. Day 12 00:00  PROMISE_JUDGED ARRIVED_IN_TIME | subject pr-1 | outcome KEPT | convoy cv-1 | asked 2 | supplied 2 | deadline Day 12 00:00"
+        ],
         "po-a1": [
           "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
           "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"
@@ -120,8 +145,8 @@
           ["ch-a1", 15120, "COMMITMENT_JUDGED", "KEPT", "BOTH_PRESENT"]
         ],
         "orders": [
-          ["po-af", 1, "leader:gov-a", "cv-1 with sh-a2", 14400, "CARRIED_OUT"],
-          ["ch-a0", 1, null, "letter:me-1 answered: PROMISE", 16560, "CARRIED_OUT"]
+          ["po-af", 1, "leader:gov-a", null, "cv-1 with sh-a2", 14400, "CARRIED_OUT"],
+          ["ch-a0", 1, null, null, "letter:me-1 answered: PROMISE", 16560, "CARRIED_OUT"]
         ]
       },
       "checksums": {
@@ -135,6 +160,28 @@
         "effects": "50b4de870cb24c83a33c114a601f62d21cabee6e0f0074d0c921de047f0a8a9b"
       },
       "reports": {
+        "ch-a2": [
+          "1. Day 11 00:00  ASSIGNED ORDERED_BY_LEADER | outcome WITHDRAWN | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"
+        ],
+        "ch-a3": [
+          "1. Day 11 00:00  ASSIGNED ORDERED_BY_LEADER | outcome WITHDRAWN | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED CONVOY_SAILED | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "4. Day 12 00:00  PROMISE_JUDGED ORDERED_BY_LEADER | subject pr-1 | outcome PARTLY_KEPT | convoy cv-1 | asked 2 | supplied 1 | deadline Day 12 00:00"
+        ],
+        "ch-a4": [
+          "1. Day 11 00:00  ASSIGNED ORDERED_BY_LEADER | outcome WITHDRAWN | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "4. Day 12 00:00  PROMISE_JUDGED ORDERED_BY_LEADER | subject pr-1 | outcome PARTLY_KEPT | convoy cv-1 | asked 2 | supplied 1 | deadline Day 12 00:00"
+        ],
+        "leader:gov-a": [
+          "1. Day 11 00:00  ASSIGNED ORDERED_BY_LEADER | outcome WITHDRAWN | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | fuel 12 | left 188 | office po-af | given Day 10 23:59",
+          "3. Day 11 20:00  ARRIVED ARRIVED_IN_TIME | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "4. Day 12 00:00  PROMISE_JUDGED ORDERED_BY_LEADER | subject pr-1 | outcome PARTLY_KEPT | convoy cv-1 | asked 2 | supplied 1 | deadline Day 12 00:00"
+        ],
         "po-a1": [
           "1. Day 11 00:00  ASSIGNED ORDERED_BY_LEADER | outcome WITHDRAWN | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
           "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"
@@ -203,8 +250,8 @@
           ["ch-a1", 15120, "COMMITMENT_JUDGED", "MISSED", "ORDERED_BY_LEADER"]
         ],
         "orders": [
-          ["po-af", 1, "leader:gov-a", "cv-1 with sh-a1, sh-a2", 14400, "CARRIED_OUT"],
-          ["ch-a0", 1, null, "letter:me-1 answered: PROMISE", 17760, "CARRIED_OUT"]
+          ["po-af", 1, "leader:gov-a", null, "cv-1 with sh-a1, sh-a2", 14400, "CARRIED_OUT"],
+          ["ch-a0", 1, null, null, "letter:me-1 answered: PROMISE", 17760, "CARRIED_OUT"]
         ]
       },
       "checksums": {
@@ -218,6 +265,35 @@
         "effects": "0b47e485898444a60be23ecd14e291181767343d1f2bda523d398c311143d3a2"
       },
       "reports": {
+        "ch-a2": [
+          "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"
+        ],
+        "ch-a3": [
+          "1. Day 11 00:00  DEPARTED CONVOY_SAILED | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED CONVOY_SAILED | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "3. Day 12 00:00  PROMISE_JUDGED NOT_ARRIVED | subject pr-1 | outcome MISSED | convoy cv-1 | asked 2 | supplied 0 | deadline Day 12 00:00",
+          "4. Day 12 08:00  ARRIVED DELAYED_AT_SEA | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "5. Day 12 08:00  ARRIVED DELAYED_AT_SEA | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"
+        ],
+        "ch-a4": [
+          "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "3. Day 11 10:00  DELAYED ROUTE_INTERRUPTED | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00",
+          "4. Day 11 10:00  DELAYED ROUTE_INTERRUPTED | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00",
+          "5. Day 12 00:00  PROMISE_JUDGED ROUTE_INTERRUPTED | subject pr-1 | outcome MISSED | convoy cv-1 | asked 2 | supplied 0 | deadline Day 12 00:00",
+          "6. Day 12 08:00  ARRIVED DELAYED_AT_SEA | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1",
+          "7. Day 12 08:00  ARRIVED DELAYED_AT_SEA | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59 | order 1"
+        ],
+        "leader:gov-a": [
+          "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | fuel 12 | left 176 | office po-af | given Day 10 23:59",
+          "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | fuel 12 | left 176 | office po-af | given Day 10 23:59",
+          "3. Day 11 10:00  DELAYED ROUTE_INTERRUPTED | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00",
+          "4. Day 11 10:00  DELAYED ROUTE_INTERRUPTED | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00",
+          "5. Day 12 00:00  PROMISE_JUDGED ROUTE_INTERRUPTED | subject pr-1 | outcome MISSED | convoy cv-1 | asked 2 | supplied 0 | deadline Day 12 00:00",
+          "6. Day 12 08:00  ARRIVED DELAYED_AT_SEA | person ch-a1 | ship sh-a1 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
+          "7. Day 12 08:00  ARRIVED DELAYED_AT_SEA | ship sh-a2 | station st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"
+        ],
         "po-a1": [
           "1. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59",
           "2. Day 11 00:00  DEPARTED ORDERED_BY_LEADER | ship sh-a2 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 2 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59"

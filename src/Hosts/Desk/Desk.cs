@@ -24,8 +24,38 @@ public sealed class Desk
     public string Checksum => Campaign.Checksum();
     public SimTime Now => Campaign.Now;
     public bool IsFinished => Now.Minutes >= demonstration.End;
+    internal Demonstration Script => demonstration;
     internal Campaign Campaign { get; }
     internal LeaderFacts Facts { get; }
+
+    private Board Board => new(Facts, demonstration, Now, read);
+
+    public TopBar Top => Board.Top();
+    public MapScreen Map => Board.Map();
+    public IReadOnlyList<InboxGroup> Inbox => Board.Inbox();
+    public Decision Decision => Board.Decision();
+    public IReadOnlyList<ShipChoice> Ships => Board.Ships();
+    public Choice Ship(string ship, string station) => Board.Ship(ship, station);
+    public IReadOnlyList<OrderRow> Orders => Board.Orders();
+    public IReadOnlyList<PromiseRow> Promises => Board.Promises();
+    public Reading Journal => Board.Journal();
+
+    /// <returns>Null if there is nothing to show for it.</returns>
+    public Panel? Panel(Place place, string id) => Board.Panel(place, id);
+
+    /// <summary>Open one item. It is no longer new. Null for an unknown key.</summary>
+    public Reading? Read(string key)
+    {
+        var reading = Board.Read(key);
+        if (reading is not null) read.Add(key);
+        return reading;
+    }
+
+    /// <summary>This run as a column of the comparison, once it is finished.</summary>
+    public Column? Column => IsFinished ? Board.Column(kind) : null;
+
+    /// <summary>Remember a finished run for the comparison.</summary>
+    public void Remember() => FinishedRuns.Add(store, Column ?? throw new InvalidOperationException("The run is not finished."));
 
     public static Desk Open(Demonstration demonstration, ICampaignStore store, RunKind kind) =>
         new(demonstration, store, Campaign.Load(demonstration.Scenario, demonstration.Start), kind, []);
@@ -46,8 +76,10 @@ public sealed class Desk
     public Question? Question => Now.Minutes == demonstration.DecideBefore - 1 && Facts.IsUndecided ? new(this) : null;
 
     /// <summary>Advance by at most this many minutes. The clock stops at an open question and at the end.</summary>
-    public void Advance(long minutes)
+    /// <returns>What reached the leader on the way.</returns>
+    public IReadOnlyList<Notice> Advance(long minutes)
     {
+        var before = Now;
         var target = Math.Min(Now.Minutes + minutes, demonstration.End);
         while (Now.Minutes < target && Question is null)
         {
@@ -59,6 +91,12 @@ public sealed class Desk
             if (kind == RunKind.Interrupted && Now.Minutes == demonstration.InterruptAfter) Campaign.Disrupt(demonstration.Interruption);
             Campaign.AdvanceTo(new(stop));
         }
+        if (Now == before) return [];
+        var items = Inbox.SelectMany(x => x.Items).Where(x => x.Reached > before).OrderBy(x => x.Reached)
+            .Select(x => new Notice($"{x.Subject}. {x.Times}", false, x.Target));
+        var refused = Facts.Orders.Where(x => x.Entry is OrderRefused && x.Entry.Time > before)
+            .Select(x => new Notice($"Order refused: {Board.What(x.Order.Command)}. Nothing was held, charged or moved.", true, null));
+        return [.. refused, .. items];
     }
 
     /// <summary>Tell the fleet to sail its convoy with these escorts.</summary>

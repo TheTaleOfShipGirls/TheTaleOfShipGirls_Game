@@ -404,7 +404,9 @@ CHECKSUM eb577dff904e720966edeb8fdd4635820bc6ccf5a136ee73fcdfdedb2daf0086 at min
         "used fuel": lambda runs: runs[5]["observed"]["fuel"].update({"st-a1": 164}),
         "wrong decider": lambda runs: runs[5]["observed"]["orders"][0].update(decidedBy="PLAYER"),
         **{f"{name} counted twice": lambda runs, name=name: runs[21]["observed"][name].append(runs[21]["observed"][name][0]) for name in lists},
-        **{f"text for {name}": lambda runs, name=name: runs[21]["observed"]["reports"][name].pop() for name in compare.OBSERVERS},
+        **{f"text for {name}": lambda runs, name=name: runs[21]["observed"]["reports"][name].pop() for name in expected["branches"]["C"]["reports"]},
+        "text for another government": lambda runs: runs[21]["observed"]["reports"].update({"po-b1": ["1. Day 11 00:00  DEPARTED"]}),
+        "a question to the leader": lambda runs: runs[5]["observed"]["orders"][0].update(askedLeader="leader:gov-a"),
     }
     for name, change in changes.items():
         altered = json.loads(results)

@@ -17,19 +17,7 @@ public class DeskTests
         return new JsonScenarioSource(allowFixture: true).Load(file);
     }
 
-    private sealed class Store : ICampaignStore
-    {
-        public Dictionary<string, byte[]> Slots { get; } = [];
-        public int WritesLeft { get; set; } = int.MaxValue;
-        public void Write(string slot, ReadOnlySpan<byte> save)
-        {
-            if (WritesLeft-- <= 0) throw new IOException("The disk is full.");
-            Slots[slot] = save.ToArray();
-        }
-        public byte[] Read(string slot, bool previous = false) => Slots.GetValueOrDefault(slot) ?? throw new InvalidDataException(SaveCodes.Missing);
-    }
-
-    private static Desk.Desk Open(RunKind kind = RunKind.Calm, Store? store = null) => Desk.Desk.Open(Demo, store ?? new(), kind);
+    private static Desk.Desk Open(RunKind kind = RunKind.Calm, DeskStore? store = null) => Desk.Desk.Open(Demo, store ?? new(), kind);
 
     private static void To(Desk.Desk desk, long minute)
     {
@@ -105,7 +93,7 @@ public class DeskTests
     [InlineData(16000)]
     public void A_resumed_run_keeps_its_interruption(long minute)
     {
-        var store = new Store();
+        var store = new DeskStore();
         var desk = Open(RunKind.Interrupted, store);
         desk.InstructConvoy(Both);
         To(desk, minute);
@@ -123,7 +111,7 @@ public class DeskTests
     [Fact]
     public void A_calm_run_is_never_interrupted()
     {
-        var store = new Store();
+        var store = new DeskStore();
         var desk = Open(RunKind.Calm, store);
         desk.InstructConvoy(Both);
         To(desk, 14999);
@@ -133,12 +121,12 @@ public class DeskTests
         Assert.Empty(resumed.Campaign.View().Log.OfType<ConvoyDelayed>());
     }
 
-    private static string Refused(Store store) => Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message;
+    private static string Refused(DeskStore store) => Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message;
 
     [Fact]
     public void A_save_without_its_companion_is_refused()
     {
-        var store = new Store();
+        var store = new DeskStore();
         Assert.Equal(SaveCodes.Missing, Refused(store));
         var desk = Open(RunKind.Interrupted, store);
         desk.Save();
@@ -169,7 +157,7 @@ public class DeskTests
     [InlineData("""[{"Save":"x","Kind":"Calm","Read":[],"More":1}]""")]
     public void A_damaged_companion_is_refused(string text)
     {
-        var store = new Store();
+        var store = new DeskStore();
         Open(RunKind.Interrupted, store).Save();
         store.Slots["convoy-run"] = Encoding.UTF8.GetBytes(text);
         Assert.Equal(RunCodes.Unreadable, Refused(store));
@@ -180,7 +168,7 @@ public class DeskTests
     [InlineData(1)]
     public void A_save_that_stops_halfway_leaves_the_old_run_usable(int writes)
     {
-        var store = new Store();
+        var store = new DeskStore();
         var desk = Open(RunKind.Interrupted, store);
         desk.Save();
         var old = desk.Checksum;
@@ -195,4 +183,17 @@ public class DeskTests
         To(resumed, 15000);
         Assert.Single(resumed.Campaign.View().Log.OfType<ConvoyDelayed>());
     }
+}
+
+/// <summary>A store in memory that can stop working.</summary>
+internal sealed class DeskStore : ICampaignStore
+{
+    public Dictionary<string, byte[]> Slots { get; } = [];
+    public int WritesLeft { get; set; } = int.MaxValue;
+    public void Write(string slot, ReadOnlySpan<byte> save)
+    {
+        if (WritesLeft-- <= 0) throw new IOException("The disk is full.");
+        Slots[slot] = save.ToArray();
+    }
+    public byte[] Read(string slot, bool previous = false) => Slots.GetValueOrDefault(slot) ?? throw new InvalidDataException(SaveCodes.Missing);
 }

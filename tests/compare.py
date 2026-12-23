@@ -10,7 +10,6 @@ import sys
 expected_path = Path(__file__).resolve().parent / "fixtures/convoy-expected.json"
 DAYS = list(range(14400, 43201, 1440))
 HOME = "st-a1"
-OBSERVERS = "po-a1", "po-a2", "po-af", "ch-a1", "ch-a0"
 MODES = [(decider, step, reload) for decider in ("player", "ai") for step in (7, 1440) for reload in (None, 14700)]
 
 
@@ -33,7 +32,7 @@ def values(run):
         # Trust that never changed is not stored. It is 50.
         "trust": rows("trust", "from", "to", "value", "shown"),
         "journal": rows("journal", "person", "minute", "kind", "outcome", "reason"),
-        "orders": rows("orders", "office", "number", "instructedBy", "order", "minute", "result"),
+        "orders": rows("orders", "office", "number", "instructedBy", "askedLeader", "order", "minute", "result"),
     }
 
 
@@ -92,8 +91,10 @@ def faults(run, expected, first, branch_first):
         yield "effects checksum"
     if [history(run, "checksum"), history(run, "effects")] != [want["history"][run["decider"]], want["history"]["effects"]]:
         yield "a checksum of an earlier day"
-    for observer in OBSERVERS:
-        if run["observed"]["reports"].get(observer) != want["reports"][observer]:
+    # Whoever is not listed was told nothing.
+    seen = run["observed"]["reports"]
+    for observer in sorted(seen.keys() | want["reports"].keys()):
+        if seen.get(observer) != want["reports"].get(observer):
             yield f"reports to {observer}"
 
 

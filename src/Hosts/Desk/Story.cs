@@ -1,0 +1,69 @@
+using Maritime.Simulation;
+using static Maritime.Desk.Words;
+
+namespace Maritime.Desk;
+
+/// <summary>What the leader's reports say about her convoy up to one minute, and the fixed facts around it.</summary>
+internal sealed class Story
+{
+    private readonly LeaderFacts facts;
+    private readonly IReadOnlyList<Report> convoy;
+
+    public Story(LeaderFacts facts, SimTime asOf)
+    {
+        (this.facts, AsOf) = (facts, asOf);
+        Told = [.. facts.Reports.Where(x => x.Time <= asOf)];
+        convoy = [.. Told.Where(x => x.Facts.Convoy == facts.Convoy.Id)];
+    }
+
+    public SimTime AsOf { get; }
+    public IReadOnlyList<Report> Told { get; }
+    public Convoy Plan => facts.Convoy;
+    public string Name => "Convoy " + Plan.Id.ToUpperInvariant();
+    public string From => NameOf(Plan.From);
+    public string To => NameOf(Plan.To);
+    public int Miles => facts.World.Routes.Single(x => (x.From, x.To) == (Plan.From, Plan.To)).DistanceNm;
+    public ConvoyPromise Promise => facts.World.Fixture!.Promises.Single(x => x.Convoy == Plan.Id);
+    public SimTime Deadline => new(Promise.Deadline);
+    public Post Receiver => facts.World.Posts.Single(x => x.Id == Promise.To);
+
+    public IReadOnlyList<Report> Departures => Of(EventKind.Departed);
+    public IReadOnlyList<Report> Arrivals => Of(EventKind.Arrived);
+    public IReadOnlyList<Report> Withdrawn => [.. Of(EventKind.Assigned).Where(x => x.Facts.Outcome == "WITHDRAWN")];
+    public Report? Sailed => Departures.FirstOrDefault();
+    public Report? Delayed => Of(EventKind.Delayed).FirstOrDefault();
+    public Report? Arrived => Arrivals.FirstOrDefault();
+    public Report? Judged => Of(EventKind.PromiseJudged).FirstOrDefault();
+    public long Fuel => Departures.Sum(x => x.Facts.Fuel ?? 0);
+
+    /// <summary>The meeting she promised before the run, and the officer it was promised to.</summary>
+    public CommitmentView Meeting => facts.Commitments.Single(x => facts.World.Fixture!.Meetings.Any(meeting => meeting.Id == x.Id));
+    public string Officer => Meeting.To;
+    public Ship OfficersShip => ShipOf(Officer)!;
+    public Report? MeetingJudged => Told.FirstOrDefault(x => x.Kind == EventKind.CommitmentJudged && x.Facts.Subject == Meeting.Id);
+    public LetterView? Letter => facts.Letters.FirstOrDefault(x => x.Commitment == Meeting.Id && x.Sent <= AsOf);
+
+    public string Status => Arrived is not null ? "Arrived" : Delayed is not null ? "Delayed" : Sailed is not null ? "Under way" : "In port";
+    public Report? LastWord => convoy.LastOrDefault(x => x.Kind is EventKind.Departed or EventKind.Delayed or EventKind.Arrived);
+
+    public string NameOf(string id) => facts.World.Names.GetValueOrDefault(id, id);
+    public string NamesOf(IEnumerable<string> ids) => List(ids.Select(NameOf));
+
+    /// <summary>For example "Lark, who commands Saltmere". Only for a post of her own.</summary>
+    public string HolderAndPost(Post post) => facts.HolderOf(post) is { } holder ? $"{NameOf(holder)}, who commands {NameOf(post.Of)}" : $"the command of {NameOf(post.Of)}, which is vacant";
+    public string HolderName(Post post) => facts.HolderOf(post) is { } holder ? NameOf(holder) : "nobody";
+
+    public Ship? ShipOf(string person) => facts.World.Characters.Single(x => x.Id == person).Escort is { } ship ? facts.World.Escorts.Single(x => x.Id == ship) : null;
+    public string? PersonOf(string ship) => facts.World.Characters.FirstOrDefault(x => x.Escort == ship)?.Id;
+
+    /// <summary>Where a ship of hers is, as the reports tell it.</summary>
+    public string Whereabouts(Ship ship)
+    {
+        var last = Told.LastOrDefault(x => x.Facts.Ship == ship.Id && x.Kind is EventKind.Departed or EventKind.Arrived);
+        if (last is null) return $"{NameOf(facts.PortOf(ship) ?? ship.Station)}, since before the run";
+        return last.Kind == EventKind.Arrived ? $"{NameOf(last.Facts.Station!)}, since {At(last.Time)}"
+            : $"at sea between {NameOf(last.Facts.From!)} and {NameOf(last.Facts.To!)}, since {At(last.Time)}";
+    }
+
+    private Report[] Of(EventKind kind) => [.. convoy.Where(x => x.Kind == kind)];
+}

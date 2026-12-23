@@ -95,4 +95,14 @@ public class ArchitectureTests
 
     private static IEnumerable<string> Items(string project, string name) =>
         XDocument.Load(Repo.PathTo(project)).Descendants(name).Select(item => (string)item.Attribute("Include")!);
+
+    /// <summary>What a leader is shown has to pass through one class. See ADR-0007.</summary>
+    [Fact]
+    public void Only_one_class_of_the_desk_reads_the_campaign()
+    {
+        var folder = Repo.PathTo("src/Hosts/Desk");
+        string[] reads = [".View(", ".Reports(", ".Forecast(", ".State"];
+        var readers = Directory.GetFiles(folder, "*.cs").Where(file => reads.Any(read => File.ReadAllText(file).Contains("campaign" + read, StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(["LeaderFacts.cs"], readers.Select(Path.GetFileName));
+    }
 }

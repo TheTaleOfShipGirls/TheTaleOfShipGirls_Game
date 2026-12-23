@@ -7,12 +7,24 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - Simulation cost, memory and save growth are measured only with a synthetic shuttle load.
 - The campaign log keeps every entry, about 140 bytes each in memory and 88 in a save. It needs summarizing before long campaigns.
-- `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything and are for tests and the present desktop only.
+- `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Events are kept in full, for every observer, and need the same summarizing as the log.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and observers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
+
+## 2026-12-23 · A desk for the leader
+
+Pull request 16. The library is done. The scene that draws it follows.
+
+`src/Hosts/Desk` turns a campaign into what one leader sees, without engine code. It plays the convoy sample from the stored save, and every branch ends with the pinned checksum of the comparison runs. See [ADR-0007](adr/0007-what-the-screens-may-read.md).
+
+- Runs that differ only in something the leader was not told give equal screens: a coming interruption, the length of a delay, another government's order.
+- Each choice shows its forecast. A test plays both and finds what they said.
+- `tests/fixtures/desk-texts.txt` holds every text of four endings. Read the difference before accepting a new version.
+- The desk is made for this one sample. It knows its deadline, its disruption and its end. A second scenario needs that data from somewhere else.
+- The comparison now pins the reports of every observer, so a report that reaches another government is noticed, and whether the leader was asked.
 
 ## 2026-12-22 · A leader who does not answer
 
