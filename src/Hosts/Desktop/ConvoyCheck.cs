@@ -573,8 +573,11 @@ internal sealed class ConvoyCheck
         await Use("again");
         Expect(Has("dialog") && Has("comparison") && Says("could not be stored"), "asks before an unstored run is played again");
         await Look("saves-3-again");
-        await Press(Key.Tab);
-        Expect(FocusIn("dialog"), "Tab stays inside the question over the comparison");
+        for (var i = 0; i < 4; i++)
+        {
+            await Press(Key.Tab);
+            Expect(FocusIn("dialog"), "Tab stays inside the question over the comparison");
+        }
         await Press(Key.Escape);
         Expect(!Has("dialog") && Has("comparison") && scene.FocusKey() == "again", "Esc returns to the comparison");
         quits = 0;
