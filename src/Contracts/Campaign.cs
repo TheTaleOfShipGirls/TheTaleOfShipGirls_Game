@@ -5,6 +5,8 @@ namespace Maritime;
 /// <summary>Whole minutes since the campaign began. A minute shown by the clock is finished.</summary>
 public readonly record struct SimTime(long Minutes) : IComparable<SimTime>
 {
+    public const long MinutesPerDay = 1440;
+
     /// <summary>About 1.9 million years. Keeps every sum far from overflow.</summary>
     public static SimTime Limit { get; } = new(1_000_000_000_000);
 

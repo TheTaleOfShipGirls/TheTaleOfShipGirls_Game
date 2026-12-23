@@ -85,7 +85,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     private (CampaignState, List<Order>) RankFleets(CampaignState state, SimTime now, List<Order> given, IEnumerable<Order> acting)
     {
         var wanted = acting.Where(order => offices.Find(order.Issuer)!.Kind == OfficeKind.Fleet
-                && Refusal(state, order.Issuer, order.Command) is null)
+                && Refusal(state, order) is null)
             .Select(order => (order.Issuer, Need: Need(state, order.Command))).ToList();
         // With enough for everyone, the sequence cannot matter.
         var scarce = wanted.GroupBy(want => want.Need.Origin)
@@ -127,10 +127,12 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return (origin, ships.Sum(ship => state.Fleet.FuelFor(ship, miles)));
     }
 
+    private string? Refusal(CampaignState state, Order order) => Refusal(state, order.Issuer, order.Command)
+        ?? (order.InstructedBy is { } leader && people.HolderOf(state, leader) is null ? OrderCodes.Vacant : null);
+
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
-        var refusal = Refusal(state, order.Issuer, order.Command)
-            ?? (order.InstructedBy is { } leader && people.HolderOf(state, leader) is null ? OrderCodes.Vacant : null);
+        var refusal = Refusal(state, order);
         if (refusal is { } code)
         {
             if (code == OrderCodes.UnderWay && offices.Exist && HasJustSailed(state, now, order.Command)) code = OrderCodes.Committed;
