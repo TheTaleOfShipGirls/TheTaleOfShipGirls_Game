@@ -14,6 +14,12 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-23 · A sample that anyone can open
+
+Pull request 20.
+
+[How to play the convoy sample](play.md) is written for someone who has never seen this repository. `tools/play.sh` and `tools/package.sh` find Godot in its usual place on a Mac. The app already opened the convoy window. It was opened through macOS once with a real window, and passed the convoy check there. Its name, "Harbor Check", is still that of the first sample. A new name would move the folder with the saves, so it waits for the decision on a release name and bundle identifier.
+
 ## 2026-12-23 · Points left open by the convoy reviews
 
 Pull request 19.

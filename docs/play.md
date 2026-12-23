@@ -1,0 +1,80 @@
+# Play the convoy sample
+
+You lead the Amber League, an invented state. You make one decision, see what it does and compare it with the other choice. At the fastest speed a run takes four minutes, plus the time you pause to read.
+
+## Start it
+
+**From a checkout.** Install the .NET SDK and Godot named in the [README](../README.md), then run
+
+```bash
+bash tools/play.sh
+```
+
+**As a Mac app**, on Apple Silicon. Build it once, then open it like any other app.
+
+```bash
+bash tools/package.sh
+```
+
+```bash
+open "build/Harbor Check.app"
+```
+
+The app still has the name of an older sample. It opens the convoy. It is not signed, so it runs only on the Mac that built it.
+
+## Play it
+
+1. Choose **Calm passage**. The clock is paused, one minute before the convoy is to sail.
+2. Press **Next: Escort decision** in the top bar. Convoy CV-1 needs an escort. You promised two ships to Lark at Saltmere, and you promised to meet Teal at Amber Quay at noon. Teal is one of the two.
+3. Read what each choice would do, pick one and confirm it. Or start the clock: you are asked once more, and then the fleet's own plan stands as your choice.
+4. Let the clock run. Reports come into the inbox. Teal writes a letter and waits three days for an answer.
+5. On day 31 the run ends with a comparison. Play again from the same save and choose differently. The last three runs stand side by side.
+
+| Key | Does |
+| --- | --- |
+| `P` | Pause and go on |
+| `1` `2` `3` | Slow, normal, fast |
+| `I` `O` `R` `J` | Inbox, orders, promises, journal |
+| `Esc` | Close what was opened last |
+| `Tab`, `Enter` | Reach and press any button without a mouse |
+| `Cmd+S`, `Ctrl+S` | Save |
+
+Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/saves`, for the app and the checkout alike.
+
+## The three branches
+
+| Branch | Passage | Your decision |
+| --- | --- | --- |
+| Both sail | Calm | Teal and Plover sail. This is the fleet's plan |
+| Teal stays | Calm | Only Plover sails |
+| Both sail, interrupted | Interrupted | Teal and Plover sail, and something happens at sea |
+
+Giving no instruction is a decision too. It sails like the first branch and counts as your choice.
+
+<details>
+<summary>What happens in each. Play first.</summary>
+
+| | Both sail | Teal stays | Both sail, interrupted |
+| --- | --- | --- | --- |
+| Convoy arrives | Day 11 · 20:00, 4 h early | Day 11 · 20:00, 4 h early | Day 12 · 08:00, 8 h late |
+| Fuel used | 24 t | 12 t | 24 t |
+| Promise to Lark | Kept | Partly kept, one ship short | Missed, because of the interruption |
+| Meeting with Teal | Missed, by your order | Kept | Missed, by your order |
+| Teal | Cooler | Warmer | Cooler |
+| Lark | Unchanged | Cooler | Unchanged |
+
+The delay costs you nothing with Lark, because you did not cause it. It does not excuse the meeting either: Teal would have been at sea at noon without it.
+
+</details>
+
+## What still needs a person
+
+Scripts play every branch with clicks and with keys, and measure every screen for size, contrast and overlap. They cannot tell
+
+- whether the texts are clear, and whether you can say afterwards who decided what and why;
+- whether three speeds feel right, and whether anything moves too fast to read;
+- whether the window closes as you expect with its own button and with `Cmd+Q`. It should ask first, unless nothing would be lost;
+- whether it looks right on your display, and after you make the window larger;
+- whether a screen reader can use it.
+
+Windows and Linux with a display are untried.

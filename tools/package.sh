@@ -1,9 +1,13 @@
 #!/bin/bash
-# Build the macOS app for Apple Silicon, then run it. The engine exits 0 after an export that
+# Build the macOS app for Apple Silicon, which opens the convoy sample, then run its checks. The engine exits 0 after an export that
 # leaves out the game code, so only a running app proves anything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -sm) == 'Darwin arm64' ]] || { echo 'This build needs a Mac with Apple Silicon.' >&2; exit 2; }
+# The usual place on a Mac.
+usual=/Applications/Godot_mono.app/Contents/MacOS/Godot
+[[ -n ${GODOT:-} || ! -x $usual ]] || GODOT=$usual
+export GODOT
 : "${GODOT:?Set GODOT to the .NET executable.}"
 app='build/Harbor Check.app'
 work=$(mktemp -d)
@@ -23,3 +27,4 @@ mkdir -p build
 rm -rf "$app" # Another run may have finished meanwhile. Moving onto it would nest the apps.
 mv "$work/Harbor Check.app" "$app"
 echo "PACKAGE_OK $app"
+echo "Open it with: open '$PWD/$app'"
