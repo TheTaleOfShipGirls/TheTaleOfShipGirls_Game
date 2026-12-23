@@ -30,6 +30,8 @@ public sealed class Desk
 
     private Board Board => new(Facts, demonstration, Now, read);
 
+    /// <summary>Who the player is and what is at stake, for the start of a run.</summary>
+    public string Introduction => Board.Introduction();
     public TopBar Top => Board.Top();
     public MapScreen Map => Board.Map();
     public IReadOnlyList<InboxGroup> Inbox => Board.Inbox();

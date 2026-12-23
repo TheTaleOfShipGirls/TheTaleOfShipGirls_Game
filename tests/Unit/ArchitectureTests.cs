@@ -103,6 +103,8 @@ public class ArchitectureTests
         string[] Users(string banned) => [.. Directory.GetFiles(Repo.PathTo("src/Hosts/Desktop"), "*.cs").Where(file => File.ReadLines(file)
             .Any(line => !line.TrimStart().StartsWith("//") && Regex.IsMatch(line, $@"\b({banned})\b"))).Select(file => Path.GetFileName(file)).Order()];
         Assert.Equal(["Harbor.cs", "UiCheck.cs"], Users("Simulation|Campaign|SailConvoy|DispatchEscort"));
+        // What the script of a run still has in store is not for the screen either.
+        Assert.Equal(["Harbor.cs"], Users("Interruption|InterruptAfter|DecideBefore|Scenario"));
         // Only the check may compare a run with its pinned end.
         Assert.Equal(["ConvoyCheck.cs", "Harbor.cs", "UiCheck.cs"], Users("Checksum"));
     }

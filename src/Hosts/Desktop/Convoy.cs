@@ -23,7 +23,10 @@ public partial class Convoy : Control
 
     private static readonly View Nothing = new(null, false, null, "");
     private readonly Stack<(View View, string? Focus)> earlier = [];
-    private readonly List<Notice> urgent = [];
+    /// <summary>One line below the bar. The number tells two lines with the same text apart.</summary>
+    private sealed record News(int Number, Notice Notice, int Others = 0, bool IsAnswer = false);
+
+    private readonly List<News> urgent = [];
     private Demonstration demonstration = null!;
     private Screen screen;
     private View view = Nothing;
@@ -32,11 +35,12 @@ public partial class Convoy : Control
     private Question? question;
     private int speed, lastSpeed = 2;
     private string? choice, message, resumeText;
-    private string government = "", startClock = "";
+    private string introduction = "", startClock = "";
     private bool isSingle, canResume, canResumePrevious;
     private IReadOnlyList<Column> finished = [];
-    private Notice? news;
-    private int more;
+    private News? news;
+    private int told;
+    private string? panelOpener;
     private double newsLeft;
 
     internal ICampaignStore Store { get; set; } = null!;
@@ -54,11 +58,11 @@ public partial class Convoy : Control
             return;
         }
         // First, so that a check that fails to start also ends.
-        if (args.Length > 0) GetTree().CreateTimer(150).Timeout += () => ConvoyCheck.Fail(this, "The check took too long.");
+        if (args.Length > 0) GetTree().CreateTimer(400).Timeout += () => ConvoyCheck.Fail(this, "The check took too long.");
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
-        (government, startClock) = (first.Map.Stations.First(x => x.IsYours).Government, first.Top.Clock);
+        (introduction, startClock) = (first.Introduction, first.Top.Clock);
         Theme = Look.Theme();
         RenderingServer.SetDefaultClearColor(Water);
         FitToScreen();
@@ -105,12 +109,16 @@ public partial class Convoy : Control
             return;
         }
         if (key.AltPressed || key.CtrlPressed || key.MetaPressed) return;
+        // By position, because the digit row gives other signs on some keyboards.
+        var digit = key.PhysicalKeycode switch { Key.Key1 or Key.Kp1 => 1, Key.Key2 or Key.Kp2 => 2, Key.Key3 or Key.Kp3 => 3, _ => 0 };
+        if (digit > 0)
+        {
+            SetSpeed(digit);
+            return;
+        }
         switch (key.Keycode)
         {
             case Key.P: SetSpeed(speed == 0 ? lastSpeed : 0); break;
-            case Key.Key1: SetSpeed(1); break;
-            case Key.Key2: SetSpeed(2); break;
-            case Key.Key3: SetSpeed(3); break;
             case Key.I: ToggleInbox(); break;
             case Key.O: Toggle(Window.Orders); break;
             case Key.R: Toggle(Window.Promises); break;
@@ -192,9 +200,7 @@ public partial class Convoy : Control
         {
             message = "This run could not be stored for later comparison. " + Explain(error);
         }
-        screen = Screen.Comparison;
-        Refresh();
-        FocusFirst();
+        ShowComparison();
     }
 
     internal void SetSpeed(int index)
@@ -238,23 +244,31 @@ public partial class Convoy : Control
 
     private void Tell(IReadOnlyList<Notice> notices)
     {
-        urgent.AddRange(notices.Where(x => x.IsUrgent));
+        var refused = notices.Where(x => x.IsUrgent).Select(x => new News(++told, x)).ToList();
         var routine = notices.Where(x => !x.IsUrgent).ToList();
-        if (routine.Count > 0) News(routine[^1], routine.Count - 1);
+        urgent.AddRange(refused);
+        if (routine.Count > 0) (news, newsLeft) = (new(++told, routine[^1], routine.Count - 1), NewsSeconds);
+        else if (refused.Count > 0) news = null;
     }
 
-    private void News(Notice notice, int others = 0) => (news, more, newsLeft) = (notice, others, NewsSeconds);
+    /// <summary>What became of the player's last action stands before everything else. A failure stays until it is dismissed.</summary>
+    private void Answer(string text, bool isFailure = false)
+    {
+        var answer = new News(++told, new(text, isFailure, null), IsAnswer: true);
+        if (isFailure) urgent.Insert(0, answer);
+        (news, newsLeft) = (isFailure ? null : answer, NewsSeconds);
+    }
 
     private void Save()
     {
         try
         {
             Desk!.Save();
-            News(new("Saved.", false, null));
+            Answer("Saved.");
         }
         catch (Exception error) when (IsFileProblem(error))
         {
-            urgent.Add(new("Not saved. " + Explain(error), true, null));
+            Answer("Not saved. " + Explain(error), isFailure: true);
         }
         Refresh();
     }
@@ -307,6 +321,7 @@ public partial class Convoy : Control
 
     private void OpenDecision()
     {
+        if (view.Window == Window.Decision) return;
         (choice, isSingle) = (null, Desk!.Decision.Choices.Count == 0);
         Go(view with { Window = Window.Decision, Id = "" });
     }
@@ -316,6 +331,7 @@ public partial class Convoy : Control
         if (next == view) return;
         // From one panel to the next there is nothing to come back to.
         if (view.HasInbox || view.Window is not null || next.HasInbox || next.Window is not null) earlier.Push((view, FocusKey()));
+        else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Sea>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
         view = next;
         if (next.Window == Window.Reading) Desk!.Read(next.Id);
         Refresh();
@@ -334,11 +350,37 @@ public partial class Convoy : Control
             Close();
             return;
         }
-        if (screen != Screen.Run) return;
-        if (earlier.TryPop(out var before)) view = before.View;
-        else view = Nothing;
+        if (screen != Screen.Run || view == Nothing) return;
+        if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
+        view = before.View;
         Refresh();
         Focus(before.Focus);
+    }
+
+    /// <summary>Close one sheet. What lies on top of it stays.</summary>
+    private void CloseSheet(string sheet)
+    {
+        if (sheet == "window" || view.Window is null && (sheet == "inbox" || !view.HasInbox))
+        {
+            Back();
+            return;
+        }
+        View Without(View x) => sheet == "inbox" ? x with { HasInbox = false } : x with { Panel = null };
+        view = Without(view);
+        var rest = new Stack<(View View, string? Focus)>();
+        foreach (var (before, focus) in earlier.Reverse())
+            if (Without(before) is var left && left != view && (rest.Count == 0 || rest.Peek().View != left)) rest.Push((left, focus));
+        earlier.Clear();
+        foreach (var entry in rest.Reverse()) earlier.Push(entry);
+        Refresh();
+        FocusFirst();
+    }
+
+    private void ShowComparison()
+    {
+        screen = Screen.Comparison;
+        Refresh();
+        FocusFirst();
     }
 
     private void Close()

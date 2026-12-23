@@ -16,8 +16,11 @@ public sealed record TopBar(string Clock, string? Next, Link? NextLink, int NewI
 public sealed record StationMark(string Id, string Name, string Government, char Mark, bool IsYours, string? Commander, int? Fuel, int? ShipsInPort);
 public sealed record RouteMark(string From, string To, int Miles, bool HasConvoy);
 
-/// <summary>Drawn at the middle of its route. Her true position is not known to the leader.</summary>
-public sealed record ConvoyMark(string Id, string Name, string From, string To, string Status, int Escorts, bool IsAtSea);
+/// <param name="Port">The station it lies at. Null at sea, where it is drawn at the middle of its route, because the leader does not know its position.</param>
+public sealed record ConvoyMark(string Id, string Name, string From, string To, string Status, int Escorts, string? Port)
+{
+    public bool IsAtSea => Port is null;
+}
 public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark Convoy);
 
 public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false);

@@ -36,8 +36,12 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         // Both directions of a route are one line.
         var routes = facts.World.Routes.Where(x => string.CompareOrdinal(x.From, x.To) < 0)
             .Select(x => new RouteMark(x.From, x.To, x.DistanceNm, atSea && Same(x.From, x.To, story.Plan.From, story.Plan.To)));
-        return new([.. stations], [.. routes], new(story.Plan.Id, story.Name, story.Plan.From, story.Plan.To, story.Status, story.Departures.Count, atSea));
+        return new([.. stations], [.. routes], new(story.Plan.Id, story.Name, story.Plan.From, story.Plan.To, story.Status, story.Departures.Count,
+            atSea ? null : story.Arrived is null ? story.Plan.From : story.Plan.To));
     }
+
+    public string Introduction() => $"You lead the {story.NameOf(facts.Government)}. {story.NameOf(story.Plan.Fleet)} is to sail {story.Name}, "
+        + $"and you promised to meet {story.NameOf(story.Officer)} at {story.NameOf(story.Meeting.Station!)}.";
 
     public IReadOnlyList<InboxGroup> Inbox()
     {

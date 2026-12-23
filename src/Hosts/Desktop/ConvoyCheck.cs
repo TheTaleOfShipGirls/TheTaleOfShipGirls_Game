@@ -18,6 +18,17 @@ internal sealed class ConvoyCheck
         ("default", "calm", null, 0, null, "35722ba01fc23a05dde7f9aae28bd3024e8c7c41fc50a9a8b56faa45b5613345")
     ];
 
+    private sealed class CheckStore(ICampaignStore files) : ICampaignStore
+    {
+        public bool IsBroken { get; set; }
+        public byte[] Read(string slot, bool previous = false) => files.Read(slot, previous);
+        public void Write(string slot, ReadOnlySpan<byte> save)
+        {
+            if (IsBroken) throw new IOException("The disk is full.");
+            files.Write(slot, save);
+        }
+    }
+
     private readonly Convoy scene;
     private readonly string? pictures;
     private bool byKeyboard;
@@ -38,7 +49,7 @@ internal sealed class ConvoyCheck
         string? failure = null;
         try
         {
-            scene.Store = new FileCampaignStore(folder.FullName);
+            scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
             scene.GoToStart();
             var check = new ConvoyCheck(scene, pictures);
             await check.Frames(5);
@@ -71,6 +82,7 @@ internal sealed class ConvoyCheck
         await Question();
         await RunningClock();
         await Refusal();
+        await Sheets();
         await Saves();
     }
 
@@ -122,6 +134,11 @@ internal sealed class ConvoyCheck
         await Frames(3);
         Expect(Desk.Now.Minutes == 43200 && Has("comparison"), "ends with the comparison");
         await Look($"{name}-10-comparison");
+        foreach (var row in Convoy.Find<Control>(scene, "comparison")!.GetChild(0).GetChildren().OfType<Label>().Skip(4).Chunk(4))
+            Expect(row[0].Text.StartsWith('≠') == (row.Skip(1).Select(x => x.Text).Where(x => x != "").Distinct().Count() > 1), $"marks {row[0].Text} if the runs differ");
+        await Use("close");
+        Expect(IsOff("speed-1"), "a finished run does not go on");
+        await Use("compare-now");
         Expect(Desk.Checksum == checksum, $"the branch {name} ends like its pinned run, not with {Desk.Checksum}");
         await Use("again");
         Expect(Has("calm"), "returns to the start");
@@ -158,12 +175,14 @@ internal sealed class ConvoyCheck
             await Look($"{name}-{station.Id}");
         }
         await Use("station-st-a1");
-        for (var index = 0; Has($"panel-link-{index}"); index++)
+        foreach (var link in Desk.Panel(Maritime.Desk.Place.Station, "st-a1")!.Links)
         {
-            await Use($"panel-link-{index}");
-            await Look($"{name}-panel-{index}");
+            await Use($"panel-link-{link.Place}-{link.Id}");
+            await Look($"{name}-panel-{link.Id}");
             await Use("station-st-a1");
         }
+        await CloseTop();
+        Expect(!Has("panel") && scene.FocusKey() == "station-st-a1", "returns to the station when its panel closes");
     }
 
     /// <summary>The plan stands only after its question was drawn, and digits choose nothing in a window.</summary>
@@ -206,6 +225,8 @@ internal sealed class ConvoyCheck
             var before = Desk.Now;
             await Until(() => Desk.Now > before);
             rates.Add(scene.Pacer.Rate);
+            var chosen = All().OfType<Act>().Where(x => Patch.KeyOf(x)?.StartsWith("speed-", StringComparison.Ordinal) == true && x.ThemeTypeVariation == "DarkChosen").ToList();
+            Expect(chosen.Count == 1 && Patch.KeyOf(chosen[0]) == $"speed-{rates.Count}" && !Says("PAUSED"), "shows the speed");
         }
         Expect(rates.SequenceEqual([5, 30, 120]), "each key sets its speed");
         await Press(Key.I);
@@ -224,7 +245,7 @@ internal sealed class ConvoyCheck
         await Press(Key.P);
         time = Desk.Now.Minutes;
         await Frames(10);
-        Expect(Desk.Now.Minutes == time && scene.Pacer.Rate == 0, "P pauses");
+        Expect(Desk.Now.Minutes == time && scene.Pacer.Rate == 0 && Says("PAUSED"), "P pauses");
         await Press(Key.P);
         Expect(scene.Pacer.Rate == 120, "P goes on at the last speed");
         await Press(Key.P);
@@ -257,15 +278,83 @@ internal sealed class ConvoyCheck
         await Use("confirm");
         await To(14401);
         Expect(Has("news") && All().OfType<Label>().Any(x => x.Text.StartsWith("Order refused", StringComparison.Ordinal)), "says that an order was refused");
+        // While a link is held down, the officer's letter arrives and puts another link in its place.
+        scene.Follow(new(Maritime.Desk.Place.Person, "ch-a1", ""));
+        await Frames(2);
+        var held = Center("panel-link-Fleet-fl-a");
+        Mouse(held, true);
         await To(16000);
+        Mouse(held, false);
+        await Frames(2);
+        Expect(Has($"panel-link-Reading-{Letter}"), "the letter has a link");
+        Expect(!Has("window"), "a click does not open what came to lie under it");
+        scene._Process(10);
+        await Frames(2);
         Expect(Has("news"), "a refusal stays until it is dismissed");
+        await Use("save");
+        Expect(NewsText().StartsWith("Saved.", StringComparison.Ordinal), "a save is confirmed before older notices");
+        var store = (CheckStore)scene.Store;
+        store.IsBroken = true;
+        await Use("save");
+        scene._Process(10);
+        await Frames(2);
+        Expect(NewsText().StartsWith("Not saved.", StringComparison.Ordinal), "a failed save says so until it is dismissed");
+        store.IsBroken = false;
+        await Click(NewsKey("dismiss"));
+        Expect(NewsText().StartsWith("Order refused", StringComparison.Ordinal), "the refusal is still there");
         await Use("orders-button");
         await Use("order-po-af:2");
         await Look("refused-4-order");
         Expect(All().OfType<Label>().Any(x => x.Text.Contains("SHIP_COMMITTED", StringComparison.Ordinal)), "gives the reason");
         await Press(Key.Escape);
         await Press(Key.Escape);
-        await Use("news-dismiss");
+        await Click(NewsKey("dismiss"));
+        await Leave();
+    }
+
+    /// <summary>Each Close button closes its own sheet, long text scrolls by key, and a larger window is filled.</summary>
+    private async Task Sheets()
+    {
+        await Use("calm");
+        await Use("station-st-a2");
+        await Press(Key.I);
+        await Click("close", Convoy.Find<Control>(scene, "panel"));
+        Expect(Has("inbox") && !Has("panel"), "Close on the panel leaves the inbox open");
+        await Press(Key.Escape);
+        Expect(!Has("inbox") && !Has("panel"), "a closed panel does not come back");
+        await Press(Key.J);
+        await Press(Key.I);
+        await Press(Key.J);
+        await Click("close", Convoy.Find<Control>(scene, "inbox"));
+        Expect(Has("window") && !Has("inbox"), "Close on the inbox leaves the window open");
+        while (Has("window") || Has("inbox")) await Press(Key.Escape);
+
+        await Press(Key.I);
+        await Use("item-decision");
+        for (var i = 0; i < 40; i++)
+        {
+            await Press(Key.Tab);
+            Expect(!FocusIn("inbox"), "Tab does not reach what the window covers");
+        }
+        var background = Convoy.Find<Scroll>(scene, "background")!;
+        for (var i = 0; i < 40 && !background.HasFocus(); i++) await Press(Key.Tab);
+        await Press(Key.Down);
+        Expect(background.HasFocus() && background.ScrollVertical > 0, "an arrow key scrolls a long text");
+        await Press(Key.Escape);
+        await Press(Key.Escape);
+
+        var window = scene.GetWindow();
+        var size = window.Size;
+        window.Size = size * 5 / 4;
+        await Frames(5);
+        var body = Convoy.Find<Control>(scene, "body")!.GetGlobalRect();
+        Expect(scene.Size.X > 1500 && body.End.DistanceTo(scene.Size) < 2, "fills a larger window");
+        await Press(Key.J);
+        var room = Convoy.Find<Scroll>(scene, "window-scroll")!.Highest;
+        window.Size = size;
+        await Frames(5);
+        Expect(Convoy.Find<Scroll>(scene, "window-scroll")!.Highest < room, "draws anew when the size changes");
+        await Press(Key.Escape);
         await Leave();
     }
 
@@ -335,7 +424,7 @@ internal sealed class ConvoyCheck
     private async Task CloseTop()
     {
         if (byKeyboard) await Press(Key.Escape);
-        else await Click("close", Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox"));
+        else await Click("close", Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "panel"));
     }
 
     private async Task Click(string key, Control? within = null)
@@ -387,6 +476,9 @@ internal sealed class ConvoyCheck
     // What the player sees
 
     private IEnumerable<Control> All() => Convoy.All(scene).Where(x => x.IsVisibleInTree());
+    private bool Says(string text) => All().OfType<Label>().Any(x => x.Text.Contains(text, StringComparison.Ordinal));
+    private string NewsText() => Convoy.All(Convoy.Find<Control>(scene, "news")!).OfType<Label>().First().Text;
+    private string NewsKey(string button) => Convoy.All(Convoy.Find<Control>(scene, "news")!).Select(Patch.KeyOf).First(x => x?.StartsWith($"news-{button}", StringComparison.Ordinal) == true)!;
     private bool Has(string key) => All().Any(x => Patch.KeyOf(x) == key);
     private bool IsOff(string key) => Convoy.Find<Act>(scene, key) is not { Disabled: false };
     private bool FocusIn(string key) => scene.GetViewport().GuiGetFocusOwner() is { } owner && Convoy.Find<Control>(scene, key) is { } parent && (owner == parent || parent.IsAncestorOf(owner));
@@ -413,6 +505,7 @@ internal sealed class ConvoyCheck
             Expect(area.Size.X >= needs.X - 1 && area.Size.Y >= needs.Y - 1, $"{what} has the room it needs, {needs}, not {area.Size}");
             if (control is Label or Act) Expect(control.GetThemeFontSize("font_size") >= Desktop.Look.Small, $"{what} is large enough to read");
             if (control is Act) Expect(area.Size.X >= Desktop.Look.Target && area.Size.Y >= Desktop.Look.Target, $"{what} is large enough to click, not {area.Size}");
+            if (control is Label or Act { Disabled: false }) Contrast(control, what);
             if (Patch.KeyOf(control) is "window" or "inbox" or "panel")
                 Expect(Math.Abs(area.Size.X - (control.OffsetRight - control.OffsetLeft)) < 1, $"{what} keeps its width, not {area.Size.X}");
             // Up to the next scrolling part everything must fit. Beyond it, only the width must.
@@ -445,7 +538,33 @@ internal sealed class ConvoyCheck
         }
         if (pictures is null || DisplayServer.GetName() == "headless") return;
         await scene.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        scene.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(pictures, $"{(byKeyboard ? "k" : "m")}-{name}.png"));
+        var saved = scene.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(pictures, $"{(byKeyboard ? "k" : "m")}-{name}.png"));
+        Expect(saved == Error.Ok, $"saves the picture {name}");
+    }
+
+    /// <summary>Text needs 4.5 to 1 against what lies behind it, and the outline of the focus 3 to 1.</summary>
+    private static void Contrast(Control control, string what)
+    {
+        var around = Behind(control.GetParent());
+        var own = control is Act act ? ((StyleBoxFlat)act.GetThemeStylebox("normal")).BgColor : around;
+        Expect(Ratio(control.GetThemeColor("font_color"), own) >= 4.5, $"{what} stands out from what is behind it");
+        if (control is not Act) return;
+        var focus = (StyleBoxFlat)control.GetThemeStylebox("focus");
+        Expect(focus.BorderWidthTop >= 2 && focus.BorderColor.A == 1 && Ratio(focus.BorderColor, around) >= 3, $"{what} shows its focus");
+
+        static Color Behind(Node? parent) => parent switch
+        {
+            Act row => ((StyleBoxFlat)row.GetThemeStylebox("normal")).BgColor,
+            PanelContainer panel => ((StyleBoxFlat)panel.GetThemeStylebox("panel")).BgColor,
+            Sea or null => Desktop.Look.Water,
+            _ => Behind(parent.GetParent())
+        };
+
+        static double Ratio(Color one, Color other)
+        {
+            var (a, b) = (one.SrgbToLinear().Luminance, other.SrgbToLinear().Luminance);
+            return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+        }
     }
 
     private async Task Until(Func<bool> done)

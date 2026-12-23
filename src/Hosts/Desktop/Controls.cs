@@ -124,6 +124,10 @@ internal static class Patch
     {
         if (shown.ThemeTypeVariation != wanted.ThemeTypeVariation) shown.ThemeTypeVariation = wanted.ThemeTypeVariation;
         shown.FocusBehaviorRecursive = wanted.FocusBehaviorRecursive;
+        (shown.SizeFlagsHorizontal, shown.SizeFlagsVertical) = (wanted.SizeFlagsHorizontal, wanted.SizeFlagsVertical);
+        // These two work out their own height. Overridden theme values are not compared, so they must never change.
+        if (shown is Scroll) shown.CustomMinimumSize = new(wanted.CustomMinimumSize.X, shown.CustomMinimumSize.Y);
+        else if (shown is not RowAct) shown.CustomMinimumSize = wanted.CustomMinimumSize;
         if (shown.GetParent() is not Container)
         {
             (shown.GrowHorizontal, shown.GrowVertical) = (wanted.GrowHorizontal, wanted.GrowVertical);
@@ -146,7 +150,7 @@ internal static class Patch
                 (old.Text, old.Disabled, old.Do) = (act.Text, act.Disabled, act.Do);
                 break;
             case (Label old, Label label):
-                old.Text = label.Text;
+                (old.Text, old.AutowrapMode, old.VerticalAlignment) = (label.Text, label.AutowrapMode, label.VerticalAlignment);
                 break;
             case (Sea old, Sea sea):
                 old.Show(sea.Map);

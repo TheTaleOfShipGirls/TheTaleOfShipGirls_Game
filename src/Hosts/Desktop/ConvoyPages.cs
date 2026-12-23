@@ -9,7 +9,7 @@ public partial class Convoy
 {
     private Control StartPage() => new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
         Say("Convoy sample", "Title"),
-        Say($"You lead the {government}. Your fleet is about to sail a convoy, and you promised to meet one of its officers."),
+        Say(introduction),
         Say($"Start from {startClock}, paused", "Heading"),
         Row(Press("calm", "Calm passage", () => Begin(() => Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm))),
             Press("interrupted", "Interrupted passage", () => Begin(() => Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Interrupted)))),
@@ -17,12 +17,7 @@ public partial class Convoy
         Row(Press("resume", "Resume the last save", () => Begin(() => Maritime.Desk.Desk.Resume(demonstration, Store)), isOff: !canResume), Say(resumeText ?? "")),
         canResumePrevious ? Press("resume-previous", "Resume the save before it", () => Begin(() => Maritime.Desk.Desk.Resume(demonstration, Store, previous: true))).Narrow() : null,
         Say("Finished runs", "Heading"),
-        Row(Press("compare", "Compare finished runs", () =>
-        {
-            screen = Screen.Comparison;
-            Refresh();
-            FocusFirst();
-        }, isOff: finished.Count == 0), Say(finished.Count == 0 ? "None yet. Play a run to its end." : $"{finished.Count} of at most 3 are kept.")),
+        Row(Press("compare", "Compare finished runs", ShowComparison, isOff: finished.Count == 0), Say(finished.Count == 0 ? "None yet. Play a run to its end." : $"{finished.Count} of at most 3 are kept.")),
         message is null ? null : Say(message, "Warning")));
 
     private Control RunPage()
@@ -42,17 +37,23 @@ public partial class Convoy
     {
         var bar = Desk!.Top;
         var speeds = Enumerable.Range(0, Speeds.Length).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
-            () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark"));
+            () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Desk.IsFinished));
         return new PanelContainer { ThemeTypeVariation = "Bar", CustomMinimumSize = new(0, BarHeight) }.Keyed("bar").With(new VBoxContainer().With(
             Row([Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 110), .. speeds,
-                bar.Next is null ? null : Press("next", bar.Next, () => Follow(bar.NextLink!), "Dark")]),
+                Desk.IsFinished ? Press("compare-now", "The run is finished. Compare runs", ShowComparison, "Dark")
+                    : bar.Next is null ? null : Press("next", bar.Next, () => Follow(bar.NextLink!), "Dark")]),
             Row(Press("inbox-button", $"Inbox (I) · {bar.NewItems} new", ToggleInbox, view.HasInbox ? "DarkChosen" : "Dark"),
                 Press("orders-button", $"Orders (O) · {bar.Orders}", () => Toggle(Window.Orders), Chosen(Window.Orders)),
                 Press("promises-button", $"Promises (R) · {bar.OpenPromises} open", () => Toggle(Window.Promises), Chosen(Window.Promises)),
                 Press("journal-button", "Journal (J)", () => Toggle(Window.Journal), Chosen(Window.Journal)),
                 new Control().Wide(),
                 Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark"),
-                Press("menu", "Menu", () => Ask(Dialog.Leave), "Dark"))));
+                Press("menu", "Menu", () =>
+                {
+                    // Nothing is lost by leaving a finished run.
+                    if (Desk.IsFinished) GoToStart();
+                    else Ask(Dialog.Leave);
+                }, "Dark"))));
 
         string Chosen(Window window) => view.Window == window ? "DarkChosen" : "Dark";
     }
@@ -78,7 +79,7 @@ public partial class Convoy
         var convoy = map.Convoy;
         var (from, to) = (Sea.PlaceOf(convoy.From), Sea.PlaceOf(convoy.To));
         // At sea it stands at the middle of the route, because nobody has told the leader where it is.
-        var at = convoy.IsAtSea ? (from + to) / 2 : convoy.Status == "Arrived" ? to : from;
+        var at = convoy.Port is { } port ? Sea.PlaceOf(port) : (from + to) / 2;
         var marker = Press("convoy", $"{convoy.Name} · {convoy.Status}" + (convoy.Escorts > 0 ? $"\n{convoy.Escorts} escort{(convoy.Escorts == 1 ? "" : "s")}" : ""),
             () => Follow(new(Place.Convoy, convoy.Id, convoy.Name)), "Dark").At(at.X, at.Y, at.X, at.Y);
         if (convoy.IsAtSea) (marker.GrowHorizontal, marker.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
@@ -98,7 +99,7 @@ public partial class Convoy
     private Control? PanelView(float top, float height)
     {
         if (view.Panel is not { } link || Desk!.Panel(link.Place, link.Id) is not { } panel) return null;
-        var actions = new HFlowContainer().With(panel.Links.Select((x, index) => Press($"panel-link-{index}", x.Text, () => Follow(x))));
+        var actions = new HFlowContainer().With(panel.Links.Select(x => Press($"panel-link-{x.Place}-{x.Id}", x.Text, () => Follow(x))));
         if (panel.CanInstruct) actions.AddChild(Press("instruct", "Instruct this office", OpenDecision));
         var sheet = Sheet("panel", panel.Title, height, Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
         // Reachable only where no window lies over it.
@@ -118,7 +119,10 @@ public partial class Convoy
                 list.AddChild(Item($"item-{item.Key}", () => Follow(item.Target), $"{mark}   {item.Subject}", $"From {item.From}", item.Times, item.Default));
             }
         }
-        return Sheet("inbox", "Inbox", height, list).At(0, 0, 0, 0, 0, top, InboxWidth, top);
+        var sheet = Sheet("inbox", "Inbox", height, list).At(0, 0, 0, 0, 0, top, InboxWidth, top);
+        // The instruction window lies over it.
+        if (view.Window == Window.Decision) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        return sheet;
     }
 
     private Control WindowView(Window window, float top, float height)
@@ -144,14 +148,14 @@ public partial class Convoy
         if (reading.Note is { } note) content.Add(Say(note, "Heading"));
         foreach (var answer in reading.Answers)
             content.Add(Row(Fixed(Press($"answer-{answer.Answer}", answer.Label, () => Reply(answer.Answer)), 110), Say(answer.Meaning)));
-        content.Add(new HFlowContainer().With(reading.Links.Select((x, index) => Press($"link-{index}", x.Text, () => Follow(x)))));
+        content.Add(new HFlowContainer().With(reading.Links.Select(x => Press($"link-{x.Place}-{x.Id}", x.Text, () => Follow(x)))));
         return (reading.Title, 760, content);
     }
 
     private void Reply(LetterAnswer answer)
     {
         var result = Desk!.Answer(view.Id, answer);
-        if (!result.IsQueued) urgent.Add(new($"The answer was not taken. Nothing changed. ({result.Rejection})", true, null));
+        if (!result.IsQueued) Answer($"The answer was not taken. Nothing changed. ({result.Rejection})", isFailure: true);
         Refresh();
     }
 
@@ -238,28 +242,28 @@ public partial class Convoy
     private void Confirm(Choice chosen, Func<Submission> give)
     {
         var result = give();
-        if (result.IsQueued) News(new("Instruction given. It takes effect in the next minute.", false, null));
-        else urgent.Add(new($"The instruction was not taken. {chosen.Warning ?? $"({result.Rejection})"}", true, null));
+        if (result.IsQueued) Answer("Instruction given. It takes effect in the next minute.");
+        else Answer($"The instruction was not taken. {chosen.Warning ?? $"({result.Rejection})"}", isFailure: true);
         choice = null;
         Back();
     }
 
     private Control NewsLine()
     {
-        var shown = urgent.FirstOrDefault() ?? news!;
-        var text = shown.Text + (urgent.Count == 0 && more > 0 ? $". And {more} more in the inbox." : urgent.Count > 1 ? $" ({urgent.Count - 1} more)" : "");
+        var shown = news is { IsAnswer: true } answer ? answer : urgent.FirstOrDefault() ?? news!;
+        var waiting = urgent.Count(x => x != shown);
+        var text = shown.Notice.Text + (shown.Others > 0 ? $". And {shown.Others} more in the inbox." : waiting > 0 ? $" ({waiting} more)" : "");
         var line = Say(text, wraps: false);
         line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         return new PanelContainer { ThemeTypeVariation = "News" }.Keyed("news").At(0, 0, 1, 0, toY: NewsHeight).With(Row(line,
-            shown.Link is { } link ? Press("news-open", "Open", () =>
+            shown.Notice.Link is { } link ? Press($"news-open-{shown.Number}", "Open", () =>
             {
                 news = null;
                 Follow(link);
             }) : null,
-            Press("news-dismiss", "Dismiss", () =>
+            Press($"news-dismiss-{shown.Number}", "Dismiss", () =>
             {
-                if (urgent.Count > 0) urgent.RemoveAt(0);
-                else news = null;
+                if (!urgent.Remove(shown)) news = null;
                 Refresh();
             })));
     }
@@ -316,7 +320,7 @@ public partial class Convoy
 
     private Control Sheet(string key, string title, float height, params Control[] content)
     {
-        var close = Press("close", "Close (Esc)", Back);
+        var close = Press("close", "Close (Esc)", () => CloseSheet(key));
         return new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed(key).With(new VBoxContainer().With(
             Row(Say(title, "Title"), close), Scrolled($"{key}-scroll", height - 70, new VBoxContainer().Wide().With(content))));
     }
