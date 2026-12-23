@@ -21,16 +21,16 @@ internal sealed class Texts(LeaderFacts facts)
         }
         else
         {
-            var course = new List<string> { $"Left {story.From} {At(sailed.Time)}." };
+            var course = new List<(SimTime Time, string Text)> { (sailed.Time, $"Left {story.From} {At(sailed.Time)}.") };
             if (story.Delayed is { } delayed)
-                course.Add($"{At(delayed.Time)}: delayed at sea between {story.From} and {story.To}. Reason given: the route was interrupted. No new arrival time was given.");
-            if (story.Arrived is null || late) course.Add($"{At(story.Deadline)}: the deadline. Not arrived.");
-            if (story.Arrived is { } there) course.Add($"Reached {story.To} {At(there.Time)}, {Against(there.Time, story.Deadline)}.");
-            text += Block("Convoy", [.. course]);
+                course.Add((delayed.Time, $"{At(delayed.Time)}: delayed at sea between {story.From} and {story.To}. Reason given: the route was interrupted. No new arrival time was given."));
+            if (story.Arrived is null || late) course.Add((story.Deadline, $"{At(story.Deadline)}: the deadline. Not arrived."));
+            if (story.Arrived is { } there) course.Add((there.Time, $"Reached {story.To} {At(there.Time)}, {Against(there.Time, story.Deadline)}."));
+            text += Block("Convoy", [.. course.OrderBy(x => x.Time).Select(x => x.Text)]);
             var missing = story.Promise.Escorts - story.Departures.Count;
             text += Block("Escort", $"{story.Departures.Count} of {story.Promise.Escorts} asked for: {story.NamesOf(story.Departures.Select(x => x.Facts.Ship!))}. "
                 + (missing > 0 ? $"{missing} short, {Cause(sailed.Reason)}." : "None short."));
-            text += Block("Fuel", $"{story.From} gave {story.Fuel} t in {Count(story.Departures.Count, "charge")}. It had {sailed.Facts.FuelLeft + story.Fuel} t and has {sailed.Facts.FuelLeft} t."
+            text += Block("Fuel", $"{story.From} gave {story.Fuel} t in {Count(story.Departures.Count, "charge")}. It had {sailed.Facts.FuelLeft + story.Fuel} t before and {sailed.Facts.FuelLeft} t after."
                 + (story.Delayed is null ? "" : " Nothing more was charged for the delay."));
         }
         text += Block("Promises", PromiseLine(story), MeetingLine(story));
@@ -60,7 +60,7 @@ internal sealed class Texts(LeaderFacts facts)
         if (departures.Count > 0) news.Add($"{At(departures[0].Time)}: the convoy has sailed with {Count(departures.Count, "escort")}.");
         if (news.Count == 0) news.Add("Nothing.");
         text += Block("I was told", [.. news]);
-        if (arrivals.Count == 0 || isLate) text += Block("Deadline", $"{At(story.Deadline)}. No convoy and no word. I recorded the promise as missed.");
+        if (arrivals.Count == 0 || isLate) text += Block("Deadline", $"{At(story.Deadline)}. The convoy was not here. I recorded the promise as missed.");
         if (arrivals.Count > 0)
         {
             text += Block("Arrived", $"{At(arrivals[0].Time)}, {Against(arrivals[0].Time, story.Deadline)}: {story.NamesOf(arrivals.Select(x => x.Facts.Ship!))}."
@@ -70,12 +70,14 @@ internal sealed class Texts(LeaderFacts facts)
         }
         var outcome = judged is null ? Outcome.Open : story.Judged!.Facts.Outcome switch { "KEPT" => Outcome.Kept, "PARTLY_KEPT" => Outcome.PartlyKept, _ => Outcome.Missed };
         text += Block("Promise", $"{Of(outcome)[2..]}." + (judged is not null && Reasons.IsLeaders(judged.Reason) ? " Recorded against you, because the decision was yours." : ""));
-        if (isLate) text += Block("Not known", "To me: what delayed them, and where.");
-        return text + Block("My view", (outcome, isLate) switch
+        var isDelayed = arrivals.Count > 0 && arrivals[0].Reason == Reasons.DelayedAtSea;
+        if (isDelayed) text += Block("Not known", "To me: what delayed them, and where.");
+        return text + Block("My view", (outcome, isLate, isDelayed) switch
         {
-            (Outcome.Kept, _) => "\"You gave a number and the number came in. That is all I ask of a promise.\"",
-            (Outcome.PartlyKept, _) => "\"The convoy is in. One ship watched both sides of it the whole way. I will plan for fewer next time than I am promised.\"",
-            (_, true) => "\"They are in, and late. I had nothing to tell the harbour all night, because nobody had told me anything.\"",
+            (Outcome.Kept, _, _) => "\"You gave a number and the number came in. That is all I ask of a promise.\"",
+            (Outcome.PartlyKept, _, _) => "\"The convoy is in. One ship watched both sides of it the whole way. I will plan for fewer next time than I am promised.\"",
+            (_, _, true) => "\"They are in, and late. I had nothing to tell the harbour all night, because nobody had told me why.\"",
+            (_, true, _) => "\"They are in, and late. They left too late to be anything else.\"",
             _ => "\"The berths are empty. I would like to know what to tell the harbour.\""
         });
     }
@@ -86,9 +88,9 @@ internal sealed class Texts(LeaderFacts facts)
         var about = facts.Commitments.Single(x => x.Id == letter.Commitment);
         var text = letter.Offer == CommitmentKind.Voyage
             ? "I was glad of the hour with you. Then I went down to the harbour and counted the ships that were out. There should have been one more. Tell me why, or tell me I sail with the next."
-            : story.Delayed is null
+            : !story.WasOfficerDelayed
                 ? "We were well out when the hour came round. I kept my watch and thought of the empty chair. I know why ships are sent. I should like to hear it from you all the same."
-                : "The hour came and went, and later the engines stopped as well. It was a long night to think about an empty chair. I should like to hear from you why it had to be me.";
+                : "First the engines stopped, and then the hour came and went. It was a long night to think about an empty chair. I should like to hear from you why it had to be me.";
         return Head($"LETTER · from {story.NameOf(letter.From)}", letter.Sent) + string.Join('\n', Wrap($"\"{text}\"", 72)) + "\n\n"
             + Block("About", $"Your meeting at {story.NameOf(about.Station!)}, {At(about.Due)}: {MeetingOutcome(story)}");
     }
@@ -108,7 +110,7 @@ internal sealed class Texts(LeaderFacts facts)
                     service.Add($"{when}: sailed from {story.NameOf(report.Facts.From!)} for {story.NameOf(report.Facts.To!)}{(report.Facts.Convoy is null ? "" : " with " + story.Name)}, {Cause(report.Reason)}.");
                     break;
                 case EventKind.Assigned:
-                    service.Add($"{when}: left out of {story.Name}, {Cause(report.Reason)}. Stayed at {story.NameOf(report.Facts.From!)}.");
+                    service.Add($"{when}: left out of {story.Name}, {Cause(report.Reason)}.");
                     break;
                 case EventKind.Delayed:
                     service.Add($"{when}: delayed at sea. Reason given: the route was interrupted.");
@@ -118,6 +120,9 @@ internal sealed class Texts(LeaderFacts facts)
                     break;
                 case EventKind.CommitmentJudged when report.Facts.Subject == story.Meeting.Id:
                     history.Add($"{when}: the meeting. {Capital(MeetingOutcome(story))} Counted once.");
+                    break;
+                case EventKind.CommitmentJudged:
+                    history.Add($"{when}: a promise. {CommitmentLine(story, report)}");
                     break;
                 case EventKind.LetterSent:
                     history.Add($"{when}: {name} wrote to you.");
@@ -130,7 +135,22 @@ internal sealed class Texts(LeaderFacts facts)
         if (service.Count == 0) service.Add("Nothing yet.");
         return Head($"JOURNAL · {name}", asOf) + Block("Service", [.. service]) + Block("With you", [.. history])
             + Block("Standing", $"{name} is {Of(facts.StandingOf(story.Officer)).Replace("unchanged", "as before")} with you.")
-            + Block("Open", story.Letter is { Answer: null } letter ? $"A letter waits for your answer until {At(letter.ReplyBy)}. Without one: no reply." : "Nothing waits.");
+            + Block("Open", [.. Open(story)]);
+    }
+
+    private IEnumerable<string> Open(Story story)
+    {
+        var open = facts.Commitments.Where(x => x.To == story.Officer && x.Outcome == Outcome.Open).Select(x => $"{story.Title(x)}, by {At(x.Due)}.").ToList();
+        if (story.Letter is { Answer: null } letter) open.Insert(0, $"A letter waits for your answer until {At(letter.ReplyBy)}. Without one: no reply.");
+        return open.Count == 0 ? ["Nothing waits."] : open;
+    }
+
+    /// <summary>How any commitment ended, as the leader was told.</summary>
+    public string CommitmentLine(Story story, Report judged)
+    {
+        if (judged.Facts.Subject == story.Meeting.Id) return MeetingLine(story);
+        var about = facts.Commitments.Single(x => x.Id == judged.Facts.Subject);
+        return $"{story.Title(about)}, due {At(about.Due)}: {(judged.Facts.Outcome == "KEPT" ? "kept" : "missed")}, {Cause(judged.Reason)}.";
     }
 
     public static string AnswerGiven(string? outcome) => outcome switch
@@ -142,7 +162,7 @@ internal sealed class Texts(LeaderFacts facts)
 
     public string DecisionLine(Story story)
     {
-        var acted = facts.Orders.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Order.Command is SailConvoy);
+        var acted = facts.Orders.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Entry.Time <= story.AsOf && x.Order.Command is SailConvoy);
         if (acted.Order is not { Command: SailConvoy sail } order) return "No order for the convoy was carried out.";
         var ships = story.NamesOf(sail.Escorts.Select(x => x.Value));
         var isPlan = sail.Escorts.Select(x => x.Value).ToHashSet().SetEquals(story.Plan.Escorts);
@@ -174,7 +194,7 @@ internal sealed class Texts(LeaderFacts facts)
         if (judged.Facts.Outcome == "KEPT") return "kept. Both were present.";
         return Reasons.IsLeaders(judged.Reason)
             ? $"missed, {Cause(judged.Reason)}. {story.NameOf(story.Officer)} was away. You are the cause."
-                + (story.Delayed is null ? "" : " The delay is not: the hour fell inside the planned voyage too.")
+                + (!story.WasOfficerDelayed ? "" : " The delay is not: the hour fell inside the planned voyage too.")
             : $"missed, {Cause(judged.Reason)}.";
     }
 

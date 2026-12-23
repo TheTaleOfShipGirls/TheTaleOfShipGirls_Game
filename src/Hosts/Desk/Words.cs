@@ -57,6 +57,8 @@ internal static class Words
         Reasons.NotSailed => "because the convoy did not sail",
         Reasons.NotArrived => "because the convoy had not arrived",
         Reasons.InTime => "arrived in time",
+        Reasons.SailedInConvoy => "sailed in the convoy",
+        Reasons.NoOrder => "because nothing was ordered in time",
         Reasons.BothPresent => "both were present",
         _ => $"reason {reason}"
     };

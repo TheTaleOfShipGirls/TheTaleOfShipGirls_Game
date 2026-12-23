@@ -38,8 +38,8 @@ internal static class RunFile
         var entries = new List<RunEntry> { new(Hash(save), kind, [.. read]) };
         try
         {
-            var (old, entry) = Read(store);
-            if (Hash(old) != entries[0].Save) entries.Add(entry);
+            var old = ReadSave(store);
+            if (Hash(old) != entries[0].Save) entries.Add(EntryOf(store, old));
         }
         catch (InvalidDataException)
         {
@@ -49,10 +49,11 @@ internal static class RunFile
         store.Write(Slot, save);
     }
 
-    /// <exception cref="InvalidDataException">The message is a code of the save or of its companion.</exception>
-    public static (byte[] Save, RunEntry Entry) Read(ICampaignStore store)
+    public static byte[] ReadSave(ICampaignStore store, bool previous = false) => store.Read(Slot, previous);
+
+    /// <exception cref="InvalidDataException">The message is a code of <see cref="RunCodes"/>.</exception>
+    public static RunEntry EntryOf(ICampaignStore store, byte[] save)
     {
-        var save = store.Read(Slot);
         byte[] bytes;
         try
         {
@@ -74,7 +75,7 @@ internal static class RunFile
         if (entries is null || entries.Any(entry => entry is null || entry.Save is null || entry.Read is null || entry.Read.Contains(null)))
             throw new InvalidDataException(RunCodes.Unreadable);
         var hash = Hash(save);
-        return (save, entries.FirstOrDefault(entry => entry!.Save == hash) ?? throw new InvalidDataException(RunCodes.Mismatch));
+        return entries.FirstOrDefault(entry => entry!.Save == hash) ?? throw new InvalidDataException(RunCodes.Mismatch);
     }
 
     private static string Hash(byte[] save) => Convert.ToHexStringLower(SHA256.HashData(save));

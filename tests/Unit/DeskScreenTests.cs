@@ -54,6 +54,11 @@ public class DeskScreenTests
 
     private static string Body(Desk.Desk desk, string key) => desk.Read(key)!.Body.ReplaceLineEndings("\n");
 
+    /// <summary>A text without its line breaks.</summary>
+    private static string Flat(string body) => string.Join(' ', body.Split((char[])[' ', '\n'], StringSplitOptions.RemoveEmptyEntries));
+    private static void Gives(Desk.Desk desk, string ship, string station) => Assert.True(desk.InstructShip(ship, station).IsQueued);
+    private static void Sails(Desk.Desk desk, string[] escorts) => Assert.True(desk.InstructConvoy(escorts).IsQueued);
+
     [Fact]
     public void The_desk_does_not_show_an_interruption_before_it_strikes()
     {
@@ -118,7 +123,7 @@ public class DeskScreenTests
         Assert.StartsWith(promise[2..] == "Kept" ? "Stays on course" : "Partly kept. You would be the cause", Effect("Promise"), StringComparison.Ordinal);
         desk.InstructConvoy(choice.Escorts);
         To(desk, 15841);
-        Assert.StartsWith($"{desk.Decision.Choices[index].Escorts.Count * 12} t,", Effect("Fuel"), StringComparison.Ordinal);
+        Assert.StartsWith($"{choice.Escorts.Count * 12} t,", Effect("Fuel"), StringComparison.Ordinal);
         Assert.Equal(200 - choice.Escorts.Count * 12, desk.Map.Stations.Single(x => x.Id == "st-a1").Fuel);
         Assert.Equal(promise, desk.Promises.Single(x => x.Id == "pr-1").State);
         Assert.Equal(meeting, desk.Promises.Single(x => x.Id == "me-1").State);
@@ -236,7 +241,7 @@ public class DeskScreenTests
         desk.Advance(100_000);
         Assert.Contains(desk.Inbox.SelectMany(x => x.Items), x => x.Subject.EndsWith("the order was refused", StringComparison.Ordinal));
         Assert.Contains("It has not left Amber Quay.", Body(desk, "national:15840"), StringComparison.Ordinal);
-        Assert.Contains("the convoy did not sail", Body(desk, "national:15840").Replace("\n           ", " ", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("the convoy did not sail", Flat(Body(desk, "national:15840")), StringComparison.Ordinal);
         Assert.False(desk.Column!.IsOnScript);
         Assert.Equal("1", desk.Column.Rows.Single(x => x.Label == "Orders refused").Text);
     }
@@ -270,5 +275,270 @@ public class DeskScreenTests
         }
         Play(RunKind.Calm, Both);
         Assert.Single(FinishedRuns.Read(store));
+    }
+
+    // Runs that leave the four pinned paths
+
+    [Fact]
+    public void A_sailing_after_the_deadline_does_not_change_the_report_of_the_deadline()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a1", "st-a2");
+        Sails(desk, Both);
+        To(desk, 16000);
+        var before = Body(desk, "national:15840");
+        Assert.Contains("No order for the convoy was carried out.", Flat(before), StringComparison.Ordinal);
+        Sails(desk, WithoutHer);
+        desk.Advance(1);
+        Assert.Equal(before, Body(desk, "national:15840"));
+        desk.Advance(100_000);
+        Assert.Equal(before, Body(desk, "national:15840"));
+        var late = Flat(Body(desk, "national:17201"));
+        Assert.Contains("Day 12 · 00:00: the deadline. Not arrived. Left Amber Quay Day 12 · 02:41. Reached Saltmere Day 12 · 22:41", late, StringComparison.Ordinal);
+        Assert.False(desk.Column!.IsOnScript);
+    }
+
+    [Fact]
+    public void A_convoy_that_only_left_late_is_not_called_delayed()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a1", "st-a2");
+        Sails(desk, Both);
+        To(desk, 14900);
+        Assert.Contains("At risk: not sailed", desk.Promises[0].Detail, StringComparison.Ordinal);
+        Sails(desk, WithoutHer);
+        desk.Advance(1);
+        Assert.Contains("Cannot be kept", desk.Promises[0].Detail, StringComparison.Ordinal);
+        desk.Advance(100_000);
+        var report = Flat(Body(desk, "station:16101"));
+        Assert.Contains("They left too late", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("delayed", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("told me", report, StringComparison.Ordinal);
+        // Only the time tells this run from the script.
+        Assert.False(desk.Column!.IsOnScript);
+    }
+
+    [Fact]
+    public void A_new_meeting_that_takes_place_is_told_as_kept()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 15600);
+        desk.Answer(Letter, LetterAnswer.Promise);
+        To(desk, 15601);
+        Assert.Contains("New meeting with Teal at Amber Quay, by Day 41", Flat(desk.Journal.Body), StringComparison.Ordinal);
+        Gives(desk, "sh-a1", "st-a1");
+        desk.Advance(100_000);
+        var item = desk.Inbox.SelectMany(x => x.Items).Single(x => x.Subject == "New meeting held");
+        Assert.Contains("New meeting with Teal at Amber Quay, due Day 41 · 00:00: kept, both were present.", Flat(desk.Read(item.Key)!.Body), StringComparison.Ordinal);
+        Assert.Contains("a promise. New meeting with Teal at Amber Quay", Flat(desk.Journal.Body), StringComparison.Ordinal);
+        Assert.Contains("Nothing waits.", desk.Journal.Body, StringComparison.Ordinal);
+        Assert.Equal("New meeting with Teal at Amber Quay: ✓ Kept", desk.Column!.Rows.Single(x => x.Label == "New promises").Text);
+    }
+
+    [Fact]
+    public void A_delay_of_the_convoy_is_not_told_as_the_officers_if_she_sailed_alone()
+    {
+        var desk = Open(RunKind.Interrupted);
+        Sails(desk, WithoutHer);
+        Gives(desk, "sh-a1", "st-a2");
+        desk.Advance(100_000);
+        Assert.DoesNotContain("engines", desk.Read(Letter)!.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("delay", desk.Read(Letter)!.Body, StringComparison.Ordinal);
+        Assert.Contains(desk.Inbox, x => x.Title == "Single ships" && x.Items.Count == 2);
+    }
+
+    [Fact]
+    public void The_decision_shows_the_order_that_acted()
+    {
+        string Shown(Desk.Desk desk) => desk.Inbox.SelectMany(x => x.Items).Single(x => x.Key == "decision").Subject;
+        var refused = Open();
+        Sails(refused, Both);
+        refused.Advance(1);
+        Assert.Equal(OrderCodes.ConvoySailed, refused.Campaign.Preview(new SailConvoy(new("cv-1"), [new("sh-a2")])));
+        Assert.Empty(refused.Decision.Choices);
+        Assert.Contains("has sailed", refused.Decision.When, StringComparison.Ordinal);
+        Sails(refused, WithoutHer);
+        refused.Advance(1);
+        Assert.EndsWith("you instructed the fleet", Shown(refused), StringComparison.Ordinal);
+
+        var replaced = Open();
+        Assert.True(replaced.Question!.Accept());
+        Assert.EndsWith("the fleet's plan stood", Shown(replaced), StringComparison.Ordinal);
+        Sails(replaced, WithoutHer);
+        Assert.EndsWith("you instructed the fleet", Shown(replaced), StringComparison.Ordinal);
+        replaced.Advance(1);
+        Assert.EndsWith("you instructed the fleet", Shown(replaced), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_waiting_order_can_leave_too_little_fuel_for_the_next()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 15600);
+        Assert.Null(desk.Ship("sh-a2", "st-a1").Warning);
+        Gives(desk, "sh-a1", "st-a1");
+        Assert.Equal("This order would be refused: The station has too little fuel above its reserve. (FUEL_RESERVE)", desk.Ship("sh-a2", "st-a1").Warning);
+        Gives(desk, "sh-a2", "st-a1");
+        desk.Advance(1);
+        Assert.Equal("✕ Refused", desk.Orders[0].State);
+    }
+
+    [Fact]
+    public void The_question_says_when_the_plan_cannot_stand()
+    {
+        var desk = Open();
+        Assert.Contains("the fleet's plan stands", desk.Question!.Text, StringComparison.Ordinal);
+        Assert.Contains("Convoy CV-1", desk.Ship("sh-a2", "st-a2").Effects[^1].Label, StringComparison.Ordinal);
+        Gives(desk, "sh-a2", "st-a2");
+        Assert.Contains("the convoy stays in port", desk.Question!.Text, StringComparison.Ordinal);
+        Assert.Contains(OrderCodes.Committed, desk.Decision.Default, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Only_offered_choices_and_open_letters_are_accepted()
+    {
+        var desk = Open();
+        foreach (var escorts in new string[][] { [], ["sh-a1"], ["sh-a1", "sh-a2", "sh-a3"] })
+            Assert.Equal(OrderCodes.ConvoyEscorts, desk.InstructConvoy(escorts).Rejection);
+        foreach (var letter in new[] { Letter, "letter:none" })
+            Assert.Equal(OrderCodes.UnknownLetter, desk.Answer(letter, LetterAnswer.Explain).Rejection);
+        Assert.Empty(desk.Orders);
+        Sails(desk, Both);
+        desk.Advance(long.MaxValue);
+        Assert.True(desk.IsFinished);
+        Assert.Equal(OrderCodes.UnknownLetter, desk.Answer(Letter, LetterAnswer.Explain).Rejection);
+    }
+
+    [Fact]
+    public void A_ship_at_sea_looks_the_same_until_she_arrives()
+    {
+        var (shorter, longer) = (Open(RunKind.Interrupted, 720), Open(RunKind.Interrupted, 1440));
+        foreach (var desk in new[] { shorter, longer })
+        {
+            Sails(desk, Both);
+            To(desk, 16319);
+            foreach (var station in new[] { "st-a1", "st-a2" }) Assert.Contains(OrderCodes.UnderWay, desk.Ship("sh-a1", station).Warning, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Deadlines_and_a_delayed_convoy_are_shown_where_they_matter()
+    {
+        var desk = Open(RunKind.Interrupted);
+        Sails(desk, Both);
+        To(desk, 15000);
+        Assert.StartsWith("At risk: delayed", desk.Promises[0].Detail, StringComparison.Ordinal);
+        Assert.Contains("no new arrival time", desk.Panel(Place.Station, "st-a2")!.Lines.Single(x => x.Label == "Due in").Text, StringComparison.Ordinal);
+        To(desk, 16320);
+        Assert.StartsWith("Next: Answer Teal's letter, Day 15 · 08:00", desk.Top.Next, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// After one order that waits, everything the desk says about a second one comes true: a refusal, the fuel,
+    /// the arrival, the meeting and the promise.
+    /// </summary>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("both", null)]
+    [InlineData("one", null)]
+    [InlineData("sh-a1", "st-a2")]
+    [InlineData("sh-a2", "st-a2")]
+    [InlineData("sh-a3", "st-a2")]
+    [InlineData("sh-a4", "st-a1")]
+    public void Every_effect_comes_true(string? first, string? station)
+    {
+        Desk.Desk Prepared()
+        {
+            var desk = Open();
+            if (first is null) return desk;
+            if (station is null) Sails(desk, first == "both" ? Both : WithoutHer);
+            else Gives(desk, first, station);
+            return desk;
+        }
+        var ships = Prepared().Ships.SelectMany(ship => ship.Destinations.Select(x => (ship.Ship, x.Station))).ToList();
+        Assert.Equal(5, ships.Count);
+        var warnings = 0;
+        for (var index = 0; index < 2 + ships.Count; index++)
+        {
+            var desk = Prepared();
+            var choice = index < 2 ? desk.Decision.Choices[index] : desk.Ship(ships[index - 2].Ship, ships[index - 2].Station);
+            string? Effect(string label) => choice.Effects.SingleOrDefault(x => x.Label == label)?.Text;
+            if (index < 2) Sails(desk, [.. choice.Escorts]);
+            else Gives(desk, ships[index - 2].Ship, ships[index - 2].Station);
+            if (desk.Question is { } question)
+            {
+                var stays = Effect("Convoy CV-1") is not null || first is "sh-a1" or "sh-a2";
+                Assert.Equal(stays, question.Text.Contains("stays in port", StringComparison.Ordinal));
+                question.Accept();
+                desk.Advance(1);
+                Assert.Equal(stays, desk.Orders[0].State == "✕ Refused");
+            }
+            desk.Advance(1);
+            Assert.Equal(choice.Warning is null ? "✓ In force" : "✕ Refused", desk.Orders.Single(x => x.Key == $"po-af:{(first is null ? 1 : 2)}").State);
+            if (choice.Warning is { } warning)
+            {
+                warnings++;
+                Assert.Contains(desk.Campaign.View().Log.OfType<OrderRefused>().Single(x => x.Order.Number == (first is null ? 1 : 2)).Code, warning, StringComparison.Ordinal);
+                continue;
+            }
+            var left = desk.Campaign.View().Log.OfType<EscortDeparted>().Where(x => choice.Escorts.Contains(x.Escort.Value)).ToList();
+            Assert.StartsWith($"{left.Sum(x => x.Fuel)} t", Effect("Fuel"), StringComparison.Ordinal);
+            var planned = index < 2 ? desk.Panel(Place.Convoy, "cv-1")!.Lines.Single(x => x.Label == "Planned").Text : Effect("Planned")!;
+            Assert.Contains(Words.At(left[0].Planned), planned, StringComparison.Ordinal);
+            if (index < 2)
+            {
+                Assert.Contains(Words.At(left[0].Planned), Prepared().Decision.Background[0].Lines[1].Text, StringComparison.Ordinal);
+                var hers = desk.Campaign.View().Log.OfType<EscortDeparted>().Any(x => x.Escort.Value == "sh-a1");
+                Assert.StartsWith(hers ? "Leaves" : "Stays", Effect("Teal"), StringComparison.Ordinal);
+            }
+            To(desk, 15840);
+            var isKept = desk.Promises.Single(x => x.Id == "me-1").State == "✓ Kept";
+            if (index < 2) Assert.StartsWith(isKept ? "Can happen" : "Cannot happen", Effect("Meeting"), StringComparison.Ordinal);
+            else if (choice.Escorts[0] == "sh-a1") Assert.Contains("cannot happen", Effect("Meeting"), StringComparison.Ordinal);
+            if (index < 2)
+                Assert.StartsWith(desk.Promises.Single(x => x.Id == "pr-1").State == "✓ Kept" ? "Stays on course" : "Partly kept", Effect("Promise"), StringComparison.Ordinal);
+        }
+        Assert.Equal(first is "both" or "one" or "sh-a1" or "sh-a2", warnings > 0);
+    }
+
+    /// <summary>Whatever is ordered, every screen can be drawn, and the interruption stays hidden until it strikes.</summary>
+    [Fact]
+    public void Random_runs_never_break_a_screen_or_tell_of_the_interruption()
+    {
+        var answered = 0;
+        for (var seed = 0; seed < 40; seed++)
+        {
+            var random = new Random(seed);
+            var store = new DeskStore();
+            var (calm, struck) = (Open(), Open(RunKind.Interrupted, store: store));
+            while (!struck.IsFinished)
+            {
+                var action = random.Next(8);
+                var ships = calm.Ships.Where(x => x.Destinations.Count > 0).ToList();
+                var ship = ships.Count == 0 ? null : ships[random.Next(ships.Count)].Ship;
+                var station = random.Next(2) == 0 ? "st-a1" : "st-a2";
+                var (escorts, answer) = (random.Next(2) == 0 ? Both : WithoutHer, random.Next(2) == 0 ? LetterAnswer.Explain : LetterAnswer.Promise);
+                var minutes = random.Next(4) switch { 0 => 1, 1 => random.Next(1, 60), 2 => random.Next(60, 1500), _ => random.Next(1500, 9000) };
+                foreach (var desk in new[] { calm, struck })
+                {
+                    if (action == 0) desk.InstructConvoy(escorts);
+                    else if (action <= 2 && ship is not null) desk.InstructShip(ship, station);
+                    else if (action == 3) desk.Question?.Accept();
+                    else if (action == 4) answered += desk.Answer(Letter, answer).IsQueued ? 1 : 0;
+                    else desk.Advance(minutes);
+                }
+                if (action == 5)
+                {
+                    struck.Save();
+                    struck = Desk.Desk.Resume(struck.Script, store);
+                }
+                var shown = Shown(struck);
+                if (struck.Now.Minutes <= 14999) Assert.Equal(Shown(calm), shown);
+                Assert.DoesNotContain("di-1", shown, StringComparison.Ordinal);
+            }
+        }
+        Assert.True(answered > 0);
     }
 }

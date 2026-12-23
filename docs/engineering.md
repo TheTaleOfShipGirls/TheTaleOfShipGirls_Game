@@ -21,7 +21,8 @@ Pull request 16. The library is done. The scene that draws it follows.
 `src/Hosts/Desk` turns a campaign into what one leader sees, without engine code. It plays the convoy sample from the stored save, and every branch ends with the pinned checksum of the comparison runs. See [ADR-0007](adr/0007-what-the-screens-may-read.md).
 
 - Runs that differ only in something the leader was not told give equal screens: a coming interruption, the length of a delay, another government's order.
-- Each choice shows its forecast. A test plays both and finds what they said.
+- Each choice shows its forecast. `Campaign.Forecast` and a new `Campaign.Preview` can take the leader's waiting orders into account. A test gives every order after seven different first orders and finds what the desk said.
+- Independent review played runs beside the four expected ones and found a crash and a dozen false sentences, such as a delay told to someone who was not delayed. The pinned texts had not shown them. Random runs now draw every screen.
 - `tests/fixtures/desk-texts.txt` holds every text of four endings. Read the difference before accepting a new version.
 - The desk is made for this one sample. It knows its deadline, its disruption and its end. A second scenario needs that data from somewhere else.
 

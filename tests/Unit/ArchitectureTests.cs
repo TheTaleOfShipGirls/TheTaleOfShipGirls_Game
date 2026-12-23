@@ -101,8 +101,9 @@ public class ArchitectureTests
     public void Only_one_class_of_the_desk_reads_the_campaign()
     {
         var folder = Repo.PathTo("src/Hosts/Desk");
-        string[] reads = [".View(", ".Reports(", ".Forecast(", ".State"];
-        var readers = Directory.GetFiles(folder, "*.cs").Where(file => reads.Any(read => File.ReadAllText(file).Contains("campaign" + read, StringComparison.OrdinalIgnoreCase)));
+        // The class has other names for these, so any receiver counts.
+        string[] reads = [".View(", ".Reports(", ".Forecast(", ".Preview(", ".State."];
+        var readers = Directory.GetFiles(folder, "*.cs").Where(file => reads.Any(read => File.ReadAllText(file).Contains(read, StringComparison.Ordinal)));
         Assert.Equal(["LeaderFacts.cs"], readers.Select(Path.GetFileName));
     }
 }

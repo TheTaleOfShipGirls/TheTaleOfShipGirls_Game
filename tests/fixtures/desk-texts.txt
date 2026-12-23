@@ -10,7 +10,7 @@ Fuel       24 t. Amber Quay has 176 t left.
 ==== Meeting missed
 Day 11 · 12:00
 
-Meeting    To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
+Promise    To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
            instruction. Teal was away. You are the cause.
 
 ==== Convoy CV-1 has arrived
@@ -39,7 +39,8 @@ Decision   Day 10 · 23:59. You told the fleet to sail with Teal and Plover. In
 Convoy     Left Amber Quay Day 11 · 00:00.
            Reached Saltmere Day 11 · 20:00, 4 h early.
 Escort     2 of 2 asked for: Teal and Plover. None short.
-Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t and has 176 t.
+Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t before and 176 t
+           after.
 Promises   To Lark, 2 escorts by Day 12 · 00:00: kept.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
            instruction. Teal was away. You are the cause.
@@ -102,7 +103,7 @@ Fuel       12 t. Amber Quay has 188 t left.
 ==== Meeting held
 Day 11 · 12:00
 
-Meeting    To Teal, a meeting at Amber Quay on Day 11 · 12:00: kept. Both were
+Promise    To Teal, a meeting at Amber Quay on Day 11 · 12:00: kept. Both were
            present.
 
 ==== Letter from Teal · you promised
@@ -130,7 +131,8 @@ Decision   Day 10 · 23:59. You told the fleet to sail with Plover. In force
 Convoy     Left Amber Quay Day 11 · 00:00.
            Reached Saltmere Day 11 · 20:00, 4 h early.
 Escort     1 of 2 asked for: Plover. 1 short, by your instruction.
-Fuel       Amber Quay gave 12 t in 1 charge. It had 200 t and has 188 t.
+Fuel       Amber Quay gave 12 t in 1 charge. It had 200 t before and 188 t
+           after.
 Promises   To Lark, 2 escorts by Day 12 · 00:00: partly kept, 1 short, by your
            instruction.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: kept. Both were
@@ -158,14 +160,13 @@ My view    "The convoy is in. One ship watched both sides of it the whole way.
 JOURNAL · Teal
 Day 31 · 00:00
 
-Service    Day 11 · 00:00: left out of Convoy CV-1, by your instruction. Stayed
-           at Amber Quay.
+Service    Day 11 · 00:00: left out of Convoy CV-1, by your instruction.
 With you   Before the run: you promised to meet at Amber Quay, Day 11 · 12:00.
            Day 11 · 12:00: the meeting. Kept. Both were present. Counted once.
            Day 11 · 12:00: Teal wrote to you.
            Day 12 · 12:00: you answered the letter with a new promise.
 Standing   Teal is warmer than before with you.
-Open       Nothing waits.
+Open       A place for Teal in the next convoy, by Day 41 · 00:00.
 
 ==== Comparison: Without Teal
 Your instruction: Sail with Plover
@@ -177,7 +178,7 @@ Promise to Lark: ◐ Partly kept, by your instruction
 Meeting with Teal: ✓ Kept
 Teal's letter: You promised, Day 12 · 12:00
 Meeting settled: Was kept
-New promises: A place for Teal in the next convoy
+New promises: A place for Teal in the next convoy: ○ Open
 Teal: Warmer than before
 Lark: Cooler than before
 Orders refused: 0
@@ -202,7 +203,7 @@ Not known  What interrupted it, and when the ships will arrive.
 ==== Meeting missed
 Day 11 · 12:00
 
-Meeting    To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
+Promise    To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
            instruction. Teal was away. You are the cause. The delay is not: the
            hour fell inside the planned voyage too.
 
@@ -218,8 +219,8 @@ Convoy     Left Amber Quay Day 11 · 00:00.
            given.
            Day 12 · 00:00: the deadline. Not arrived.
 Escort     2 of 2 asked for: Teal and Plover. None short.
-Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t and has 176 t.
-           Nothing more was charged for the delay.
+Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t before and 176 t
+           after. Nothing more was charged for the delay.
 Promises   To Lark, 2 escorts by Day 12 · 00:00: missed, because the route was
            interrupted.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
@@ -236,7 +237,7 @@ Day 12 · 00:00
 
 To         The head of state. About your promise of 2 escorts with Convoy CV-1.
 I was told Day 11 · 00:00: the convoy has sailed with 2 escorts.
-Deadline   Day 12 · 00:00. No convoy and no word. I recorded the promise as
+Deadline   Day 12 · 00:00. The convoy was not here. I recorded the promise as
            missed.
 Promise    Missed.
 My view    "The berths are empty. I would like to know what to tell the
@@ -260,8 +261,8 @@ Convoy     Left Amber Quay Day 11 · 00:00.
            Day 12 · 00:00: the deadline. Not arrived.
            Reached Saltmere Day 12 · 08:00, 8 h late.
 Escort     2 of 2 asked for: Teal and Plover. None short.
-Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t and has 176 t.
-           Nothing more was charged for the delay.
+Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t before and 176 t
+           after. Nothing more was charged for the delay.
 Promises   To Lark, 2 escorts by Day 12 · 00:00: missed, because the route was
            interrupted.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
@@ -278,7 +279,7 @@ Day 12 · 08:00
 
 To         The head of state. About your promise of 2 escorts with Convoy CV-1.
 I was told Day 11 · 00:00: the convoy has sailed with 2 escorts.
-Deadline   Day 12 · 00:00. No convoy and no word. I recorded the promise as
+Deadline   Day 12 · 00:00. The convoy was not here. I recorded the promise as
            missed.
 Arrived    Day 12 · 08:00, 8 h late: Teal and Plover. Reason given on arrival:
            delayed at sea.
@@ -286,13 +287,13 @@ Escort     Asked for 2. 2 arrived. None short.
 Promise    Missed.
 Not known  To me: what delayed them, and where.
 My view    "They are in, and late. I had nothing to tell the harbour all night,
-           because nobody had told me anything."
+           because nobody had told me why."
 
 ==== Letter from Teal · you promised
 LETTER · from Teal
 Day 12 · 08:00
 
-"The hour came and went, and later the engines stopped as well. It was a
+"First the engines stopped, and then the hour came and went. It was a
 long night to think about an empty chair. I should like to hear from you
 why it had to be me."
 
@@ -317,7 +318,7 @@ With you   Before the run: you promised to meet at Amber Quay, Day 11 · 12:00.
            Day 12 · 08:00: Teal wrote to you.
            Day 13 · 08:00: you answered the letter with a new promise.
 Standing   Teal is cooler than before with you.
-Open       Nothing waits.
+Open       New meeting with Teal at Amber Quay, by Day 41 · 00:00.
 
 ==== Comparison: All escorts, interrupted
 Your instruction: Sail with Teal and Plover
@@ -329,7 +330,7 @@ Promise to Lark: ✕ Missed, because the route was interrupted
 Meeting with Teal: ✕ Missed, you are the cause
 Teal's letter: You promised, Day 13 · 08:00
 Meeting settled: No
-New promises: New meeting with Teal at Amber Quay
+New promises: New meeting with Teal at Amber Quay: ○ Open
 Teal: Cooler than before
 Lark: Unchanged
 Orders refused: 0
@@ -348,7 +349,7 @@ Fuel       24 t. Amber Quay has 176 t left.
 ==== Meeting missed
 Day 11 · 12:00
 
-Meeting    To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, because
+Promise    To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, because
            you gave no instruction and the fleet's plan stood. Teal was away.
            You are the cause.
 
@@ -379,7 +380,8 @@ Decision   You gave no instruction, and the fleet's plan stood: sail with Teal
 Convoy     Left Amber Quay Day 11 · 00:00.
            Reached Saltmere Day 11 · 20:00, 4 h early.
 Escort     2 of 2 asked for: Teal and Plover. None short.
-Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t and has 176 t.
+Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t before and 176 t
+           after.
 Promises   To Lark, 2 escorts by Day 12 · 00:00: kept.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, because
            you gave no instruction and the fleet's plan stood. Teal was away.

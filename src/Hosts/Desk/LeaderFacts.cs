@@ -18,6 +18,8 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     public Convoy Convoy => world.Fixture!.Convoys.First(x => world.Fleets.Single(fleet => fleet.Id == x.Fleet).Government == Government);
     public Post FleetPost => world.Posts.Single(x => x.Kind == Post.FleetKind && x.Of == Convoy.Fleet);
 
+    public SailConvoy Sail(IEnumerable<string> escorts) => new(new(Convoy.Id), escorts.Select(ship => new EscortId(ship)));
+
     public IReadOnlyList<Report> Reports => campaign.Reports(Leader);
 
     /// <summary>Orders she gave, or let stand, with their result. Oldest first. A waiting order has no entry.</summary>
@@ -64,12 +66,19 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
 
-    /// <summary>The code that would refuse an order of the fleet now, or null.</summary>
-    public string? Preview(Command command) => campaign.Preview(command, FleetPost.Id);
+    /// <summary>Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.</summary>
+    public IReadOnlyList<Order> Waiting => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id).Select(x => x.Order)];
 
-    /// <summary>How her promises would end by planned times if the fleet got this instruction.</summary>
-    public IReadOnlyList<Forecast> Forecast(Command command) =>
-        campaign.Forecast(new(FleetPost.Id, campaign.NextNumber(FleetPost.Id), command) { InstructedBy = LeadersOffice });
+    /// <summary>The code that would refuse this instruction beside her waiting orders, or null.</summary>
+    public string? RefusalOf(Command command) =>
+        // The minute before a late ship arrives must look like any other.
+        command is DispatchEscort one && ShipsOfHers.FirstOrDefault(x => x.Id == one.Escort.Value) is { } ship && PortOf(ship) is null
+            ? OrderCodes.UnderWay : campaign.Preview(Instruction(command), Waiting);
+
+    /// <summary>How her promises would end by planned times if the fleet got this instruction beside her waiting orders.</summary>
+    public IReadOnlyList<Forecast> Expect(Command command) => campaign.Forecast(Instruction(command), Waiting);
+
+    private Order Instruction(Command command) => new(FleetPost.Id, 1, command) { InstructedBy = LeadersOffice };
 
     public bool IsOwnStation(string station) => world.Stations.Single(x => x.Id == station).Government == Government;
     private bool IsOwn(Post post) => post.Kind == Post.StationKind ? IsOwnStation(post.Of) : world.Fleets.Single(x => x.Id == post.Of).Government == Government;

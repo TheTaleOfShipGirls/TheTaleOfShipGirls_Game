@@ -60,11 +60,15 @@ public sealed class Desk
     public static Desk Open(Demonstration demonstration, ICampaignStore store, RunKind kind) =>
         new(demonstration, store, Campaign.Load(demonstration.Scenario, demonstration.Start), kind, []);
 
+    /// <param name="previous">Resume the save before the last one, for example if the last one is damaged.</param>
     /// <exception cref="InvalidDataException">The message is a code. Nothing is changed.</exception>
-    public static Desk Resume(Demonstration demonstration, ICampaignStore store)
+    public static Desk Resume(Demonstration demonstration, ICampaignStore store, bool previous = false)
     {
-        var (save, entry) = RunFile.Read(store);
-        return new(demonstration, store, Campaign.Load(demonstration.Scenario, save), entry.Kind, entry.Read);
+        var save = RunFile.ReadSave(store, previous);
+        // A damaged save must be named as such, not as one that lacks its companion.
+        var campaign = Campaign.Load(demonstration.Scenario, save);
+        var entry = RunFile.EntryOf(store, save);
+        return new(demonstration, store, campaign, entry.Kind, entry.Read);
     }
 
     public void Save() => RunFile.Write(store, Campaign.Save(), kind, read.Order(StringComparer.Ordinal));
@@ -80,7 +84,7 @@ public sealed class Desk
     public IReadOnlyList<Notice> Advance(long minutes)
     {
         var before = Now;
-        var target = Math.Min(Now.Minutes + minutes, demonstration.End);
+        var target = Now.Minutes + Math.Min(minutes, demonstration.End - Now.Minutes);
         while (Now.Minutes < target && Question is null)
         {
             // Every stop is a minute at which the run itself does something.
@@ -99,18 +103,21 @@ public sealed class Desk
         return [.. refused, .. items];
     }
 
-    /// <summary>Tell the fleet to sail its convoy with these escorts.</summary>
-    public Submission InstructConvoy(IEnumerable<string> escorts) =>
-        Give(new SailConvoy(new(Facts.Convoy.Id), escorts.Select(ship => new EscortId(ship))), instructed: true);
+    /// <summary>Tell the fleet to sail its convoy with the escorts of one of the two choices.</summary>
+    public Submission InstructConvoy(IReadOnlyCollection<string> escorts) => Board.EscortChoices.Any(escorts.ToHashSet().SetEquals)
+        ? Give(Facts.Sail(escorts), instructed: true) : new(OrderCodes.ConvoyEscorts);
 
     /// <summary>Tell the fleet to send one ship.</summary>
     public Submission InstructShip(string ship, string station) => Give(new DispatchEscort(new(ship), new(station)), instructed: true);
 
-    public Submission Answer(string letter, LetterAnswer answer) =>
-        Campaign.Submit(new(Facts.Leader, Campaign.NextNumber(Facts.Leader), new AnswerLetter(letter, answer)) { DecidedBy = Decider.Player });
+    /// <summary>Answer a letter that waits for one.</summary>
+    public Submission Answer(string letter, LetterAnswer answer) => !Facts.Letters.Any(x => x.Id == letter && x.Answer is null)
+        ? new(OrderCodes.UnknownLetter) : Campaign.Submit(new(Facts.Leader, Campaign.NextNumber(Facts.Leader), new AnswerLetter(letter, answer)) { DecidedBy = Decider.Player });
 
     /// <summary>Only a question that was shown may call this.</summary>
-    internal Submission LetPlanStand() => Give(new SailConvoy(new(Facts.Convoy.Id), Facts.Convoy.Escorts.Select(ship => new EscortId(ship))), instructed: false);
+    internal Submission LetPlanStand() => Give(Facts.Sail(Facts.Convoy.Escorts), instructed: false);
+
+    internal string DefaultText => Board.Default;
 
     private Submission Give(Command command, bool instructed) =>
         Campaign.Submit(new(Facts.FleetPost.Id, Campaign.NextNumber(Facts.FleetPost.Id), command)
@@ -130,7 +137,7 @@ public sealed class Question
     private readonly Desk desk;
     internal Question(Desk desk) => this.desk = desk;
 
-    public string Text => "The escort decision is due this minute. If you go on without an instruction, the fleet's plan stands.";
+    public string Text => $"The escort decision is due this minute. {desk.DefaultText}";
 
     /// <returns>Whether the plan was ordered. It is not if the leader has instructed the fleet since.</returns>
     public bool Accept() => desk.Question is not null && desk.LetPlanStand().IsQueued;

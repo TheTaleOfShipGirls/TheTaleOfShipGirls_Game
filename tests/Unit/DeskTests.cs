@@ -130,6 +130,34 @@ public class DeskTests
         Assert.Empty(resumed.Campaign.View().Log.OfType<ConvoyDelayed>());
     }
 
+    [Fact]
+    public void A_damaged_save_is_named_and_the_one_before_it_can_be_resumed()
+    {
+        var folder = Directory.CreateTempSubdirectory("desk-");
+        try
+        {
+            var store = new FileCampaignStore(folder.FullName);
+            var desk = Desk.Desk.Open(Demo, store, RunKind.Interrupted);
+            desk.Save();
+            var first = desk.Checksum;
+            desk.InstructConvoy(Both);
+            To(desk, 14500);
+            desk.Save();
+            var file = Path.Combine(folder.FullName, "convoy.json");
+            File.WriteAllText(file, File.ReadAllText(file).Replace("\"now\":14500", "\"now\":14501", StringComparison.Ordinal));
+            Assert.Equal(SaveCodes.Corrupt, Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message);
+            var resumed = Desk.Desk.Resume(Demo, store, previous: true);
+            Assert.Equal(first, resumed.Checksum);
+            // Saving again replaces the damaged one.
+            resumed.Save();
+            Assert.Equal(first, Desk.Desk.Resume(Demo, store).Checksum);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private static string Refused(DeskStore store) => Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message;
 
     [Fact]

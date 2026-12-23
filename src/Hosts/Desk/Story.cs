@@ -29,7 +29,6 @@ internal sealed class Story
 
     public IReadOnlyList<Report> Departures => Of(EventKind.Departed);
     public IReadOnlyList<Report> Arrivals => Of(EventKind.Arrived);
-    public IReadOnlyList<Report> Withdrawn => [.. Of(EventKind.Assigned).Where(x => x.Facts.Outcome == "WITHDRAWN")];
     public Report? Sailed => Departures.FirstOrDefault();
     public Report? Delayed => Of(EventKind.Delayed).FirstOrDefault();
     public Report? Arrived => Arrivals.FirstOrDefault();
@@ -41,6 +40,12 @@ internal sealed class Story
     public string Officer => Meeting.To;
     public Ship OfficersShip => ShipOf(Officer)!;
     public Report? MeetingJudged => Told.FirstOrDefault(x => x.Kind == EventKind.CommitmentJudged && x.Facts.Subject == Meeting.Id);
+    /// <summary>A delay that kept the officer herself at sea at the hour of the meeting.</summary>
+    public bool WasOfficerDelayed => Told.Any(x => x.Kind == EventKind.Delayed && x.Facts.Ship == OfficersShip.Id && x.Time <= Meeting.Due);
+
+    /// <summary>What a commitment is called, for example "Meeting with Teal at Amber Quay".</summary>
+    public string Title(CommitmentView x) => x.Kind == CommitmentKind.Voyage
+        ? $"A place for {NameOf(x.To)} in the next convoy" : $"{(x.Id == Meeting.Id ? "Meeting" : "New meeting")} with {NameOf(x.To)} at {NameOf(x.Station!)}";
     public LetterView? Letter => facts.Letters.FirstOrDefault(x => x.Commitment == Meeting.Id && x.Sent <= AsOf);
 
     public string Status => Arrived is not null ? "Arrived" : Delayed is not null ? "Delayed" : Sailed is not null ? "Under way" : "In port";
@@ -49,8 +54,6 @@ internal sealed class Story
     public string NameOf(string id) => facts.World.Names.GetValueOrDefault(id, id);
     public string NamesOf(IEnumerable<string> ids) => List(ids.Select(NameOf));
 
-    /// <summary>For example "Lark, who commands Saltmere". Only for a post of her own.</summary>
-    public string HolderAndPost(Post post) => facts.HolderOf(post) is { } holder ? $"{NameOf(holder)}, who commands {NameOf(post.Of)}" : $"the command of {NameOf(post.Of)}, which is vacant";
     public string HolderName(Post post) => facts.HolderOf(post) is { } holder ? NameOf(holder) : "nobody";
 
     public Ship? ShipOf(string person) => facts.World.Characters.Single(x => x.Id == person).Escort is { } ship ? facts.World.Escorts.Single(x => x.Id == ship) : null;
