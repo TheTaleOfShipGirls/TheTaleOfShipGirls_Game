@@ -7,7 +7,7 @@ namespace Maritime.Desktop;
 public partial class Harbor : Control
 {
     private const string Player = "player";
-    internal const string Slot = "harbor";
+    internal const string Slot = "harbor", Argument = "--harbor";
     private const string OrderGiven = "Order given. It takes effect in the next minute.";
     private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120)];
     private readonly Dictionary<int, Button> speedButtons = [];
@@ -31,7 +31,7 @@ public partial class Harbor : Control
 
     public override void _Ready()
     {
-        var args = OS.GetCmdlineUserArgs();
+        var args = OS.GetCmdlineUserArgs().SkipWhile(x => x == Argument).ToArray();
         // First, so that a check that fails to start also ends.
         if (args.Length > 0) GetTree().CreateTimer(30).Timeout += () => UiCheck.Fail(this, "The check took too long.");
         using (var input = args is ["--replay", var path, ..] ? File.OpenRead(path)

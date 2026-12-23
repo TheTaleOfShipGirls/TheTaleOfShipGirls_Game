@@ -6,6 +6,10 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../../samples/harbor.json" LogicalName="harbor.json" />
+    <EmbeddedResource Include="../../../samples/convoy.json" LogicalName="convoy.json" />
+    <!-- The save every run starts from. The checks pin its checksum there. -->
+    <EmbeddedResource Include="../../../tests/fixtures/convoy-14399.json" LogicalName="convoy-start.json" />
+    <ProjectReference Include="../Desk/Desk.csproj" />
     <ProjectReference Include="../../Simulation/Simulation.csproj" />
     <ProjectReference Include="../../Adapters/Adapters.csproj" />
   </ItemGroup>

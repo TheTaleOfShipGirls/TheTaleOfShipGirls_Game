@@ -1,0 +1,152 @@
+using System.Text.RegularExpressions;
+using Godot;
+
+namespace Maritime.Desktop;
+
+/// <summary>Colours, sizes and the small builders every screen uses.</summary>
+internal static partial class Look
+{
+    public const int Body = 16, Small = 14, Target = 32;
+    public static readonly Color Water = new("17384a"), Shore = new("0d222d"), Paper = new("f5f2ea"), Ink = new("1a2830"), Faded = new("4b5a63"),
+        Blue = new("0b5680"), Light = new("f3f6f7"), Haze = new("b4cbd6"), Amber = new("ffd166"), Warn = new("8a2f12"), Alarm = new("fbe3c8");
+
+    public static Theme Theme()
+    {
+        var theme = new Theme { DefaultFontSize = Body };
+        theme.SetColor("font_color", "Label", Ink);
+        theme.SetConstant("line_spacing", "Label", 1);
+        Text(theme, "Title", 20, Ink);
+        Text(theme, "Heading", Body, Blue);
+        Text(theme, "Quiet", Small, Faded);
+        Text(theme, "Warning", Body, Warn);
+        Text(theme, "Clock", 22, Light);
+        Text(theme, "OnDark", Body, Light);
+        Text(theme, "Mono", 15, Ink);
+        theme.SetFont("font", "Mono", new SystemFont { FontNames = ["Menlo", "Consolas", "DejaVu Sans Mono", "Liberation Mono", "monospace"] });
+
+        Button(theme, "Button", new("ffffff"), Blue, Blue, 1);
+        Button(theme, "Chosen", new("d5e8f3"), Blue, Blue, 3);
+        Button(theme, "Row", new("fffdf8"), Ink, new("74828a"), 1);
+        Button(theme, "Dark", new("1d4255"), Light, Haze, 1, Amber);
+        Button(theme, "DarkChosen", new("eaf3f7"), Shore, new("5fa8c8"), 3, Amber);
+        Button(theme, "OnMap", Water, Light, Water, 1, Amber);
+
+        Box(theme, "Bar", Shore, Shore, 0, 8, 2, isRound: false);
+        Box(theme, "Sheet", Paper, Shore, 2, 14, 10);
+        Box(theme, "News", Alarm, Warn, 1, 10, 2);
+        Box(theme, "Page", Paper, Paper, 0, 24, 16, isRound: false);
+        theme.SetStylebox("focus", "ScrollContainer", Flat(Colors.Transparent, Blue, 3, 0, 0));
+        theme.SetConstant("separation", "VBoxContainer", 6);
+        theme.SetConstant("separation", "HBoxContainer", 8);
+        theme.SetConstant("h_separation", "HFlowContainer", 8);
+        theme.SetConstant("v_separation", "HFlowContainer", 6);
+        theme.SetConstant("h_separation", "GridContainer", 10);
+        theme.SetConstant("v_separation", "GridContainer", 3);
+        return theme;
+    }
+
+    public static Label Say(string text, string style = "Label", bool wraps = true)
+    {
+        var label = new Label { Text = Keep(text), ThemeTypeVariation = style, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        if (wraps) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return label;
+    }
+
+    /// <summary>A line may not break inside a time.</summary>
+    private static string Keep(string text) => Time().Replace(text, "Day\u00a0$1\u00a0·\u00a0$2");
+
+    [GeneratedRegex(@"Day (\d+) · (\d\d:\d\d)")]
+    private static partial Regex Time();
+
+    /// <summary>A line of a list that can be opened. Its first text says what it is.</summary>
+    public static RowAct Item(string key, Action act, string title, params IEnumerable<string?> more)
+    {
+        var row = RowAct.Of([Say(title), .. more.OfType<string>().Select(x => Say(x, "Quiet"))]).Keyed(key).Wide();
+        (row.Do, row.ThemeTypeVariation) = (act, "Row");
+        return row;
+    }
+
+    public static Act Press(string key, string text, Action act, string style = "Button", bool isOff = false, bool wraps = false)
+    {
+        var button = new Act { Text = text, Do = act, Disabled = isOff, ThemeTypeVariation = style, CustomMinimumSize = new(Target, Target) }.Keyed(key);
+        if (!wraps) return button;
+        button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        button.Alignment = HorizontalAlignment.Left;
+        button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        return button;
+    }
+
+    /// <summary>Labels on the left, their texts beside them.</summary>
+    public static GridContainer Fields(IEnumerable<Desk.Line> lines, int width = 84)
+    {
+        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        foreach (var line in lines)
+        {
+            var label = Say(line.Label, "Quiet", wraps: false);
+            label.CustomMinimumSize = new(width, 24);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            label.SizeFlagsHorizontal = Control.SizeFlags.Fill;
+            label.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
+            grid.AddChild(label);
+            grid.AddChild(Say(line.Text));
+        }
+        return grid;
+    }
+
+    public static T With<T>(this T parent, params IEnumerable<Control?> children) where T : Control
+    {
+        foreach (var child in children) if (child is not null) parent.AddChild(child);
+        return parent;
+    }
+
+    public static T Wide<T>(this T control) where T : Control
+    {
+        control.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        return control;
+    }
+
+    /// <summary>Fix a control inside a parent that does not arrange its children.</summary>
+    public static T At<T>(this T control, float left, float top, float right, float bottom, float x = 0, float y = 0, float toX = 0, float toY = 0) where T : Control
+    {
+        (control.AnchorLeft, control.AnchorTop, control.AnchorRight, control.AnchorBottom) = (left, top, right, bottom);
+        (control.OffsetLeft, control.OffsetTop, control.OffsetRight, control.OffsetBottom) = (x, y, toX, toY);
+        return control;
+    }
+
+    private static void Text(Theme theme, string style, int size, Color color)
+    {
+        theme.SetTypeVariation(style, "Label");
+        theme.SetFontSize("font_size", style, size);
+        theme.SetColor("font_color", style, color);
+    }
+
+    private static void Box(Theme theme, string style, Color fill, Color edge, int border, int x, int y, bool isRound = true)
+    {
+        theme.SetTypeVariation(style, "PanelContainer");
+        var box = Flat(fill, edge, border, x, y);
+        if (!isRound) box.SetCornerRadiusAll(0);
+        theme.SetStylebox("panel", style, box);
+    }
+
+    private static void Button(Theme theme, string style, Color fill, Color text, Color edge, int border, Color? focus = null)
+    {
+        if (style != "Button") theme.SetTypeVariation(style, "Button");
+        theme.SetStylebox("normal", style, Flat(fill, edge, border, 8, 3));
+        theme.SetStylebox("hover", style, Flat(fill.Lerp(edge, 0.12f), edge, Math.Max(border, 2), 8, 3));
+        theme.SetStylebox("pressed", style, Flat(fill.Lerp(edge, 0.25f), edge, Math.Max(border, 2), 8, 3));
+        theme.SetStylebox("disabled", style, Flat(fill, edge.Lerp(fill, 0.6f), 1, 8, 3));
+        var outline = Flat(Colors.Transparent, focus ?? new Color("c2410c"), 3, 0, 0);
+        outline.DrawCenter = false;
+        theme.SetStylebox("focus", style, outline);
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" }) theme.SetColor(state, style, text);
+        theme.SetColor("font_disabled_color", style, text.Lerp(fill, 0.25f));
+    }
+
+    private static StyleBoxFlat Flat(Color fill, Color edge, int border, int x, int y)
+    {
+        var box = new StyleBoxFlat { BgColor = fill, BorderColor = edge, ContentMarginLeft = x, ContentMarginRight = x, ContentMarginTop = y, ContentMarginBottom = y };
+        box.SetBorderWidthAll(border);
+        box.SetCornerRadiusAll(4);
+        return box;
+    }
+}

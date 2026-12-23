@@ -1,0 +1,522 @@
+using Godot;
+using Maritime.Desk;
+using static Maritime.Desktop.Look;
+
+namespace Maritime.Desktop;
+
+/// <summary>
+/// The convoy sample as its leader plays it. It draws what the desk hands out and sends input back. It knows the
+/// speed and what is open, and nothing about the campaign. See ADR-0008.
+/// </summary>
+public partial class Convoy : Control
+{
+    internal const float BarHeight = 76, PanelWidth = 380, InboxWidth = 430, NewsHeight = 38;
+    private const double NewsSeconds = 6;
+    private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120)];
+
+    private enum Screen { Start, Run, Comparison }
+    internal enum Window { Decision, Reading, Orders, Order, Promises, Journal }
+    private enum Dialog { None, Question, Leave }
+
+    /// <summary>What is open beside the map.</summary>
+    private sealed record View(Link? Panel, bool HasInbox, Window? Window, string Id);
+
+    private static readonly View Nothing = new(null, false, null, "");
+    private readonly Stack<(View View, string? Focus)> earlier = [];
+    /// <summary>One line below the bar. The number tells two lines with the same text apart.</summary>
+    private sealed record News(int Number, Notice Notice, int Others = 0, bool IsAnswer = false);
+
+    private readonly List<News> urgent = [];
+    private Demonstration demonstration = null!;
+    private Screen screen;
+    private View view = Nothing;
+    private Dialog dialog;
+    private string? beforeDialog;
+    private Question? question;
+    private int speed, lastSpeed = 2;
+    private string? choice, message, resumeText;
+    private string introduction = "", startClock = "";
+    private bool isQuitting, isSingle, isStored, canResume, canResumePrevious;
+    private IReadOnlyList<Column> finished = [];
+    private News? news;
+    private int told;
+    private string? panelOpener;
+    private double newsLeft;
+
+    internal ICampaignStore Store { get; set; } = null!;
+    internal Desk.Desk? Desk { get; private set; }
+    internal Pacer Pacer { get; } = new();
+
+    /// <summary>The check puts something else here, because it has to go on.</summary>
+    internal Action Quit { get; set; } = null!;
+
+    public override void _Ready()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        if (args is [Harbor.Argument, ..])
+        {
+            // An exported app takes no scene on its command line.
+            SetProcess(false);
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Harbor.tscn");
+            return;
+        }
+        // First, so that a check that fails to start also ends.
+        if (args.Length > 0) GetTree().CreateTimer(400).Timeout += () => ConvoyCheck.Fail(this, "The check took too long.");
+        using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
+        Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
+        var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
+        (introduction, startClock) = (first.Introduction, first.Top.Clock);
+        Theme = Look.Theme();
+        RenderingServer.SetDefaultClearColor(Water);
+        GetTree().AutoAcceptQuit = false;
+        Quit = () => GetTree().Quit();
+        FitToScreen();
+        Resized += Refresh;
+        GoToStart();
+        GD.Print("CONVOY_SCENE_OK");
+        if (args is ["--convoy-check", ..]) ConvoyCheck.Run(this, args.ElementAtOrDefault(1));
+        else if (args.Length > 0) ConvoyCheck.Fail(this, "Unknown arguments.");
+    }
+
+    public override void _Process(double delta)
+    {
+        if (screen != Screen.Run || Desk is null) return;
+        if (news is not null && (newsLeft -= delta) <= 0)
+        {
+            news = null;
+            Refresh();
+        }
+        // The pacer stands while a dialog is open.
+        var minutes = Pacer.Take(delta);
+        if (minutes > 0) Step(minutes);
+    }
+
+    /// <summary>Closing the window ends a run like the menu does, so it asks first. Closing it again goes through.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMCloseRequest || !IsNodeReady()) return;
+        if (Desk is null || IsKept || (dialog == Dialog.Leave && isQuitting))
+        {
+            Quit();
+            return;
+        }
+        isQuitting = true;
+        Ask(Dialog.Leave);
+    }
+
+    /// <summary>Nothing is lost by leaving a finished run that was stored.</summary>
+    private bool IsKept => Desk!.IsFinished && isStored;
+
+    private void LeaveRun()
+    {
+        if (Desk is null || IsKept) GoToStart();
+        else Ask(Dialog.Leave);
+    }
+
+    internal void Step(long minutes)
+    {
+        Tell(Desk!.Advance(minutes));
+        if (Desk.IsFinished) Finish();
+        else if (Pacer.Rate > 0 && Desk.Question is not null) AskFirst();
+        else Refresh();
+    }
+
+    public override void _UnhandledKeyInput(InputEvent input)
+    {
+        if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (key.Keycode == Key.Escape)
+        {
+            Back();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (screen != Screen.Run || dialog != Dialog.None) return;
+        if (key.IsCommandOrControlPressed())
+        {
+            if (key.Keycode == Key.S) Save();
+            return;
+        }
+        if (key.AltPressed || key.CtrlPressed || key.MetaPressed) return;
+        // By position, because the digit row gives other signs on some keyboards. Some keyboards on a screen give no position.
+        var digit = (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode) switch { Key.Key1 or Key.Kp1 => 1, Key.Key2 or Key.Kp2 => 2, Key.Key3 or Key.Kp3 => 3, _ => 0 };
+        if (digit > 0)
+        {
+            SetSpeed(digit);
+            return;
+        }
+        switch (key.Keycode)
+        {
+            case Key.P: SetSpeed(speed == 0 ? lastSpeed : 0); break;
+            case Key.I: ToggleInbox(); break;
+            case Key.O: Toggle(Window.Orders); break;
+            case Key.R: Toggle(Window.Promises); break;
+            case Key.J: Toggle(Window.Journal); break;
+        }
+    }
+
+    internal void GoToStart()
+    {
+        (screen, Desk, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, Nothing, Dialog.None, null, 0, 0);
+        earlier.Clear();
+        urgent.Clear();
+        (message, canResume, canResumePrevious) = (null, false, false);
+        try
+        {
+            var saved = Maritime.Desk.Desk.Resume(demonstration, Store);
+            (canResume, resumeText) = (true, $"Saved at {saved.Top.Clock}.");
+        }
+        catch (Exception error) when (IsFileProblem(error))
+        {
+            resumeText = Explain(error);
+            canResumePrevious = error.Message != SaveCodes.Missing && CanReadPrevious();
+        }
+        finished = [];
+        try
+        {
+            finished = FinishedRuns.Read(Store);
+        }
+        catch (Exception error) when (IsFileProblem(error))
+        {
+            message = "The list of finished runs cannot be read. " + Explain(error);
+        }
+        Refresh();
+        FocusFirst();
+    }
+
+    private bool CanReadPrevious()
+    {
+        try
+        {
+            Maritime.Desk.Desk.Resume(demonstration, Store, previous: true);
+            return true;
+        }
+        catch (Exception error) when (IsFileProblem(error))
+        {
+            return false;
+        }
+    }
+
+    private void Begin(Func<Desk.Desk> open)
+    {
+        try
+        {
+            Desk = open();
+        }
+        catch (Exception error) when (IsFileProblem(error))
+        {
+            message = Explain(error);
+            Refresh();
+            return;
+        }
+        (screen, view, choice, isSingle, message) = (Screen.Run, Nothing, null, false, null);
+        SetSpeed(0);
+        if (Desk.IsFinished) Finish();
+        else Focus("speed-0");
+    }
+
+    private void Finish()
+    {
+        SetSpeed(0);
+        (message, isStored) = (null, false);
+        finished = [Desk!.Column!];
+        try
+        {
+            Desk.Remember();
+            isStored = true;
+            finished = FinishedRuns.Read(Store);
+        }
+        catch (Exception error) when (IsFileProblem(error))
+        {
+            message = "This run could not be stored for later comparison. " + Explain(error);
+        }
+        ShowComparison();
+    }
+
+    internal void SetSpeed(int index)
+    {
+        if (index > 0) lastSpeed = index;
+        if (index > 0 && Desk!.IsFinished) return;
+        if (index > 0 && Desk!.Question is not null)
+        {
+            AskFirst();
+            return;
+        }
+        speed = index;
+        Pacer.Rate = Speeds[index].Rate;
+        Refresh();
+    }
+
+    private void AskFirst()
+    {
+        question = Desk!.Question;
+        Ask(Dialog.Question);
+    }
+
+    private void Ask(Dialog which)
+    {
+        // One dialog can follow another.
+        if (dialog == Dialog.None) beforeDialog = FocusKey();
+        (dialog, speed, Pacer.Rate) = (which, 0, 0);
+        Refresh();
+        FocusFirst();
+    }
+
+    private void EndDialog()
+    {
+        (dialog, isQuitting) = (Dialog.None, false);
+        Refresh();
+        Focus(beforeDialog);
+    }
+
+    /// <summary>The desk takes this as the leader's own choice, so the question must have been on the screen.</summary>
+    internal void AcceptPlan()
+    {
+        if (Find<ProvenLabel>(this, "question") is not { WasDrawn: true }) return;
+        if (!question!.Accept())
+        {
+            // The text has changed. Show the new one.
+            Refresh();
+            return;
+        }
+        EndDialog();
+        // The decision is made. An instruction chosen before must not follow it by accident.
+        choice = null;
+        if (view.Window == Window.Decision) CloseSheet("window");
+        SetSpeed(lastSpeed);
+    }
+
+    /// <summary>The line on the screen.</summary>
+    private News? Shown => news is { IsAnswer: true } ? news : urgent.FirstOrDefault() ?? news;
+
+    private void Tell(IReadOnlyList<Notice> notices)
+    {
+        var refused = notices.Where(x => x.IsUrgent).Select(x => new News(++told, x)).ToList();
+        var routine = notices.Where(x => !x.IsUrgent).ToList();
+        urgent.AddRange(refused);
+        if (routine.Count > 0) (news, newsLeft) = (new(++told, routine[^1], routine.Count - 1), NewsSeconds);
+        else if (refused.Count > 0) news = null;
+    }
+
+    /// <summary>What became of the player's last action stands before everything else. A failure stays until it is dismissed.</summary>
+    private void Answer(string text, bool isFailure = false)
+    {
+        var answer = new News(++told, new(text, isFailure, null), IsAnswer: true);
+        if (isFailure) urgent.Insert(0, answer);
+        (news, newsLeft) = (isFailure ? null : answer, NewsSeconds);
+    }
+
+    private void Save()
+    {
+        try
+        {
+            Desk!.Save();
+            Answer("Saved.");
+        }
+        catch (Exception error) when (IsFileProblem(error))
+        {
+            Answer("Not saved. " + Explain(error), isFailure: true);
+        }
+        Refresh();
+    }
+
+    private static bool IsFileProblem(Exception error) => error is InvalidDataException or IOException or UnauthorizedAccessException;
+
+    private static string Explain(Exception error) => error switch
+    {
+        InvalidDataException { Message: SaveCodes.Missing } => "There is no save yet.",
+        InvalidDataException => $"The file cannot be used. ({error.Message})",
+        _ => "The file could not be read or written."
+    };
+
+    // Moving around
+
+    private void ToggleInbox()
+    {
+        if (view is { HasInbox: true, Window: null }) CloseSheet("inbox");
+        else Go(view with { HasInbox = true, Window = null, Id = "" });
+    }
+
+    private void Toggle(Window window, string id = "")
+    {
+        if (view.Window == window) CloseSheet("window");
+        else Go(view with { Window = window, Id = id });
+    }
+
+    internal void Follow(Link link)
+    {
+        switch (link.Place)
+        {
+            case Place.Decision:
+                OpenDecision();
+                break;
+            case Place.Reading:
+                Go(view with { Window = Window.Reading, Id = link.Id });
+                break;
+            case Place.Promises:
+                Go(view with { Window = Window.Promises, Id = "" });
+                break;
+            case Place.Journal:
+                Go(view with { Window = Window.Journal, Id = "" });
+                break;
+            default:
+                Go(new(link, false, null, ""));
+                break;
+        }
+    }
+
+    private void OpenDecision()
+    {
+        if (view.Window == Window.Decision) return;
+        (choice, isSingle) = (null, Desk!.Decision.Choices.Count == 0);
+        Go(view with { Window = Window.Decision, Id = "" });
+    }
+
+    private void Go(View next)
+    {
+        if (next == view) return;
+        // From one panel to the next there is nothing to come back to.
+        if (view.HasInbox || view.Window is not null || next.HasInbox || next.Window is not null) earlier.Push((view, FocusKey()));
+        else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Sea>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
+        view = next;
+        if (next.Window == Window.Reading) Desk!.Read(next.Id);
+        Refresh();
+        FocusFirst();
+    }
+
+    private void Back()
+    {
+        if (dialog != Dialog.None)
+        {
+            EndDialog();
+            return;
+        }
+        if (screen == Screen.Comparison)
+        {
+            Close();
+            return;
+        }
+        if (screen != Screen.Run || view == Nothing) return;
+        if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
+        view = before.View;
+        if (view == Nothing) earlier.Clear();
+        Refresh();
+        Focus(before.Focus);
+    }
+
+    /// <summary>
+    /// Close this sheet and no other. Only Esc goes back to what was open before, and it never brings back a sheet
+    /// that was closed.
+    /// </summary>
+    private void CloseSheet(string sheet)
+    {
+        var before = earlier.Reverse().ToList();
+        view = Without(sheet, view);
+        var opener = before.Find(x => x.View == view).Focus ?? (view == Nothing ? panelOpener : null);
+        earlier.Clear();
+        foreach (var (old, focus) in before)
+        {
+            var left = Without(sheet, old);
+            if (left == view || view == Nothing) break;
+            if (earlier.Count == 0 || earlier.Peek().View != left) earlier.Push((left, focus));
+        }
+        Refresh();
+        Focus(opener);
+    }
+
+    private static View Without(string sheet, View open) => sheet switch
+    {
+        "window" => open with { Window = null, Id = "" },
+        "inbox" => open with { HasInbox = false },
+        _ => open with { Panel = null }
+    };
+
+    private bool ClosesWithEsc(string sheet) => (earlier.TryPeek(out var before) ? before.View : Nothing) == Without(sheet, view);
+
+    private void ShowComparison()
+    {
+        screen = Screen.Comparison;
+        Refresh();
+        FocusFirst();
+    }
+
+    private void Close()
+    {
+        if (Desk is null)
+        {
+            GoToStart();
+            return;
+        }
+        screen = Screen.Run;
+        Refresh();
+        Focus("speed-0");
+    }
+
+    // Focus
+
+    internal string? FocusKey() => GetViewport().GuiGetFocusOwner() is { } owner ? Patch.KeyOf(owner) : null;
+
+    /// <summary>Never to a button that decides something: Enter pressed once too often would press it.</summary>
+    private void Focus(string? key)
+    {
+        if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control)) control.GrabFocus();
+        else FocusFirst();
+    }
+
+    /// <summary>Move the focus into what was opened last.</summary>
+    private void FocusFirst()
+    {
+        var top = Find<Control>(this, dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.Panel is not null ? "panel" : "page") ?? this;
+        var all = All(top).Where(CanFocus).ToList();
+        var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
+        if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
+        first?.GrabFocus();
+    }
+
+    private static bool Decides(string? key) => key is "confirm" or "let-stand" || key?.StartsWith("answer-", StringComparison.Ordinal) == true;
+
+    private static bool CanFocus(Control control) => control.IsVisibleInTree() && control.GetFocusModeWithOverride() == FocusModeEnum.All && control is not Act { Disabled: true };
+
+    internal static IEnumerable<Control> All(Node from) => from.GetChildren().OfType<Control>().SelectMany(x => All(x).Prepend(x));
+
+    internal static T? Find<T>(Node from, string key) where T : Control => All(from).OfType<T>().FirstOrDefault(x => Patch.KeyOf(x) == key);
+
+    internal void Refresh()
+    {
+        if (demonstration is null) return;
+        var focus = FocusKey();
+        var had = GetViewport().GuiGetFocusOwner() is not null;
+        Patch.Children(this, screen switch
+        {
+            Screen.Start => [StartPage()],
+            Screen.Comparison => [ComparisonPage(), .. DialogPage()],
+            _ => [RunPage(), .. DialogPage()]
+        });
+        if (!had || GetViewport().GuiGetFocusOwner() is not null) return;
+        // The control that had the focus is gone, and the player did not ask for that. The next Enter may be meant
+        // for it, so it must meet something that decides nothing.
+        if (focus is not null && (focus.StartsWith("news-", StringComparison.Ordinal) || focus.StartsWith("next-", StringComparison.Ordinal)) && dialog == Dialog.None) Focus("speed-0");
+        else Focus(focus);
+    }
+
+    /// <summary>Keep text readable on high-density displays.</summary>
+    private void FitToScreen()
+    {
+        var window = GetWindow();
+        var scale = DisplayServer.GetName() == "headless" ? 1 : Math.Max(1, DisplayServer.ScreenGetScale());
+        window.ContentScaleFactor = scale;
+        window.MinSize = (Vector2I)(new Vector2(1280, 720) * scale);
+        if (scale <= 1) return;
+        window.Size = window.MinSize;
+        window.MoveToCenter();
+    }
+
+    private static Stream Resource(string name) => typeof(Convoy).Assembly.GetManifestResourceStream(name) ?? throw new InvalidDataException("MISSING_SAMPLE");
+
+    private static byte[] Bytes(string name)
+    {
+        using var stream = Resource(name);
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+}

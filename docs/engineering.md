@@ -14,9 +14,25 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-23 · A window for the convoy sample
+
+Pull request 17.
+
+`Convoy.tscn` draws the desk's screens and is the scene that starts. A person can play the sample from its stored save to the comparison of finished runs. See [ADR-0008](adr/0008-how-the-convoy-window-is-built.md).
+
+- The check plays all four endings twice, with clicks and with keys, to their pinned checksums. It measures every control of every screen at 1280×720.
+- A layout that shows its scroll bar only when needed never settled: with the bar the text wrapped anew and needed another height. The engine then ran out of memory. The bar's room is now always kept.
+- Pictures showed what measuring did not: a chosen speed that looked like the focus, a time broken across two lines, and an area that nothing painted.
+- Independent review found that a failed save could hide behind an older notice, that a Close button closed another sheet, and that a button could change its meaning while it was held down. The check had noticed 6 of the 18 faults planted in the review. It now also computes contrast from the theme, lets a save fail, scrolls by key and resizes the window.
+- The second review round found that `Enter` meant for a notice that had just gone could answer a letter. When a control goes away by itself, the focus now goes to something that decides nothing, and a letter opens with the focus on Close. Close removes one sheet, and only `Esc` goes back.
+- A later review found two more buttons of the first kind: all Close buttons shared one key, so the focus could return to the wrong one, and the button for the next deadline kept its key when the deadline changed. The rule that a button names its target now covers both. Four more planted faults had gone unnoticed, among them a clock that ran behind a dialog. All four are noticed now.
+- The review of those fixes found that "Play again" threw away a finished run that could not be stored, and that the check did not try closing the window to the end. Both are covered now.
+- The harbour scene stays for its replay checks and starts with an argument, because an exported app takes no scene on its command line.
+- Station positions are written into the drawing, because scenarios have none. A second scenario needs them from somewhere else.
+
 ## 2026-12-23 · A desk for the leader
 
-Pull request 16. The library is done. The scene that draws it follows.
+Pull request 16.
 
 `src/Hosts/Desk` turns a campaign into what one leader sees, without engine code. It plays the convoy sample from the stored save, and every branch ends with the pinned checksum of the comparison runs. See [ADR-0007](adr/0007-what-the-screens-may-read.md).
 
