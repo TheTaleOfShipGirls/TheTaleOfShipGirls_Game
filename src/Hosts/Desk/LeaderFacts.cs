@@ -43,7 +43,7 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     public bool IsUndecided => !Orders.Any(x => x.Order.Command is SailConvoy sail && sail.Convoy.Value == Convoy.Id && x.Entry is null or OrderCarriedOut);
 
     /// <summary>The fleet's plan is what will happen, accepted or not, because no instruction for the convoy waits or has acted.</summary>
-    public bool IsPlanStanding => IsUndecided || Waiting.Any(x => x.Command is SailConvoy) && Waiting.All(x => x.Command is not SailConvoy || x.InstructedBy is null);
+    public bool IsPlanStanding => IsUndecided || Given.Any(x => x.Command is SailConvoy) && Given.All(x => x.Command is not SailConvoy || x.InstructedBy is null);
 
     /// <summary>What an officer of hers writes to her about his or her own post: only what that post was told.</summary>
     public IReadOnlyList<Report> ToldTo(Post post) => IsOwn(post)
@@ -69,24 +69,28 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
 
-    /// <summary>
-    /// Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.
-    /// Orders for a ship at sea are left out, because their result could tell when she arrives.
-    /// </summary>
-    public IReadOnlyList<Order> Waiting => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id && !IsAtSea(x.Order.Command)).Select(x => x.Order)];
+    /// <summary>Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.</summary>
+    private IReadOnlyList<Order> Given => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id).Select(x => x.Order)];
+
+    /// <summary>The same without orders for a ship at sea, because their result could tell when she arrives.</summary>
+    public IReadOnlyList<Order> Waiting => [.. Given.Where(x => !AtSea(x.Command).Any())];
+
+    /// <summary>The waiting orders for a ship at sea.</summary>
+    public IEnumerable<Command> Unsure => Given.Select(x => x.Command).Where(x => AtSea(x).Any());
 
     /// <summary>The waiting order that this command would replace, or null.</summary>
-    public Command? ReplacedBy(Command command) => Waiting.Select(x => x.Command).LastOrDefault(x => (x, command) switch
+    public Command? ReplacedBy(Command command) => Given.Select(x => x.Command).LastOrDefault(x => (x, command) switch
     {
         (SailConvoy a, SailConvoy b) => a.Convoy == b.Convoy,
         (DispatchEscort a, DispatchEscort b) => a.Escort == b.Escort,
         _ => false
     });
 
-    /// <summary>The code that would refuse this instruction beside her waiting orders, or null.</summary>
-    public string? RefusalOf(Command command) =>
-        // The minute before a late ship arrives must look like any other, also for a ship that arrives on time.
-        IsAtSea(command) ? OrderCodes.UnderWay : campaign.Preview(Instruction(command), Waiting);
+    /// <summary>
+    /// The code that would refuse this instruction beside her waiting orders, or null. For a ship at sea it is the
+    /// code of every minute but the last one, which must look like any other.
+    /// </summary>
+    public string? RefusalOf(Command command) => AtSea(command).Any() ? OrderCodes.UnderWay : campaign.Preview(Instruction(command), Waiting);
 
     /// <summary>Whether this waiting order will act if a new convoy order replaces the one that waits.</summary>
     public bool ActsBesideNewSailing(DispatchEscort waiting) =>
@@ -95,8 +99,12 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>How her promises would end by planned times if the fleet got this instruction beside her waiting orders.</summary>
     public IReadOnlyList<Forecast> Expect(Command command) => campaign.Forecast(Instruction(command), Waiting);
 
-    private bool IsAtSea(Command command) =>
-        command is DispatchEscort one && ShipsOfHers.FirstOrDefault(x => x.Id == one.Escort.Value) is { } ship && PortOf(ship) is null;
+    /// <summary>The ships of hers that this command moves and that are at sea now.</summary>
+    public IEnumerable<Ship> AtSea(Command command)
+    {
+        IEnumerable<EscortId> moved = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => [] };
+        return ShipsOfHers.Where(ship => moved.Any(x => x.Value == ship.Id) && PortOf(ship) is null);
+    }
 
     private Order Instruction(Command command) => new(FleetPost.Id, 1, command) { InstructedBy = LeadersOffice };
 

@@ -44,9 +44,9 @@ Fuel       Amber Quay gave 24 t in 2 charges. It had 200 t before and 176 t
 Promises   To Lark, 2 escorts by Day 12 · 00:00: kept.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
            instruction. Teal was away. You are the cause.
-Standing   As you read this: Teal: cooler than before. Lark: unchanged.
 People     Teal: Saltmere, since Day 11 · 20:00.
 Counted    2 departures, 2 arrivals, 2 fuel charges, 1 meeting missed.
+[Standing as you read this: Teal: cooler than before. Lark: unchanged.]
 
 ==== Station report from Saltmere
 STATION REPORT · Saltmere · Lark
@@ -137,10 +137,9 @@ Promises   To Lark, 2 escorts by Day 12 · 00:00: partly kept, 1 short, by your
            instruction.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: kept. Both were
            present.
-Standing   As you read this: Teal: warmer than before. Lark: cooler than
-           before.
 People     Teal: Amber Quay, since before the run.
 Counted    1 departure, 1 arrival, 1 fuel charge, 1 meeting held.
+[Standing as you read this: Teal: warmer than before. Lark: cooler than before.]
 
 ==== Station report from Saltmere
 STATION REPORT · Saltmere · Lark
@@ -226,10 +225,10 @@ Promises   To Lark, 2 escorts by Day 12 · 00:00: missed, because the route was
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
            instruction. Teal was away. You are the cause. The delay is not: the
            hour fell inside the planned voyage too.
-Standing   As you read this: Teal: cooler than before. Lark: unchanged.
 People     Teal: at sea between Amber Quay and Saltmere, since Day 11 · 00:00.
 Counted    2 departures, 0 arrivals, 2 fuel charges, 1 delay, 1 meeting missed.
 Not known  What interrupted the route. No report of the cause has reached you.
+[Standing as you read this: Teal: cooler than before. Lark: unchanged.]
 
 ==== Station report from Saltmere
 STATION REPORT · Saltmere · Lark
@@ -268,10 +267,10 @@ Promises   To Lark, 2 escorts by Day 12 · 00:00: missed, because the route was
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, by your
            instruction. Teal was away. You are the cause. The delay is not: the
            hour fell inside the planned voyage too.
-Standing   As you read this: Teal: cooler than before. Lark: unchanged.
 People     Teal: Saltmere, since Day 12 · 08:00.
 Counted    2 departures, 2 arrivals, 2 fuel charges, 1 delay, 1 meeting missed.
 Not known  What interrupted the route. No report of the cause has reached you.
+[Standing as you read this: Teal: cooler than before. Lark: unchanged.]
 
 ==== Station report from Saltmere
 STATION REPORT · Saltmere · Lark
@@ -386,9 +385,9 @@ Promises   To Lark, 2 escorts by Day 12 · 00:00: kept.
            To Teal, a meeting at Amber Quay on Day 11 · 12:00: missed, because
            you gave no instruction and the fleet's plan stood. Teal was away.
            You are the cause.
-Standing   As you read this: Teal: cooler than before. Lark: unchanged.
 People     Teal: Saltmere, since Day 11 · 20:00.
 Counted    2 departures, 2 arrivals, 2 fuel charges, 1 meeting missed.
+[Standing as you read this: Teal: cooler than before. Lark: unchanged.]
 
 ==== Station report from Saltmere
 STATION REPORT · Saltmere · Lark

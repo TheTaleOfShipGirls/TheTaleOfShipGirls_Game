@@ -59,11 +59,11 @@ internal sealed class Story
     public Ship? ShipOf(string person) => facts.World.Characters.Single(x => x.Id == person).Escort is { } ship ? facts.World.Escorts.Single(x => x.Id == ship) : null;
     public string? PersonOf(string ship) => facts.World.Characters.FirstOrDefault(x => x.Escort == ship)?.Id;
 
-    /// <summary>Where a ship of hers is, as the reports tell it.</summary>
+    /// <summary>Where a ship of hers is, as the reports up to this minute tell it.</summary>
     public string Whereabouts(Ship ship)
     {
         var last = Told.LastOrDefault(x => x.Facts.Ship == ship.Id && x.Kind is EventKind.Departed or EventKind.Arrived);
-        if (last is null) return $"{NameOf(facts.PortOf(ship) ?? ship.Station)}, since before the run";
+        if (last is null) return $"{NameOf(ship.Station)}, since before the run";
         return last.Kind == EventKind.Arrived ? $"{NameOf(last.Facts.Station!)}, since {At(last.Time)}"
             : $"at sea between {NameOf(last.Facts.From!)} and {NameOf(last.Facts.To!)}, since {At(last.Time)}";
     }
