@@ -699,7 +699,7 @@ public class DeskScreenTests
     [Fact]
     public void Whatever_the_desk_says_about_an_order_comes_true()
     {
-        var (sure, unsure, refused, kept) = (0, 0, 0, 0);
+        var (sure, unsure, spoilt, refused, kept) = (0, 0, 0, 0, 0);
         for (var seed = 0; seed < 20; seed++)
         {
             var random = new Random(seed);
@@ -721,6 +721,12 @@ public class DeskScreenTests
                     var copy = Desk.Desk.Resume(desk.Script, store);
                     var (choice, give) = Offers(copy)[index];
                     var before = copy.Orders.Count;
+                    var notKnown = choice.Effects.Where(x => x.Label == "Not known").Select(x => x.Text).ToList();
+                    var atSea = copy.Campaign.View().Escorts.Where(x => x.Voyage is not null && x.Id.Value.StartsWith("sh-a", StringComparison.Ordinal))
+                        .Select(x => copy.Ship(x.Id.Value, "st-a1")!.Title.Split(' ')[1]).ToList();
+                    Assert.All(notKnown, text => Assert.Contains(atSea, name => text.Contains(name, StringComparison.Ordinal)));
+                    int Acted() => copy.Orders.Count(x => x.State == "✓ In force" && notKnown.Any(text => text.EndsWith($": {x.What}.", StringComparison.Ordinal)));
+                    var acted = Acted();
                     var given = give(copy);
                     if (choice.Effects.Any(x => x.Text.Contains("waiting order stays", StringComparison.Ordinal)))
                     {
@@ -738,7 +744,14 @@ public class DeskScreenTests
                         Assert.Equal("✕ Refused", state);
                         refused++;
                     }
-                    else if (choice.Warning is not null || choice.Effects.Any(x => x.Label == "Not known")) unsure++;
+                    else if (choice.Warning is not null) unsure++;
+                    else if (notKnown.Count > 0)
+                    {
+                        // Only the order that it names can have spoilt this one.
+                        Assert.True(state == "✓ In force" || Acted() > acted, $"{choice.Title}: {state}");
+                        spoilt += state == "✓ In force" ? 0 : 1;
+                        unsure++;
+                    }
                     else
                     {
                         Assert.Equal("✓ In force", state);
@@ -747,7 +760,7 @@ public class DeskScreenTests
                 }
             }
         }
-        Assert.True(sure > 100 && unsure > 100 && refused > 100 && kept > 100, $"{sure} {unsure} {refused} {kept}");
+        Assert.True(sure > 100 && unsure > 100 && refused > 100 && kept > 100 && spoilt > 0, $"{sure} {unsure} {spoilt} {refused} {kept}");
 
         static List<(Choice Choice, Func<Desk.Desk, Submission> Give)> Offers(Desk.Desk desk) =>
         [

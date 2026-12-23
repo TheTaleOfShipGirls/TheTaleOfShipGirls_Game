@@ -11,8 +11,9 @@ The desk also trusts the window on one point: accepting the fleet's plan counts 
 ## Decision
 - **Second scene, not a new host.** `Convoy.tscn` becomes the scene that starts. The harbour scene stays for its replay checks and starts with an argument.
 - **The scene draws and holds no facts.** It knows which window is open, the speed and where stations lie on the drawing. Everything else comes from the desk each time. It may not use the simulation. A test checks that.
-- **Built in code, then compared.** After each change the scene builds the controls it wants and compares them with those on the screen. Equal controls stay and take the new text. Only different ones are replaced. A button is the same only if it leads to the same thing, so it cannot change its meaning under a finger. When the button with the focus goes away, the focus moves to something that decides nothing. So focus, scrolling and a half-finished click survive.
+- **Built in code, then compared.** After each change the scene builds the controls it wants and compares them with those on the screen. Equal controls stay and take the new text. Only different ones are replaced. A button is the same only if it leads to the same thing, so it cannot change its meaning under a finger. The buttons for the next deadline and for closing a sheet name their target too. When the button with the focus goes away, the focus moves to something that decides nothing. So focus, scrolling and a half-finished click survive.
 - **The question is shown before it can be accepted.** The button that accepts does nothing until the engine has drawn the question's text inside the window.
+- **Nothing is lost without a question.** Closing the window from outside asks like the menu does. Closing it a second time goes through.
 - **The check uses real input.** It presses keys and clicks at positions, so a covered, missing or unreachable control fails it. It plays the branches to their pinned checksums and measures every control at 1280×720.
 
 ## Alternatives

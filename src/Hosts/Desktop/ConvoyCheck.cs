@@ -502,9 +502,12 @@ internal sealed class ConvoyCheck
         await To(14950);
         await Press(Key.S, command: true);
         Expect(All().OfType<Label>().Any(x => x.Text == "Saved."), "says that it saved");
+        // With a window open, the focus must not land in it.
+        await Press(Key.J);
         Convoy.Find<Act>(scene, Next)!.GrabFocus();
         await To(17000);
-        Expect(scene.FocusKey() == "speed-0", "the focus goes to Pause when its deadline has passed");
+        Expect(Has("window") && scene.FocusKey() == "speed-0", "the focus goes to Pause when its deadline has passed");
+        await Press(Key.Escape);
         var expected = Desk.Checksum;
         await Leave();
         await Look("saves-1-start");
