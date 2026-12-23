@@ -21,7 +21,7 @@ internal sealed record RunEntry(
     [property: JsonRequired] string Save, [property: JsonRequired] RunKind Kind, [property: JsonRequired] string[] Read);
 
 /// <summary>
-/// The file beside a save. It also names the save that is being replaced and is written first, so whichever
+/// The file beside a save. It also names the last save and the one before it and is written first, so whichever
 /// save remains after a crash has its entry. See ADR-0007.
 /// </summary>
 internal static class RunFile
@@ -36,14 +36,17 @@ internal static class RunFile
     public static void Write(ICampaignStore store, byte[] save, RunKind kind, IEnumerable<string> read)
     {
         var entries = new List<RunEntry> { new(Hash(save), kind, [.. read]) };
-        try
+        foreach (var previous in new[] { false, true })
         {
-            var old = ReadSave(store);
-            if (Hash(old) != entries[0].Save) entries.Add(EntryOf(store, old));
-        }
-        catch (InvalidDataException)
-        {
-            // There is no usable pair to keep.
+            try
+            {
+                var entry = EntryOf(store, ReadSave(store, previous));
+                if (entries.TrueForAll(x => x.Save != entry.Save)) entries.Add(entry);
+            }
+            catch (InvalidDataException)
+            {
+                // There is no usable pair to keep.
+            }
         }
         store.Write(Companion, JsonSerializer.SerializeToUtf8Bytes(entries, Json));
         store.Write(Slot, save);

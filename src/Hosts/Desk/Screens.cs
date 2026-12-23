@@ -39,7 +39,7 @@ public sealed record Reading(string Title, string Times, string Body, string? No
 /// <param name="Warning">Why this choice would be refused, as far as the leader can know now.</param>
 public sealed record Choice(string Title, bool IsDefault, IReadOnlyList<string> Escorts, IReadOnlyList<Line> Effects, string? Warning);
 
-/// <param name="Default">What stands without an instruction, or null once that time has passed.</param>
+/// <param name="Default">What stands without an instruction. Null once there is one or the time has passed.</param>
 public sealed record Decision(string Title, string When, string? Default, IReadOnlyList<Section> Background, IReadOnlyList<Choice> Choices, string TakesEffect);
 
 /// <summary>One ship sent alone.</summary>

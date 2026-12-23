@@ -314,7 +314,6 @@ public class DeskScreenTests
         Assert.Contains("They left too late", report, StringComparison.Ordinal);
         Assert.DoesNotContain("delayed", report, StringComparison.Ordinal);
         Assert.DoesNotContain("told me", report, StringComparison.Ordinal);
-        // Only the time tells this run from the script.
         Assert.False(desk.Column!.IsOnScript);
     }
 
@@ -400,7 +399,7 @@ public class DeskScreenTests
     public void Only_offered_choices_and_open_letters_are_accepted()
     {
         var desk = Open();
-        foreach (var escorts in new string[][] { [], ["sh-a1"], ["sh-a1", "sh-a2", "sh-a3"] })
+        foreach (var escorts in new string[][] { [], ["sh-a1"], ["sh-a1", "sh-a2", "sh-a3"], ["sh-a1", "sh-a1", "sh-a2"] })
             Assert.Equal(OrderCodes.ConvoyEscorts, desk.InstructConvoy(escorts).Rejection);
         foreach (var letter in new[] { Letter, "letter:none" })
             Assert.Equal(OrderCodes.UnknownLetter, desk.Answer(letter, LetterAnswer.Explain).Rejection);
@@ -409,6 +408,40 @@ public class DeskScreenTests
         desk.Advance(long.MaxValue);
         Assert.True(desk.IsFinished);
         Assert.Equal(OrderCodes.UnknownLetter, desk.Answer(Letter, LetterAnswer.Explain).Rejection);
+    }
+
+    [Fact]
+    public void An_order_that_would_be_refused_does_not_cancel_a_waiting_one()
+    {
+        var desk = Open();
+        Sails(desk, WithoutHer);
+        Gives(desk, "sh-a1", "st-a2");
+        var choice = desk.Decision.Choices[0];
+        Assert.Contains(OrderCodes.Committed, choice.Warning, StringComparison.Ordinal);
+        Assert.Equal("None. Your waiting order stays: Sail Convoy CV-1 with Plover.", choice.Effects.Single().Text);
+        Assert.Null(desk.Decision.Default);
+        Assert.Equal(OrderCodes.Committed, desk.InstructConvoy(Both).Rejection);
+
+        Gives(desk, "sh-a3", "st-a2");
+        Assert.Equal("None. Your waiting order stays: Send Marrow to Saltmere.", desk.Ship("sh-a3", "st-b1").Effects.Single().Text);
+        Assert.NotNull(desk.InstructShip("sh-a3", "st-b1").Rejection);
+        desk.Advance(1);
+        Assert.All(desk.Orders, x => Assert.Equal("✓ In force", x.State));
+        Assert.Equal(3, desk.Orders.Count);
+    }
+
+    [Fact]
+    public void A_waiting_order_for_a_ship_at_sea_does_not_tell_when_she_arrives()
+    {
+        var (shorter, longer) = (Open(RunKind.Interrupted, 720), Open(RunKind.Interrupted, 1440));
+        foreach (var desk in new[] { shorter, longer })
+        {
+            Sails(desk, Both);
+            To(desk, 16319);
+            Gives(desk, "sh-a1", "st-a1");
+            Assert.Null(desk.Ship("sh-a4", "st-a1").Warning);
+        }
+        Assert.Equal(Shown(shorter), Shown(longer));
     }
 
     [Fact]
@@ -465,8 +498,8 @@ public class DeskScreenTests
             var desk = Prepared();
             var choice = index < 2 ? desk.Decision.Choices[index] : desk.Ship(ships[index - 2].Ship, ships[index - 2].Station);
             string? Effect(string label) => choice.Effects.SingleOrDefault(x => x.Label == label)?.Text;
-            if (index < 2) Sails(desk, [.. choice.Escorts]);
-            else Gives(desk, ships[index - 2].Ship, ships[index - 2].Station);
+            var given = index < 2 ? desk.InstructConvoy(choice.Escorts) : desk.InstructShip(ships[index - 2].Ship, ships[index - 2].Station);
+            Assert.True(given.IsQueued);
             if (desk.Question is { } question)
             {
                 var stays = Effect("Convoy CV-1") is not null || first is "sh-a1" or "sh-a2";
@@ -476,6 +509,7 @@ public class DeskScreenTests
                 Assert.Equal(stays, desk.Orders[0].State == "✕ Refused");
             }
             desk.Advance(1);
+            if (choice.Warning is not null && first is not null) Assert.Equal("✓ In force", desk.Orders.Single(x => x.Key == "po-af:1").State);
             Assert.Equal(choice.Warning is null ? "✓ In force" : "✕ Refused", desk.Orders.Single(x => x.Key == $"po-af:{(first is null ? 1 : 2)}").State);
             if (choice.Warning is { } warning)
             {

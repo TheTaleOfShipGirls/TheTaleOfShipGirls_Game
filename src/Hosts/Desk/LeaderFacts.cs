@@ -66,17 +66,30 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
 
-    /// <summary>Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.</summary>
-    public IReadOnlyList<Order> Waiting => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id).Select(x => x.Order)];
+    /// <summary>
+    /// Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.
+    /// Orders for a ship at sea are left out, because their result could tell when she arrives.
+    /// </summary>
+    public IReadOnlyList<Order> Waiting => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id && !IsAtSea(x.Order.Command)).Select(x => x.Order)];
+
+    /// <summary>The waiting order that this command would replace, or null.</summary>
+    public Command? ReplacedBy(Command command) => Waiting.Select(x => x.Command).LastOrDefault(x => (x, command) switch
+    {
+        (SailConvoy a, SailConvoy b) => a.Convoy == b.Convoy,
+        (DispatchEscort a, DispatchEscort b) => a.Escort == b.Escort,
+        _ => false
+    });
 
     /// <summary>The code that would refuse this instruction beside her waiting orders, or null.</summary>
     public string? RefusalOf(Command command) =>
-        // The minute before a late ship arrives must look like any other.
-        command is DispatchEscort one && ShipsOfHers.FirstOrDefault(x => x.Id == one.Escort.Value) is { } ship && PortOf(ship) is null
-            ? OrderCodes.UnderWay : campaign.Preview(Instruction(command), Waiting);
+        // The minute before a late ship arrives must look like any other, also for a ship that arrives on time.
+        IsAtSea(command) ? OrderCodes.UnderWay : campaign.Preview(Instruction(command), Waiting);
 
     /// <summary>How her promises would end by planned times if the fleet got this instruction beside her waiting orders.</summary>
     public IReadOnlyList<Forecast> Expect(Command command) => campaign.Forecast(Instruction(command), Waiting);
+
+    private bool IsAtSea(Command command) =>
+        command is DispatchEscort one && ShipsOfHers.FirstOrDefault(x => x.Id == one.Escort.Value) is { } ship && PortOf(ship) is null;
 
     private Order Instruction(Command command) => new(FleetPost.Id, 1, command) { InstructedBy = LeadersOffice };
 

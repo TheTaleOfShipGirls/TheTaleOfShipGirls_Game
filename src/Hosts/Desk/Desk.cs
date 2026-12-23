@@ -104,11 +104,16 @@ public sealed class Desk
     }
 
     /// <summary>Tell the fleet to sail its convoy with the escorts of one of the two choices.</summary>
-    public Submission InstructConvoy(IReadOnlyCollection<string> escorts) => Board.EscortChoices.Any(escorts.ToHashSet().SetEquals)
-        ? Give(Facts.Sail(escorts), instructed: true) : new(OrderCodes.ConvoyEscorts);
+    public Submission InstructConvoy(IReadOnlyCollection<string> escorts) =>
+        Board.EscortChoices.FirstOrDefault(x => x.Length == escorts.Count && x.ToHashSet().SetEquals(escorts)) is { } choice
+            ? Instruct(Facts.Sail(choice)) : new(OrderCodes.ConvoyEscorts);
 
     /// <summary>Tell the fleet to send one ship.</summary>
-    public Submission InstructShip(string ship, string station) => Give(new DispatchEscort(new(ship), new(station)), instructed: true);
+    public Submission InstructShip(string ship, string station) => Instruct(new DispatchEscort(new(ship), new(station)));
+
+    /// <summary>An order that would be refused may be given, but not if it would first cancel one that waits.</summary>
+    private Submission Instruct(Command command) => Facts.ReplacedBy(command) is not null && Facts.RefusalOf(command) is { } code
+        ? new(code) : Give(command, instructed: true);
 
     /// <summary>Answer a letter that waits for one.</summary>
     public Submission Answer(string letter, LetterAnswer answer) => !Facts.Letters.Any(x => x.Id == letter && x.Answer is null)

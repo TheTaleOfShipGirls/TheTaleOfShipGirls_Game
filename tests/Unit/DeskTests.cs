@@ -148,6 +148,16 @@ public class DeskTests
             Assert.Equal(SaveCodes.Corrupt, Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(Demo, store)).Message);
             var resumed = Desk.Desk.Resume(Demo, store, previous: true);
             Assert.Equal(first, resumed.Checksum);
+            // A crash after the first of the two writes. The good save must not lose its entry.
+            var broken = new DeskStore();
+            foreach (var slot in new[] { "convoy", "convoy-run" }) broken.Slots[slot] = store.Read(slot);
+            broken.Slots["convoy.previous"] = store.Read("convoy", previous: true);
+            var again = Desk.Desk.Resume(Demo, broken, previous: true);
+            To(again, 14399);
+            again.InstructConvoy(WithoutHer);
+            broken.WritesLeft = 1;
+            Assert.Throws<IOException>(again.Save);
+            Assert.Equal(first, Desk.Desk.Resume(Demo, broken, previous: true).Checksum);
             // Saving again replaces the damaged one.
             resumed.Save();
             Assert.Equal(first, Desk.Desk.Resume(Demo, store).Checksum);
@@ -232,5 +242,5 @@ internal sealed class DeskStore : ICampaignStore
         if (WritesLeft-- <= 0) throw new IOException("The disk is full.");
         Slots[slot] = save.ToArray();
     }
-    public byte[] Read(string slot, bool previous = false) => Slots.GetValueOrDefault(slot) ?? throw new InvalidDataException(SaveCodes.Missing);
+    public byte[] Read(string slot, bool previous = false) => Slots.GetValueOrDefault(previous ? slot + ".previous" : slot) ?? throw new InvalidDataException(SaveCodes.Missing);
 }

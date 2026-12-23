@@ -210,7 +210,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
                 [new("", $"{story.NameOf(story.Officer)}: a meeting with you at {story.NameOf(story.Meeting.Station!)}, {At(story.Meeting.Due)}, in person.")]));
         return new(title,
             isOpen ? $"Decide before {At(new(demonstration.DecideBefore))} ({Until(now, new(demonstration.DecideBefore))})" : "The fleet's own time to sail has passed.",
-            isOpen ? Default : null, background,
+            isOpen && facts.IsUndecided ? Default : null, background,
             [Option(EscortChoices[0], $"Sail with {story.NamesOf(ships)}", isOpen), Option(EscortChoices[1], $"Sail with {story.NamesOf(EscortChoices[1])} only", false)],
             $"Takes effect {At(now.Plus(1))}, one minute after you confirm.");
     }
@@ -218,7 +218,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private Choice Option(string[] ships, string title, bool isDefault)
     {
         var command = facts.Sail(ships);
-        if (Foreseen(command) is { } warning) return Refused(title, isDefault, ships, warning);
+        if (Foreseen(command) is { } warning) return Refused(command, title, isDefault, ships, warning);
         var forecast = facts.Expect(command).ToDictionary(x => x.Id);
         var missing = story.Promise.Escorts - ships.Length;
         var lines = new List<Line>
@@ -247,8 +247,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             ? $"Leaves {story.NameOf(port)} for {story.NameOf(other.Destination.Value)} {At(now.Plus(1))}, by your other order." : $"Stays at {story.NameOf(port)}.";
     }
 
-    private static Choice Refused(string title, bool isDefault, string[] ships, string warning) =>
-        new(title, isDefault, ships, [new("Effect", "None. A refused order changes nothing.")], warning);
+    private Choice Refused(Command command, string title, bool isDefault, string[] ships, string warning) => new(title, isDefault, ships,
+        [new("Effect", facts.ReplacedBy(command) is { } waiting ? $"None. Your waiting order stays: {What(waiting)}." : "None. A refused order changes nothing.")], warning);
 
     /// <summary>A refusal the leader can see coming, from the present state and her own waiting orders.</summary>
     private string? Foreseen(Command command) =>
@@ -265,7 +265,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var ship = facts.ShipsOfHers.Single(x => x.Id == shipId);
         var command = new DispatchEscort(new(shipId), new(station));
         var title = $"Send {story.NameOf(shipId)} to {story.NameOf(station)}";
-        if (Foreseen(command) is { } warning) return Refused(title, false, [shipId], warning);
+        if (Foreseen(command) is { } warning) return Refused(command, title, false, [shipId], warning);
         // An order that is not refused has a port and a route.
         var port = facts.PortOf(ship)!;
         var miles = facts.World.Routes.Single(x => (x.From, x.To) == (port, station)).DistanceNm;
