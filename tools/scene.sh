@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run the desktop scene, headlessly unless WINDOW is set. Godot exits 0 after an unhandled exception, so inspect the log.
 # Limit: the engine does not log an exception lost in an unobserved background task.
+# Set WINDOW=1 to draw in a real window. The run then fails if the engine opened none.
 # Set APP to test an exported app in place of the editor build.
 # LIMIT, in seconds, ends a scene that hangs. The longest check draws about 8,100 frames, so a machine that draws
 # fewer than 20 in a second needs more than the default. An alarm survives exec and needs nothing from the scene.
