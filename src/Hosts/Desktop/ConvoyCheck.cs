@@ -49,6 +49,7 @@ internal sealed class ConvoyCheck
         string? failure = null;
         try
         {
+            Expect(scene.FocusKey() == "title", "the program itself starts with the focus on nothing that starts a run");
             scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
             scene.GoToStart();
             var check = new ConvoyCheck(scene, pictures);
@@ -342,6 +343,8 @@ internal sealed class ConvoyCheck
         Expect(quits == 2 && Has("leave"), "leaving closes the window that was to be closed");
         await Press(Key.Escape);
         await Use("menu");
+        // Long enough that only the reason for the question can stop it.
+        scene.AskedFor = 1;
         await CloseWindow();
         Expect(quits == 2 && Has("leave"), "a question that the menu asked does not answer for closing the window");
         await Press(Key.Escape);
