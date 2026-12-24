@@ -11,6 +11,13 @@ if [[ -n ${GODOT:-} ]]; then
     started=$(bash tools/play.sh --headless --quit-after 5 2>&1) || { echo "$started" >&2; exit 1; }
     grep -Fxq CONVOY_SCENE_OK <<<"$started" \
         || { echo "$started" >&2; echo 'play.sh did not start the current scene.' >&2; exit 1; }
+    # A scene that hangs must be ended from outside.
+    hang=$(mktemp)
+    trap 'rm -f "$hang"' EXIT
+    printf '#!/bin/sh\nexec sleep 20\n' >"$hang"
+    chmod +x "$hang"
+    hung=$(APP=$hang LIMIT=1 bash tools/scene.sh NEVER 2>&1) && { echo 'A hung scene passed.' >&2; exit 1; }
+    grep -Fq 'was ended after 1 seconds' <<<"$hung" || { echo "$hung" >&2; echo 'A hung scene was not ended.' >&2; exit 1; }
     # Always test the sources, even if APP is left over from testing an app.
     env -u APP bash tools/scenes.sh
 elif [[ -n ${CI:-} ]]; then

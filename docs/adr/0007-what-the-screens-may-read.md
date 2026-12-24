@@ -1,7 +1,7 @@
 # ADR-0007 — What the screens may read
 
 ## Status
-Proposed, 2026-12-22. Builds on [ADR-0006](0006-people-and-promises.md).
+Accepted, 2026-12-23, with pull request 16. Builds on [ADR-0006](0006-people-and-promises.md).
 
 ## Context
 The desktop shows one escort and prints the campaign's whole state. The convoy sample needs screens for a leader who learns things from reports and answers for promises. `Campaign.View` holds hidden facts, such as the cause of a delay and what other governments do. If the scene reads it, a leak is one line away and only a person looking at the window would notice. Code inside the scene can also be tested only through the engine.
