@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the desktop scene, headlessly unless WINDOW is set. Godot exits 0 after an unhandled exception, so inspect the log.
+# Run the desktop scene, headlessly unless WINDOW=1. Godot exits 0 after an unhandled exception, so inspect the log.
 # Limit: the engine does not log an exception lost in an unobserved background task.
 # Set WINDOW=1 to draw in a real window. The run then fails if the engine opened none.
 # Set APP to test an exported app in place of the editor build.
@@ -13,7 +13,11 @@ expected=$1
 shift
 # A machine without a sound card would report errors that say nothing about the scene.
 screen=(--headless)
-[[ -z ${WINDOW:-} ]] || screen=(--audio-driver Dummy)
+case ${WINDOW:-0} in
+0) ;;
+1) screen=(--audio-driver Dummy) ;;
+*) echo "WINDOW must be 1 or 0, not $WINDOW." >&2; exit 2 ;;
+esac
 log=$(mktemp)
 home=
 trap 'rm -rf "$log" ${home:+"$home"}' EXIT
@@ -21,7 +25,7 @@ if [[ -n ${APP:-} ]]; then
     # Start from an empty environment, so the app cannot borrow an installed .NET,
     # and in a new home folder, so it leaves nothing in the user's profile.
     home=$(mktemp -d)
-    run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin ${DISPLAY:+"DISPLAY=$DISPLAY"} "$APP" "${screen[@]}")
+    run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin ${DISPLAY:+"DISPLAY=$DISPLAY"} ${XAUTHORITY:+"XAUTHORITY=$XAUTHORITY"} "$APP" "${screen[@]}")
 else
     run=("$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
 fi
@@ -43,7 +47,7 @@ if grep -Eq '^(SCRIPT |USER )?ERROR:' "$log"; then
     exit 1
 fi
 # The engine names the renderer only if it draws.
-if [[ -n ${WINDOW:-} ]] && ! grep -Eq '^(OpenGL|Vulkan|Metal|D3D12) ' "$log"; then
+if [[ ${WINDOW:-0} == 1 ]] && ! grep -Eq '^(OpenGL|Vulkan|Metal|D3D12) ' "$log"; then
     echo 'The engine opened no window.' >&2
     exit 1
 fi

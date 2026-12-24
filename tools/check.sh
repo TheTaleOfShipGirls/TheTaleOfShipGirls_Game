@@ -22,6 +22,10 @@ if [[ -n ${GODOT:-} ]]; then
     # Neither may a program that prints its line and then fails.
     printf '#!/bin/sh\necho READY\n: >"$HOME/used"\nexit 3\n' >"$hang"
     APP=$hang bash tools/scene.sh READY >/dev/null 2>&1 && { echo 'A failed program passed.' >&2; exit 1; }
+    # A window that was asked for must have been opened.
+    printf '#!/bin/sh\necho READY\n: >"$HOME/used"\n' >"$hang"
+    APP=$hang WINDOW=0 bash tools/scene.sh READY >/dev/null || { echo 'A program that did everything was refused.' >&2; exit 1; }
+    APP=$hang WINDOW=1 bash tools/scene.sh READY >/dev/null 2>&1 && { echo 'A missing window passed.' >&2; exit 1; }
     # Always test the sources, even if APP is left over from testing an app.
     env -u APP bash tools/scenes.sh
 elif [[ -n ${CI:-} ]]; then
