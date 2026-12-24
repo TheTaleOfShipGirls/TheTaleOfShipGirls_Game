@@ -25,6 +25,27 @@ Day 1 00:02  leader:gov-a orders: fl-d has priority 2
 CHECKSUM 1943e8c14cb518af4fd9b41a8c9c9c006155852ad0442dc85f86c303f20c0096 at minute 5"""
 
 
+STATE_TYPES = {"number": int, "text": str, "true or false": bool, "null": type(None)}
+
+
+def state_contract():
+    """Field to types, from the table in contracts/README.md. The table is the contract."""
+    section = (root / "contracts/README.md").read_text(encoding="utf-8").split("\n# State output\n")[1].split("\n# ")[0]
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("| `")]
+    return {field.strip("`"): {STATE_TYPES[name] for name in ([types] if types in STATE_TYPES else types.split(" or "))} for field, types, _ in rows}
+
+
+def fields_of(value, path="", keyed=("places", "fuel", "reports")):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from fields_of(item, f"{path}{{}}" if path in keyed else f"{path}.{key}".lstrip("."))
+    elif isinstance(value, list):
+        for item in value:
+            yield from fields_of(item, f"{path}[]")
+    else:
+        yield path, type(value)
+
+
 def check(path, code, message, *before, after=()):
     p = subprocess.run(["dotnet", host, *before, path, *after], capture_output=True, text=True, encoding="utf-8", timeout=15)
     result = (p.returncode, p.stdout.strip(), p.stderr.strip())
@@ -297,6 +318,23 @@ CHECKSUM 27121093c9667810277cb9deebdc0df772dd2e32408efe70e6a4ea40f4f765f8 at min
         {"atMinute": 1, "disruption": "di-1"},
     ]}))
     check(path, 0, MIXED, "--fixture", "replay", mixed)
+
+    # The state output has the fields and types of the contract, no more and no less. Together these runs show each one.
+    seen = {}
+    open_letter = Path(directory) / "open-letter.json"
+    script = json.loads((root / "samples/convoy-interrupted.json").read_text())
+    open_letter.write_text(json.dumps(script | {"orders": script["orders"][:2], "untilMinute": 17500}))
+    for scenario, orders in [(convoy_path, root / "samples/convoy-interrupted.json"), (convoy_path, root / "samples/convoy-default.json"),
+                             (convoy_path, open_letter), (mixed, path), (root / "samples/harbor.json", root / "samples/voyage.json")]:
+        ran = subprocess.run(["dotnet", host, "--fixture", "replay", scenario, orders, "--state"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+        assert ran.returncode == 0, ran
+        state = json.loads(ran.stdout)
+        assert state["stateVersion"] == 1
+        for field, kind in fields_of(state):
+            seen.setdefault(field, set()).add(kind)
+    contract = state_contract()
+    assert seen == contract, {field: (seen.get(field), contract.get(field)) for field in seen.keys() | contract.keys() if seen.get(field) != contract.get(field)}
+    print(f"PASS the state output has the {len(contract)} fields of its contract")
 
     # Names outside plain ASCII, and characters that JSON writers often escape, must not change the bytes.
     names = ("replay", root / "samples/names.json", root / "samples/names-voyage.json")
