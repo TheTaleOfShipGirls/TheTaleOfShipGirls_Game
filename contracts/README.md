@@ -71,6 +71,28 @@ Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times
 
 Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1.
 
+# World file v1
+
+The map of a world: one UTF-8 JSON object. See [the sample](../samples/world.json), an invented world. All fields are required, and unknown or repeated ones fail. The game opens the sample, or another file named by `--world <full path>` or, without that option, by the variable `MARITIME_WORLD`. `Headless world <file>` checks a file and prints its counts.
+
+A point is `[latitude, longitude]` in degrees with at most three decimals, north and east positive. An outline may run past 180° so that it does not jump at the date line, up to ±540°.
+
+| Field | Meaning |
+| --- | --- |
+| `schemaVersion` | 1 |
+| `view` | `north` and `south`: the edges of the map in whole degrees, at most 85. `west`: the meridian at the left edge when it opens |
+| `land` | Layers painted in order, each with `kind` (`land` or `sea`) and `outline`. The last one over a point says what is there. An outline that crosses itself is drawn in parts |
+| `zones` | `id`, `name`, `anchor` (the middle of its name) and `outline`. An outline may lie over land: the zone is the water in it. Where two overlap, the first counts |
+| `nations` | `id`, `name` |
+| `stations` | `id`, `name`, `position`, `zone`, and `nation`: who holds it when the campaign starts |
+| `routes` | `from`, `to` and `waypoints` between them, which can be empty. One entry serves both directions. A leg goes the short way round the Earth |
+
+- An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces or control characters.
+- The map is for looking at. It gives no distance to a rule, and a scenario still has its own stations and routes. The convoy of a run is shown if the world has stations with the same `id` as its two ports.
+- Drawn in the Miller projection. Land shows as flat shapes, and east and west join.
+
+A refusal starts with a code and says what is wrong, for example `WORLD_NATION Station 'st-a1' is held by the unknown nation 'gov-x'.` The codes are `WORLD_JSON`, `WORLD_VERSION`, `WORLD_VIEW`, `WORLD_LAND`, `WORLD_ZONE`, `WORLD_NATION`, `WORLD_STATION`, `WORLD_ROUTE`, and in the window also `WORLD_MISSING` and `WORLD_PATH`. The window never opens the sample in place of a file it was asked for.
+
 # Reports
 
 `Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what.

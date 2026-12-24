@@ -6,7 +6,7 @@ namespace Maritime;
 /// <param name="allowFixture">Accept scripted test data. Published files never contain it.</param>
 public sealed class JsonScenarioSource(bool allowFixture = false) : IScenarioSource
 {
-    private static readonly JsonSerializerOptions Options = new()
+    internal static readonly JsonSerializerOptions Options = new()
     {
         AllowDuplicateProperties = false,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

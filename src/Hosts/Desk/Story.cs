@@ -49,6 +49,23 @@ internal sealed class Story
     public LetterView? Letter => facts.Letters.FirstOrDefault(x => x.Commitment == Meeting.Id && x.Sent <= AsOf);
 
     public string Status => Arrived is not null ? "Arrived" : Delayed is not null ? "Delayed" : Sailed is not null ? "Under way" : "In port";
+
+    /// <summary>
+    /// How much of the way lies behind the convoy by the plan she was told. A delay stops it where the clock stood
+    /// when she heard, and without a report it never quite arrives.
+    /// </summary>
+    public double Share
+    {
+        get
+        {
+            const double nearlyThere = 0.95;
+            if (Arrived is not null) return 1;
+            if (Sailed is not { Facts.Planned: { } planned } sailed) return 0;
+            var end = Delayed?.Time ?? AsOf;
+            return Math.Clamp((double)(end.Minutes - sailed.Time.Minutes) / (planned.Minutes - sailed.Time.Minutes), 0, nearlyThere);
+        }
+    }
+
     public Report? LastWord => convoy.LastOrDefault(x => x.Kind is EventKind.Departed or EventKind.Delayed or EventKind.Arrived);
 
     public string NameOf(string id) => facts.World.Names.GetValueOrDefault(id, id);

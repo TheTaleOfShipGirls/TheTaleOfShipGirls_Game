@@ -1,0 +1,68 @@
+namespace Maritime.Simulation.World;
+
+/// <summary>Refuses a world whose parts do not fit together. Each message starts with a code and names the fault.</summary>
+public static class WorldCheck
+{
+    private const int Turn = 360_000, Pole = 85;
+
+    public static string Inspect(WorldData world)
+    {
+        if (world.SchemaVersion != WorldData.Version) throw Fault("VERSION", $"The file has version {world.SchemaVersion}. This game reads version {WorldData.Version}.");
+        var view = world.View;
+        if (view.South < -Pole || view.North > Pole || view.South >= view.North || view.West is < -180 or > 180)
+            throw Fault("VIEW", $"The view must lie between {Pole} south and {Pole} north, with its left edge between -180 and 180.");
+        for (var index = 0; index < world.Land.Length; index++)
+        {
+            var layer = world.Land[index] ?? throw Fault("LAND", $"Land {index + 1} is empty.");
+            if (layer.Kind is not (LandLayer.Land or LandLayer.Sea)) throw Fault("LAND", $"Land {index + 1} has the unknown kind '{layer.Kind}'.");
+            Outline("LAND", $"Land {index + 1}", layer.Outline);
+        }
+        var zones = Named("ZONE", "zone", world.Zones, x => (x.Id, x.Name));
+        foreach (var zone in world.Zones) Outline("ZONE", $"Zone '{zone.Id}'", zone.Outline);
+        var nations = Named("NATION", "nation", world.Nations, x => (x.Id, x.Name));
+        var stations = Named("STATION", "station", world.Stations, x => (x.Id, x.Name));
+        if (stations.Count == 0) throw Fault("STATION", "The world has no station.");
+        foreach (var station in world.Stations)
+        {
+            if (!nations.Contains(station.Nation)) throw Fault("NATION", $"Station '{station.Id}' is held by the unknown nation '{station.Nation}'.");
+            if (!zones.Contains(station.Zone)) throw Fault("ZONE", $"Station '{station.Id}' lies in the unknown zone '{station.Zone}'.");
+            if (station.Position.Latitude < view.South * 1000 || station.Position.Latitude > view.North * 1000)
+                throw Fault("STATION", $"Station '{station.Id}' lies outside the view.");
+        }
+        var pairs = new HashSet<(string, string)>();
+        foreach (var route in world.Routes)
+        {
+            if (route is null) throw Fault("ROUTE", "A route is empty.");
+            foreach (var end in new[] { route.From, route.To })
+                if (!stations.Contains(end)) throw Fault("STATION", $"A route names the missing station '{end}'.");
+            // One line serves both directions.
+            var pair = string.CompareOrdinal(route.From, route.To) < 0 ? (route.From, route.To) : (route.To, route.From);
+            if (route.From == route.To || !pairs.Add(pair)) throw Fault("ROUTE", $"The route between '{route.From}' and '{route.To}' leads nowhere or is there twice.");
+        }
+        return $"Zones={zones.Count} Nations={nations.Count} Stations={stations.Count} Routes={pairs.Count}";
+    }
+
+    private static HashSet<string> Named<T>(string code, string what, T[] items, Func<T, (string Id, string Name)> read)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (item is null) throw Fault(code, $"A {what} is empty.");
+            var (id, name) = read(item);
+            if (!IsText(id)) throw Fault(code, $"A {what} has a blank or padded identifier.");
+            if (!ids.Add(id)) throw Fault(code, $"The {what} '{id}' is there twice.");
+            if (!IsText(name)) throw Fault(code, $"The {what} '{id}' has a blank or padded name.");
+        }
+        return ids;
+    }
+
+    private static bool IsText(string text) => text.Length > 0 && text == text.Trim() && !text.Any(char.IsControl);
+
+    private static void Outline(string code, string what, GeoPoint[] points)
+    {
+        if (points.Distinct().Count() < 3) throw Fault(code, $"{what} needs an outline of at least three points.");
+        if (points.Max(x => x.Longitude) - points.Min(x => x.Longitude) > Turn) throw Fault(code, $"{what} is wider than the whole world.");
+    }
+
+    private static InvalidDataException Fault(string code, string text) => new($"WORLD_{code} {text}");
+}

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Maritime.Simulation.World;
 
 namespace Maritime.Simulation.Operations;
 
@@ -23,7 +22,7 @@ public sealed record Convoys
     };
 
     /// <exception cref="InvalidDataException">A saved voyage does not fit its convoy, its ships or the clock.</exception>
-    public static Convoys Restore(Scenario scenario, WorldMap map, Fleet fleet, SimTime now,
+    public static Convoys Restore(Scenario scenario, ISeaRoutes map, Fleet fleet, SimTime now,
         IEnumerable<KeyValuePair<ConvoyId, ConvoyVoyage>> saved)
     {
         var convoys = From(scenario) with { Voyages = saved.ToImmutableSortedDictionary() };
@@ -54,7 +53,7 @@ public sealed record Convoys
     }
 
     public (Convoys Next, Fleet Fleet, ConvoyVoyage Voyage) Sail(
-        WorldMap map, Fleet fleet, ConvoyId id, ImmutableArray<EscortId> escorts, SimTime now, string by)
+        ISeaRoutes map, Fleet fleet, ConvoyId id, ImmutableArray<EscortId> escorts, SimTime now, string by)
     {
         if (Refusal(fleet, id, escorts) is { } code) throw new InvalidOperationException(code);
         var plan = Plans[id];
@@ -78,6 +77,6 @@ public sealed record Convoys
         new(new(plan.From), new(plan.To), voyage.Departed, voyage.Arrives, id);
 
     /// <summary>A convoy keeps the pace of its slowest ship.</summary>
-    private static long Minutes(WorldMap map, Fleet fleet, Convoy plan, ImmutableArray<EscortId> escorts) =>
+    private static long Minutes(ISeaRoutes map, Fleet fleet, Convoy plan, ImmutableArray<EscortId> escorts) =>
         Fleet.TravelMinutes(map.Distance(new(plan.From), new(plan.To))!.Value, escorts.Min(fleet.Speed));
 }

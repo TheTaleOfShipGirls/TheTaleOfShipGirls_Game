@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Maritime.Simulation.World;
 
 namespace Maritime.Simulation.Operations;
 
@@ -43,7 +42,7 @@ public sealed record Fleet
     };
 
     /// <exception cref="InvalidDataException">The saved locations do not fit the scenario or the clock.</exception>
-    public static Fleet Restore(Scenario scenario, WorldMap map, SimTime now, IEnumerable<KeyValuePair<EscortId, EscortState>> saved)
+    public static Fleet Restore(Scenario scenario, ISeaRoutes map, SimTime now, IEnumerable<KeyValuePair<EscortId, EscortState>> saved)
     {
         var fleet = From(scenario);
         var escorts = saved.ToImmutableSortedDictionary();
@@ -60,7 +59,7 @@ public sealed record Fleet
     }
 
     /// <summary>The code that prevents a dispatch, or null when it can proceed.</summary>
-    public string? Refusal(WorldMap map, EscortId id, StationId destination)
+    public string? Refusal(ISeaRoutes map, EscortId id, StationId destination)
     {
         if (!Escorts.TryGetValue(id, out var escort)) return OrderCodes.UnknownEscort;
         if (!map.Contains(destination)) return OrderCodes.UnknownStation;
@@ -69,7 +68,7 @@ public sealed record Fleet
         return map.Distance(origin, destination) is null ? OrderCodes.NoRoute : null;
     }
 
-    public (Fleet Next, Voyage Voyage) Depart(WorldMap map, EscortId id, StationId destination, SimTime now)
+    public (Fleet Next, Voyage Voyage) Depart(ISeaRoutes map, EscortId id, StationId destination, SimTime now)
     {
         if (Refusal(map, id, destination) is { } code) throw new InvalidOperationException(code);
         var origin = Escorts[id].Station!.Value;

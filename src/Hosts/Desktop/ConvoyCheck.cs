@@ -6,7 +6,7 @@ namespace Maritime.Desktop;
 /// Plays the convoy sample with real keys and clicks, and measures every screen on the way. Run by tools/scenes.sh.
 /// With a folder and a display it also saves pictures.
 /// </summary>
-internal sealed class ConvoyCheck
+internal sealed partial class ConvoyCheck
 {
     private const string Letter = "letter:me-1";
     /// <summary>The checksums of the comparison runs, from tests/fixtures/convoy-expected.json.</summary>
@@ -42,7 +42,8 @@ internal sealed class ConvoyCheck
         scene.GetTree().Quit(1);
     }
 
-    public static async void Run(Convoy scene, string? pictures)
+    /// <param name="world">Check the world map and not the rest.</param>
+    public static async void Run(Convoy scene, string? pictures, bool world = false)
     {
         // A new folder, so an old save can neither help nor be overwritten.
         var folder = Directory.CreateTempSubdirectory("convoy-check-");
@@ -55,7 +56,7 @@ internal sealed class ConvoyCheck
             var check = new ConvoyCheck(scene, pictures);
             scene.QuitInstead = () => check.quits++;
             await check.Frames(5);
-            await check.PlayAll();
+            await (world ? check.LookAround() : check.PlayAll());
             GD.Print($"{check.measured} controls measured.");
         }
         catch (Exception error)
@@ -68,7 +69,7 @@ internal sealed class ConvoyCheck
             Fail(scene, failure);
             return;
         }
-        GD.Print("CONVOY_CHECK_OK");
+        GD.Print(world ? "WORLD_CHECK_OK" : "CONVOY_CHECK_OK");
         scene.GetTree().Quit();
     }
 

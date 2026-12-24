@@ -14,7 +14,7 @@ public partial class Convoy : Control
     private const double NewsSeconds = 6;
     private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120)];
 
-    private enum Screen { Start, Run, Comparison }
+    private enum Screen { Start, Run, Comparison, World }
     internal enum Window { Decision, Reading, Orders, Order, Promises, Journal }
     private enum Dialog { None, Question, Leave }
 
@@ -67,6 +67,11 @@ public partial class Convoy : Control
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Harbor.tscn");
             return;
         }
+        // The option comes last, so that a check can be given another world too.
+        string? path = null;
+        if (args is [.., WorldOption, var named]) (path, args) = (named, args[..^2]);
+        else if (System.Environment.GetEnvironmentVariable(WorldVariable) is { Length: > 0 } set) path = set;
+        LoadWorld(path);
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
@@ -79,6 +84,7 @@ public partial class Convoy : Control
         GoToStart();
         GD.Print("CONVOY_SCENE_OK");
         if (args is ["--convoy-check", ..]) ConvoyCheck.Run(this, args.ElementAtOrDefault(1));
+        else if (args is ["--world-check", ..]) ConvoyCheck.Run(this, args.ElementAtOrDefault(1), world: true);
         else if (args.Length > 0) ConvoyCheck.Fail(this, "Unknown arguments.");
     }
 
@@ -172,11 +178,13 @@ public partial class Convoy : Control
             case Key.O: Toggle(Window.Orders); break;
             case Key.R: Toggle(Window.Promises); break;
             case Key.J: Toggle(Window.Journal); break;
+            case Key.M: ToggleWorld(); break;
         }
     }
 
     internal void GoToStart()
     {
+        showsWorld = false;
         (screen, Desk, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
         urgent.Clear();
@@ -397,7 +405,7 @@ public partial class Convoy : Control
         if (next == view) return;
         // From one panel to the next there is nothing to come back to.
         if (view.HasInbox || view.Window is not null || next.HasInbox || next.Window is not null) earlier.Push((view, FocusKey()));
-        else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Sea>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
+        else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Control>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
         view = next;
         if (next.Window == Window.Reading) Desk!.Read(next.Id);
         Refresh();
@@ -414,6 +422,11 @@ public partial class Convoy : Control
         if (screen == Screen.Comparison)
         {
             Close();
+            return;
+        }
+        if (screen == Screen.World)
+        {
+            GoToStart();
             return;
         }
         if (screen != Screen.Run || view == Nothing) return;
@@ -521,6 +534,7 @@ public partial class Convoy : Control
         Patch.Children(this, screen switch
         {
             Screen.Start => [StartPage()],
+            Screen.World => [WorldPage()],
             Screen.Comparison => [ComparisonPage(), .. DialogPage()],
             _ => [RunPage(), .. DialogPage()]
         });

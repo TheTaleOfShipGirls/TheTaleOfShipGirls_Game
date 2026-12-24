@@ -17,7 +17,8 @@ public sealed record StationMark(string Id, string Name, string Government, char
 public sealed record RouteMark(string From, string To, int Miles, bool HasConvoy);
 
 /// <param name="Port">The station it lies at. Null at sea, where it is drawn at the middle of its route, because the leader does not know its position.</param>
-public sealed record ConvoyMark(string Id, string Name, string From, string To, string Status, int Escorts, string? Port)
+/// <param name="Share">How much of the way lies behind it by the plan she was told, from 0 to 1. An estimate for the world map.</param>
+public sealed record ConvoyMark(string Id, string Name, string From, string To, string Status, int Escorts, string? Port, double Share)
 {
     public bool IsAtSea => Port is null;
 }

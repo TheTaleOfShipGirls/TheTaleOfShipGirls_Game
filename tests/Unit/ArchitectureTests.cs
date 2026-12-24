@@ -66,7 +66,7 @@ public class ArchitectureTests
     [Theory]
     [InlineData("Kernel", "World|Operations|Authority|Supply|People")]
     [InlineData("World", "Kernel|Operations|Authority|Supply|People")]
-    [InlineData("Operations", "Kernel|Authority|Supply|People")]
+    [InlineData("Operations", "Kernel|World|Authority|Supply|People")]
     [InlineData("Authority", "Kernel|World|Operations|Supply|People")]
     [InlineData("Supply", "Kernel|World|Operations|Authority|People")]
     [InlineData("People", "Kernel|World|Operations|Authority|Supply")]
@@ -82,6 +82,30 @@ public class ArchitectureTests
         Assert.NotEmpty(files);
         var code = files.SelectMany(File.ReadLines).Where(line => !line.TrimStart().StartsWith("//"));
         Assert.DoesNotContain(code, line => Regex.IsMatch(line, $@"\b({forbidden}|{composition})\b"));
+    }
+
+    /// <summary>
+    /// The files above the modules make a change atomic. A new rule belongs into the module that owns its state, so a
+    /// new file here needs a reason and a line in this list. See ADR-0009.
+    /// </summary>
+    [Fact]
+    public void No_new_rules_gather_above_the_modules() => Assert.Equal(
+        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "Observed.cs", "OrderRules.cs", "PeopleRules.cs", "PlainText.cs",
+            "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs"],
+        Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
+
+    /// <summary>A host goes through Campaign and Contracts. These are the only calls past them, and each is a pure function.</summary>
+    [Fact]
+    public void Hosts_do_not_reach_into_modules()
+    {
+        const string module = @"\b(?:Kernel|World|Operations|Authority|Supply|People|Government|Economy|Battle|Intelligence|Narrative|Planning)\b";
+        var reaches = Directory.GetFiles(Repo.PathTo("src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !path.StartsWith(Repo.PathTo("src/Simulation") + Path.DirectorySeparatorChar))
+            .SelectMany(path => File.ReadLines(path).Select(line => Regex.Match(line, $@"\bSimulation\.({module})")).Where(match => match.Success)
+                .Select(match => $"{Path.GetFileName(path)} {match.Groups[1].Value}"))
+            .Distinct().Order(StringComparer.Ordinal);
+        // The travel time of a planned voyage, and the check of a world file.
+        Assert.Equal(["Board.cs Operations", "Program.cs World", "WorldChart.cs World"], reaches);
     }
 
     [Fact]
