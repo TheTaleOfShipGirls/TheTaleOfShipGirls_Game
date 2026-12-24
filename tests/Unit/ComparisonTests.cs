@@ -9,7 +9,7 @@ public class ComparisonTests
 {
     private static readonly byte[] Start = File.ReadAllBytes(Repo.PathTo("tests/fixtures/convoy-14399.json"));
 
-    private static Scenario Sample()
+    internal static Scenario Sample()
     {
         using var file = File.OpenRead(Repo.PathTo("samples/convoy.json"));
         return new JsonScenarioSource(allowFixture: true).Load(file);

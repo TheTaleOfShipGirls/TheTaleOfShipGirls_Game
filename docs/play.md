@@ -71,6 +71,8 @@ The delay costs you nothing with Lark, because you did not cause it. It does not
 
 ## What still needs a person
 
+[Ten minutes by hand](hand-test.md) is a checklist for a person.
+
 Scripts play every branch with clicks and with keys, and measure every screen for size, contrast and overlap. They cannot tell
 
 - whether the texts are clear, and whether you can say afterwards who decided what and why;

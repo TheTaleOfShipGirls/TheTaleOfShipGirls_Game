@@ -30,7 +30,9 @@ try
             && count > 0 && length > 0:
             Bench.Run(count, length);
             return 0;
-        case [var path] when path is not ("replay" or "resume" or "bench" or "compare"):
+        case ["figures", var kind, var root] when Figures.Print(kind, root):
+            return 0;
+        case [var path] when path is not ("replay" or "resume" or "bench" or "compare" or "figures"):
             Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path)));
             return 0;
         default:
@@ -43,6 +45,7 @@ try
                        Headless compare <scenario.json> <save.json> <reload minute> <new folder> <script.json>...
                        Headless resume <scenario.json> <folder> <until minute>
                        Headless bench <escorts> <days>
+                       Headless figures <runs | save | idle | records | length> <checkout>
                 Put --fixture first to allow scripted test data in the scenario.
                 """);
             return 2;
