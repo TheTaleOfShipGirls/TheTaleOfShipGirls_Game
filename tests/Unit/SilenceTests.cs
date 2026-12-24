@@ -187,11 +187,16 @@ public class SilenceTests
     [Theory]
     [InlineData("nobody")]
     [InlineData("po-a1")]
-    [InlineData(null)]
-    public void A_save_whose_event_names_another_giver_is_refused(string? office)
+    [InlineData("")]
+    public void A_save_whose_event_names_another_giver_is_refused(string office)
     {
         var save = SaveTests.Edited(Play(Both, Source.Silence, 14400).Save(), state =>
-            state["events"]!.AsArray().Single(x => (string?)x!["facts"]!["ship"] == "sh-a1")!["facts"]!["office"] = office);
+        {
+            var facts = state["events"]!.AsArray().Single(x => (string?)x!["facts"]!["ship"] == "sh-a1")!["facts"]!.AsObject();
+            // In place, because a save with its properties in another order is refused for that alone.
+            if (office != "") facts["office"] = office;
+            else Assert.True(facts.Remove("office"));
+        });
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Sample(), save)).Message);
     }
 

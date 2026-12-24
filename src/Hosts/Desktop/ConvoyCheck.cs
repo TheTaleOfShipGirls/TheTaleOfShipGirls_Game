@@ -52,7 +52,7 @@ internal sealed class ConvoyCheck
             scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
             scene.GoToStart();
             var check = new ConvoyCheck(scene, pictures);
-            scene.Quit = () => check.quits++;
+            scene.QuitInstead = () => check.quits++;
             await check.Frames(5);
             await check.PlayAll();
             GD.Print($"{check.measured} controls measured.");
@@ -114,7 +114,8 @@ internal sealed class ConvoyCheck
             Expect(!Has("window") && Desk.Orders.Count == 1, "gives the instruction");
             await Look($"{name}-4-given");
         }
-        await To(14401);
+        // Without a decision the clock ran for a moment, on a slow machine past this minute.
+        if (Desk.Now.Minutes < 14401) await To(14401);
         await Use("convoy");
         await Look($"{name}-5-sailed");
         await Everything(name + "-6-sailed");
@@ -319,10 +320,14 @@ internal sealed class ConvoyCheck
         Expect(!scene.GetTree().AutoAcceptQuit, "the engine leaves closing to the scene");
         quits = 0;
         Convoy.Find<Act>(scene, "journal-button")!.GrabFocus();
-        // A double click on the window's button.
+        // A double click on the window's button, with its second half in the same frame or a little later.
+        // Time from an earlier question must not count.
+        scene.AskedFor = Convoy.QuestionTime;
         foreach (var _ in new[] { 1, 2 }) scene.Notification((int)Node.NotificationWMCloseRequest);
-        Expect(quits == 0, "a second close in the same frame does not go through");
-        await Frames(2);
+        scene.AskedFor = Convoy.QuestionTime - 0.01;
+        scene.Notification((int)Node.NotificationWMCloseRequest);
+        Expect(quits == 0, "the second half of a double click does not close the window");
+        await Until(() => scene.AskedFor >= Convoy.QuestionTime);
         Expect(quits == 0 && Has("leave") && Says("Leave this run?"), "closing the window asks before a run is lost");
         await CloseWindow();
         Expect(quits == 1, "closing it again goes through");

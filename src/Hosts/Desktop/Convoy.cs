@@ -42,20 +42,23 @@ public partial class Convoy : Control
     private int told;
     private string? panelOpener;
     private double newsLeft;
-    private ulong askedAt;
     private int unsettled;
 
     internal ICampaignStore Store { get; set; } = null!;
     internal Desk.Desk? Desk { get; private set; }
     internal Pacer Pacer { get; } = new();
 
-    /// <summary>The check puts something else here, because it has to go on.</summary>
-    internal Action Quit { get; set; } = null!;
+    /// <summary>Longer than a double click takes, so its second half does not answer a question nobody could read.</summary>
+    internal const double QuestionTime = 0.6;
+
+    /// <summary>For how many seconds the question before closing has been open.</summary>
+    internal double AskedFor { get; set; }
+
+    /// <summary>The check counts here in place of ending the program, because it has to go on.</summary>
+    internal Action? QuitInstead { get; set; }
 
     public override void _Ready()
     {
-        // First, because a close request can come before the harbour scene has taken over.
-        Quit = () => GetTree().Quit();
         var args = OS.GetCmdlineUserArgs();
         if (args is [Harbor.Argument, ..])
         {
@@ -88,6 +91,7 @@ public partial class Convoy : Control
             unsettled--;
             ShowFocus();
         }
+        AskedFor += delta;
         if (screen != Screen.Run || Desk is null) return;
         if (news is not null && (newsLeft -= delta) <= 0)
         {
@@ -100,21 +104,27 @@ public partial class Convoy : Control
     }
 
     /// <summary>
-    /// Closing the window ends a run like the menu does, so it asks first. Closing it again goes through, but not in
-    /// the same frame, before the question could be drawn.
+    /// Closing the window ends a run like the menu does, so it asks first. Closing it again goes through once the
+    /// question could be seen.
     /// </summary>
     public override void _Notification(int what)
     {
         if (what != NotificationWMCloseRequest || !IsNodeReady()) return;
         var isAsked = dialog == Dialog.Leave && isQuitting;
-        if (Desk is null || IsKept || (isAsked && Engine.GetProcessFrames() > askedAt))
+        if (Desk is null || IsKept || (isAsked && AskedFor >= QuestionTime))
         {
             Quit();
             return;
         }
         if (isAsked) return;
-        (isQuitting, askedAt) = (true, Engine.GetProcessFrames());
+        (isQuitting, AskedFor) = (true, 0);
         Ask(Dialog.Leave);
+    }
+
+    private void Quit()
+    {
+        if (QuitInstead is null) GetTree().Quit();
+        else QuitInstead();
     }
 
     /// <summary>Nothing is lost by leaving a finished run that was stored.</summary>

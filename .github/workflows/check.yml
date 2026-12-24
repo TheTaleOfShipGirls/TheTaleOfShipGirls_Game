@@ -21,15 +21,20 @@ jobs:
             sha256: 71418f020fb7e90fdf87c8ff5c2dc9c260b650bde52fada4ba55d191cb9e6f22
             godot: Godot_mono.app/Contents/MacOS/Godot
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # GitHub itself gives up waiting for a runner after about 15 minutes, whatever this value is.
+    # It is kept above the step limits below in case time spent waiting counts against it.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        timeout-minutes: 5
         with:
           global-json-file: global.json
       - name: Prepare Godot .NET
+        timeout-minutes: 5
         run: |
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/${{ matrix.archive }}" -o godot.zip
@@ -38,3 +43,4 @@ jobs:
           test -x "$RUNNER_TEMP/${{ matrix.godot }}"
           echo "GODOT=$RUNNER_TEMP/${{ matrix.godot }}" >> "$GITHUB_ENV"
       - run: bash tools/check.sh
+        timeout-minutes: 15
