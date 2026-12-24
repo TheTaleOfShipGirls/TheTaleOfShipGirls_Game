@@ -117,12 +117,12 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `letters[].sent` | number | |
 | `letters[].replyBy` | number | Without an answer by then, `answer` becomes `NO_REPLY` |
 | `letters[].answer` | text or null | `NO_REPLY`, `EXPLAIN`, `PROMISE`. Null while the letter is open |
-| `orders[].office` | text | One entry for each order that acted or was refused. Who gave it. Disruptions stand in a script's orders but are not listed here |
+| `orders[].office` | text | One entry for each order that acted, was replaced or was refused. Who gave it. Disruptions stand in a script's orders but are not listed here |
 | `orders[].number` | number | Counts the orders of this office from 1 |
 | `orders[].instructedBy` | text or null | As in the script |
 | `orders[].askedLeader` | text or null | As in the script |
 | `orders[].decidedBy` | text | `UNSTATED`, `PLAYER`, `AI`. As in the script |
-| `orders[].minute` | number | When it acted or was refused |
+| `orders[].minute` | number | When it acted, was replaced or was refused |
 | `orders[].result` | text | `CARRIED_OUT`, `REPLACED` or the reason of a refusal from the list above |
 | `orders[].order` | text | Can change. What was ordered, in words |
 | `trust[].from` | text | Can change, like all of `trust`: the numbers are provisional. A pair at its first value is left out |
@@ -148,5 +148,5 @@ A run is named by branch (`A` on time, `B` kept at home, `C` interrupted, `D` th
 | `scenario`, `save`, `scripts` | File name and SHA-256 of each input |
 | `runs` | `name`, `branch`, `decider`, `stepMinutes`, `stops` and `longestStep` (counted while it ran), `reloadMinute` and `reloadSha256` (of the save read back, null if continuous), `error` (null if the run finished), `days` and `observed`. The saves are in the folder `saves` |
 | `days` | For each day boundary, and the end: `minute`, `checksum` of the full state, `effects` (the same without who decided) and `places` of all ships. `from>to` is a ship at sea |
-| `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice. If the run has an `error`, orders that had not acted yet stand last, with `minute` null and `WAITING` as their `result` |
+| `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice. If the run has an `error`, orders that were handed in but had not acted yet stand last, with `minute` null and `WAITING` as their `result` |
 | `differences` | For two runs that should be equal: the first differing `day` and `minute`, the `path` in the saved state and both values. If they differ only in the longer steps, `inSmallSteps` is false and `minute` is that `day` |
