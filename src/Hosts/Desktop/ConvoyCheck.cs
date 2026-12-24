@@ -74,6 +74,10 @@ internal sealed class ConvoyCheck
     private async Task PlayAll()
     {
         Expect(IsOff("resume") && IsOff("compare"), "a first start offers no save and no comparison");
+        Expect(scene.FocusKey() == "title", "starts with the focus on nothing that starts a run");
+        await Press(Key.Tab, shift: true);
+        Expect(scene.FocusKey() is not (null or "title"), "Shift+Tab leaves the title");
+        scene.GoToStart();
         await Look("start");
         foreach (var keyboard in new[] { false, true })
         {
@@ -336,6 +340,10 @@ internal sealed class ConvoyCheck
         await CloseWindow();
         await Use("leave");
         Expect(quits == 2 && Has("leave"), "leaving closes the window that was to be closed");
+        await Press(Key.Escape);
+        await Use("menu");
+        await CloseWindow();
+        Expect(quits == 2 && Has("leave"), "a question that the menu asked does not answer for closing the window");
         await Press(Key.Escape);
         await Leave();
         Expect(quits == 2, "leaving by the menu goes to the start");
@@ -617,7 +625,7 @@ internal sealed class ConvoyCheck
         await Use("compare");
         await Look("saves-4-comparison");
         await Press(Key.Escape);
-        Expect(Has("calm"), "Esc returns to the start");
+        Expect(Has("calm") && scene.FocusKey() == "title", "Esc returns to the start, with the focus on nothing that starts a run");
     }
 
     private async Task Leave()
@@ -688,10 +696,10 @@ internal sealed class ConvoyCheck
         Push(new InputEventMouseButton { Position = at, ButtonIndex = MouseButton.Left, Pressed = pressed, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
     }
 
-    private async Task Press(Key key, bool command = false)
+    private async Task Press(Key key, bool command = false, bool shift = false)
     {
         foreach (var pressed in new[] { true, false })
-            Push(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, CommandOrControlAutoremap = command });
+            Push(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, CommandOrControlAutoremap = command, ShiftPressed = shift });
         await Frames(2);
     }
 

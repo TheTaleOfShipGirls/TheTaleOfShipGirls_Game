@@ -32,7 +32,6 @@ public partial class Harbor : Control
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs().SkipWhile(x => x == Argument).ToArray();
-        // First, so that a check that fails to start also ends.
         using (var input = args is ["--replay", var path, ..] ? File.OpenRead(path)
             : typeof(Harbor).Assembly.GetManifestResourceStream("harbor.json") ?? throw new InvalidDataException("MISSING_SAMPLE"))
             scenario = new JsonScenarioSource().Load(input);

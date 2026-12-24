@@ -34,7 +34,7 @@ The window opens the convoy sample. [How to play it](docs/play.md) has the keys,
 
 ![The convoy at sea](docs/images/convoy.png)
 
-`bash tools/play.sh -- --harbor` starts the older scene with one escort, which the replay checks use. `bash tools/play.sh -- --convoy-check <folder>` plays the convoy checks in a visible window and saves a picture of every screen. Give the absolute path of an existing folder.
+`bash tools/play.sh -- --harbor` starts the older scene with one escort, which the replay checks use. `bash tools/play.sh -- --convoy-check <folder>` plays the convoy checks in a visible window and saves a picture of every screen. Give the absolute path of an existing folder. Nothing ends this run if it hangs, so close the window yourself then.
 
 On a Mac with Apple Silicon, `bash tools/package.sh` builds `build/Harbor Check.app` and runs the desktop checks inside it. It needs the export templates for Godot 4.8 .NET, which the editor installs from Editor > Manage Export Templates. The app is not signed for distribution, so macOS blocks it on other computers.
 
