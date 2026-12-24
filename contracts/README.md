@@ -77,47 +77,47 @@ Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCO
 
 # State output
 
-`Headless replay <scenario> <script> --state` prints the state at the end of the script as one JSON object. It includes hidden facts, so it is for checks and never for a player. `observed` in the comparison results has the same form.
+`Headless replay <scenario> <script> --state` prints the state at the end of the script as one JSON object. It includes hidden facts, so it is for checks and never for a player. `observed` in the comparison results has the same form, with one addition for a run that stopped early, described there.
 
-**The contract is every row without "can change".** `stateVersion` is 1. It is raised when such a field is renamed, removed, or gets another type or meaning, and when a listed code changes. New fields and new codes can come without a new version, so a reader must ignore fields it does not know. Rows marked "can change" can change at any time. A test compares this table with real output.
+**The contract is every row without "can change".** `stateVersion` is 1. It is raised when such a field is renamed, removed, or gets another type or meaning, and when a listed code is renamed, removed or gets another meaning. That holds for the reasons of a refusal too, although the script format has no version. New fields and new codes can come without a new version. A reader must ignore a field it does not know, and must report a code it does not know instead of taking it for a known one. Rows marked "can change" can change at any time. A test compares this table with real output.
 
-Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are those of the scenario. `[]` is a list and `{}` an object with one entry for each identifier.
+Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are those of the scenario. Dated lists are in time order. The sequence within one minute can depend on identifiers and is not promised, so compare the entries of one minute without it. `[]` is a list and `{}` an object with one entry for each identifier.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `stateVersion` | number | 1 |
 | `minute` | number | The minute the state was read |
-| `places{}` | text | For every ship its station, or `from>to` at sea |
+| `places{}` | text | For every ship its station, or `from>to` at sea. Free names in a v1 world can contain `>` themselves |
 | `fuel{}` | number | For every station what it holds, the reserve included. Empty in a v1 world |
-| `departures[].ship` | text | One entry for each ship that left, in time order. Empty in a v1 world, which logs only arrivals |
+| `departures[].ship` | text | One entry for each departure. Empty in a v1 world, which logs only arrivals |
 | `departures[].minute` | number | |
 | `departures[].fuel` | number | What this ship took for the whole voyage |
-| `arrivals[].ship` | text | One entry for each arrival, in time order |
+| `arrivals[].ship` | text | One entry for each arrival |
 | `arrivals[].minute` | number | |
 | `arrivals[].station` | text | |
-| `delays[].convoy` | text | One entry for each interruption that delayed a convoy at sea, in time order |
+| `delays[].convoy` | text | One entry for each interruption that delayed a convoy at sea |
 | `delays[].minute` | number | When it began |
 | `delays[].minutes` | number | How much later the convoy arrives than planned before it |
 | `commitments[].id` | text | Sorted by this. A meeting of the scenario, or `offer:` and its identifier for one that a letter promised |
 | `commitments[].kind` | text | `MEETING`, `VOYAGE` |
 | `commitments[].by` | text | The character who gave it |
 | `commitments[].to` | text | The character it was given to |
-| `commitments[].due` | number | |
+| `commitments[].due` | number | A meeting of the scenario is judged at this minute. One that a letter promised is kept as soon as it happens and missed at this minute |
 | `commitments[].outcome` | text | `OPEN`, `KEPT`, `MISSED` |
 | `commitments[].isMakersFault` | true or false | Whether the one who gave it answers for a miss |
 | `commitments[].isSettled` | true or false | Whether a miss was explained or made good |
 | `promises[].id` | text | Sorted by this. The convoy promises of the scenario |
-| `promises[].deadline` | number | |
-| `promises[].outcome` | text | `OPEN`, `KEPT`, `PARTLY_KEPT`, `MISSED` |
+| `promises[].deadline` | number | The minute at which it is judged |
+| `promises[].outcome` | text | `OPEN`, `KEPT`, `PARTLY_KEPT`, `MISSED`. Open until the deadline, even if every escort has arrived before |
 | `promises[].asked` | number | Escorts promised |
-| `promises[].supplied` | number | Escorts that arrived by the deadline. 0 while the promise is open |
+| `promises[].supplied` | number | Escorts that sailed in the promised convoy and arrived with it by the deadline. A ship sent on her own does not count. 0 while the promise is open |
 | `letters[].id` | text | Sorted by this. `letter:` and the identifier of the meeting |
 | `letters[].from` | text | |
 | `letters[].to` | text | |
 | `letters[].sent` | number | |
-| `letters[].replyBy` | number | |
+| `letters[].replyBy` | number | Without an answer by then, `answer` becomes `NO_REPLY` |
 | `letters[].answer` | text or null | `NO_REPLY`, `EXPLAIN`, `PROMISE`. Null while the letter is open |
-| `orders[].office` | text | One entry for each order, in the sequence in which they acted. Who gave it |
+| `orders[].office` | text | One entry for each order that acted or was refused. Who gave it. Disruptions stand in a script's orders but are not listed here |
 | `orders[].number` | number | Counts the orders of this office from 1 |
 | `orders[].instructedBy` | text or null | As in the script |
 | `orders[].askedLeader` | text or null | As in the script |
@@ -125,7 +125,7 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `orders[].minute` | number | When it acted or was refused |
 | `orders[].result` | text | `CARRIED_OUT`, `REPLACED` or the reason of a refusal from the list above |
 | `orders[].order` | text | Can change. What was ordered, in words |
-| `trust[].from` | text | Can change, like all of `trust`: the numbers are provisional. A pair that never changed is left out |
+| `trust[].from` | text | Can change, like all of `trust`: the numbers are provisional. A pair at its first value is left out |
 | `trust[].to` | text | Can change |
 | `trust[].value` | number | Can change. 0 to 100, 50 at the start |
 | `trust[].shown` | text | Can change. `COOLER`, `WARMER` |
@@ -148,5 +148,5 @@ A run is named by branch (`A` on time, `B` kept at home, `C` interrupted, `D` th
 | `scenario`, `save`, `scripts` | File name and SHA-256 of each input |
 | `runs` | `name`, `branch`, `decider`, `stepMinutes`, `stops` and `longestStep` (counted while it ran), `reloadMinute` and `reloadSha256` (of the save read back, null if continuous), `error` (null if the run finished), `days` and `observed`. The saves are in the folder `saves` |
 | `days` | For each day boundary, and the end: `minute`, `checksum` of the full state, `effects` (the same without who decided) and `places` of all ships. `from>to` is a ship at sea |
-| `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice |
+| `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice. If the run has an `error`, orders that had not acted yet stand last, with `minute` null and `WAITING` as their `result` |
 | `differences` | For two runs that should be equal: the first differing `day` and `minute`, the `path` in the saved state and both values. If they differ only in the longer steps, `inSmallSteps` is false and `minute` is that `day` |
