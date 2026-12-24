@@ -15,6 +15,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-24 · Known gaps of the convoy sample
+
+Pull request 22.
+
+- Enter pressed twice on "Leave without saving" started a run, because the start page opened with the focus on a button. Its title has the first focus now.
+- The scenes no longer end themselves after a time of their own. `LIMIT` in `tools/scene.sh` is the one limit, so a slow machine needs one number changed. The window check draws about 8,100 frames and passes at 10 frames a second if it is given the time.
+- The wait before a second close counts, and a scene that prints its line and then hangs, had no test that would notice a fault.
+
 ## 2026-12-23 · A sample that anyone can open
 
 Pull request 20.

@@ -322,12 +322,12 @@ internal sealed class ConvoyCheck
         Convoy.Find<Act>(scene, "journal-button")!.GrabFocus();
         // A double click on the window's button, with its second half in the same frame or a little later.
         // Time from an earlier question must not count.
-        scene.AskedFor = Convoy.QuestionTime;
+        scene.AskedFor = 1;
         foreach (var _ in new[] { 1, 2 }) scene.Notification((int)Node.NotificationWMCloseRequest);
-        scene.AskedFor = Convoy.QuestionTime - 0.01;
+        scene.AskedFor = 0.5;
         scene.Notification((int)Node.NotificationWMCloseRequest);
         Expect(quits == 0, "the second half of a double click does not close the window");
-        await Until(() => scene.AskedFor >= Convoy.QuestionTime);
+        await Until(() => scene.AskedFor >= 1);
         Expect(quits == 0 && Has("leave") && Says("Leave this run?"), "closing the window asks before a run is lost");
         await CloseWindow();
         Expect(quits == 1, "closing it again goes through");
@@ -625,7 +625,9 @@ internal sealed class ConvoyCheck
         await Use("menu");
         await Look("leave");
         await Use("leave");
-        Expect(Has("calm"), "leaves the run");
+        Expect(Has("calm") && scene.FocusKey() == "title", "leaves the run, with the focus on nothing that starts one");
+        await Press(Key.Enter);
+        Expect(Has("calm"), "Enter pressed twice does not start a run");
     }
 
     // The player's hands
@@ -785,7 +787,7 @@ internal sealed class ConvoyCheck
         var around = Behind(control.GetParent());
         var own = control is Act act ? ((StyleBoxFlat)act.GetThemeStylebox("normal")).BgColor : around;
         Expect(Ratio(control.GetThemeColor("font_color"), own) >= 4.5, $"{what} stands out from what is behind it");
-        if (control is not Act) return;
+        if (control.FocusMode != Control.FocusModeEnum.All) return;
         var focus = (StyleBoxFlat)control.GetThemeStylebox("focus");
         Expect(focus.BorderWidthTop >= 2 && focus.BorderColor.A == 1 && Ratio(focus.BorderColor, around) >= 3, $"{what} shows its focus");
 

@@ -67,8 +67,6 @@ public partial class Convoy : Control
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Harbor.tscn");
             return;
         }
-        // Before the rest, so that a check that fails to start also ends.
-        if (args.Length > 0) GetTree().CreateTimer(400).Timeout += () => ConvoyCheck.Fail(this, "The check took too long.");
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
