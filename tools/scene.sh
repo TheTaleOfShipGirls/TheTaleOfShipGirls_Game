@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the desktop scene headlessly. Godot exits 0 after an unhandled exception, so inspect the log.
+# Run the desktop scene, headlessly unless WINDOW is set. Godot exits 0 after an unhandled exception, so inspect the log.
 # Limit: the engine does not log an exception lost in an unobserved background task.
 # Set APP to test an exported app in place of the editor build.
 # LIMIT, in seconds, ends a scene that hangs. The longest check draws about 8,100 frames, so a machine that draws
@@ -10,6 +10,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 expected=$1
 shift
+# A machine without a sound card would report errors that say nothing about the scene.
+screen=(--headless)
+[[ -z ${WINDOW:-} ]] || screen=(--audio-driver Dummy)
 log=$(mktemp)
 home=
 trap 'rm -rf "$log" ${home:+"$home"}' EXIT
@@ -17,9 +20,9 @@ if [[ -n ${APP:-} ]]; then
     # Start from an empty environment, so the app cannot borrow an installed .NET,
     # and in a new home folder, so it leaves nothing in the user's profile.
     home=$(mktemp -d)
-    run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin "$APP" --headless)
+    run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin ${DISPLAY:+"DISPLAY=$DISPLAY"} "$APP" "${screen[@]}")
 else
-    run=("$GODOT" --headless --path src/Hosts/Desktop)
+    run=("$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
 fi
 limit=${LIMIT:-450}
 # An alarm of 0 would mean no limit.
@@ -36,6 +39,11 @@ if [[ -n $home && -z $(ls -A "$home") ]]; then
 fi
 if grep -Eq '^(SCRIPT |USER )?ERROR:' "$log"; then
     echo 'The scene reported an error.' >&2
+    exit 1
+fi
+# The engine names the renderer only if it draws.
+if [[ -n ${WINDOW:-} ]] && ! grep -Eq '^(OpenGL|Vulkan|Metal|D3D12) ' "$log"; then
+    echo 'The engine opened no window.' >&2
     exit 1
 fi
 grep -Fxq "$expected" "$log" || { echo "Missing line: $expected" >&2; exit 1; }

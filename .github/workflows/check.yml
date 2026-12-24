@@ -23,7 +23,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # GitHub itself gives up waiting for a runner after about 15 minutes, whatever this value is.
     # It is kept above the step limits below in case time spent waiting counts against it.
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
@@ -44,3 +44,16 @@ jobs:
           echo "GODOT=$RUNNER_TEMP/${{ matrix.godot }}" >> "$GITHUB_ENV"
       - run: bash tools/check.sh
         timeout-minutes: 15
+      # The same desktop checks, drawn in a window on a virtual display. A hosted Mac has none to offer a script.
+      - name: Desktop checks in a window
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' env WINDOW=1 bash tools/scenes.sh
+      - name: Pictures, once
+        if: always() && runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          mkdir "$RUNNER_TEMP/pics"
+          xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' env WINDOW=1 bash tools/scene.sh CONVOY_CHECK_OK --convoy-check "$RUNNER_TEMP/pics" || true
+          ls "$RUNNER_TEMP/pics" | wc -l
+          for f in m-start m-both-2-decision m-both-5-sailed; do echo "PIC $f $(base64 -w0 "$RUNNER_TEMP/pics/$f.png")"; done
