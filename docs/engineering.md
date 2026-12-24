@@ -22,7 +22,8 @@ Pull request 19.
 - One person could read two reasons for one order: the leader's silence at the sailing, and an instruction at the judgement, after giving up the post in between. A leader who also held a post could miss the silence altogether. ADR-0006 now has one rule for both. The stored events did not change.
 - An edited save whose event named another office than its order loaded and later crashed. It is refused now.
 - A rebuilt inbox showed its top although the focus was on an item further down. The list scrolls to it once the layout is done.
-- Two close requests in one frame, as from a double click, closed the window before its question was drawn.
+- A double click on the window's close button closed the window before its question could be read. A second request now counts only after 0.6 seconds.
+- The window check failed at random on slow machines: the clock ran past a minute that the check then wanted to reach. It accepts a later minute there now.
 - `tools/scene.sh` ends a scene that hangs. Before, only a timer inside the scene did.
 - A fault that stopped the clock made one random test draw every screen 5,000 times. Its longest real run takes 98 steps, so it now stops at 200.
 
