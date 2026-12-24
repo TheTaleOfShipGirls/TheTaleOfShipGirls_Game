@@ -19,6 +19,9 @@ if [[ -n ${GODOT:-} ]]; then
     chmod +x "$hang"
     hung=$(APP=$hang LIMIT=1 bash tools/scene.sh READY 2>&1) && { echo 'A hung scene passed.' >&2; exit 1; }
     grep -Fq 'was ended after 1 seconds' <<<"$hung" || { echo "$hung" >&2; echo 'A hung scene was not ended.' >&2; exit 1; }
+    # Neither may a program that prints its line and then fails.
+    printf '#!/bin/sh\necho READY\n: >"$HOME/used"\nexit 3\n' >"$hang"
+    APP=$hang bash tools/scene.sh READY >/dev/null 2>&1 && { echo 'A failed program passed.' >&2; exit 1; }
     # Always test the sources, even if APP is left over from testing an app.
     env -u APP bash tools/scenes.sh
 elif [[ -n ${CI:-} ]]; then
