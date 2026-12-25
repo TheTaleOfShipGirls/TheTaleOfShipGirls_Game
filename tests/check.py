@@ -285,6 +285,30 @@ CHECKSUM 27121093c9667810277cb9deebdc0df772dd2e32408efe70e6a4ea40f4f765f8 at min
             check(Path(directory) / name, 0, run, "--fixture", "replay", convoy_path, script, "--via-save", minute)
         check("43200", 0, run, "--fixture", "resume", convoy_path, Path(directory) / name)
 
+    # A new process goes on with the rest of the script. The save at 14399 holds the order of that minute but not the answer.
+    script = root / "samples/convoy-interrupted.json"
+    host_run = ["dotnet", host, "--fixture"]
+    whole = subprocess.run([*host_run, "replay", convoy_path, script, "--state"], capture_output=True, text=True, encoding="utf-8", timeout=15).stdout
+    plain = subprocess.run([*host_run, "replay", convoy_path, script], capture_output=True, text=True, encoding="utf-8", timeout=15).stdout
+    played = json.loads(script.read_text())
+    short = Path(directory) / "short.json"
+    short.write_text(json.dumps(played | {"orders": [x for x in played["orders"] if x["atMinute"] < 15100], "untilMinute": 15100}))
+    stopped = subprocess.run([*host_run, "replay", convoy_path, short], capture_output=True, text=True, encoding="utf-8", check=True, timeout=15).stdout
+    for minute in "0", "14399", "14999", "15000":
+        saved = Path(directory) / f"part-{minute}"
+        subprocess.run([*host_run, "replay", convoy_path, script, "--via-save", minute, saved], capture_output=True, check=True, timeout=15)
+        # Only a save that is really written and read can be a different one here.
+        assert f'"now":{minute},' in (saved / "replay.json").read_text()
+        check(script, 0, plain.strip(), "--fixture", "resume", convoy_path, saved, "43200")
+        check(script, 0, whole.strip(), "--fixture", "resume", convoy_path, saved, "43200", after=("--state",))
+        check(script, 1, "REPLAY_TIME", "--fixture", "resume", convoy_path, saved, "43201")
+        # It stops where it is told to, and not where the script ends.
+        check(script, 0, stopped.strip(), "--fixture", "resume", convoy_path, saved, "15100")
+    # Orders before the save are not given, but a script that could not be played is refused.
+    broken = Path(directory) / "broken.json"
+    broken.write_text(json.dumps(played | {"orders": [{"atMinute": 5, "issuer": "po-af"}, *played["orders"]]}))
+    check(broken, 1, "INVALID_REPLAY", "--fixture", "resume", convoy_path, saved, "43200")
+
     # What the receiving station and the officer were told. Neither learns more than they could know.
     for name, observer, reports in [
         ("at-home", "po-a2", """1. Day 11 00:00  ASSIGNED ORDERED_BY_LEADER | outcome WITHDRAWN | person ch-a1 | ship sh-a1 | from st-a1 | to st-a2 | convoy cv-1 | asked 2 | supplied 1 | planned Day 11 20:00 | deadline Day 12 00:00 | office po-af | given Day 10 23:59

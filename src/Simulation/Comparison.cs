@@ -158,10 +158,7 @@ public sealed class Comparison(Scenario scenario, ReadOnlyMemory<byte> save, ICa
                 replay.StepTo(stop);
                 (Stops, LongestStep) = (Stops + 1, Math.Max(LongestStep, Now - before));
                 if (Now != plan.ReloadAt) continue;
-                var slot = plan.Name.ToLowerInvariant();
-                store.Write(slot, Campaign.Save());
-                var stored = store.Read(slot);
-                replay.ContinueWith(Campaign.Load(scenario, stored));
+                var stored = replay.Reload(scenario, store, plan.Name.ToLowerInvariant());
                 (ReloadedAt, ReloadSha256) = (Now, Convert.ToHexStringLower(SHA256.HashData(stored)));
             }
         }

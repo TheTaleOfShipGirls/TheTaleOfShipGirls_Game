@@ -27,6 +27,9 @@ try
         case ["resume", var scenario, var folder, var until] when long.TryParse(until, out var end) && folder.Length > 0:
             Resume(scenario, folder, end);
             return 0;
+        case ["resume", var scenario, var folder, var until, var script, .. var rest] when long.TryParse(until, out var end) && folder.Length > 0 && rest is [] or ["--state"]:
+            Resume(scenario, folder, end, script, rest.Length > 0);
+            return 0;
         case ["bench", var escorts, var days] when int.TryParse(escorts, out var count) && int.TryParse(days, out var length)
             && count > 0 && length > 0:
             Bench.Run(count, length);
@@ -47,7 +50,7 @@ try
                        Headless replay <scenario.json> <script.json> --reports <post, office or person>
                        Headless replay <scenario.json> <script.json> --state
                        Headless compare <scenario.json> <save.json> <reload minute> <new folder> <script.json>...
-                       Headless resume <scenario.json> <folder> <until minute>
+                       Headless resume <scenario.json> <folder> <until minute> [<script.json> [--state]]
                        Headless bench <escorts> <days>
                        Headless world <world.json>
                        Headless figures <runs | save | idle | records | length | world> <checkout>
@@ -76,9 +79,7 @@ void Play(string scenarioPath, string scriptPath, long? saveAt = null, string fo
     if (saveAt is { } minute)
     {
         replay.StepTo(minute);
-        var store = new FileCampaignStore(folder);
-        store.Write("replay", replay.Campaign.Save());
-        replay.ContinueWith(Campaign.Load(scenario, store.Read("replay")));
+        replay.Reload(scenario, new FileCampaignStore(folder), "replay");
     }
     replay.StepTo(script.UntilMinute);
     if (showState) Console.WriteLine(Compare.Json(Observed.Of(replay.Campaign, scenario)));
@@ -86,12 +87,21 @@ void Play(string scenarioPath, string scriptPath, long? saveAt = null, string fo
     else foreach (var report in replay.Campaign.Reports(observer)) Console.WriteLine(Describe.Report(report));
 }
 
-void Resume(string scenarioPath, string folder, long until)
+void Resume(string scenarioPath, string folder, long until, string? scriptPath = null, bool showState = false)
 {
-    var campaign = Campaign.Load(LoadScenario(scenarioPath), new FileCampaignStore(folder).Read("replay"));
-    if (until < campaign.Now.Minutes || until > SimTime.Limit.Minutes) throw new InvalidDataException("REPLAY_TIME");
-    campaign.AdvanceTo(new(until));
-    Print(campaign);
+    var scenario = LoadScenario(scenarioPath);
+    var campaign = Campaign.Load(scenario, new FileCampaignStore(folder).Read("replay"));
+    var script = new ReplayScript(0, [], until);
+    if (scriptPath is not null)
+    {
+        using var file = File.OpenRead(scriptPath);
+        script = JsonReplaySource.Load(file);
+    }
+    if (until < campaign.Now.Minutes || until > script.UntilMinute) throw new InvalidDataException("REPLAY_TIME");
+    var replay = Replay.Resume(campaign, script);
+    replay.StepTo(until);
+    if (showState) Console.WriteLine(Compare.Json(Observed.Of(replay.Campaign, scenario)));
+    else Print(replay.Campaign);
 }
 
 Scenario LoadScenario(string path)

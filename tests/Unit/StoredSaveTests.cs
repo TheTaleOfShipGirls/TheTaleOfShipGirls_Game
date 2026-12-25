@@ -143,6 +143,76 @@ public class StoredSaveTests
     }
 
     /// <summary>
+    /// Compares the state in memory with the state after loading, value by value and private ones too. A checksum cannot:
+    /// it is made from the saved form, so it misses whatever that leaves out.
+    /// </summary>
+    [Fact]
+    public void Loading_gives_back_every_value_in_memory()
+    {
+        // Never changes in play, so it comes from the scenario or the seed.
+        string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Fuel.Stations[].key", "Random.Seed"];
+        // Used only within a minute, so nothing of it is there between two.
+        string[] passing = ["Schedule.Current", "Society.Deeds"];
+        const string kind = " is ";
+        // What a new value would hold if nothing ever set it.
+        string[] unused = ["nothing", "empty", "0", "False"];
+        var start = Values(Campaign.Start(World, 7).State);
+        // No stored save holds a waiting order that the leader gave or was asked about.
+        var waiting = Campaign.Start(World, 7);
+        Give(waiting, Fleet, new DispatchEscort(new("sh-a2"), new("st-a2")), instructed: Leader);
+        Give(waiting, Other, new DispatchEscort(new("sh-a3"), new("st-a2")), asked: Leader);
+        HashSet<string> all = [], changed = [], used = [];
+        foreach (var campaign in Play().Select(x => x.Campaign).Append(waiting))
+        {
+            var values = Values(campaign.State);
+            Assert.Equal(values, Values(Campaign.Load(World, campaign.Save()).State));
+            values.RemoveAll(x => x.Contains(kind, StringComparison.Ordinal));
+            all.UnionWith(values.Select(Place));
+            changed.UnionWith(values.Except(start).Select(Place));
+            used.UnionWith(values.Where(x => !unused.Contains(x[(x.IndexOf(" = ", StringComparison.Ordinal) + 3)..])).Select(Place));
+        }
+        // What no play changes could be left out of a save unnoticed.
+        Assert.Equal(string.Join(' ', passing), string.Join(' ', all.Except(changed).Where(x => !still.Any(part => Holds(part, x)) && !changed.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
+        // Orders and entries come only with play, so each value in them counts as changed. It must have been used too.
+        Assert.Equal("", string.Join(' ', changed.Where(x => !used.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
+
+        static bool Holds(string whole, string part) => part == whole || part.StartsWith(whole + ".", StringComparison.Ordinal) || part.StartsWith(whole + "[", StringComparison.Ordinal);
+        static string Place(string value) => System.Text.RegularExpressions.Regex.Replace(value[..value.IndexOf(" = ", StringComparison.Ordinal)], @"\[\d+\]", "[]");
+        static List<string> Values(object state)
+        {
+            var found = new List<string>();
+            Walk("", state);
+            return found;
+
+            void Walk(string path, object? value)
+            {
+                switch (value)
+                {
+                    case null or string or Enum:
+                    case not null when value.GetType().IsPrimitive:
+                        found.Add($"{path} = {value ?? "nothing"}");
+                        break;
+                    case IEnumerable list:
+                        var index = 0;
+                        foreach (var item in list) Walk($"{path}[{index++}]", item);
+                        if (index == 0) found.Add($"{path} = empty");
+                        break;
+                    default:
+                        // Kinds with the same fields differ only here.
+                        found.Add($"{path}{kind}{value.GetType().Name}");
+                        // One field for each property that holds something, whoever may read it.
+                        foreach (var field in value.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                        {
+                            var name = field.Name.TrimStart('<').Split('>')[0];
+                            Walk(path.Length == 0 ? name : $"{path}.{name}", field.GetValue(value));
+                        }
+                        break;
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Saves write these as numbers. If two of one kind changed places, only an example of each would notice.
     /// Decider and the phases of a minute count too, as far as they are ever saved.
     /// </summary>

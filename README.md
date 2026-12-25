@@ -26,7 +26,7 @@ Expected output is `Stations=2 Routes=1 Escorts=1`. Replay scripted orders and p
 dotnet run --project src/Hosts/Headless -- replay samples/harbor.json samples/voyage.json
 ```
 
-Equal orders give equal checksums on every platform. Add `--via-save 100 <folder>` to save and reload at minute 100 on the way. `resume samples/harbor.json <folder> 500` continues that save in a new process. It gives no further orders, so save after the last one in the script to compare results. [ADR-0003](docs/adr/0003-save-format.md) lists the refusal codes. `bench <escorts> <days>` runs a synthetic load. Use a Release build for timings. `bash tools/figures.sh` prints the [figures for the convoy sample](docs/figures.md).
+Equal orders give equal checksums on every platform. Add `--via-save 100 <folder>` to save and reload at minute 100 on the way. `resume samples/harbor.json <folder> 500` continues that save in a new process. It gives no further orders unless the script follows `500`, and then only those after the save's minute. [ADR-0003](docs/adr/0003-save-format.md) lists the refusal codes. `bench <escorts> <days>` runs a synthetic load. Use a Release build for timings. `bash tools/figures.sh` prints the [figures for the convoy sample](docs/figures.md).
 
 `bash tools/compare.sh <empty folder>` plays 32 runs of the convoy sample that must agree, and writes what each one did to `runs.json`.
 
