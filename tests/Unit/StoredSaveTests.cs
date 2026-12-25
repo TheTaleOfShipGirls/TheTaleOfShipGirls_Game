@@ -1,0 +1,259 @@
+using System.Collections;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using Maritime.Desk;
+using Maritime.Simulation;
+using Xunit;
+
+namespace Maritime.Tests;
+
+/// <summary>
+/// Saves stored on 2026-12-24 under rules 3. They must keep loading. If a change makes that impossible, raise the
+/// number of the rules or the format, say so in the pull request, and store new ones beside a decision about the old.
+/// </summary>
+public class StoredSaveTests
+{
+    private const string Fleet = "po-af", Other = "po-ad", Leader = "leader:gov-a";
+    private static readonly Scenario World = Scenario.From(VoyageTests.TwoFleets());
+
+    private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
+
+    /// <summary>One play, stored at four moments with orders of several kinds still waiting, and a short second one.</summary>
+    private static IEnumerable<(string Name, Campaign Campaign)> Play()
+    {
+        var campaign = Campaign.Start(World, 7);
+        Give(campaign, "po-a1", new SetFuelReserve(new("st-a1"), 188));
+        Give(campaign, Fleet, new DispatchEscort(new("sh-a2"), new("st-a2")));
+        Give(campaign, Other, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        campaign.AdvanceTo(new(14398));
+        Give(campaign, "po-a1", new SetFuelReserve(new("st-a1"), 10));
+        campaign.AdvanceTo(new(14399));
+        Give(campaign, Fleet, new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")]), Leader);
+        Give(campaign, Fleet, new SailConvoy(new("cv-1"), [new("sh-a1")]), Leader);
+        campaign.AdvanceTo(new(14998));
+        Give(campaign, Other, new DispatchEscort(new("sh-a5"), new("st-a2")), asked: Leader);
+        campaign.AdvanceTo(new(14999));
+        Assert.Null(campaign.Disrupt("di-1").Rejection);
+        // The convoy and a single ship are at sea, and the interruption, the meeting and the promise are to come.
+        yield return ("save-sailed", campaign);
+        campaign.AdvanceTo(new(15999));
+        Give(campaign, Leader, new AppointOfficer("ch-a1", "po-a2"));
+        Give(campaign, Leader, new SetFleetPriority(new("fl-d"), 2));
+        campaign.AdvanceTo(new(16000));
+        Give(campaign, Leader, new SetFleetPriority(new("fl-a"), -1));
+        Give(campaign, Leader, new AppointOfficer("ch-a4", "po-ad"));
+        Give(campaign, "po-a1", new SetFuelReserve(new("st-a1"), 20));
+        // The convoy is late, the meeting and the promise have failed, and an officer waits for a post.
+        yield return ("save-late", campaign);
+        campaign.AdvanceTo(new(17000));
+        Give(campaign, "ch-a0", new AnswerLetter("letter:me-1", LetterAnswer.Promise));
+        yield return ("save-letter", campaign);
+        campaign.AdvanceTo(new(17100));
+        yield return ("save-answered", campaign);
+
+        // Another play: an interruption with nothing to interrupt, and the officer stays at home.
+        campaign = Campaign.Start(World, 7);
+        Assert.Null(campaign.Disrupt("di-1").Rejection);
+        campaign.AdvanceTo(new(14399));
+        Give(campaign, Fleet, new SailConvoy(new("cv-1"), [new("sh-a2")]), Leader);
+        campaign.AdvanceTo(new(16559));
+        Give(campaign, "ch-a0", new AnswerLetter("letter:me-1", LetterAnswer.Promise));
+        campaign.AdvanceTo(new(16600));
+        // The meeting is kept, the promise half kept, and the officer has a place in the next convoy.
+        yield return ("save-home", campaign);
+    }
+
+    private static void Give(Campaign campaign, string office, Command command, string? instructed = null, string? asked = null) =>
+        Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = Decider.Player }).Rejection);
+
+    [Theory]
+    [InlineData("save-sailed", "e9ed3517ee130277885ef0b83d3fb3289df5588fbbc1943c32ee39482bd1a716")]
+    [InlineData("save-late", "4ffb761fac061f138449fed69127476b46136b94749340e5a3102dd7ecf7621c")]
+    [InlineData("save-letter", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
+    [InlineData("save-answered", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
+    [InlineData("save-home", "ed8d87c46083cda515dfc26d1529f1991b5a24acff46a97720ade8215a20053b")]
+    public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
+    {
+        var campaign = Campaign.Load(World, Stored(name));
+        Assert.Equal(Stored(name), campaign.Save());
+        campaign.AdvanceTo(new(60000));
+        Assert.Equal(end, campaign.Checksum());
+    }
+
+    /// <summary>Shows how they were made, and that the same play still gives the same bytes. STORE_SAVES names a folder to write new ones to.</summary>
+    [Fact]
+    public void The_stored_saves_are_what_the_simulation_writes()
+    {
+        foreach (var (name, campaign) in Play())
+        {
+            if (Environment.GetEnvironmentVariable("STORE_SAVES") is { } folder) File.WriteAllBytes(Path.Combine(folder, $"{name}.json"), campaign.Save());
+            Assert.Equal(Encoding.UTF8.GetString(Stored(name)), Encoding.UTF8.GetString(campaign.Save()));
+        }
+    }
+
+    /// <summary>A record that is added later needs a stored example too.</summary>
+    [Fact]
+    public void Together_they_hold_every_value_that_a_save_can_hold()
+    {
+        HashSet<string> all = [], seen = [];
+        List(typeof(SavedState));
+        foreach (var (name, _) in Play())
+            Walk(typeof(SavedState), JsonDocument.Parse(Stored(name)).RootElement.GetProperty("state"));
+        Assert.Equal([], all.Except(seen).Order(StringComparer.Ordinal));
+
+        static Type Inner(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            if (type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type)) type = type.IsArray ? type.GetElementType()! : type.GetGenericArguments()[0];
+            return type;
+        }
+        static bool IsRecord(Type type) => type.Namespace?.StartsWith("Maritime", StringComparison.Ordinal) == true && type is { IsEnum: false } && type != typeof(SimTime);
+        void List(Type type)
+        {
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(x => x.CanWrite))
+                if (all.Add($"{type.Name}.{property.Name}") && IsRecord(Inner(property.PropertyType))) List(Inner(property.PropertyType));
+        }
+        void Walk(Type type, JsonElement value)
+        {
+            if (value.ValueKind == JsonValueKind.Array) foreach (var item in value.EnumerateArray()) Walk(type, item);
+            if (value.ValueKind != JsonValueKind.Object) return;
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                if (value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var item))
+                {
+                    seen.Add($"{type.Name}.{property.Name}");
+                    if (IsRecord(Inner(property.PropertyType))) Walk(Inner(property.PropertyType), item);
+                }
+        }
+    }
+
+    /// <summary>Kinds of one shape share their fields, so the test above does not tell them apart.</summary>
+    [Fact]
+    public void Together_they_hold_every_kind_of_entry_and_outcome()
+    {
+        var states = Play().Select(x => Campaign.Load(World, Stored(x.Name))).Select(x => (Log: x.View().Log.Select(entry => entry.GetType().Name).ToList(), x.View().People)).ToList();
+        Assert.Equal(typeof(CampaignEntry).Assembly.GetTypes().Where(x => x.IsSubclassOf(typeof(CampaignEntry))).Select(x => x.Name).Order(StringComparer.Ordinal),
+            states.SelectMany(x => x.Log).Distinct().Order(StringComparer.Ordinal));
+        var commitments = states.SelectMany(x => x.People.Commitments).ToList();
+        Assert.Equal(Enum.GetValues<CommitmentKind>(), commitments.Select(x => x.Kind).Distinct().Order());
+        Assert.Equal(Enum.GetValues<Outcome>(), commitments.Select(x => x.Outcome).Concat(states.SelectMany(x => x.People.Promises).Select(x => x.Outcome)).Distinct().Order());
+    }
+
+    /// <summary>
+    /// The size does not depend on the machine, so this bound cannot fail at random. docs/figures.md says what the size means for a long campaign.
+    /// </summary>
+    [Fact]
+    public void A_save_grows_by_no_more_than_250_bytes_for_each_record()
+    {
+        var file = VoyageTests.TwoFleets();
+        var campaign = Campaign.Start(Scenario.From(file with { Stations = [.. file.Stations.Select(x => x with { Fuel = 1_000_000 })] }), 7);
+        (int Records, int Bytes) Sail(int voyages)
+        {
+            for (var i = 0; i < voyages; i++)
+            {
+                Give(campaign, Fleet, new DispatchEscort(new("sh-a1"), new(i % 2 == 0 ? "st-a2" : "st-a1")));
+                campaign.AdvanceTo(campaign.Now.Plus(2000));
+            }
+            Assert.Equal(voyages, campaign.View().Log.OfType<EscortArrived>().Count(x => x.Time > campaign.Now.Plus(-2000 * voyages)));
+            return (campaign.State.Log.Count + campaign.State.Events.Count, campaign.Save().Length);
+        }
+        var (first, second) = (Sail(100), Sail(100));
+        Assert.InRange((second.Bytes - first.Bytes) / (second.Records - first.Records), 150, 250);
+    }
+
+    // What is refused
+
+    private static string? Refusal(byte[] save)
+    {
+        try
+        {
+            Campaign.Load(World, save);
+            return null;
+        }
+        catch (InvalidDataException error)
+        {
+            return error.Message;
+        }
+    }
+
+    /// <summary>Any other exception, or a load, fails here.</summary>
+    [Fact]
+    public void Every_changed_byte_and_every_cut_is_refused_with_a_code()
+    {
+        var save = Stored("save-late");
+        var state = Encoding.UTF8.GetString(save).IndexOf("\"state\":", StringComparison.Ordinal) + 8;
+        for (var index = 0; index < save.Length; index++)
+        {
+            foreach (var other in new[] { (byte)(save[index] ^ 1), (byte)'"', (byte)0xff })
+            {
+                if (other == save[index]) continue;
+                var damaged = save.ToArray();
+                damaged[index] = other;
+                var code = Refusal(damaged);
+                Assert.True(code is SaveCodes.Corrupt or SaveCodes.Unreadable || (index < state && code is SaveCodes.Format or SaveCodes.Rules), $"byte {index}: {code ?? "loaded"}");
+            }
+            Assert.Equal(SaveCodes.Unreadable, Refusal(save[..index]));
+        }
+    }
+
+    [Theory]
+    [InlineData("\"format\":1", "\"format\":2", SaveCodes.Format)]
+    [InlineData("\"rules\":3", "\"rules\":4", SaveCodes.Rules)]
+    [InlineData("\"rules\":3", "\"rules\":2", SaveCodes.Rules)]
+    [InlineData("\"format\":1", "\"format\":2,\"added\":[]", SaveCodes.Format)]
+    public void A_player_reads_that_a_save_is_from_another_version(string from, string to, string code)
+    {
+        var demonstration = Demonstration.Convoy(ComparisonTests.Sample(), Stored("convoy-14399"));
+        var store = new DeskStore();
+        Desk.Desk.Open(demonstration, store, RunKind.Calm).Save();
+        var own = store.Slots["convoy"];
+        var other = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Stored("convoy-14399")).Replace(from, to, StringComparison.Ordinal));
+        RunFile.Write(store, other, RunKind.Calm, []);
+        var newer = store.Slots["convoy"];
+        var refused = Assert.Throws<InvalidDataException>(() => Desk.Desk.Resume(demonstration, store)).Message;
+        Assert.Equal(code, refused);
+        Assert.StartsWith("This save is from another version of the game", FileProblems.Explain(refused), StringComparison.Ordinal);
+        // Nothing was changed, and the save before it still opens.
+        Assert.Equal((newer, own), (store.Slots["convoy"], store.Slots["convoy.previous"]));
+        Desk.Desk.Resume(demonstration, store, previous: true);
+    }
+
+    [Fact]
+    public void Another_scenario_is_not_called_damage() =>
+        Assert.Equal("This save belongs to another scenario. (SAVE_SCENARIO)", FileProblems.Explain(SaveCodes.Scenario));
+
+    [Fact]
+    public void Every_code_has_words()
+    {
+        var codes = typeof(SaveCodes).GetFields(BindingFlags.Public | BindingFlags.Static).Select(x => (string)x.GetRawConstantValue()!).Append(RunCodes.Unreadable);
+        foreach (var code in codes.Except([SaveCodes.Missing])) Assert.EndsWith($". ({code})", FileProblems.Explain(code), StringComparison.Ordinal);
+    }
+
+    /// <summary>The file that the window writes, with an opened report, and the list of finished runs.</summary>
+    [Fact]
+    public void A_stored_run_of_the_window_still_resumes()
+    {
+        var demonstration = Demonstration.Convoy(ComparisonTests.Sample(), Stored("convoy-14399"));
+        var store = new DeskStore();
+        if (Environment.GetEnvironmentVariable("STORE_SAVES") is { } folder)
+        {
+            var made = Desk.Desk.Open(demonstration, store, RunKind.Interrupted);
+            made.InstructConvoy(["sh-a1", "sh-a2"]);
+            made.Advance(17000 - 14399);
+            Assert.NotNull(made.Read(made.Inbox[0].Items[0].Key));
+            made.Save();
+            made.Advance(100_000);
+            made.Remember();
+            File.WriteAllBytes(Path.Combine(folder, "run-window.json"), store.Slots["convoy"]);
+            File.WriteAllBytes(Path.Combine(folder, "run-finished.json"), store.Slots["convoy-finished"]);
+        }
+        store.Slots["convoy"] = Stored("run-window");
+        store.Slots["convoy-finished"] = Stored("run-finished");
+        var desk = Desk.Desk.Resume(demonstration, store);
+        Assert.Equal(17000, desk.Now.Minutes);
+        desk.Save();
+        Assert.Equal(Stored("run-window"), store.Slots["convoy"]);
+        desk.Advance(100_000);
+        Assert.Equal(Assert.Single(FinishedRuns.Read(store)).Rows, desk.Column!.Rows);
+    }
+}

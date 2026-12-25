@@ -20,7 +20,7 @@ public class VoyageTests
     }
 
     /// <summary>A second fleet of the same government with sh-a3 and sh-a5, and its own convoy.</summary>
-    private static ScenarioV2 TwoFleets()
+    internal static ScenarioV2 TwoFleets()
     {
         var file = Sample();
         return file with

@@ -352,8 +352,7 @@ public partial class Convoy : Control
 
     private static string Explain(Exception error) => error switch
     {
-        InvalidDataException { Message: SaveCodes.Missing } => "There is no save yet.",
-        InvalidDataException => $"The file cannot be used. ({error.Message})",
+        InvalidDataException => FileProblems.Explain(error.Message),
         _ => "The file could not be read or written."
     };
 

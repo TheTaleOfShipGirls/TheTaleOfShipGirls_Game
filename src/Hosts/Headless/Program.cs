@@ -34,7 +34,9 @@ try
         case ["world", var path]:
             using (var file = File.OpenRead(path)) Console.WriteLine(WorldCheck.Inspect(JsonWorldSource.Load(file)));
             return 0;
-        case [var path] when path is not ("replay" or "resume" or "bench" or "compare" or "world"):
+        case ["figures", var kind, var root] when Figures.Print(kind, root):
+            return 0;
+        case [var path] when path is not ("replay" or "resume" or "bench" or "compare" or "world" or "figures"):
             Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path)));
             return 0;
         default:
@@ -48,6 +50,7 @@ try
                        Headless resume <scenario.json> <folder> <until minute>
                        Headless bench <escorts> <days>
                        Headless world <world.json>
+                       Headless figures <runs | save | idle | records | length | world> <checkout>
                 Put --fixture first to allow scripted test data in the scenario.
                 """);
             return 2;

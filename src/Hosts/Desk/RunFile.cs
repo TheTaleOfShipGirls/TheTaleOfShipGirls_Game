@@ -10,6 +10,20 @@ public static class RunCodes
     public const string Unreadable = "RUN_UNREADABLE";
 }
 
+/// <summary>What to tell a player about a file that is not used.</summary>
+public static class FileProblems
+{
+    /// <param name="code">The message of the exception that refused it.</param>
+    public static string Explain(string code) => code switch
+    {
+        SaveCodes.Missing => "There is no save yet.",
+        SaveCodes.Format or SaveCodes.Rules => $"This save is from another version of the game and cannot be used here. ({code})",
+        SaveCodes.Scenario => $"This save belongs to another scenario. ({code})",
+        // A run file has no version of its own, so one of a later form looks damaged.
+        _ => $"This file is damaged, was changed, or is from another version of the game. ({code})"
+    };
+}
+
 /// <summary>How a run began. An interrupted run meets a scripted disruption, which the campaign's save does not mention.</summary>
 public enum RunKind { Calm, Interrupted }
 

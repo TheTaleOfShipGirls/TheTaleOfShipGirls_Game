@@ -25,6 +25,27 @@ Day 1 00:02  leader:gov-a orders: fl-d has priority 2
 CHECKSUM 1943e8c14cb518af4fd9b41a8c9c9c006155852ad0442dc85f86c303f20c0096 at minute 5"""
 
 
+STATE_TYPES = {"number": int, "text": str, "true or false": bool, "null": type(None)}
+
+
+def state_contract():
+    """Field to types, from the table in contracts/README.md. The table is the contract."""
+    section = (root / "contracts/README.md").read_text(encoding="utf-8").split("\n# State output\n")[1].split("\n# ")[0]
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("| `")]
+    return {field.strip("`"): {STATE_TYPES[name] for name in ([types] if types in STATE_TYPES else types.split(" or "))} for field, types, _ in rows}
+
+
+def fields_of(value, path="", keyed=("places", "fuel", "reports")):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from fields_of(item, f"{path}{{}}" if path in keyed else f"{path}.{key}".lstrip("."))
+    elif isinstance(value, list):
+        for item in value:
+            yield from fields_of(item, f"{path}[]")
+    else:
+        yield path, type(value)
+
+
 def check(path, code, message, *before, after=()):
     p = subprocess.run(["dotnet", host, *before, path, *after], capture_output=True, text=True, encoding="utf-8", timeout=15)
     result = (p.returncode, p.stdout.strip(), p.stderr.strip())
@@ -297,6 +318,52 @@ CHECKSUM 27121093c9667810277cb9deebdc0df772dd2e32408efe70e6a4ea40f4f765f8 at min
         {"atMinute": 1, "disruption": "di-1"},
     ]}))
     check(path, 0, MIXED, "--fixture", "replay", mixed)
+
+    # The state output has the fields and types of the contract, no more and no less. Together these runs show each one.
+    # Among them are the rare states: two delays of one convoy, a letter without an answer, and a kept offer.
+    contract = state_contract()
+    top = {field.split("[")[0].split("{")[0] for field in contract}
+    seen = {}
+    twice = copy.deepcopy(convoy)
+    twice["fixture"]["disruptions"].append({"id": "di-2", "convoy": "cv-1", "delay": 60})
+    two_delays = Path(directory) / "two-delays.json"
+    two_delays.write_text(json.dumps(twice))
+    sails = {"atMinute": 14399, "issuer": "po-af", "convoy": "cv-1", "escorts": ["sh-a1", "sh-a2"], "instructedBy": "leader:gov-a"}
+    silent = Path(directory) / "silent.json"
+    silent.write_text(json.dumps({"seed": 7, "untilMinute": 43200, "orders": [
+        sails, {"atMinute": 14999, "disruption": "di-1"}, {"atMinute": 15099, "disruption": "di-2"}]}))
+    kept = Path(directory) / "kept.json"
+    kept.write_text(json.dumps({"seed": 7, "untilMinute": 43200, "orders": [
+        sails, {"atMinute": 16000, "issuer": "ch-a0", "letter": "letter:me-1", "answer": "promise"},
+        {"atMinute": 17000, "issuer": "po-af", "escort": "sh-a1", "destination": "st-a1"}]}))
+    alone = Path(directory) / "alone.json"
+    alone.write_text(json.dumps({"seed": 7, "untilMinute": 16000, "orders": [
+        sails | {"escorts": ["sh-a1"]}, {"atMinute": 14399, "issuer": "po-af", "escort": "sh-a2", "destination": "st-a2"}]}))
+    met = Path(directory) / "met.json"
+    met.write_text(json.dumps({"seed": 7, "untilMinute": 15700, "orders": [sails]}))
+    states = {}
+    open_letter = Path(directory) / "open-letter.json"
+    script = json.loads((root / "samples/convoy-interrupted.json").read_text())
+    open_letter.write_text(json.dumps(script | {"orders": script["orders"][:2], "untilMinute": 17500}))
+    for scenario, orders in [(convoy_path, root / "samples/convoy-interrupted.json"), (convoy_path, root / "samples/convoy-default.json"),
+                             (convoy_path, open_letter), (two_delays, silent), (convoy_path, kept), (convoy_path, alone), (convoy_path, met), (mixed, path), (root / "samples/harbor.json", root / "samples/voyage.json")]:
+        ran = subprocess.run(["dotnet", host, "--fixture", "replay", scenario, orders, "--state"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+        assert ran.returncode == 0, ran
+        state = json.loads(ran.stdout)
+        assert state["stateVersion"] == 1 and set(state) == top, (orders, set(state) ^ top)
+        states[orders] = state
+        for field, kind in fields_of(state):
+            assert kind in contract.get(field, ()), (orders, field, kind)
+            seen.setdefault(field, set()).add(kind)
+    assert seen == contract, {field: (seen.get(field), contract.get(field)) for field in seen.keys() | contract.keys() if seen.get(field) != contract.get(field)}
+    # The sentences of the contract about them.
+    assert [x["minutes"] for x in states[silent]["delays"]] == [720, 60], states[silent]["delays"]
+    assert [x["answer"] for x in states[silent]["letters"]] == ["NO_REPLY"], states[silent]["letters"]
+    offer = [x for x in states[kept]["commitments"] if x["id"].startswith("offer:")]
+    assert [x["outcome"] for x in offer] == ["KEPT"], offer
+    assert [(x["outcome"], x["supplied"]) for x in states[alone]["promises"]] == [("PARTLY_KEPT", 1)] and len(states[alone]["arrivals"]) == 2, states[alone]["promises"]
+    assert [(x["outcome"], x["supplied"]) for x in states[met]["promises"]] == [("OPEN", 0)] and len(states[met]["arrivals"]) == 2, states[met]["promises"]
+    print(f"PASS the state output has the {len(contract)} fields of its contract")
 
     # Names outside plain ASCII, and characters that JSON writers often escape, must not change the bytes.
     names = ("replay", root / "samples/names.json", root / "samples/names-voyage.json")
