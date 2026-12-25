@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Maritime.Simulation.Authority;
+using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.World;
 

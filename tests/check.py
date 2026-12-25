@@ -22,7 +22,7 @@ Day 1 00:01  po-af replaced order 1 by order 2
 Day 1 00:01  po-af could not send sh-a2 to st-b1: FOREIGN_DESTINATION
 Day 1 00:02  di-1 has no effect
 Day 1 00:02  leader:gov-a orders: fl-d has priority 2
-CHECKSUM 1943e8c14cb518af4fd9b41a8c9c9c006155852ad0442dc85f86c303f20c0096 at minute 5"""
+CHECKSUM c3631566a7a0bbc9a785a6e035177beeda82d23ead3a24021394fadb5798ca99 at minute 5"""
 
 
 STATE_TYPES = {"number": int, "text": str, "true or false": bool, "null": type(None)}
@@ -269,15 +269,15 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
         "on-time": both + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 20:00  ch-a0 orders: letter:me-1 answered: EXPLAIN
-CHECKSUM 302033c6b3fad33a89553d754297f471a8f5ce9b5c753577e623956e86365034 at minute 43200""",
+CHECKSUM 9ce14d0efeb424e8d7cd53d05b9299f6bb816ced00890fe4265d74ecf622fb6e at minute 43200""",
         "at-home": sails.format("sh-a2") + leaves.format("sh-a2") + """Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 12:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM 182095d4e5b8d0fe6e5aa3d53aaab30b728f73262c0967b45cf1f161c91bd91d at minute 43200""",
+CHECKSUM dfd07e71b887966a82b49e5c2440679fca1dfa738053bc8fcd7ef21b85fceba5 at minute 43200""",
         "interrupted": both + """Day 11 10:00  cv-1 is delayed by di-1, now due Day 12 08:00
 Day 12 08:00  sh-a1 arrives at st-a2
 Day 12 08:00  sh-a2 arrives at st-a2
 Day 13 08:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM 27121093c9667810277cb9deebdc0df772dd2e32408efe70e6a4ea40f4f765f8 at minute 43200""",
+CHECKSUM 504b87d256b08a81905888ed8e9a1a5cd7ee2f1be6bc222619ec319f960d578b at minute 43200""",
     }.items():
         script = root / f"samples/convoy-{name}.json"
         check(script, 0, run, "--fixture", "replay", convoy_path)
@@ -432,7 +432,7 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     check(root / "samples/convoy-default.json", 0, "Day 11 00:00  po-af by default orders: cv-1 with sh-a1, sh-a2\n" + leaves.format("sh-a1") + leaves.format("sh-a2")
           + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
-CHECKSUM 9db2f021b6f252e9e424afd2728f1774fb3f19543c2ecc7bef9e55ac7f87a05f at minute 43200""", "--fixture", "replay", convoy_path)
+CHECKSUM fcf00d75e98d5c027348867cff54161675dafb967f77c23cf7e3c3935d0961e4 at minute 43200""", "--fixture", "replay", convoy_path)
     shown = subprocess.run(["dotnet", host, "--fixture", "replay", convoy_path, root / "samples/convoy-default.json", "--state"], capture_output=True, text=True, timeout=15)
     assert [order["askedLeader"] for order in json.loads(shown.stdout)["orders"]] == ["leader:gov-a"], shown
 

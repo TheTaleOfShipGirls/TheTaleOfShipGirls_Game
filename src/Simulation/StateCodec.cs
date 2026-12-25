@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Kernel;
+using Maritime.Simulation.Operations;
 using Maritime.Simulation.People;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
@@ -44,13 +46,18 @@ internal static partial class StateCodec
             List(state.Fuel.Stations.Select(pair => new SavedStock(pair.Key.Value, pair.Value.Tonnes, pair.Value.Reserve))),
             List(state.Priorities.Select(pair => new SavedPriority(pair.Key, pair.Value))),
             List(state.Disruptions),
-            List(state.Society.Holders.Keys.Union(state.Society.Appointed.Keys).Order(StringComparer.Ordinal).Select(post => new SavedPost(
-                post, state.Society.Holders.GetValueOrDefault(post), state.Society.Appointed.GetValueOrDefault(post)))),
+            List(state.Posts.Holders.Keys.Union(state.Posts.Appointed.Keys).Order(StringComparer.Ordinal).Select(post => new SavedPost(
+                post, state.Posts.Holders.GetValueOrDefault(post), state.Posts.Appointed.GetValueOrDefault(post)?.Officer, state.Posts.Appointed.GetValueOrDefault(post)?.Event))),
             List(state.Society.Commitments.Values),
             List(state.Society.Letters.Values),
             List(state.Society.Promises.Values),
             List(state.Society.Trusts.Values),
-            List(state.Events)), Options);
+            List(state.Events),
+            List(state.Passages.Ships.Values),
+            List(state.Passages.Convoys.Values),
+            // Side by side, because a name for each value would make up most of a long save.
+            List(state.Knowledge.Readers.Values.Select(x => new SavedReader(x.Id, [.. x.Known.Select(known => known.Event)], [.. x.Known.Select(known => known.Reason)],
+                [.. x.Known.Select(known => (known.IsIssuer ? 1 : 0) + (known.IsLeader ? 2 : 0))], List(x.Silences))))), Options);
 
     /// <summary>For comparisons only. A save always says who decided.</summary>
     public static CampaignState WithoutDeciders(CampaignState state)
@@ -66,7 +73,8 @@ internal static partial class StateCodec
                 OrderReplaced x => x with { Order = Clear(x.Order) },
                 _ => entry
             })],
-            Events = [.. state.Events.Select(x => x with { DecidedBy = default })]
+            Events = [.. state.Events.Select(x => x with { DecidedBy = default })],
+            Passages = state.Passages with { Ships = state.Passages.Ships.SetItems(state.Passages.Ships.Select(x => KeyValuePair.Create(x.Key, x.Value with { DecidedBy = default }))) }
         };
 
         static Order Clear(Order order) => order with { DecidedBy = default };
@@ -167,12 +175,15 @@ internal sealed record SavedState(
     SavedOrder[]? Waiting = null, SavedConvoy[]? Convoys = null, SavedStock[]? Fuel = null,
     SavedPriority[]? Priorities = null, string[]? Disruptions = null,
     SavedPost[]? Posts = null, Commitment[]? Commitments = null, Letter[]? Letters = null,
-    PromiseResult[]? Promises = null, Trust[]? Trusts = null, EventRecord[]? Events = null);
+    PromiseResult[]? Promises = null, Trust[]? Trusts = null, EventRecord[]? Events = null,
+    Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null);
 internal sealed record SavedStream(string Name, ulong Position);
 internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
 internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null);
 internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, long Arrives, long Delay, string By);
-internal sealed record SavedPost(string Id, string? Holder = null, string? Appointed = null);
+internal sealed record SavedPost(string Id, string? Holder = null, string? Appointed = null, long? Appointment = null);
+/// <summary>One entry of the first three for each event. As adds 1 for the office that gave the order and 2 for a leader's office.</summary>
+internal sealed record SavedReader(string Id, long[] Events, string[] Reasons, int[] As, string[]? Silences = null);
 internal sealed record SavedStock(string Station, int Tonnes, int Reserve);
 internal sealed record SavedPriority(string Fleet, int Priority);
 internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,

@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Government;
+using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.People;
@@ -34,6 +36,10 @@ internal sealed record CampaignState(
     ImmutableSortedDictionary<string, int> Priorities,
     /// <summary>Disruptions that were started, whether or not they had an effect.</summary>
     ImmutableSortedSet<string> Disruptions,
+    Posts Posts,
     Society Society,
     /// <summary>Numbered from 1. Empty in a v1 world.</summary>
-    ImmutableList<EventRecord> Events);
+    ImmutableList<EventRecord> Events,
+    Passages Passages,
+    /// <summary>Who was told of these events.</summary>
+    Knowledge Knowledge);
