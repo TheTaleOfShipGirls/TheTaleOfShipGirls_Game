@@ -22,6 +22,7 @@ Pull request 25.
 - `tools/figures.sh` measures the convoy sample and a growing history. [Figures](figures.md) has the method, the results and the point at which the history needs summarizing.
 - Five saves of two plays hold every value, every kind of log entry and every outcome that a save can hold, and two files hold what the window writes. They must keep loading. Whoever changes the format or the rules has to decide about them openly. ADR-0003 still allows refusing older saves until a release promises otherwise.
 - Every changed byte and every cut of a stored save is refused with a code. That already worked. What the window said was the same sentence for every reason. It now tells another version, another scenario and damage apart. A file of the window has no version of its own, so one of a later form still counts as damaged.
+- A world of 96 stations, 7 nations and 300 ships plays a busy year in about two seconds, and its save has 75 MB. The size of the world costs little and its history costs much. Pull request 28.
 - [Ten minutes by hand](hand-test.md) is a checklist, because no person has used the window yet.
 
 ## 2026-12-23 · A sample that anyone can open

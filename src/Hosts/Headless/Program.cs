@@ -45,7 +45,7 @@ try
                        Headless compare <scenario.json> <save.json> <reload minute> <new folder> <script.json>...
                        Headless resume <scenario.json> <folder> <until minute>
                        Headless bench <escorts> <days>
-                       Headless figures <runs | save | idle | records | length> <checkout>
+                       Headless figures <runs | save | idle | records | length | world> <checkout>
                 Put --fixture first to allow scripted test data in the scenario.
                 """);
             return 2;

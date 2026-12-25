@@ -42,6 +42,29 @@ Three ships sail to and fro without a pause, in the sample's world but with endl
 
 Everything grows in step with the records: about 230 bytes each in a save and 610 in memory. Ten times the length gives ten times the size. Playing the 30 days took 0.3 to 0.4 s and the 300 days 1.1 to 3.6 s. The process that made 100,000 records and loaded them over and over peaked at 0.9 to 1.1 GiB.
 
+## A whole world
+
+96 stations in 7 nations and 300 ships, each with an officer. The world is made up by the command. Every voyage is 600 miles at 15 knots, so a ship writes about 3 records a day. The last column of the first table includes giving the orders.
+
+| Ships always at sea | One day | 335 days, from day 31 to the end of the year |
+| ---: | ---: | ---: |
+| none, minute by minute | 0.9 to 1.0 ms | not measured |
+| 30 | 0.7 to 2.0 ms | 0.3 to 0.5 s |
+| 300 | 3.5 to 9.6 ms | 1.5 to 1.8 s |
+
+| Ships, days | Records | Save | In memory | Save time | Load time | One leader's reports, read once |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30, 30 days | 2,640 | 0.6 MB | 2 MiB | 7 to 10 ms | 41 to 67 ms | 0.5 to 1 ms |
+| 30, a year | 32,780 | 7.5 MB | 20 MiB | 40 to 47 ms | 0.16 to 0.26 s | 2 ms |
+| 300, 30 days | 26,390 | 6.0 MB | 16 MiB | 29 to 40 ms | 0.19 to 0.23 s | 2 ms |
+| 300, a year | 327,765 | 75 MB | 197 MiB | 0.45 to 0.52 s | 1.4 to 1.5 s | 22 to 24 ms |
+
+- **The size of the world is no problem for the rules.** At the fastest speed, two minutes of the game pass in a frame, and a whole busy day costs less than one frame.
+- **The history is.** After a busy year a save takes half a second and 75 MB. One reading of the reports is longer than a frame, because each leader's reports are found by looking through the events of all nations.
+- The process that measured all of this, with 20 loads of the largest save, peaked at 2.4 GiB.
+
+Only voyages happen in this world. Sea zones have no part in a campaign yet, and neither have production, battles or other nations that plan.
+
 ## When the history needs summarizing
 
 The screens read the leader's reports again whenever they are drawn, and not once: the top bar, the map and the inbox each read them, and each looks through the log. A frame at 60 a second lasts 16.7 ms. The independent review of this page measured a redraw, without the engine's own drawing, on a busy machine:
@@ -72,4 +95,4 @@ A unit test fails if a save grows by more than 250 bytes for each record. No tim
 
 ## Not measured
 
-The window with a long history, other machines, saving to a slow disk, and one campaign with many ships in the sample's kind of world. `bench` covers many ships in the older, simpler world. See the kernel measurements in the [engineering record](engineering.md).
+The window with a long history, other machines, saving to a slow disk, and reading or drawing a world file.
