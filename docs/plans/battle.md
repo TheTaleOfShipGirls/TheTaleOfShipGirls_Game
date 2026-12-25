@@ -69,7 +69,7 @@ The results come from a calculator written apart from this code.
 - A contact is a number for each side, from 1, by the order of the enemy's identifiers.
 - A side whose enemy was driven off reads `NOT_KNOWN`, and `QUIET` only when both sides are still there. Whoever knows this rule can tell the two apart, so a screen should word both with care.
 - A request has at most 1,000 weapons a ship, and 100,000 for a ship's hull points, aircraft, salvos, burn a minute, and a weapon's damage and base. More is `FIGURE_RANGE`. A missing part is `REQUEST_INCOMPLETE`, another version of the rules `RULES_VERSION`.
-- `Restore` throws for a battle that could not be running, and for one of another `RulesVersion`. New rules therefore make a save from the middle of a battle unreadable, unless the campaign keeps the old rules until it ends.
+- `Restore` throws for a battle that could not be running, and for one of another `RulesVersion`. The game keeps no old rules: a save with an older rules version is refused as a whole, before `Restore` is called. So whoever changes the battle's rules must also raise the save's rules number.
 - `LastChange` is always 0 in this version, because the first change ends a battle.
 - Weapons that share a group each use its salvos.
 
