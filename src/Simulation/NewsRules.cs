@@ -113,6 +113,15 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     public bool KnowsOfDelay(CampaignState state, string reader, ConvoyId convoy) =>
         state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && sailed.Delays.Any(x => Knows(state, reader, x.Event, x.Time));
 
+    /// <summary>Whether this person has read of a delay of the convoy, in person or in an office that directs its fleet.</summary>
+    private bool IsAware(CampaignState state, string person, ConvoyId convoy) => KnowsOfDelay(state, person, convoy)
+        || offices.MoversOf(new(state.Convoys.Plans[convoy].Fleet)).Any(office => state.Posts.HolderOf(offices, office) == person && KnowsOfDelay(state, office, convoy));
+
+    /// <summary>Whether a delayed convoy is still at sea for all that this person knows. It takes a state as known to her.</summary>
+    public bool IsAwaited(CampaignState state, string person, ConvoyId convoy) =>
+        state.Convoys.Voyages.GetValueOrDefault(convoy) is { Delay: > 0 } voyage && (voyage.Arrives > state.Schedule.Now
+            || voyage.Arrives.Plus(Delay) > state.Schedule.Now && StationOf(state, person) != state.Convoys.Plans[convoy].To && IsAware(state, person, convoy));
+
     /// <summary>
     /// The campaign as this person has to take it: a convoy whose delay is news to come sails by its plan. If it should be there already,
     /// it arrives in the next minute, unless the person stands in the port and sees that it does not.
@@ -123,10 +132,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var now = state.Schedule.Now;
         foreach (var (id, voyage) in state.Convoys.Voyages.Where(x => x.Value.Delay > 0 && x.Value.Arrives > now))
         {
-            var plan = state.Convoys.Plans[id];
             var planned = voyage.Arrives.Plus(-voyage.Delay);
-            if (KnowsOfDelay(state, person, id) || planned <= now && StationOf(state, person) == plan.To
-                || offices.MoversOf(new(plan.Fleet)).Any(office => state.Posts.HolderOf(offices, office) == person && KnowsOfDelay(state, office, id))) continue;
+            if (IsAware(state, person, id) || planned <= now && StationOf(state, person) == state.Convoys.Plans[id].To) continue;
             var arrives = planned > now ? planned : now.Plus(1);
             var (convoys, fleet) = state.Convoys.AsPlanned(state.Fleet, id, arrives);
             state = state with { Convoys = convoys, Fleet = fleet, Schedule = state.Schedule.Move(new ConvoyDue(id), arrives) };

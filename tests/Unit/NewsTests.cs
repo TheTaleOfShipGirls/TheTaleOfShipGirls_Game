@@ -201,6 +201,19 @@ public class NewsTests
         Assert.Equal(isExpected, Forecast(campaign).Contains("pr-1 Kept"));
     }
 
+    /// <summary>The convoy is there at 16320, before the deadline. Where the leader is, that is news at 16680.</summary>
+    [Fact]
+    public void Who_knows_of_a_delay_does_not_see_the_arrival_in_a_forecast_before_its_news()
+    {
+        var file = Sample();
+        var campaign = Sailed(true, file with
+        {
+            Fixture = file.Fixture! with { Promises = [file.Fixture.Promises[0] with { Deadline = 20000 }] }
+        });
+        foreach (var (minute, isShown) in new[] { (15359, true), (15360, false), (16319, false), (16320, false), (16679, false), (16680, true) })
+            Assert.Equal((minute, isShown), (minute, Forecast(At(campaign, minute)).Contains("pr-1 Kept")));
+    }
+
     // Nothing else changes
 
     [Fact]

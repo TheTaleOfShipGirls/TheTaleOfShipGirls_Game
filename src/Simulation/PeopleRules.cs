@@ -300,13 +300,13 @@ internal sealed class PeopleRules
     /// <summary>
     /// The open items that this person answers for: a leader's commitments, and the promises of convoys of a
     /// fleet that the person leads or commands. They are told of every delay in it. An item that waits for a
-    /// delayed ship is left out, because even they do not know her new arrival.
+    /// delayed ship is left out until they hear that she is there, because even they do not know her new arrival.
     /// </summary>
     public (List<Commitment> Commitments, List<ConvoyPromise> Promises) Foreseeable(CampaignState state, string? person)
     {
         if (person is null) return ([], []);
-        bool IsLate(ConvoyId convoy) => state.Convoys.Voyages.GetValueOrDefault(convoy) is { Delay: > 0 } voyage && voyage.Arrives > state.Schedule.Now;
-        bool IsAboardLate(string who) => news.ShipOf(state, who)?.Voyage?.Convoy is { } convoy && IsLate(convoy);
+        bool IsLate(ConvoyId convoy) => news.IsAwaited(state, person, convoy);
+        bool IsAboardLate(string who) => PassageOf(state, who)?.Facts.Convoy is { } convoy && IsLate(new(convoy));
         return ([.. state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && x.By == person && !IsAboardLate(x.By) && !IsAboardLate(x.To))],
             [.. promises.Values.Where(x => !state.Society.Promises.ContainsKey(x.Id) && !IsLate(new(x.Convoy))
                 && offices.MoversOf(FleetOf(state, x)).Any(office => HolderOf(state, office) == person))]);
