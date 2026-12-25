@@ -1,6 +1,6 @@
 # Step 2 · Who holds which office, and what each was told
 
-Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appointment, and holds what is still useful from it.
+Status: accepted by the project lead, 2026-12-25. It takes the place of an earlier plan for one appointment, and holds what is still useful from it.
 
 **Goal.** On the map, open a station, a fleet or a person and see who commands, what that office may order, and what the leader has been told and when. Everything in its simplest form, as [ADR-0009](../adr/0009-modules-and-who-owns-what.md) divides it.
 
@@ -24,9 +24,9 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 
 | Example | Input | Result |
 | --- | --- | --- |
-| Fitness | Tactics 15, logistics 10, administration 8 | Fleet 13.5, station 9.4 |
-| Fitness | Tactics 8, logistics 14, administration 15 | Fleet 9.8, station 14.3 |
-| Fitness | Two officers with 13.5 and 12.6 | "Little to choose" |
+| Fitness | Tactics 12, logistics 9, administration 6 | Fleet 11.1, station 8.1 |
+| Fitness | Tactics 7, logistics 13, administration 16 | Fleet 8.8, station 13.9 |
+| Fitness | Two officers with 11.1 and 10.2 | "Little to choose" |
 | Appointment | Teal is appointed and still at sea, then Lark is appointed to the same post | Teal and the leader read that her appointment was overtaken |
 | Authority | A fleet sets a station's reserve from 60 to 40 | `NOT_AUTHORIZED`, still 60 |
 | Authority | The leader instructs a station without a commander | `OFFICE_VACANT`, still 60 |
