@@ -1,6 +1,6 @@
 # Step 2 · Who holds which office, and what each was told
 
-Status: proposed, 2026-12-25. The parts after the first start when this plan is accepted.
+Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appointment, and holds what is still useful from it.
 
 **Goal.** On the map, open a station, a fleet or a person and see who commands, what that office may order, and what the leader has been told and when. Everything in its simplest form, as [ADR-0009](../adr/0009-modules-and-who-owns-what.md) divides it.
 
@@ -9,14 +9,16 @@ Status: proposed, 2026-12-25. The parts after the first start when this plan is 
 | # | What | Done when |
 | --- | --- | --- |
 | 1 | Tests that must stand before the save changes its form | A test compares every value in memory with what loading gives back. A script can go on from a save in a new process |
-| 2 | What each person knows becomes a module of its own, Intelligence. Government takes over the offices and the rules about them | The 32 comparison runs, every report and every forecast are the same as before. `PeopleRules.cs` has at least 100 lines fewer. Only the form of a save differs |
+| 2 | What each person knows becomes a module of its own, Intelligence. Government takes over the offices and the rules about them | No rule searches the past, as [the proposal for bounded history](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/30) lists it. The 32 comparison runs, every report and every forecast are the same as before. `PeopleRules.cs` has at least 100 lines fewer. Only the form of a save differs |
 | 3 | New rules: abilities and fitness for a post, news that takes time, one delegation for each fleet | The worked examples below are tests |
 | 4 | Panels for a station, a fleet and a person on the world map, with a picture or a placeholder. The inbox opens there too | The window check opens each with mouse and keyboard, and one of a foreign station shows nothing unknown |
 
 ## Rules of pull request 3
 
 - **Abilities**: tactics, logistics and administration, from 1 to 20. They do not change yet.
-- **Fitness**, shown when choosing and read by no rule. Fleet: 7 tactics + 3 logistics. Station: 7 logistics + 3 administration. Counted in tenths, so no fraction is needed.
+- **Fitness**, shown when choosing and read by no rule. Fleet: 7 tactics + 3 logistics. Station: 7 logistics + 3 administration. Counted in tenths, so no fraction is needed. Officers less than a point apart are shown as "little to choose", and the screen says that fitness changes no result yet.
+- **Knowledge**: a leader reads the exact abilities of the leader's own officers from the start, and nothing about others.
+- **Appointments**: one post for each officer, and a fleet's commander may be docked anywhere, both as built. Before the order is given, the screen says when she takes the post and which one she leaves empty. If another officer is appointed while one still waits, she and the leader are told. Today nobody is.
 - **News**: a person hears at once of what happens at the station where she is or aboard her ship. An office hears at once of its own station and its own orders. All else comes after one fixed delay for the whole scenario. A judgement counts only what the person has been told.
 - **Delegation**, set by the leader for each fleet. *Limited*, the default: the leader is asked before a convoy sails. *Delegated*: the fleet's plan sails as its own order and nobody asks.
 
@@ -24,6 +26,8 @@ Status: proposed, 2026-12-25. The parts after the first start when this plan is 
 | --- | --- | --- |
 | Fitness | Tactics 15, logistics 10, administration 8 | Fleet 13.5, station 9.4 |
 | Fitness | Tactics 8, logistics 14, administration 15 | Fleet 9.8, station 14.3 |
+| Fitness | Two officers with 13.5 and 12.6 | "Little to choose" |
+| Appointment | Teal is appointed and still at sea, then Lark is appointed to the same post | Teal and the leader read that her appointment was overtaken |
 | Authority | A fleet sets a station's reserve from 60 to 40 | `NOT_AUTHORIZED`, still 60 |
 | Authority | The leader instructs a station without a commander | `OFFICE_VACANT`, still 60 |
 | News | A convoy is interrupted at 15000, the delay is 360 | Aboard it is known at 15000, to the leader at 15360 |
@@ -31,8 +35,8 @@ Status: proposed, 2026-12-25. The parts after the first start when this plan is 
 
 ## Choices
 
-- **A save made before pull request 2 cannot be loaded after it.** It is refused with a sentence that says so. No release promises more (ADR-0003). This cannot be undone for saves made later, so it comes once and early.
-- **The convoy sample keeps a news delay of 0**, so its results stay comparable. The invented world gets another.
+- **A save made before pull request 2 cannot be loaded after it.** It is refused with a sentence that says so. The stored saves are made again in that pull request, and one old save stays as the case that must be refused. No release promises more (ADR-0003). This cannot be undone for saves made later, so it comes once and early.
+- **The convoy sample keeps a news delay of 0**, so its results stay comparable. The invented world gets 360 minutes.
 - **Scenario version 3** holds abilities, the delay and a picture's identifier for each officer. Version 2 is still read.
 - **Pictures** come from a folder outside the repository, named by an option or a variable. A name of anything but letters, digits and hyphens is refused. A missing or broken file shows a placeholder. No rule, save or checksum knows of them.
 - **The screens read the reports once for each redraw.** Today each part reads them again, which takes a whole frame at about 10,000 records. See [Figures](../figures.md).
