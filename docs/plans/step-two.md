@@ -9,7 +9,7 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 | # | What | Done when |
 | --- | --- | --- |
 | 1 | Tests that must stand before the save changes its form | A test compares every value in memory with what loading gives back. A script can go on from a save in a new process |
-| 2 | What each person knows becomes a module of its own, Intelligence. Government takes over the offices and the rules about them | No rule searches the past, as [the proposal for bounded history](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/30) lists it. The 32 comparison runs, every report and every forecast are the same as before. `PeopleRules.cs` has at least 100 lines fewer. Only the form of a save differs |
+| 2 | What each person knows becomes a module of its own, Intelligence. Government takes over the offices and the rules about them | No rule searches the past, as [the proposal for bounded history](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/30) lists it. The state and places of the 32 comparison runs, every report and every forecast are the same as before. `PeopleRules.cs` has at least 100 lines fewer. Only the form of a save differs |
 | 3 | New rules: abilities and fitness for a post, news that takes time, one delegation for each fleet | The worked examples below are tests |
 | 4 | Panels for a station, a fleet and a person on the world map, with a picture or a placeholder. The inbox opens there too | The window check opens each with mouse and keyboard, and one of a foreign station shows nothing unknown |
 
@@ -19,7 +19,7 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 - **Fitness**, shown when choosing and read by no rule. Fleet: 7 tactics + 3 logistics. Station: 7 logistics + 3 administration. Counted in tenths, so no fraction is needed. Officers less than a point apart are shown as "little to choose", and the screen says that fitness changes no result yet.
 - **Knowledge**: a leader reads the exact abilities of the leader's own officers from the start, and nothing about others.
 - **Appointments**: one post for each officer, and a fleet's commander may be docked anywhere, both as built. Before the order is given, the screen says when she takes the post and which one she leaves empty. If another officer is appointed while one still waits, she and the leader are told. Today nobody is.
-- **News**: a person hears at once of what happens at the station where she is or aboard her ship. An office hears at once of its own station and its own orders. All else comes after one fixed delay for the whole scenario. A judgement counts only what the person has been told.
+- **News**: a person hears at once of what happens at the station where she is or aboard her ship. An office hears at once of its own station and its own orders. All else comes after one fixed delay for the whole scenario. How a meeting or a promise is judged does not change (ADR-0006). A forecast must not show a delay before its news: until then it counts with the planned arrival.
 - **Delegation**, set by the leader for each fleet. *Limited*, the default: the leader is asked before a convoy sails. *Delegated*: the fleet's plan sails as its own order and nobody asks.
 
 | Example | Input | Result |
@@ -35,10 +35,10 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 
 ## Choices
 
-- **A save made before pull request 2 cannot be loaded after it.** It is refused with a sentence that says so. The stored saves are made again in that pull request, and one old save stays as the case that must be refused. No release promises more (ADR-0003). This cannot be undone for saves made later, so it comes once and early.
+- **A save made before pull request 2 cannot be loaded after it.** It is refused with a sentence that says so. The stored saves are made again in that pull request, and one old save stays as the case that must be refused. No release promises more (ADR-0003). This cannot be undone for saves made later, so it comes early. **Pull request 3 is a second such break**: a delegation must be saved, and news changes the rules.
 - **The convoy sample keeps a news delay of 0**, so its results stay comparable. The invented world gets 360 minutes.
 - **Scenario version 3** holds abilities, the delay and a picture's identifier for each officer. Version 2 is still read.
-- **Pictures** come from a folder outside the repository, named by an option or a variable. A name of anything but letters, digits and hyphens is refused. A missing or broken file shows a placeholder. No rule, save or checksum knows of them.
+- **Pictures** come from a folder outside the repository, named by an option or a variable. A name of anything but letters, digits and hyphens is refused. A missing or broken file shows a placeholder. No rule, save or checksum knows of them: the identifier is left out of what identifies a scenario, as names are.
 - **The screens read the reports once for each redraw.** Today each part reads them again, which takes a whole frame at about 10,000 records. See [Figures](../figures.md).
 
 ## Not in this step

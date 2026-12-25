@@ -97,7 +97,7 @@ A refusal starts with a code and says what is wrong, for example `WORLD_NATION S
 
 `Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what.
 
-**Who is told of a delay at sea:** everyone aboard whose ship it is, the office of her fleet, the office of her leader, and whoever holds these two offices. Nobody else: not the station she left, and not the station that waits for her, which only learns that she has not arrived. No report names or hints at the cause.
+**Who is told of a delay at sea:** everyone aboard whose ship it is, the office of her fleet, the office of her leader, and whoever holds these two offices. Nobody else: not the station she left, and not the station that waits for her. That one reads that she was late when she arrives. Before, it reads only that she has not arrived, and only if a promise to it falls due. In an office without a holder no person is told, and whoever takes the post later reads it in the office's reports, not in her own. Only a convoy can be delayed: no interruption strikes a ship that sails alone. No report names or hints at the cause.
 
 # Going on from a save
 
