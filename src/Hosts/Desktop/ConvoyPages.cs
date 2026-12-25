@@ -8,7 +8,8 @@ namespace Maritime.Desktop;
 public partial class Convoy
 {
     private Control StartPage() => new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
-        Say("Convoy sample", "Title"),
+        // The first focus. Enter pressed once too often on the way here must not start a run.
+        Say("Convoy sample", "Title", wraps: false).Focusable("title").Narrow(),
         Say(introduction),
         Say($"Start from {startClock}, paused", "Heading"),
         Row(Press("calm", "Calm passage", () => Begin(() => Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm))),

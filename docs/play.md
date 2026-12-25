@@ -30,6 +30,8 @@ The app still has the name of an older sample. It opens the convoy. It has no si
 4. Let the clock run. Reports come into the inbox. Teal writes a letter and waits three days for an answer.
 5. On day 31 the run ends with a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan. All runs outside the three branches below share one place.
 
+**Send one ship** does not settle the escort decision. You are still asked, and the fleet's plan still stands if you give no other instruction. If the ship you sent is one of its two, the plan is refused and no convoy sails.
+
 To stop on the way, save. **Resume the last save** on the first page goes on from there.
 
 | Key | Does |
@@ -81,4 +83,4 @@ Scripts play every branch with clicks and with keys, and measure every screen fo
 - whether it looks right on your display, and after you make the window larger;
 - whether a screen reader can use it.
 
-Windows and Linux with a display are untried.
+On Linux, scripts play it in a window on a virtual display with a software renderer. A real Linux display and Windows are untried.

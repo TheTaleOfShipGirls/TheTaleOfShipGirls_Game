@@ -24,6 +24,31 @@ Pull request 25.
 - Every changed byte and every cut of a stored save is refused with a code. That already worked. What the window said was the same sentence for every reason. It now tells another version, another scenario and damage apart. A file of the window has no version of its own, so one of a later form still counts as damaged.
 - [Ten minutes by hand](hand-test.md) is a checklist, because no person has used the window yet.
 
+## 2026-12-24 · The state output has a contract
+
+Pull request 24.
+
+`replay ... --state` was an internal check, and others now compare their own rules with it. The table in `contracts/README.md` says which fields they may rely on, and the output carries a version. `tests/check.py` compares real output with that table, so a field cannot change without it. No result and no checksum changed.
+
+- Not in the contract: trust, the journal, the report lines and the words of an order. Their numbers and texts are provisional.
+- A v1 world lists arrivals but no departures. That is stated, not changed.
+
+## 2026-12-24 · Desktop checks in a window on Linux
+
+Pull request 23.
+
+The Linux job runs the desktop checks a second time, in windows on a virtual display. It needed no permission, secret or action. The step takes about 1 min 45 s. In one trial run, pictures of two screens (the decision and the convoy at sea) were looked at. They show the same as on macOS.
+
+It cannot show how the game looks or feels on a real Linux computer: there is no graphics card, window manager, sound, high-density display or vertical sync, and the keys and clicks come from the check itself. It says nothing about a packaged Linux build, because none is made. No picture is compared by a machine.
+
+## 2026-12-24 · Known gaps of the convoy sample
+
+Pull request 22.
+
+- Enter pressed twice on "Leave without saving" started a run, because the start page opened with the focus on a button. Its title has the first focus now.
+- The scenes no longer end themselves after a time of their own. `LIMIT` in `tools/scene.sh` is the one limit, so a slow machine needs one number changed. The window check draws about 8,100 frames and passes at 10 frames a second if it is given the time.
+- The wait before a second close counts, and a scene that prints its line and then hangs, had no test that would notice a fault.
+
 ## 2026-12-23 · A sample that anyone can open
 
 Pull request 20.

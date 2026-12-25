@@ -35,6 +35,9 @@ internal static partial class Look
         Box(theme, "Sheet", Paper, Shore, 2, 14, 10);
         Box(theme, "News", Alarm, Warn, 1, 10, 2);
         Box(theme, "Page", Paper, Paper, 0, 24, 16, isRound: false);
+        var outline = Flat(Colors.Transparent, new Color("c2410c"), 3, 0, 0);
+        outline.SetExpandMarginAll(6);
+        theme.SetStylebox("focus", "Label", outline);
         theme.SetStylebox("focus", "ScrollContainer", Flat(Colors.Transparent, Blue, 3, 0, 0));
         theme.SetConstant("separation", "VBoxContainer", 6);
         theme.SetConstant("separation", "HBoxContainer", 8);
