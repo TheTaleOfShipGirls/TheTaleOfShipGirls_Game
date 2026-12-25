@@ -67,4 +67,5 @@ Folders keep their names until a step works on them. `Authority` becomes `Govern
 - The world file and a scenario both name stations and their holders, and only a test keeps the samples alike. They have to become one source before control can change, because a capture must also move authority. Today each station's government is fixed when the campaign starts.
 - An event holds the list of those who learned of it. That makes one record with two owners, Kernel and Intelligence. Intelligence should keep who knows which event by itself, and a save then changes its form.
 - `Campaign.Forecast` plays the whole hidden state forward. It is safe only for what one person answers for, so Planning may not use it for anything else.
+- The one record of what happened grows without end today. [ADR-0010](0010-how-history-stays-bounded.md) proposes what each module keeps.
 - Until the rules of `PeopleRules.cs` have moved, a change to who learns of an event still touches a file shared by three modules.

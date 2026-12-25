@@ -13,6 +13,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and observers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
+- History grows without end: 300 busy ships make a save of 75 MB in a year. [ADR-0010](adr/0010-how-history-stays-bounded.md) proposes bounds. It has to be decided before the economy is built.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
