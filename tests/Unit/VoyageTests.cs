@@ -44,9 +44,9 @@ public class VoyageTests
     private static DispatchEscort Send(string ship, string to = "st-a2") => new(new(ship), new(to));
     private static Campaign Start(ScenarioV2? file = null, ulong seed = 7) => Campaign.Start(Scenario.From(file ?? Sample()), seed);
 
-    private static Campaign Give(Campaign campaign, string office, Command command, bool instruction = false, Decider by = default)
+    private static Campaign Give(Campaign campaign, string office, Command command, bool instruction = false, Decider by = default, bool asked = false)
     {
-        var given = campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instruction ? Leader : null, DecidedBy = by });
+        var given = campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instruction ? Leader : null, AskedLeader = asked ? Leader : null, DecidedBy = by });
         Assert.True(given.IsQueued, given.Rejection);
         return campaign;
     }
@@ -536,18 +536,21 @@ public class VoyageTests
                 for (var count = random.Next(4); count > 0; count--)
                 {
                     string[] ships = ["sh-a1", "sh-a2", "sh-a3", "sh-a4", "sh-a5"], places = ["st-a1", "st-a2", "st-b1"];
-                    Command command = random.Next(6) switch
+                    Command command = random.Next(7) switch
                     {
                         0 => new SailConvoy(First, random.GetItems(ships, random.Next(1, 3)).Select(ship => new EscortId(ship))),
                         1 => new SailConvoy(Second, [new("sh-a3"), new("sh-a5")]),
                         2 => new SetFuelReserve(Home, random.Next(40)),
                         3 => new SetFleetPriority(new("fl-d"), random.Next(-1, 2)),
+                        4 => new SetFleetDelegation(new("fl-d"), random.Next(2) == 0),
                         _ => Send(ships[random.Next(5)], places[random.Next(3)])
                     };
                     var office = new[] { FleetPost, OtherFleetPost, StationPost, Leader }[random.Next(4)];
                     var instruction = office != Leader && random.Next(3) == 0;
-                    Give(plain, office, command, instruction);
-                    Give(reloaded, office, command, instruction);
+                    // A silence counts differently once the fleet is delegated.
+                    var asked = !instruction && (office is FleetPost or OtherFleetPost) && random.Next(2) == 0;
+                    Give(plain, office, command, instruction, asked: asked);
+                    Give(reloaded, office, command, instruction, asked: asked);
                 }
                 if (random.Next(12) == 0) Assert.Equal(plain.Disrupt("di-1"), reloaded.Disrupt("di-1"));
                 reloaded = Campaign.Load(scenario, reloaded.Save());
@@ -718,6 +721,7 @@ public class VoyageTests
             new(1, StationPost, FuelReserve: 1), new(1, Leader, Fleet: "fl-a"), new(1, Leader, Priority: 1),
             new(1, FleetPost, "sh-a1", "st-a2", Convoy: "cv-1", Escorts: ["sh-a1"]), new(1, FleetPost, "sh-a1", "st-a2", Priority: 1),
             new(1, FleetPost, "sh-a1", "st-a2", DecidedBy: "dice"), new(1, FleetPost, Disruption: "di-1"), new(1, Disruption: "di-1", InstructedBy: Leader),
+            new(1, Leader, Delegation: "delegated"), new(1, Leader, Fleet: "fl-a", Delegation: "full"), new(1, Leader, Fleet: "fl-a", Priority: 1, Delegation: "limited"),
             new(1, Leader, Officer: "ch-a1"), new(1, Leader, Post: "po-a1"), new(1, "ch-a0", Letter: "letter:me-1"),
             new(1, "ch-a0", Letter: "letter:me-1", Answer: "noReply"), new(1, "ch-a0", Letter: "letter:me-1", Answer: "explain", Officer: "ch-a1")
         ];
@@ -751,6 +755,28 @@ public class VoyageTests
         Assert.Equal("sh-a1", Assert.Single(campaign.View().Log.OfType<EscortDeparted>()).Escort.Value);
         Assert.Empty(campaign.View().Log.OfType<LotsDrawn>());
         Assert.Equal(before.Positions, campaign.State.Random.Positions);
+    }
+
+    /// <summary>A delegated fleet asks nobody. A leader cannot leave yet, so only a save can hold this.</summary>
+    [Fact]
+    public void A_delegated_fleet_draws_lots_and_sails_even_without_a_leader()
+    {
+        var file = WithHome(TwoFleets(), 72, 60);
+        var world = Scenario.From(file with
+        {
+            Names = ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0")],
+            Fixture = file.Fixture! with { Meetings = [] }
+        });
+        var campaign = Campaign.Start(world, 7);
+        // Another government's delegation, moved to this fleet.
+        Assert.True(campaign.Submit(new("leader:gov-b", 1, new SetFleetDelegation(new("fl-b"), true))).IsQueued);
+        campaign = Campaign.Load(world, SaveTests.Edited(Step(campaign).Save(), state => state["delegated"]![0] = "fl-d"));
+        Assert.True(campaign.Submit(new(OtherFleetPost, 1, Send("sh-a3")) { AskedLeader = Leader }).IsQueued);
+        Step(Give(campaign, FleetPost, Send("sh-a1")));
+        Assert.Equal(new[] { FleetPost, OtherFleetPost }.Order(), Assert.Single(campaign.View().Log.OfType<LotsDrawn>()).Offices.Order());
+        Assert.Equal(OrderCodes.FuelReserve, Assert.Single(campaign.View().Log.OfType<OrderRefused>()).Code);
     }
 
     [Fact]

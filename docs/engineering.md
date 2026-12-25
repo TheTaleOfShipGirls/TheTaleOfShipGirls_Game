@@ -15,6 +15,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
+- History grows without end: 300 busy ships make a save of 75 MB in a year. [ADR-0010](adr/0010-how-history-stays-bounded.md) sets the bounds, agreed on 2026-12-25. It is to be built before the economy is wired in.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
@@ -24,6 +25,18 @@ The first person who played the convoy sample by hand could not say at its end w
 
 - The last page now begins with sentences: who decided, what that kept and broke, why one ship could not do both, and what the other choice was.
 - The other choice is the forecast that the leader could read when she decided. It is not a claim about what would really have happened.
+
+## 2026-12-25 · Abilities and delegation
+
+The first half of the third pull request of step 2. News that takes time are the second half: together they were too much for one review.
+
+- Officers have three abilities, and a leader sees who suits a post. Fitness changes no result. The weights are data of the scenario. [ADR-0011](adr/0011-abilities-and-delegation.md)
+- A leader can delegate a fleet. Its plan is then its own order, and what follows from it costs the leader nothing.
+- An officer who waits for a post is told when another is appointed to it, and so is the leader. Before, she would have waited without a word.
+- The scenario has a version 3. Version 2 is still read.
+- **Saves have format 3 and rules 4, and older ones are refused**, as planned. The stored saves were made again.
+- 3,000 random campaigns gave the same results in the program before and after, apart from the new notice, which 2,128 of them contain. In the 32 comparison runs no expected value changed, only checksums.
+- One example in the plan was impossible: with weights of 6 and 4, fitness is an even number of tenths, so 9.9 cannot occur. It says 10.0 now.
 
 ## 2026-12-25 · The inside of the economy
 

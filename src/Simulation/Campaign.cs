@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Maritime.Simulation.Government;
+using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.People;
@@ -47,6 +48,7 @@ public sealed class Campaign
             Convoys.From(scenario),
             FuelStores.From(scenario),
             ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
+            ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
             Posts.From(scenario),
             Society.From(scenario),
@@ -175,7 +177,8 @@ public sealed class Campaign
         state.Log,
         [.. state.Fuel.Stations.Select(pair => new StationView(pair.Key, pair.Value.Tonnes, pair.Value.Reserve))],
         [.. state.Convoys.Plans.Select(pair => View(pair.Key, pair.Value, state.Convoys.Voyages.GetValueOrDefault(pair.Key)))],
-        ViewPeople());
+        ViewPeople(),
+        [.. state.Delegated.Select(id => new FleetId(id))]);
 
     private PeopleView ViewPeople() => new(
         [.. (scenario.Details?.Posts ?? []).Select(post => post.Id).Order(StringComparer.Ordinal).Select(post =>
@@ -190,7 +193,20 @@ public sealed class Campaign
     /// What a post, a leader's office or a person has been told, oldest first. A person's list includes
     /// what she learned while she held a post.
     /// </summary>
-    public IReadOnlyList<Report> Reports(string observer) => [.. PeopleRules.Reports(state, observer)];
+    public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select((known, index) =>
+        state.Events[(int)known.Event - 1] is var item ? Knowledge.Show(index + 1, known, item.Kind, item.Time, item.Facts, item.Order) : null!)];
+
+    /// <summary>
+    /// The officers who could take a post, the best first. Only a leader's office reads abilities, and only of its own officers.
+    /// Empty for anyone else, for a post of another government, and in a world without abilities.
+    /// </summary>
+    public IReadOnlyList<Candidate> Candidates(string office, string post) =>
+        scenario.Details is { Fitness: { } weights } file && offices.Find(office) is { Kind: OfficeKind.Leader } leader
+            && file.Posts.FirstOrDefault(x => x.Id == post) is { } wanted && offices.Find(post)!.Government == leader.Government
+            ? [.. file.Characters.Where(x => x.Abilities is not null && x.Government == leader.Government)
+                .Select(x => new Candidate(x.Id, x.Abilities!, Duty.Fit(weights, wanted.Kind, x.Abilities!)))
+                .OrderByDescending(x => x.Fit).ThenBy(x => x.Officer, StringComparer.Ordinal)]
+            : [];
 
     /// <summary>
     /// How open commitments and convoy promises would end if this order were given now, with these others of the
@@ -203,7 +219,7 @@ public sealed class Campaign
     {
         var (trial, number) = Trial(order, others);
         if (number == 0) return [];
-        var (commitments, promises) = people.Foreseeable(state, people.HolderOf(state, order.DecidingOffice));
+        var (commitments, promises) = people.Foreseeable(state, people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice));
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
         trial.AdvanceTo(end);
         return [.. commitments.Select(x => trial.state.Society.Commitments[x.Id]).Select(x => new Forecast(x.Id, x.Outcome, x.IsMakersFault))

@@ -34,6 +34,8 @@ One program, split into modules. Each module is the only writer of its state. Ot
 | Who may order what, and which of several orders of one office acts | `Government`, `OrderRules` | Government |
 | Whether the station can release the fuel, and who gets it when it is scarce | `OrderRules` | Economy |
 | Rank of a fleet, which the leader sets | `CampaignState.Priorities` | Government. Economy reads it |
+| Whether a fleet is delegated, and whose order its plan then is | `CampaignState.Delegated`, `OrderRules` | Government |
+| How well an officer suits a post | `People` | People |
 | Whether a ship can sail, when she arrives, and how much fuel the voyage burns | `Fleet`, `Convoys` | Operations |
 | No voyage to a station of another government | `OrderRules` | Government |
 | Disruptions at sea | `Campaign` | Operations |
@@ -70,4 +72,5 @@ Folders keep their names until a step works on them. `Supply` becomes `Economy` 
 - The world file and a scenario both name stations and their holders, and only a test keeps the samples alike. They have to become one source before control can change, because a capture must also move authority. Today each station's government is fixed when the campaign starts.
 - An event says what happened, and Intelligence keeps who knows of it. So a rule that needs the past has to carry it forward in the module that owns it. Only the check at loading searches the record.
 - `Campaign.Forecast` plays the whole hidden state forward. It is safe only for what one person answers for, so Planning may not use it for anything else.
+- The one record of what happened grows without end today. [ADR-0010](0010-how-history-stays-bounded.md) says what each module will keep.
 - Until the rules of `PeopleRules.cs` have moved, a change to who is told of an event still touches a file shared by three modules.

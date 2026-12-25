@@ -3,6 +3,12 @@ namespace Maritime;
 /// <summary>Give an officer a post. She takes it once she is present.</summary>
 public sealed record AppointOfficer(string Officer, string Post) : Command;
 
+/// <summary>
+/// Who answers for the convoys of a fleet. Limited, the default: the leader is asked before one sails, and silence is a
+/// choice. Delegated: the fleet's plan is its own order.
+/// </summary>
+public sealed record SetFleetDelegation(FleetId Fleet, bool IsDelegated) : Command;
+
 /// <summary>Given by the person the letter is addressed to, not by an office.</summary>
 public sealed record AnswerLetter(string Letter, LetterAnswer Answer) : Command;
 
@@ -13,6 +19,14 @@ public enum Outcome { Open, Kept, PartlyKept, Missed }
 
 /// <summary>Compared with the start of the campaign. The number behind it is internal.</summary>
 public enum Standing { Cooler, Unchanged, Warmer }
+
+/// <summary>An officer who could take a post.</summary>
+/// <param name="Fit">In tenths of a point.</param>
+public sealed record Candidate(string Officer, Abilities Abilities, int Fit)
+{
+    /// <summary>Less than a point apart, there is little to choose.</summary>
+    public bool IsCloseTo(Candidate other) => Math.Abs(Fit - other.Fit) < 10;
+}
 
 public sealed record PostView(string Id, string? Holder, string? Appointed);
 
@@ -57,7 +71,9 @@ public enum EventKind
     PromiseJudged,
     CommitmentJudged,
     LetterSent,
-    LetterClosed
+    LetterClosed,
+    /// <summary>Someone else is appointed before she took the post.</summary>
+    Overtaken
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>

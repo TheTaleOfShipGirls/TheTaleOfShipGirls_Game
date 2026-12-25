@@ -59,6 +59,7 @@ public sealed class Offices
         DispatchEscort dispatch => ("escort", dispatch.Escort.Value),
         SetFuelReserve reserve => ("station", reserve.Station.Value),
         SetFleetPriority priority => ("fleet", priority.Fleet.Value),
+        SetFleetDelegation delegation => ("delegation", delegation.Fleet.Value),
         AppointOfficer appoint => ("officer", appoint.Officer),
         AnswerLetter answer => ("letter", answer.Letter),
         _ => throw new NotSupportedException(command.GetType().Name)
@@ -72,7 +73,7 @@ public sealed class Offices
         {
             SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],
             SetFuelReserve => office.Kind == OfficeKind.Station && office.Of == subject,
-            SetFleetPriority => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
+            SetFleetPriority or SetFleetDelegation => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
             AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,
             // Whose letter it is, the letter says.
             AnswerLetter => true,

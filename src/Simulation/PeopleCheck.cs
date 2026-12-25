@@ -96,6 +96,11 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
                 expected = expected.With(new Passage(ship, item.Id, order, item.DecidedBy, PeopleRules.WithoutFuel(item.Facts)));
                 if (item.Facts.Convoy is { } convoy) expected = expected.With(new ConvoyPassage(convoy, item.Id, order, silent.Contains(order)));
             }
+            // Directly after the appointment that overtook it.
+            else if (item.Kind == EventKind.Overtaken && !(item.Id > 1 && events[(int)item.Id - 2] is { Kind: EventKind.Appointed } newer
+                && newer.Order == item.Order && newer.Facts.Subject == item.Facts.Subject && newer.Facts.Person != item.Facts.Person
+                && item.Cause is { } cause && events[(int)cause - 1] is { Kind: EventKind.Appointed } older
+                && older.Facts.Person == item.Facts.Person && older.Facts.Subject == item.Facts.Subject)) return false;
             else if (item is { Kind: EventKind.Delayed, Facts: { Ship: { } late, Convoy: { } slowed } })
             {
                 if (!expected.Ships.ContainsKey(late) || !expected.Convoys.ContainsKey(slowed)) return false;
