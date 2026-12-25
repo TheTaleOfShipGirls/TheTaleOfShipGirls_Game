@@ -151,7 +151,7 @@ public class SilenceTests
     [Fact]
     public void Whoever_holds_the_office_that_asked_may_read_of_the_silence_in_her_own_affairs()
     {
-        var scenario = Sample(file => file with { Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2" } : x)] });
+        var scenario = Sample(file => file with { Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) } : x)] });
         foreach (var (post, reason) in new[] { (FleetPost, Reasons.LeaderSilent), (Harbor, Reasons.ByLeader) })
         {
             var campaign = Appoint(Play(WithoutHer, Source.Silence, 14500, scenario), Officer, post);
