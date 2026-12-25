@@ -84,6 +84,18 @@ public class ArchitectureTests
         Assert.DoesNotContain(code, line => Regex.IsMatch(line, $@"\b({forbidden}|{composition})\b"));
     }
 
+    /// <summary>The rules above and below read names in the source. A namespace that comes from elsewhere, or under another name, would pass them.</summary>
+    [Fact]
+    public void No_namespace_is_hidden()
+    {
+        var projects = Directory.GetFiles(Repo.PathTo("."), "*.*", SearchOption.AllDirectories)
+            .Where(path => Path.GetExtension(path) is ".csproj" or ".props" or ".targets" && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"));
+        Assert.DoesNotContain(projects, path => XDocument.Load(path).Descendants().Any(item => item.Name.LocalName == "Using"));
+        var code = Directory.GetFiles(Repo.PathTo("src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !path.Contains(".godot"));
+        Assert.DoesNotContain(code.SelectMany(File.ReadLines), line => Regex.IsMatch(line, @"^\s*(?:global\s+using\b|using\s+\w+\s*=)"));
+    }
+
     /// <summary>
     /// The files above the modules make a change atomic. A new rule belongs into the module that owns its state, so a
     /// new file here needs a reason and a line in this list. See ADR-0009.
