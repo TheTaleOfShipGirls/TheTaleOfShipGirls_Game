@@ -591,7 +591,7 @@ internal sealed class ConvoyCheck
         scene.Store.Write("convoy", [1]);
         scene.GoToStart();
         await Frames(2);
-        Expect(IsOff("resume"), "does not offer a damaged save");
+        Expect(IsOff("resume") && Says("This file is damaged"), "does not offer a damaged save, and says so");
         await Look("saves-2-damaged");
         await Use("resume-previous");
         Expect(Desk.Now.Minutes == 14950, "resumes the save before a damaged one");
