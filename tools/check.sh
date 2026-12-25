@@ -8,7 +8,7 @@ python3 tests/check.py
 if [[ -n ${GODOT:-} ]]; then
     # Starting the scene must replace an outdated build.
     : >src/Hosts/Desktop/.godot/mono/temp/bin/Debug/Desktop.dll
-    started=$(bash tools/play.sh --headless --quit-after 5 2>&1) || { echo "$started" >&2; exit 1; }
+    started=$(env -u MARITIME_WORLD bash tools/play.sh --headless --quit-after 5 2>&1) || { echo "$started" >&2; exit 1; }
     grep -Fxq CONVOY_SCENE_OK <<<"$started" \
         || { echo "$started" >&2; echo 'play.sh did not start the current scene.' >&2; exit 1; }
     # The variable names a world as the option does.
@@ -27,7 +27,8 @@ if [[ -n ${GODOT:-} ]]; then
     printf '#!/bin/sh\necho READY\n: >"$HOME/used"\nexit 3\n' >"$hang"
     APP=$hang bash tools/scene.sh READY >/dev/null 2>&1 && { echo 'A failed program passed.' >&2; exit 1; }
     # A window that was asked for must have been opened.
-    printf '#!/bin/sh\necho READY\n: >"$HOME/used"\n' >"$hang"
+    # It prints the engine's own first line, which says nothing about a window.
+    printf '#!/bin/sh\necho "%s"\necho READY\n: >"$HOME/used"\n' "Godot Engine v$("$GODOT" --version) - https://godotengine.org" >"$hang"
     APP=$hang WINDOW=0 bash tools/scene.sh READY >/dev/null || { echo 'A program that did everything was refused.' >&2; exit 1; }
     APP=$hang WINDOW=1 bash tools/scene.sh READY >/dev/null 2>&1 && { echo 'A missing window passed.' >&2; exit 1; }
     # Always test the sources, even if APP is left over from testing an app.

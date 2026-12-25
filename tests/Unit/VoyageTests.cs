@@ -123,7 +123,7 @@ public class VoyageTests
         }
     }
 
-    // Authority
+    // Government
 
     public static TheoryData<string, Command> OfficePerCommand => new()
     {

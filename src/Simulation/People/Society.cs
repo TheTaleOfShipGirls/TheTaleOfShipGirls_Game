@@ -3,33 +3,29 @@ using System.Collections.Immutable;
 namespace Maritime.Simulation.People;
 
 /// <summary>The order that broke a commitment, and the person who decided it.</summary>
-internal sealed record Cause(string Order, string Person);
+/// <param name="Departure">The number of its first departure.</param>
+internal sealed record Cause(string Order, string Person, bool WasLeaderSilent, long Departure);
 
 /// <param name="After">The missed or kept commitment that this one was offered for. Null for a scripted one.</param>
 /// <param name="Cause">The order that broke it on planned times, until an order mends it.</param>
+/// <param name="Judgement">The number of the event that judged it.</param>
 internal sealed record Commitment(string Id, CommitmentKind Kind, string By, string To, SimTime Made, SimTime Due,
-    Outcome Outcome, bool IsMakersFault, bool IsSettled, string? Station = null, string? After = null, Cause? Cause = null);
+    Outcome Outcome, bool IsMakersFault, bool IsSettled, string? Station = null, string? After = null, Cause? Cause = null, long? Judgement = null);
 
-/// <summary>Offer is what the answer "promise" would offer.</summary>
+/// <summary>Offer is what the answer "promise" would offer. Sending is the number of its event.</summary>
 internal sealed record Letter(string Id, string From, string To, string Commitment, CommitmentKind Offer,
-    SimTime Sent, SimTime ReplyBy, LetterAnswer? Answer = null);
+    SimTime Sent, SimTime ReplyBy, long Sending, LetterAnswer? Answer = null);
 
-internal sealed record PromiseResult(string Id, Outcome Outcome, int Supplied);
+internal sealed record PromiseResult(string Id, Outcome Outcome, int Supplied, bool IsLeadersFault);
 
 /// <summary>A deed waiting to be weighed at the end of its minute.</summary>
 internal sealed record DoneDeed(string From, string To, Deed Deed);
 
-/// <summary>Owner of who holds a post, of commitments, letters and trust. Empty for a v1 world.</summary>
+/// <summary>Owner of commitments, letters and trust. Empty for a v1 world.</summary>
 internal sealed record Society
 {
     public const long ReplyMinutes = 3 * 1440;
 
-    private static readonly ImmutableSortedDictionary<string, string> NoText = ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal);
-
-    /// <summary>By post. A vacant post has no entry.</summary>
-    public ImmutableSortedDictionary<string, string> Holders { get; init; } = NoText;
-    /// <summary>By post: the officer who takes it once she is present.</summary>
-    public ImmutableSortedDictionary<string, string> Appointed { get; init; } = NoText;
     public ImmutableSortedDictionary<string, Commitment> Commitments { get; init; } = Sorted<Commitment>([], x => x.Id);
     public ImmutableSortedDictionary<string, Letter> Letters { get; init; } = Sorted<Letter>([], x => x.Id);
     /// <summary>Convoy promises that were judged.</summary>
@@ -50,18 +46,28 @@ internal sealed record Society
 
     public static Society From(Scenario scenario) => new()
     {
-        Holders = (scenario.Details?.Posts ?? []).Where(post => post.Holder is not null)
-            .ToImmutableSortedDictionary(post => post.Id, post => post.Holder!, StringComparer.Ordinal),
         Commitments = Sorted((scenario.Details?.Fixture?.Meetings ?? []).Select(Scripted), x => x.Id)
     };
 
     public static Commitment Scripted(Meeting meeting) => new(meeting.Id, CommitmentKind.Meeting, meeting.By, meeting.To,
         new(0), new(meeting.Start), Outcome.Open, false, false, meeting.Station);
 
+    /// <summary>Thirty days after the meeting. Later only if she could write no earlier.</summary>
+    public static SimTime OfferDue(Commitment about, SimTime made)
+    {
+        var due = StartOfDay(about.Due.Plus(30 * 1440));
+        return due > made ? due : StartOfDay(made.Plus(30 * 1440));
+    }
+
+    private static SimTime StartOfDay(SimTime time) => new(time.Minutes - time.Minutes % 1440);
+
     public Trust TrustOf(string from, string to) => Trusts.GetValueOrDefault(Key(from, to)) ?? new(from, to, Trust.Start);
 
     public Society With(Commitment commitment) => this with { Commitments = Commitments.SetItem(commitment.Id, commitment) };
     public Society With(Letter letter) => this with { Letters = Letters.SetItem(letter.Id, letter) };
+
+    /// <summary>A kept offer, or an explanation, settles the miss it was given for.</summary>
+    public Society Settle(string id) => Commitments[id] is { Outcome: Outcome.Missed } missed ? With(missed with { IsSettled = true }) : this;
 
     /// <summary>One person did something that another person cares about.</summary>
     public Society Remember(string from, string to, Deed deed) => from == to ? this : this with { Deeds = Deeds.Add(new(from, to, deed)) };
@@ -78,22 +84,4 @@ internal sealed record Society
         }
         return this with { Trusts = trusts, Deeds = [] };
     }
-
-    /// <summary>The newest appointment replaces others of this officer and to this post. The holder herself just stays.</summary>
-    public Society Appoint(string officer, string post)
-    {
-        var others = Appointed.RemoveRange(Appointed.Where(pair => pair.Value == officer).Select(pair => pair.Key)).Remove(post);
-        return this with { Appointed = Holders.GetValueOrDefault(post) == officer ? others : others.Add(post, officer) };
-    }
-
-    /// <summary>Whether the appointment would change anything.</summary>
-    public bool CanAppoint(string officer, string post) => Appointed.GetValueOrDefault(post) != officer
-        && (Holders.GetValueOrDefault(post) != officer || Appointed.ContainsKey(post) || Appointed.ContainsValue(officer));
-
-    /// <summary>An officer holds one post, so she leaves her old one.</summary>
-    public Society TakePost(string officer, string post) => this with
-    {
-        Appointed = Appointed.Remove(post),
-        Holders = Holders.RemoveRange(Holders.Where(pair => pair.Value == officer).Select(pair => pair.Key)).SetItem(post, officer)
-    };
 }

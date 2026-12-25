@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Maritime.Simulation.Authority;
+namespace Maritime.Simulation.Government;
 
 /// <summary>The numbers give the order of work within one minute.</summary>
 public enum OfficeKind { Leader = 1, Station = 2, Fleet = 3, Person = 4 }
@@ -42,6 +42,15 @@ public sealed class Offices
     public string? LeaderIn(string government) => leaders.GetValueOrDefault(government);
     public string GovernmentOf(StationId station) => governments[station.Value];
     public string GovernmentOf(FleetId fleet) => governments[fleet.Value];
+
+    public bool IsLeaders(string id) => Find(id) is { Kind: OfficeKind.Leader };
+
+    /// <summary>The offices that are told of every movement and delay of a fleet.</summary>
+    public string[] MoversOf(FleetId fleet) => [PostOf(fleet.Value), LeaderOf(GovernmentOf(fleet))];
+
+    /// <summary>The record names an order by its office and the number that the office gave it.</summary>
+    public static string Reference(Order order) => $"{order.Issuer}/{order.Number}";
+    public static string IssuerOf(string reference) => reference[..reference.LastIndexOf('/')];
 
     /// <summary>What an order is about. Two orders of one office about the same subject exclude each other.</summary>
     public static (string Kind, string Id) Subject(Command command) => command switch

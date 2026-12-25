@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Maritime.Simulation.Authority;
+using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.People;
@@ -48,8 +48,11 @@ public sealed class Campaign
             FuelStores.From(scenario),
             ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
+            Posts.From(scenario),
             Society.From(scenario),
-            []));
+            [],
+            new(),
+            new()));
         campaign.state = campaign.people.Begin(campaign.state);
         return campaign;
     }
@@ -131,7 +134,10 @@ public sealed class Campaign
         var (trial, number) = Trial(order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
-        return trial.state.Log.OfType<OrderRefused>().FirstOrDefault(x => x.Order.Issuer == order.Issuer && x.Order.Number == number)?.Code;
+        // The newest entries are those of this one minute.
+        for (var index = trial.state.Log.Count - 1; index >= 0 && trial.state.Log[index].Time > Now; index--)
+            if (trial.state.Log[index] is OrderRefused refused && refused.Order.Issuer == order.Issuer && refused.Order.Number == number) return refused.Code;
+        return null;
     }
 
     /// <summary>A copy in which only these orders wait, with fresh numbers. The number of the first is 0 if it cannot be given.</summary>
@@ -173,7 +179,7 @@ public sealed class Campaign
 
     private PeopleView ViewPeople() => new(
         [.. (scenario.Details?.Posts ?? []).Select(post => post.Id).Order(StringComparer.Ordinal).Select(post =>
-            new PostView(post, state.Society.Holders.GetValueOrDefault(post), state.Society.Appointed.GetValueOrDefault(post)))],
+            new PostView(post, state.Posts.Holders.GetValueOrDefault(post), state.Posts.Appointed.GetValueOrDefault(post)?.Officer))],
         [.. state.Society.Commitments.Values.Select(x => new CommitmentView(x.Id, x.Kind, x.By, x.To, x.Station, x.Due, x.Outcome, x.IsMakersFault, x.IsSettled))],
         [.. state.Society.Letters.Values.Select(x => new LetterView(x.Id, x.From, x.To, x.Commitment, x.Offer, x.Sent, x.ReplyBy, x.Answer))],
         [.. (scenario.Details?.Fixture?.Promises ?? []).OrderBy(x => x.Id, StringComparer.Ordinal).Select(x => new PromiseView(x.Id, x.Convoy, x.By, x.To,
@@ -184,7 +190,7 @@ public sealed class Campaign
     /// What a post, a leader's office or a person has been told, oldest first. A person's list includes
     /// what she learned while she held a post.
     /// </summary>
-    public IReadOnlyList<Report> Reports(string observer) => [.. people.Reports(state, observer)];
+    public IReadOnlyList<Report> Reports(string observer) => [.. PeopleRules.Reports(state, observer)];
 
     /// <summary>
     /// How open commitments and convoy promises would end if this order were given now, with these others of the
@@ -201,8 +207,7 @@ public sealed class Campaign
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
         trial.AdvanceTo(end);
         return [.. commitments.Select(x => trial.state.Society.Commitments[x.Id]).Select(x => new Forecast(x.Id, x.Outcome, x.IsMakersFault))
-            .Concat(promises.Select(x => new Forecast(x.Id, trial.state.Society.Promises[x.Id].Outcome,
-                trial.state.Events.Exists(item => item.Kind == EventKind.PromiseJudged && item.Facts.Subject == x.Id && Reasons.IsLeaders(item.KnownTo[0].Reason)))))
+            .Concat(promises.Select(x => trial.state.Society.Promises[x.Id]).Select(x => new Forecast(x.Id, x.Outcome, x.IsLeadersFault)))
             .OrderBy(x => x.Id, StringComparer.Ordinal)];
     }
 

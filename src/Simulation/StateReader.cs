@@ -3,7 +3,8 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
-using Maritime.Simulation.Authority;
+using Maritime.Simulation.Government;
+using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.People;
 using Maritime.Simulation.Supply;
 using Maritime.Simulation.World;
@@ -12,7 +13,7 @@ namespace Maritime.Simulation;
 
 internal static partial class StateCodec
 {
-    private const int FormatVersion = 1;
+    private const int FormatVersion = 2;
     private const int RulesVersion = 3;
 
     /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
@@ -78,7 +79,8 @@ internal static partial class StateCodec
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
             || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
-            || HasGap(saved.Trusts) || HasGap(saved.Events)) throw Invalid();
+            || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers)
+            || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)) throw Invalid();
 
         var now = new SimTime(saved.Now);
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(
@@ -152,19 +154,29 @@ internal static partial class StateCodec
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
         var state = new CampaignState(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
             stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log,
-            waiting, convoys, fuel, priorities, disruptions, new Society
+            waiting, convoys, fuel, priorities, disruptions, new Posts
             {
-                Holders = Posts(post => post.Holder),
-                Appointed = Posts(post => post.Appointed),
+                Holders = (saved.Posts ?? []).Where(post => post.Holder is not null)
+                    .ToImmutableSortedDictionary(post => post.Id, post => post.Holder!, StringComparer.Ordinal),
+                Appointed = (saved.Posts ?? []).Where(post => post.Appointed is not null)
+                    .ToImmutableSortedDictionary(post => post.Id, post => new Appointment(post.Appointed!, post.Appointment ?? 0), StringComparer.Ordinal)
+            }, new Society
+            {
                 Commitments = Society.Sorted(saved.Commitments ?? [], x => x.Id),
                 Letters = Society.Sorted(saved.Letters ?? [], x => x.Id),
                 Promises = Society.Sorted(saved.Promises ?? [], x => x.Id),
                 Trusts = Society.Sorted(saved.Trusts ?? [], Society.Key)
-            }, [.. saved.Events ?? []]);
-        return people.IsConsistent(state, now) ? state : throw Invalid();
-
-        ImmutableSortedDictionary<string, string> Posts(Func<SavedPost, string?> person) => (saved.Posts ?? []).Where(post => person(post) is not null)
-            .ToImmutableSortedDictionary(post => post.Id, post => person(post)!, StringComparer.Ordinal);
+            }, [.. saved.Events ?? []], new Passages
+            {
+                Ships = Society.Sorted(saved.Passages ?? [], x => x.Ship),
+                Convoys = Society.Sorted(saved.ConvoyPassages ?? [], x => x.Convoy)
+            }, new Knowledge
+            {
+                Readers = Society.Sorted((saved.Readers ?? []).Select(x => new Reader(x.Id,
+                    [.. x.Events.Select((number, index) => new Known(number, x.Reasons[index], (x.As[index] & 1) != 0, (x.As[index] & 2) != 0))],
+                    (x.Silences ?? []).ToImmutableSortedSet(StringComparer.Ordinal))), x => x.Id)
+            });
+        return new PeopleCheck(scenario, offices, people).IsConsistent(state, now) ? state : throw Invalid();
     }
 
     private static bool HasGap<T>(T[]? items) => items is not null && Array.Exists(items, item => item is null);

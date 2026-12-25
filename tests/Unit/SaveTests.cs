@@ -74,11 +74,11 @@ public class SaveTests
     [InlineData("[]", SaveCodes.Unreadable)]
     [InlineData("{}", SaveCodes.Unreadable)]
     [InlineData("""{"format":"1"}""", SaveCodes.Unreadable)]
-    [InlineData("""{"format":1}""", SaveCodes.Unreadable)]
-    [InlineData("""{"format":2,"anything":true}""", SaveCodes.Format)]
-    [InlineData("""{"format":1,"rules":2}""", SaveCodes.Rules)]
-    [InlineData("""{"format":1,"rules":3,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
-    [InlineData("""{"format":1,"rules":3,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
+    [InlineData("""{"format":2}""", SaveCodes.Unreadable)]
+    [InlineData("""{"format":3,"anything":true}""", SaveCodes.Format)]
+    [InlineData("""{"format":2,"rules":2}""", SaveCodes.Rules)]
+    [InlineData("""{"format":2,"rules":3,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
+    [InlineData("""{"format":2,"rules":3,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
     public void A_file_that_is_not_a_usable_save_is_refused(string text, string code) =>
         Assert.Equal(code, Refusal(Encoding.UTF8.GetBytes(text)));
 
@@ -242,6 +242,26 @@ public class SaveTests
         Assert.True(campaign.Submit(new("\ufffd 海 🚢", 1, new DispatchEscort(new("K\ufffd"), new("Driftbank")))).IsQueued);
         campaign.AdvanceTo(new(5));
         Assert.Equal(campaign.View().Log, Campaign.Load(Harbor, campaign.Save()).View().Log);
+    }
+
+    [Fact]
+    public void A_replay_that_reloads_goes_on_with_what_the_store_returns()
+    {
+        var replay = new Replay(Campaign.Start(CampaignTests.Harbor(), 7), new(7, [], 10));
+        replay.StepTo(5);
+        var before = replay.Campaign;
+        // The same campaign in other bytes. Only reading them back can return these.
+        var store = new DeskStore();
+        Assert.Equal(before.Save(), replay.Reload(CampaignTests.Harbor(), store, "slot"));
+        Assert.NotSame(before, replay.Campaign);
+        Assert.Equal(before.Save(), store.Slots["slot"]);
+        Assert.Throws<InvalidOperationException>(() => replay.Reload(CampaignTests.Harbor(), new OldStore(Campaign.Start(CampaignTests.Harbor(), 7).Save()), "slot"));
+    }
+
+    private sealed class OldStore(byte[] save) : ICampaignStore
+    {
+        public void Write(string slot, ReadOnlySpan<byte> save) { }
+        public byte[] Read(string slot, bool previous = false) => save;
     }
 
     [Fact]
