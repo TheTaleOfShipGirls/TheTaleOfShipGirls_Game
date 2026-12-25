@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 dotnet build src/Hosts/Headless -c Release -v quiet
 errors=$(mktemp)
 trap 'rm -f "$errors"' EXIT
-for kind in runs save idle records length; do
+for kind in runs save idle records length world; do
     echo "== $kind"
     run=(dotnet src/Hosts/Headless/bin/Release/net11.0/Headless.dll figures "$kind" .)
     # .NET does not know the peak on macOS, so the system's own tool measures it there.

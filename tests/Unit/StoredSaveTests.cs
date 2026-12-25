@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Maritime.Desk;
 using Maritime.Simulation;
+using Maritime.Simulation.Kernel;
 using Xunit;
 
 namespace Maritime.Tests;
@@ -19,7 +20,7 @@ public class StoredSaveTests
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
-    /// <summary>One play, stored at four moments with orders of several kinds still waiting, and a short second one.</summary>
+    /// <summary>One play, stored at four moments with orders of several kinds still waiting, and three short ones.</summary>
     private static IEnumerable<(string Name, Campaign Campaign)> Play()
     {
         var campaign = Campaign.Start(World, 7);
@@ -62,10 +63,22 @@ public class StoredSaveTests
         campaign.AdvanceTo(new(16600));
         // The meeting is kept, the promise half kept, and the officer has a place in the next convoy.
         yield return ("save-home", campaign);
+
+        // Two more ends of the first play: a letter that is explained by a computer player, and one that nobody answers.
+        foreach (var isAnswered in new[] { true, false })
+        {
+            campaign = Campaign.Start(World, 7);
+            campaign.AdvanceTo(new(14399));
+            Give(campaign, Fleet, new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")]), Leader, by: Decider.Ai);
+            campaign.AdvanceTo(new(17000));
+            if (isAnswered) Give(campaign, "ch-a0", new AnswerLetter("letter:me-1", LetterAnswer.Explain), by: Decider.Ai);
+            campaign.AdvanceTo(new(20000));
+            yield return (isAnswered ? "save-explained" : "save-silent", campaign);
+        }
     }
 
-    private static void Give(Campaign campaign, string office, Command command, string? instructed = null, string? asked = null) =>
-        Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = Decider.Player }).Rejection);
+    private static void Give(Campaign campaign, string office, Command command, string? instructed = null, string? asked = null, Decider by = Decider.Player) =>
+        Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = by }).Rejection);
 
     [Theory]
     [InlineData("save-sailed", "e9ed3517ee130277885ef0b83d3fb3289df5588fbbc1943c32ee39482bd1a716")]
@@ -73,6 +86,8 @@ public class StoredSaveTests
     [InlineData("save-letter", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
     [InlineData("save-answered", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
     [InlineData("save-home", "ed8d87c46083cda515dfc26d1529f1991b5a24acff46a97720ade8215a20053b")]
+    [InlineData("save-explained", "57420c26c0325a0a88e97b0fa52743d192d37bcf09d3d9cf663cc1c648a0d828")]
+    [InlineData("save-silent", "4a96a491efd2b7bf6c62deeddced755489e567b68d5e9b0c9e9422ffccb643a8")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
         var campaign = Campaign.Load(World, Stored(name));
@@ -94,7 +109,7 @@ public class StoredSaveTests
 
     /// <summary>A record that is added later needs a stored example too.</summary>
     [Fact]
-    public void Together_they_hold_every_value_that_a_save_can_hold()
+    public void Together_they_hold_every_field_that_a_save_can_hold()
     {
         HashSet<string> all = [], seen = [];
         List(typeof(SavedState));
@@ -127,7 +142,36 @@ public class StoredSaveTests
         }
     }
 
-    /// <summary>Kinds of one shape share their fields, so the test above does not tell them apart.</summary>
+    /// <summary>
+    /// Saves write these as numbers. If two of one kind changed places, only an example of each would notice.
+    /// Decider and the phases of a minute count too, as far as they are ever saved.
+    /// </summary>
+    [Fact]
+    public void Together_they_hold_every_named_value()
+    {
+        var states = Play().Select(x => Campaign.Load(World, Stored(x.Name)).State).ToList();
+        var orders = states.SelectMany(x => x.Log).Select(x => x switch { OrderCarriedOut o => o.Order, OrderRefused o => o.Order, OrderReplaced o => o.Order, _ => null }).OfType<Order>().ToList();
+        Assert.Equal(Enum.GetValues<EventKind>(), states.SelectMany(x => x.Events).Select(x => x.Kind).Distinct().Order());
+        Assert.Equal(Enum.GetValues<LetterAnswer>(), states.SelectMany(x => x.Society.Letters.Values).Select(x => x.Answer).OfType<LetterAnswer>().Distinct().Order());
+        Assert.Equal([LetterAnswer.Explain, LetterAnswer.Promise], orders.Select(x => x.Command).OfType<AnswerLetter>().Select(x => x.Answer).Distinct().Order());
+        Assert.Equal([Decider.Player, Decider.Ai], orders.Select(x => x.DecidedBy).Distinct().Order());
+        Assert.Equal(Enum.GetValues<Decider>(), states.SelectMany(x => x.Events).Select(x => x.DecidedBy).Distinct().Order());
+        Assert.Equal(Enum.GetValues<Phase>().Except([Phase.Planning, Phase.Report]), states.SelectMany(x => x.Schedule.Pending.Keys).Select(x => x.Phase).Distinct().Order());
+        // A new kind of named value has to be added above or in the next test. Deeds are weighed within their minute and never saved.
+        Assert.Equal(["CommitmentKind", "Decider", "Deed", "EventKind", "LetterAnswer", "Outcome", "Phase"], Named(typeof(CampaignState), []).Select(x => x.Name).Distinct().Order(StringComparer.Ordinal));
+
+        static IEnumerable<Type> Named(Type type, HashSet<Type> seen)
+        {
+            if (!seen.Add(type)) return [];
+            if (type.IsEnum) return [type];
+            var kinds = type.Assembly == typeof(CampaignState).Assembly || type.Assembly == typeof(Order).Assembly ? type.Assembly.GetTypes().Where(x => x.BaseType == type) : [];
+            var parts = kinds.Any() || type.Namespace?.StartsWith("Maritime", StringComparison.Ordinal) == true
+                ? type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(x => x.Name != "EqualityContract").Select(x => x.PropertyType) : [];
+            return type.GetGenericArguments().Concat(type.IsArray ? [type.GetElementType()!] : []).Concat(kinds).Concat(parts).SelectMany(x => Named(x, seen)).ToList();
+        }
+    }
+
+    /// <summary>Kinds of one shape share their fields, so the tests above do not tell them apart.</summary>
     [Fact]
     public void Together_they_hold_every_kind_of_entry_and_outcome()
     {

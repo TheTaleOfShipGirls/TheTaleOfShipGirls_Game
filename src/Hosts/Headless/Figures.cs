@@ -18,6 +18,7 @@ internal static class Figures
             case "idle": Idle(root); break;
             case "records": Records(root); break;
             case "length": Length(root); break;
+            case "world": World(); break;
             default: return false;
         }
         return true;
@@ -122,7 +123,7 @@ internal static class Figures
         }
     }
 
-    private static void Report(Scenario scenario, Campaign campaign)
+    private static void Report(Scenario scenario, Campaign campaign, string leader = "leader:gov-a")
     {
         var save = campaign.Save();
         var records = CountOf(save);
@@ -133,7 +134,7 @@ internal static class Figures
         GC.KeepAlive(copy);
         Line($"{records:N0} records after {campaign.Now.Minutes / 1440.0:F1} days: {save.Length:N0} bytes, {held / 1024.0:N0} KiB in memory, "
             + $"save {Several(() => campaign.Save())}, load {Several(() => Campaign.Load(scenario, save))}, "
-            + $"the leader's reports {Several(() => campaign.Reports("leader:gov-a"))}");
+            + $"the leader's reports {Several(() => campaign.Reports(leader))}");
     }
 
     private static int CountOf(byte[] save)
@@ -147,6 +148,80 @@ internal static class Figures
     {
         using var file = File.OpenRead(Path.Combine(root, "samples/convoy.json"));
         return new JsonScenarioSource(allowFixture: true).Load(file);
+    }
+
+    /// <summary>
+    /// The size of the whole world: 96 stations in 7 nations, and 300 ships with an officer each. Every ship sails to
+    /// and fro without a pause, or a tenth of them do. Sea zones are not part of a campaign yet.
+    /// </summary>
+    private static void World()
+    {
+        const int nations = 7, stations = 96, ships = 300, year = 365;
+        var scenario = WholeWorld(nations, stations, ships);
+        Line($"{stations} stations, {nations} nations, {ships} ships");
+        var idle = Campaign.Start(scenario, 7);
+        var empty = Time(() =>
+        {
+            for (var i = 0; i < SimTime.MinutesPerDay; i++) idle.AdvanceTo(idle.Now.Plus(1));
+        });
+        Line($"an empty day, minute by minute: {empty.TotalMilliseconds:F2} ms");
+        foreach (var busy in new[] { ships / 10, ships })
+        {
+            var campaign = Campaign.Start(scenario, 7);
+            var traffic = Shuttle(campaign, stations, busy);
+            // The first day compiles the code, and by the third every ship is at sea.
+            traffic(3);
+            if (campaign.View().Escorts.Count(x => x.Voyage is not null) != busy) throw new InvalidOperationException("Not every ship sailed.");
+            Line($"{busy} ships at sea, day 4: {Time(() => traffic(4)).TotalMilliseconds:F1} ms");
+            traffic(30);
+            Report(scenario, campaign, "leader:n-0");
+            Line($"{busy} ships at sea, day 31: {Time(() => traffic(31)).TotalMilliseconds:F1} ms");
+            Line($"{busy} ships at sea, from there to the end of the year: {Time(() => traffic(year)).TotalSeconds:F1} s");
+            Report(scenario, campaign, "leader:n-0");
+        }
+    }
+
+    /// <summary>Each nation's stations form a chain, and each station has a fleet that shuttles to its neighbour.</summary>
+    private static Scenario WholeWorld(int nations, int stations, int ships)
+    {
+        string NationOf(int station) => $"n-{station % nations}";
+        string Neighbour(int station) => $"st-{NeighbourOf(station, stations):D2}";
+        int[] places = [.. Enumerable.Range(0, stations)], hulls = [.. Enumerable.Range(0, ships)];
+        return Scenario.From(new(ScenarioV2.Version, new Dictionary<string, string>(),
+            [.. Enumerable.Range(0, nations).Select(x => new Government($"n-{x}", $"ch-{x:D3}"))], [],
+            [.. places.Select(x => new Station($"st-{x:D2}", NationOf(x), 2_000_000_000, 0))],
+            [.. places.SelectMany(x => new[] { new Route($"st-{x:D2}", Neighbour(x), 600), new Route(Neighbour(x), $"st-{x:D2}", 600) }).Distinct()],
+            [.. places.Select(x => new FleetEntry($"fl-{x:D2}", NationOf(x)))],
+            [.. hulls.Select(x => new Ship($"sh-{x:D3}", $"fl-{x % stations:D2}", $"st-{x % stations:D2}", 15, 50))],
+            [.. hulls.Select(x => new Character($"ch-{x:D3}", NationOf(x % stations), [], $"sh-{x:D3}"))],
+            [.. places.Select(x => new Post($"ps-{x:D2}", Post.StationKind, $"st-{x:D2}", null)),
+                .. places.Select(x => new Post($"pf-{x:D2}", Post.FleetKind, $"fl-{x:D2}", $"ch-{x:D3}"))]));
+    }
+
+    /// <summary>The next station of the same nation, or the one before at the end of the chain.</summary>
+    private static int NeighbourOf(int station, int stations) => station + 7 < stations ? station + 7 : station - 7;
+
+    /// <returns>Plays to the end of a day. The ships sail one after another and not all at once.</returns>
+    private static Action<int> Shuttle(Campaign campaign, int stations, int busy)
+    {
+        const int voyage = 600 * 60 / 15;
+        var next = new PriorityQueue<(int Ship, bool IsAway), (long Minute, int Ship)>();
+        for (var ship = 0; ship < busy; ship++) next.Enqueue((ship, false), (1 + (long)ship * voyage / busy, ship));
+        return day =>
+        {
+            while (next.TryPeek(out var item, out var due) && due.Minute < (long)day * SimTime.MinutesPerDay)
+            {
+                next.Dequeue();
+                if (campaign.Now.Minutes < due.Minute) campaign.AdvanceTo(new(due.Minute));
+                var home = item.Ship % stations;
+                var order = new Order($"pf-{home:D2}", campaign.NextNumber($"pf-{home:D2}"),
+                    new DispatchEscort(new($"sh-{item.Ship:D3}"), new($"st-{(item.IsAway ? home : NeighbourOf(home, stations)):D2}")));
+                if (campaign.Submit(order) is { Rejection: { } code }) throw new InvalidOperationException(code);
+                // The order acts a minute later, and she sails again the minute after she is in.
+                next.Enqueue((item.Ship, !item.IsAway), (due.Minute + voyage + 1, item.Ship));
+            }
+            campaign.AdvanceTo(new((long)day * SimTime.MinutesPerDay));
+        };
     }
 
     private static TimeSpan Time(Action action)
