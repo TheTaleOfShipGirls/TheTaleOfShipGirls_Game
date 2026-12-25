@@ -7,9 +7,10 @@ public sealed class Replay
     private int next;
 
     /// <exception cref="InvalidDataException">The script's times are out of order, or an order could never take effect.</exception>
-    public Replay(Campaign campaign, ReplayScript script)
+    public Replay(Campaign campaign, ReplayScript script) : this(campaign, script, campaign.Now.Minutes) { }
+
+    private Replay(Campaign campaign, ReplayScript script, long earliest)
     {
-        var earliest = campaign.Now.Minutes;
         foreach (var order in script.Orders)
         {
             if (order is null || order.AtMinute < earliest) throw new InvalidDataException("REPLAY_TIME");
@@ -31,6 +32,26 @@ public sealed class Replay
         if (reloaded.Checksum() != Campaign.Checksum()) throw new InvalidOperationException("Not the same campaign.");
         Campaign = reloaded;
     }
+
+    /// <summary>Save, and carry on with what the store returns.</summary>
+    /// <returns>The bytes that were read back.</returns>
+    public byte[] Reload(Scenario scenario, ICampaignStore store, string slot)
+    {
+        store.Write(slot, Campaign.Save());
+        var stored = store.Read(slot);
+        ContinueWith(Campaign.Load(scenario, stored));
+        return stored;
+    }
+
+    /// <summary>
+    /// Go on with a script from a save that was made while it was played. A save at a minute already holds the orders
+    /// of that minute, so only later ones are given. The whole script is checked all the same.
+    /// </summary>
+    /// <exception cref="InvalidDataException">As for a script that is played from the start.</exception>
+    public static Replay Resume(Campaign campaign, ReplayScript script) => new(campaign, script, 0)
+    {
+        next = script.Orders.Count(order => order.AtMinute <= campaign.Now.Minutes)
+    };
 
     /// <summary>Advance to a minute or the end of the script, giving each order on time.</summary>
     public void StepTo(long minute)

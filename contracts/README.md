@@ -97,6 +97,12 @@ A refusal starts with a code and says what is wrong, for example `WORLD_NATION S
 
 `Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what.
 
+**Who is told of a delay at sea:** everyone aboard whose ship it is, the office of her fleet, the office of her leader, and whoever holds these two offices. Nobody else: not the station she left, and not the station that waits for her. That one reads that she was late when she arrives. Before, it reads only that she has not arrived, and only if a promise to it falls due. In an office without a holder no person is told, and whoever takes the post later reads it in the office's reports, not in her own. Only a convoy can be delayed: no interruption strikes a ship that sails alone. No report names or hints at the cause.
+
+# Going on from a save
+
+`Headless resume <scenario> <folder> <until>` loads the save that `replay ... --via-save <minute> <folder>` left and advances it. With a script it gives the orders after the save's minute and no others, because the save already holds those of its own minute. `--state` after the script prints the state in place of the log. A minute before the save or after the script's end is refused with `REPLAY_TIME`. Nothing checks that it is the script the save was made with.
+
 # State output
 
 `Headless replay <scenario> <script> --state` prints the state at the end of the script as one JSON object. It includes hidden facts, so it is for checks and never for a player. `observed` in the comparison results has the same form, with one addition for a run that stopped early, described there.

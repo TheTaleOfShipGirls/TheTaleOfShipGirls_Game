@@ -602,6 +602,31 @@ public class PeopleTests
         Assert.Empty(campaign.State.Events.Single(x => x.Kind == EventKind.Interrupted).KnownTo);
     }
 
+    /// <summary>Two interruptions that differ only in what caused them read alike, to everyone.</summary>
+    [Fact]
+    public void No_report_tells_or_hints_at_the_cause_of_a_delay()
+    {
+        var file = Sample();
+        Campaign Struck(string cause)
+        {
+            var world = file with { Fixture = file.Fixture! with { Disruptions = [new(cause, "cv-1", file.Fixture.Disruptions[0].Delay)] } };
+            var campaign = Do(Start(world), 14400, FleetPost, Sail("cv-1", "sh-a1", "sh-a2"), instructed: true);
+            Assert.Null(At(campaign, 14999).Disrupt(cause).Rejection);
+            return At(campaign, 30000);
+        }
+        var (storm, wreck) = (Struck("storm"), Struck("a-wreck"));
+        Assert.NotEqual(storm.Checksum(), wreck.Checksum());
+        var known = new[] { typeof(Reasons), typeof(OrderCodes) }.SelectMany(x => x.GetFields()).Select(x => (string)x.GetRawConstantValue()!).ToHashSet();
+        var everyone = file.Posts.Select(x => x.Id).Concat(file.Characters.Select(x => x.Id)).Concat(file.Governments.Select(x => $"leader:{x.Id}"));
+        foreach (var observer in everyone)
+        {
+            Assert.Equal(storm.Reports(observer), wreck.Reports(observer));
+            Assert.All(storm.Reports(observer), x => Assert.Contains(x.Reason, known));
+        }
+        // Those aboard, the fleet's office and the leader's, with the people in those two. contracts/README.md lists them.
+        Assert.Equal($"{Chief} {Officer} ch-a4 {Leader} {FleetPost}", string.Join(' ', everyone.Where(x => storm.Reports(x).Any(report => report.Kind == EventKind.Delayed)).Order(StringComparer.Ordinal)));
+    }
+
     [Fact]
     public void A_report_holds_the_facts_of_the_voyage_and_an_order_number_for_its_office_only()
     {
