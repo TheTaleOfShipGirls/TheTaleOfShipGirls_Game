@@ -18,6 +18,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-25 · The inside of a battle
+
+Pull request 36. The [plan](plans/battle.md) has the rule, what the wiring needs and what is left out.
+
+- Two sides meet, and one result comes after a set time. The request already carries what a battle played out minute by minute will need, so that it can replace this one behind the same calls.
+- The truth and what each side learns come back apart. Only the campaign may read the first.
+- Every figure of the rule is data. Random numbers come in through an interface in Contracts, because a module may not name another.
+- Nothing calls it yet.
+
 ## 2026-12-25 · The inside of the economy
 
 Pull request 32. The [plan](plans/economy.md) has the rules, what the wiring needs and what is left out.

@@ -1,6 +1,6 @@
 # The inside of the Battle module
 
-Status: plan, 2026-12-25. No code yet. The names of types and calls are proposed to the owner of the campaign's core and not agreed.
+Status: built, 2026-12-25, and not yet called by the game. The names of types and calls were agreed with the owner of the campaign's core before any rule was written.
 
 **Goal.** Two sides meet, fight for a set time, and one result comes out: who is driven off, what each ship lost, what each side learns. All of it is pure functions over one immutable state, tested alone. Nothing in the game calls it yet: wiring it into the campaign, saves and screens is a later change by another author.
 
@@ -47,16 +47,29 @@ The results come from a calculator written apart from this code.
 - Every refusal, alone and together with others. A refused call changes neither the battles nor the draws.
 - One call to the end, or one for each minute with the state taken apart and restored between, gives the same records, news and draws.
 - Ships, sides, exits and weapons given in another order give the same result.
-- In a few thousand random battles against the calculator, every ship ends in exactly one record, and none returns with more hull points, fuel or salvos than she brought.
-- News names no enemy ship and none of the enemy's hull points, and does not say that he left.
+- In 3,000 random battles every ship ends in exactly one record, and none returns with more hull points, fuel or salvos than she brought.
+- News holds no identifier of an enemy ship, in a contact or anywhere else, and does not say that he left.
 - `FORCE_END` before, at and after the minute of the result. A battle cut short by its latest end. A change given twice.
 
-## Decisions to confirm
+## Decisions
 
 - **The whole request from the start.** It carries sensors, armour, doctrine and more that this version checks or ignores. The later version needs them, and then the campaign does not have to change for it.
 - **`IBattleDraws` in Contracts.** A module may not name another, so the campaign hands its random streams in behind an interface, as Operations is given `ISeaRoutes`.
 - **A battle that has ended leaves the module.** Advancing it again is `UNKNOWN_BATTLE`. The campaign gives every battle a new identifier.
 - **Which kind of ship may be in which layer is data** in `BattleRules`, so that the code names no kind.
+
+## For the wiring
+
+- `Engagements.Open` and `Engagements.Restore` make the state. A save has to hold every `Engagement` in `Running`: the request, the minute and the number of the last change.
+- Records that hold lists or dictionaries compare them by reference. Compare their parts, not a request, condition or result with `==`.
+- Advance from wake to wake or straight to the latest end: the result is the same. The random streams that come back belong into the same change as the records.
+- No stream of an ended battle is drawn from again, because its identifier is never used again. The campaign can forget the positions of `battle.<id>.hit`, so that a save does not grow with every battle.
+- `Remaining` replaces a ship's condition. Nothing is to be subtracted.
+- The time in news is when it happened. Who reads it, and when, is decided outside.
+- A contact is a number for each side, from 1, by the order of the enemy's identifiers.
+- A side whose enemy was driven off reads `NOT_KNOWN`, and `QUIET` only when both sides are still there. Whoever knows this rule can tell the two apart, so a screen should word both with care.
+- A request has at most 1,000 weapons a ship, and 100,000 for a ship's hull points, aircraft, burn a minute, and a weapon's damage and base. More is `FIGURE_RANGE`. A missing part is `REQUEST_INCOMPLETE`, another version of the rules `RULES_VERSION`.
+- Weapons that share a group each use its salvos.
 
 ## Left out
 
