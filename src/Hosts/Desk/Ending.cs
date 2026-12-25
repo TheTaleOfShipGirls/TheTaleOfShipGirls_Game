@@ -10,43 +10,78 @@ namespace Maritime.Desk;
 internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, SimTime now)
 {
     private readonly Story story = new(facts, now);
+    private readonly (Order Order, CampaignEntry Entry)[] settled = [.. facts.Orders.Where(x => x.Entry is OrderCarriedOut or OrderRefused).Select(x => (x.Order, x.Entry!))];
 
     public IReadOnlyList<Line> Lines()
     {
-        var acted = facts.Orders.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Order.Command is SailConvoy).Order;
+        var (acted, entry) = settled.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Order.Command is SailConvoy);
         var lines = new List<Line> { new("Who decided", Decision(acted)) };
-        lines.AddRange(facts.Orders.Where(x => x.Entry is OrderCarriedOut).Select(x => x.Order.Command).OfType<DispatchEscort>()
-            .Select(one => new Line("You also", $"sent {story.NameOf(one.Escort.Value)} alone to {story.NameOf(one.Destination.Value)}.")));
+        lines.AddRange(settled.Where(x => x.Entry is OrderCarriedOut && x.Order.Command is DispatchEscort).Select(x => (x.Entry.Time, One: (DispatchEscort)x.Order.Command))
+            .Select(x => new Line("You also", $"{At(x.Time)}: sent {story.NameOf(x.One.Escort.Value)} alone to {story.NameOf(x.One.Destination.Value)}.")));
         foreach (var judged in story.Told.Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged))
-            lines.Add(judged.Kind == EventKind.PromiseJudged ? Promise(judged) : judged.Facts.Subject == story.Meeting.Id ? Meeting(judged) : Later(judged));
-        lines.AddRange(facts.Commitments.Where(x => x.Outcome == Outcome.Open).Select(x => new Line("Still open", $"{story.Title(x)}, by {At(x.Due)}.")));
-        if (Link() is { } link) lines.Add(new("The clash", link));
+            lines.Add(judged.Kind == EventKind.PromiseJudged ? Promise(judged, acted) : judged.Facts.Subject == story.Meeting.Id ? Meeting(judged) : Later(judged));
+        lines.AddRange(facts.Commitments.Where(x => x.Outcome == Outcome.Open).Select(x => new Line("Still open", $"{story.Title(x)}, by {At(x.Due)}. That is after the end of this run.")));
+        if (Clash() is { } clash) lines.Add(new("The clash", clash));
         if (Letter() is { } letter) lines.Add(new("Afterwards", letter));
-        if (acted?.Command is SailConvoy sail && Other(sail) is { } other) lines.Add(new("The other choice", other));
+        if (acted?.Command is SailConvoy sail && Other(sail, entry.Time) is { } other) lines.Add(new("The other choice", other));
         return lines;
     }
 
     private string Decision(Order? acted)
     {
-        var fleet = $"{story.HolderName(facts.FleetPost)}, who commands {story.NameOf(story.Plan.Fleet)},";
-        if (acted?.Command is not SailConvoy sail) return $"Nobody. No order for {story.Name} was carried out, and it never left {story.From}.";
-        var ships = story.NamesOf(sail.Escorts.Select(x => x.Value));
-        return acted.AskedLeader is not null
-            ? $"You, by giving no instruction. So the fleet's own plan stood: {fleet} sent {ships} with {story.Name}."
-            : $"You. You told the fleet to send {ships} with {story.Name}, and {fleet} carried it out.";
+        var (fleet, holder) = (story.NameOf(story.Plan.Fleet), story.HolderName(facts.FleetPost));
+        if (acted?.Command is SailConvoy sail)
+        {
+            var ships = story.NamesOf(sail.Escorts.Select(x => x.Value));
+            return (acted.AskedLeader is not null
+                ? $"You, by giving no instruction. So the plan of {fleet} stood, and {holder}, who commands it, sent {ships} with {story.Name}."
+                : $"You. You told {fleet} to send {ships} with {story.Name}, and {holder}, who commands it, carried it out.") + $" It left {At(story.Sailed!.Time)}.";
+        }
+        if (settled.LastOrDefault(x => x.Entry is OrderRefused && x.Order.Command is SailConvoy) is not { Entry: OrderRefused refused })
+            return $"Nobody. No order for {story.Name} was given, and it never left {story.From}.";
+        return SentAway() is { } away ? $"You. {away}, and then the convoy could not sail with that escort. It never left {story.From}."
+            : $"The order for {story.Name} was refused, and it never left {story.From}. {Refusal(refused.Code)}";
     }
 
-    private Line Promise(Report judged)
+    /// <summary>Which ships of a refused convoy order the leader had sent elsewhere before, as the start of a sentence.</summary>
+    private string? SentAway()
     {
-        var receiver = story.HolderName(story.Receiver);
-        var asked = $"{Count(story.Promise.Escorts, "escort")} by {At(story.Deadline)}";
-        return judged.Facts.Outcome switch
-        {
-            "KEPT" => new("Kept", $"Your promise to {receiver}: {asked}. {(story.Promise.Escorts == 2 ? "Both" : "All")} arrived in time."),
-            "PARTLY_KEPT" => new(Broken("Half broken", judged), $"Your promise to {receiver}: {asked}. {judged.Facts.Supplied} came, {Cause(judged.Reason)}."),
-            _ => new(Broken("Broken", judged), $"Your promise to {receiver}: {asked}. The convoy was not there, {Cause(judged.Reason)}.")
-        };
+        if (settled.FirstOrDefault(x => x.Entry is OrderRefused && x.Order.Command is SailConvoy) is not { Order.Command: SailConvoy sail } refused) return null;
+        var gone = settled.Where(x => x.Entry is OrderCarriedOut && x.Entry.Time <= refused.Entry.Time).Select(x => x.Order.Command).OfType<DispatchEscort>()
+            .Where(x => sail.Escorts.Contains(x.Escort)).Select(x => x.Escort.Value).Distinct().ToList();
+        return gone.Count == 0 ? null : $"You had sent {story.NamesOf(gone)} away alone";
     }
+
+    /// <summary>More than one thing can break a promise, and the reason in a report names only the first.</summary>
+    private Line Promise(Report judged, Order? acted)
+    {
+        var what = $"Your promise to {story.HolderName(story.Receiver)}: {Count(story.Promise.Escorts, "escort")} by {At(story.Deadline)}.";
+        if (judged.Facts.Outcome == "KEPT") return new("Kept", $"{what} They arrived {Against(story.Arrived!.Time, story.Deadline)}.");
+        var (yours, others) = (new List<string>(), new List<string>());
+        if (story.Sailed is not { } sailed || sailed.Time > story.Deadline)
+        {
+            var never = story.Sailed is null ? "The convoy never sailed" : "The convoy had not sailed by then";
+            if (SentAway() is { } away) yours.Add($"{never}. {away}.");
+            else others.Add($"{never}.");
+        }
+        else
+        {
+            var late = story.Arrived is { } arrived ? $"The convoy came {Against(arrived.Time, story.Deadline)}" : "The convoy had not come by the end";
+            if (story.Delayed is not null && !(story.Arrived?.Time <= story.Deadline)) others.Add($"{late}, because the route was interrupted.");
+            else if (!(story.Arrived?.Time <= story.Deadline)) yours.Add($"{late}, because it left only {At(sailed.Time)}.");
+            var kept = acted?.Command is SailConvoy sail ? story.Plan.Escorts.Except(sail.Escorts.Select(x => x.Value)).ToList() : [];
+            if (kept.Count > 0)
+                (Reasons.IsLeaders(sailed.Reason) ? yours : others).Add($"Only {story.Departures.Count} sailed with it, because {(Reasons.IsLeaders(sailed.Reason) ? "you kept" : "the fleet kept")} {story.NamesOf(kept)} back.");
+        }
+        return new(judged.Facts.Outcome == "PARTLY_KEPT" ? "Partly kept" : "Missed", string.Join(' ', [what, .. others, .. yours, Blame(yours.Count > 0, others.Count > 0)]));
+    }
+
+    private static string Blame(bool isYours, bool isOthers) => (isYours, isOthers) switch
+    {
+        (true, true) => "The first was not your doing, the second was.",
+        (true, false) => "That was your doing.",
+        _ => "That was not your doing."
+    };
 
     private Line Meeting(Report judged)
     {
@@ -54,22 +89,20 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
         var what = $"Your meeting with {officer} at {story.NameOf(story.Meeting.Station!)}, {At(story.Meeting.Due)}.";
         if (judged.Facts.Outcome == "KEPT") return new("Kept", $"{what} Both of you were there.");
         var then = new Story(facts, story.Meeting.Due);
-        return new(Broken("Broken", judged), $"{what} At that hour {officer} was {then.Whereabouts(story.OfficersShip).Split(", since")[0]}, {Cause(judged.Reason)}.");
+        return new("Missed", $"{what} At that hour {officer} was {then.Whereabouts(story.OfficersShip).Split(", since")[0]}, {Cause(judged.Reason)}. {Blame(Reasons.IsLeaders(judged.Reason), false)}");
     }
 
     private Line Later(Report judged)
     {
         var about = facts.Commitments.Single(x => x.Id == judged.Facts.Subject);
         return judged.Facts.Outcome == "KEPT" ? new("Kept", $"{story.Title(about)}, which you promised in your answer.")
-            : new(Broken("Broken", judged), $"{story.Title(about)}, which you promised in your answer. Missed, {Cause(judged.Reason)}.");
+            : new("Missed", $"{story.Title(about)}, which you promised in your answer, {Cause(judged.Reason)}. {Blame(Reasons.IsLeaders(judged.Reason), false)}");
     }
 
-    private static string Broken(string word, Report judged) => $"{word} by {(Reasons.IsLeaders(judged.Reason) ? "you" : "events")}";
-
-    /// <summary>One ship could not do both, so one decision settled both promises.</summary>
-    private string? Link()
+    /// <summary>One ship could not do both, so one decision settled both promises. Only if the convoy was at sea at the hour of the meeting.</summary>
+    private string? Clash()
     {
-        if (story.MeetingJudged is not { } meeting || story.Sailed is null) return null;
+        if (story.MeetingJudged is not { } meeting || story.Sailed is not { } sailed || sailed.Time > story.Meeting.Due || story.Arrived?.Time < story.Meeting.Due) return null;
         var officer = story.NameOf(story.Officer);
         var went = story.Departures.Any(x => x.Facts.Ship == story.OfficersShip.Id);
         if (went && meeting.Facts.Outcome != "KEPT" && Reasons.IsLeaders(meeting.Reason))
@@ -101,19 +134,22 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
         };
     }
 
-    /// <summary>The choice that was not taken, as the decision showed it. Nothing if the leader had already acted otherwise.</summary>
-    private string? Other(SailConvoy sail)
+    /// <summary>
+    /// The choice that was not taken, as the decision showed it. Nothing if the leader had already sent a ship alone,
+    /// or if the convoy sailed later than planned, because that forecast was made for another case.
+    /// </summary>
+    private string? Other(SailConvoy sail, SimTime since)
     {
+        if (since.Minutes > demonstration.DecideBefore || settled.Any(x => x.Entry is OrderCarriedOut && x.Entry.Time <= since && x.Order.Command is DispatchEscort)) return null;
         var start = new LeaderFacts(Campaign.Load(demonstration.Scenario, demonstration.Start), demonstration);
         var choices = new[] { story.Plan.Escorts, [.. story.Plan.Escorts.Where(x => x != story.OfficersShip.Id)] };
         var ships = sail.Escorts.Select(x => x.Value).ToHashSet();
-        if (choices.FirstOrDefault(x => !ships.SetEquals(x)) is not { } other || !choices.Any(ships.SetEquals)
-            || facts.Orders.Any(x => x.Entry is OrderCarriedOut && x.Order.Command is DispatchEscort)) return null;
+        if (choices.FirstOrDefault(x => !ships.SetEquals(x)) is not { } other || !choices.Any(ships.SetEquals)) return null;
         var forecast = start.Expect(start.Sail(other)).ToDictionary(x => x.Id, x => x.Outcome);
         if (!forecast.TryGetValue(story.Meeting.Id, out var meeting) || !forecast.TryGetValue(story.Promise.Id, out var promise)) return null;
-        return $"Send {story.NamesOf(other)}{(other.Length < story.Plan.Escorts.Length ? " only" : "")}. By the plan, the meeting with {story.NameOf(story.Officer)} would have been {Word(meeting)}"
-            + $" and the promise to {story.HolderName(story.Receiver)} {Word(promise)}.";
+        return $"Send {story.NamesOf(other)}{(other.Length < story.Plan.Escorts.Length ? " only" : "")}. As far as you could know when you decided, the meeting with {story.NameOf(story.Officer)} would have been {Word(meeting)}"
+            + $" and the promise to {story.HolderName(story.Receiver)} {Word(promise)}." + (story.Delayed is null ? "" : " Nobody could foresee the interruption then.");
 
-        static string Word(Outcome outcome) => outcome switch { Outcome.Kept => "kept", Outcome.PartlyKept => "half broken", _ => "broken" };
+        static string Word(Outcome outcome) => outcome switch { Outcome.Kept => "kept", Outcome.PartlyKept => "partly kept", _ => "missed" };
     }
 }

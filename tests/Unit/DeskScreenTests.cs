@@ -139,7 +139,8 @@ public class DeskScreenTests
             ("All escorts, explained", RunKind.Calm, Both, 17039, LetterAnswer.Explain),
             ("Without the officer, promised", RunKind.Calm, WithoutHer, 16559, LetterAnswer.Promise),
             ("All escorts, interrupted, promised", RunKind.Interrupted, Both, 17759, LetterAnswer.Promise),
-            ("No instruction, no reply", RunKind.Calm, null, 17039, null)
+            ("No instruction, no reply", RunKind.Calm, null, 17039, null),
+            ("Without the officer, interrupted, no reply", RunKind.Interrupted, WithoutHer, 16559, null)
         })
         {
             var desk = Open(kind);
@@ -280,6 +281,12 @@ public class DeskScreenTests
         Assert.Single(FinishedRuns.Read(store));
     }
 
+    private static List<string> End(Desk.Desk desk)
+    {
+        desk.Advance(100_000);
+        return [.. desk.Ending!.Select(x => $"{x.Label}: {x.Text}")];
+    }
+
     /// <summary>The last minute has no summary yet, and each run says whose decision broke what.</summary>
     [Fact]
     public void The_end_says_who_decided_and_what_it_cost()
@@ -289,26 +296,74 @@ public class DeskScreenTests
         To(desk, 43199);
         Assert.Null(desk.Ending);
         desk.Advance(1);
-        Assert.Equal(["Who decided", "Broken by you", "Kept", "The clash", "Afterwards", "The other choice"], desk.Ending!.Select(x => x.Label));
-        Assert.StartsWith("You. You told the fleet to send Teal and Plover", desk.Ending![0].Text, StringComparison.Ordinal);
-        Assert.Contains("Your meeting with Teal", desk.Ending[1].Text, StringComparison.Ordinal);
-        Assert.Contains("Send Plover only. By the plan, the meeting with Teal would have been kept and the promise to Lark half broken.", desk.Ending[^1].Text, StringComparison.Ordinal);
+        Assert.Equal(["Who decided", "Missed", "Kept", "The clash", "Afterwards", "The other choice"], desk.Ending!.Select(x => x.Label));
+        Assert.StartsWith("You. You told First Flotilla to send Teal and Plover", desk.Ending![0].Text, StringComparison.Ordinal);
+        Assert.EndsWith("by your instruction. That was your doing.", desk.Ending[1].Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>One escort was kept back and the route was interrupted. A report names only the first of the two.</summary>
+    [Fact]
+    public void The_end_names_every_cause_of_a_missed_promise()
+    {
+        var desk = Open(RunKind.Interrupted);
+        desk.InstructConvoy(WithoutHer);
+        var end = End(desk);
+        Assert.Contains("Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 8 h late, because the route was interrupted. "
+            + "Only 1 sailed with it, because you kept Teal back. The first was not your doing, the second was.", end);
+        Assert.EndsWith("and the promise to Lark kept. Nobody could foresee the interruption then.", end[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain(end, x => x.StartsWith("The clash", StringComparison.Ordinal));
     }
 
     // Runs that leave the four pinned paths
 
+    [Theory]
+    [InlineData("sh-a1", "Teal")]
+    [InlineData("sh-a2", "Plover")]
+    public void The_end_says_that_a_ship_sent_away_kept_the_convoy_in_port(string ship, string name)
+    {
+        var desk = Open();
+        Gives(desk, ship, "st-a2");
+        DeskTests.LetStand(desk);
+        var end = End(desk);
+        Assert.Equal($"Who decided: You. You had sent {name} away alone, and then the convoy could not sail with that escort. It never left Amber Quay.", end[0]);
+        Assert.Contains($"You also: Day 11 · 00:00: sent {name} alone to Saltmere.", end);
+        Assert.Contains($"Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy never sailed. You had sent {name} away alone. That was your doing.", end);
+        Assert.DoesNotContain(desk.Ending!, x => x.Label is "The clash" or "The other choice");
+    }
+
     [Fact]
-    public void The_end_of_a_run_off_the_script_claims_nothing_it_does_not_know()
+    public void The_end_sees_no_clash_if_the_convoy_left_after_the_meeting()
     {
         var desk = Open();
         Gives(desk, "sh-a1", "st-a2");
         DeskTests.LetStand(desk);
-        desk.Advance(100_000);
-        var lines = desk.Ending!.Select(x => $"{x.Label}: {x.Text}").ToList();
-        Assert.Contains("Who decided: Nobody. No order for Convoy CV-1 was carried out, and it never left Amber Quay.", lines);
-        Assert.Contains("You also: sent Teal alone to Saltmere.", lines);
-        Assert.Contains(lines, x => x.StartsWith("Broken by you: Your meeting with Teal", StringComparison.Ordinal) && x.Contains("by your instruction", StringComparison.Ordinal));
+        To(desk, 15700);
+        Gives(desk, "sh-a1", "st-a1");
+        To(desk, 17000);
+        Sails(desk, Both);
+        var end = End(desk);
+        Assert.EndsWith("It left Day 12 · 19:21.", end[0], StringComparison.Ordinal);
+        Assert.Contains(end, x => x.Contains("The convoy had not sailed by then. You had sent Teal away alone. That was your doing.", StringComparison.Ordinal));
         Assert.DoesNotContain(desk.Ending!, x => x.Label is "The clash" or "The other choice");
+    }
+
+    [Fact]
+    public void The_end_tells_a_new_promise_and_a_refused_order_as_what_they_were()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 15600);
+        desk.Answer(Letter, LetterAnswer.Promise);
+        To(desk, 15601);
+        Gives(desk, "sh-a1", "st-a1");
+        desk.Advance(2);
+        // She is at sea, so this one is refused.
+        Gives(desk, "sh-a1", "st-a1");
+        var end = End(desk);
+        Assert.Contains("Kept: New meeting with Teal at Amber Quay, which you promised in your answer.", end);
+        Assert.Single(end, x => x.StartsWith("You also", StringComparison.Ordinal));
+        // The ship was sent long after the decision, so the other choice stands.
+        Assert.StartsWith("The other choice: Send Plover only.", end[^1], StringComparison.Ordinal);
     }
 
     [Fact]
