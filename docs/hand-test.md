@@ -16,7 +16,7 @@ Tick a step if you saw what the right column says. Otherwise note the step, the 
 | ☐ 8 | Press `3` and watch until the top bar says "Next: Answer Teal's letter". Press `P`, then that button | It takes about twelve seconds. The letter opens and says that the meeting was missed and why |
 | ☐ 9 | Press **Explain**, then `3` | First "Answer given: Explain." and that you can change it for one more minute. Then "You answered: you explained. The letter is closed." |
 | ☐ 10 | Let it run for about four minutes. Meanwhile open the inbox (`I`), a report in it, the orders (`O`), promises (`R`) and journal (`J`). Press a station and the convoy on the map. Go around with `Tab` and `Enter` only | You can always see which button has the focus. `Esc` closes what you opened last. The clock runs on |
-| ☐ 11 | Wait for the end, on day 31 | The clock stops and "Runs from the same save, at their end" appears. The promise to Lark was kept, and the meeting with Teal was missed because of you |
+| ☐ 11 | Wait for the end, on day 31 | The clock stops and "The run is over" appears. "What you decided, and what it cost" says that you sent Teal with the convoy, that this kept the promise to Lark and broke the meeting with Teal, and what the other choice was. Below it is the table of runs |
 | ☐ 12 | Press **Play again from the save**, then **Interrupted passage**, then `3` without deciding anything | "Go on without an instruction?" The clock stands |
 | ☐ 13 | Press **Go on. This is my choice** | The convoy sails. After about five seconds comes "Convoy CV-1 is delayed at sea" |
 | ☐ 14 | Close the window with its own button | It does not close. "Leave this run?" appears |
@@ -28,7 +28,7 @@ Tick a step if you saw what the right column says. Otherwise note the step, the 
 Answer in a few words. Any "no" is worth more than a tick above.
 
 1. At step 4, did you know what each choice would cost you before you confirmed?
-2. After step 11, can you say who decided what, and why the meeting was missed, without looking?
+2. After step 11, can you say who decided what, and why the meeting was missed? Read the end once, then answer without looking
 3. Was the end worth waiting for? At which moment did you want the clock to be faster or slower?
 4. Was any word unclear, or any text too small to read comfortably?
 5. Did anything happen that you had not asked for?

@@ -38,6 +38,7 @@ public class DeskScreenTests
         Add(desk.Promises);
         Add(desk.Journal);
         Add(desk.Column);
+        Add(desk.Ending);
         Add(desk.Question?.Text);
         foreach (var ship in desk.Ships)
         {
@@ -154,7 +155,9 @@ public class DeskScreenTests
                 Assert.All(reading.Body.Split('\n'), line => Assert.True(line.Length <= 79, line));
                 text.Append($"==== {reading.Title}\n{reading.Body}{(reading.Note is null ? "" : $"[{reading.Note}]\n")}\n");
             }
-            text.Append($"==== Journal\n{desk.Journal.Body}\n==== Comparison: {desk.Column!.Heading}\n");
+            text.Append($"==== Journal\n{desk.Journal.Body}\n==== What you decided, and what it cost\n");
+            foreach (var line in desk.Ending!) text.Append($"{line.Label}: {line.Text}\n");
+            text.Append($"\n==== Comparison: {desk.Column!.Heading}\n");
             foreach (var row in desk.Column.Rows) text.Append($"{row.Label}: {row.Text}\n");
             text.Append('\n');
         }
@@ -277,7 +280,36 @@ public class DeskScreenTests
         Assert.Single(FinishedRuns.Read(store));
     }
 
+    /// <summary>The last minute has no summary yet, and each run says whose decision broke what.</summary>
+    [Fact]
+    public void The_end_says_who_decided_and_what_it_cost()
+    {
+        var desk = Open();
+        desk.InstructConvoy(Both);
+        To(desk, 43199);
+        Assert.Null(desk.Ending);
+        desk.Advance(1);
+        Assert.Equal(["Who decided", "Broken by you", "Kept", "The clash", "Afterwards", "The other choice"], desk.Ending!.Select(x => x.Label));
+        Assert.StartsWith("You. You told the fleet to send Teal and Plover", desk.Ending![0].Text, StringComparison.Ordinal);
+        Assert.Contains("Your meeting with Teal", desk.Ending[1].Text, StringComparison.Ordinal);
+        Assert.Contains("Send Plover only. By the plan, the meeting with Teal would have been kept and the promise to Lark half broken.", desk.Ending[^1].Text, StringComparison.Ordinal);
+    }
+
     // Runs that leave the four pinned paths
+
+    [Fact]
+    public void The_end_of_a_run_off_the_script_claims_nothing_it_does_not_know()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a1", "st-a2");
+        DeskTests.LetStand(desk);
+        desk.Advance(100_000);
+        var lines = desk.Ending!.Select(x => $"{x.Label}: {x.Text}").ToList();
+        Assert.Contains("Who decided: Nobody. No order for Convoy CV-1 was carried out, and it never left Amber Quay.", lines);
+        Assert.Contains("You also: sent Teal alone to Saltmere.", lines);
+        Assert.Contains(lines, x => x.StartsWith("Broken by you: Your meeting with Teal", StringComparison.Ordinal) && x.Contains("by your instruction", StringComparison.Ordinal));
+        Assert.DoesNotContain(desk.Ending!, x => x.Label is "The clash" or "The other choice");
+    }
 
     [Fact]
     public void A_sailing_after_the_deadline_does_not_change_the_report_of_the_deadline()

@@ -75,6 +75,14 @@ With you   Before the run: you promised to meet at Amber Quay, Day 11 · 12:00.
 Standing   Teal is cooler than before with you.
 Open       Nothing waits.
 
+==== What you decided, and what it cost
+Who decided: You. You told the fleet to send Teal and Plover with Convoy CV-1, and Fulmar, who commands First Flotilla, carried it out.
+Broken by you: Your meeting with Teal at Amber Quay, Day 11 · 12:00. At that hour Teal was at sea between Amber Quay and Saltmere, by your instruction.
+Kept: Your promise to Lark: 2 escorts by Day 12 · 00:00. Both arrived in time.
+The clash: Teal could not sail with the convoy and meet you in the same hours. The one decision kept one promise and broke the other.
+Afterwards: Teal wrote to you, and you explained. Teal is cooler towards you than before, Lark is as before.
+The other choice: Send Plover only. By the plan, the meeting with Teal would have been kept and the promise to Lark half broken.
+
 ==== Comparison: All escorts
 Your instruction: Sail with Teal and Plover
 Escorts sailed: 2 of 2
@@ -166,6 +174,15 @@ With you   Before the run: you promised to meet at Amber Quay, Day 11 · 12:00.
            Day 12 · 12:00: you answered the letter with a new promise.
 Standing   Teal is warmer than before with you.
 Open       A place for Teal in the next convoy, by Day 41 · 00:00.
+
+==== What you decided, and what it cost
+Who decided: You. You told the fleet to send Plover with Convoy CV-1, and Fulmar, who commands First Flotilla, carried it out.
+Kept: Your meeting with Teal at Amber Quay, Day 11 · 12:00. Both of you were there.
+Half broken by you: Your promise to Lark: 2 escorts by Day 12 · 00:00. 1 came, by your instruction.
+Still open: A place for Teal in the next convoy, by Day 41 · 00:00.
+The clash: Teal could meet you only by staying behind, and then the convoy was one escort short. The one decision kept one promise and broke half of the other.
+Afterwards: Teal wrote to you, and you made a new promise. Teal is warmer towards you than before, Lark is cooler towards you than before.
+The other choice: Send Teal and Plover. By the plan, the meeting with Teal would have been broken and the promise to Lark kept.
 
 ==== Comparison: Without Teal
 Your instruction: Sail with Plover
@@ -319,6 +336,15 @@ With you   Before the run: you promised to meet at Amber Quay, Day 11 · 12:00.
 Standing   Teal is cooler than before with you.
 Open       New meeting with Teal at Amber Quay, by Day 41 · 00:00.
 
+==== What you decided, and what it cost
+Who decided: You. You told the fleet to send Teal and Plover with Convoy CV-1, and Fulmar, who commands First Flotilla, carried it out.
+Broken by you: Your meeting with Teal at Amber Quay, Day 11 · 12:00. At that hour Teal was at sea between Amber Quay and Saltmere, by your instruction.
+Broken by events: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy was not there, because the route was interrupted.
+Still open: New meeting with Teal at Amber Quay, by Day 41 · 00:00.
+The clash: Teal could not sail with the convoy and meet you in the same hours.
+Afterwards: Teal wrote to you, and you made a new promise. Teal is cooler towards you than before, Lark is as before.
+The other choice: Send Plover only. By the plan, the meeting with Teal would have been kept and the promise to Lark half broken.
+
 ==== Comparison: All escorts, interrupted
 Your instruction: Sail with Teal and Plover
 Escorts sailed: 2 of 2
@@ -417,6 +443,14 @@ With you   Before the run: you promised to meet at Amber Quay, Day 11 · 12:00.
            taken.
 Standing   Teal is cooler than before with you.
 Open       Nothing waits.
+
+==== What you decided, and what it cost
+Who decided: You, by giving no instruction. So the fleet's own plan stood: Fulmar, who commands First Flotilla, sent Teal and Plover with Convoy CV-1.
+Broken by you: Your meeting with Teal at Amber Quay, Day 11 · 12:00. At that hour Teal was at sea between Amber Quay and Saltmere, because you gave no instruction and the fleet's plan stood.
+Kept: Your promise to Lark: 2 escorts by Day 12 · 00:00. Both arrived in time.
+The clash: Teal could not sail with the convoy and meet you in the same hours. The one decision kept one promise and broke the other.
+Afterwards: Teal wrote to you, and you did not answer. Teal is cooler towards you than before, Lark is as before.
+The other choice: Send Plover only. By the plan, the meeting with Teal would have been kept and the promise to Lark half broken.
 
 ==== Comparison: All escorts
 Your instruction: None: the fleet's plan stood

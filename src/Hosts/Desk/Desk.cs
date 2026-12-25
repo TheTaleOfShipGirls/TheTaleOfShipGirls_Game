@@ -57,6 +57,9 @@ public sealed class Desk
     /// <summary>This run as a column of the comparison, once it is finished.</summary>
     public Column? Column => IsFinished ? Board.Column(kind) : null;
 
+    /// <summary>Who decided what in this run and what it cost, once it is finished.</summary>
+    public IReadOnlyList<Line>? Ending => IsFinished ? new Ending(Facts, demonstration, Now).Lines() : null;
+
     /// <summary>Remember a finished run for the comparison.</summary>
     public void Remember() => FinishedRuns.Add(store, Column ?? throw new InvalidOperationException("The run is not finished."));
 
