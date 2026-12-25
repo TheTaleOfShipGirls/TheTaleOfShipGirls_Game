@@ -44,9 +44,9 @@ public class VoyageTests
     private static DispatchEscort Send(string ship, string to = "st-a2") => new(new(ship), new(to));
     private static Campaign Start(ScenarioV2? file = null, ulong seed = 7) => Campaign.Start(Scenario.From(file ?? Sample()), seed);
 
-    private static Campaign Give(Campaign campaign, string office, Command command, bool instruction = false, Decider by = default)
+    private static Campaign Give(Campaign campaign, string office, Command command, bool instruction = false, Decider by = default, bool asked = false)
     {
-        var given = campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instruction ? Leader : null, DecidedBy = by });
+        var given = campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instruction ? Leader : null, AskedLeader = asked ? Leader : null, DecidedBy = by });
         Assert.True(given.IsQueued, given.Rejection);
         return campaign;
     }
@@ -547,8 +547,10 @@ public class VoyageTests
                     };
                     var office = new[] { FleetPost, OtherFleetPost, StationPost, Leader }[random.Next(4)];
                     var instruction = office != Leader && random.Next(3) == 0;
-                    Give(plain, office, command, instruction);
-                    Give(reloaded, office, command, instruction);
+                    // A silence counts differently once the fleet is delegated.
+                    var asked = !instruction && (office is FleetPost or OtherFleetPost) && random.Next(2) == 0;
+                    Give(plain, office, command, instruction, asked: asked);
+                    Give(reloaded, office, command, instruction, asked: asked);
                 }
                 if (random.Next(12) == 0) Assert.Equal(plain.Disrupt("di-1"), reloaded.Disrupt("di-1"));
                 reloaded = Campaign.Load(scenario, reloaded.Save());

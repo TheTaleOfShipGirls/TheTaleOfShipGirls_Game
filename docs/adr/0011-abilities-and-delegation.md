@@ -26,4 +26,4 @@ A leader who appoints officers needs something to choose by. A leader with sever
 - Make the fields optional in version 2: a forgotten ability would pass unnoticed.
 
 ## Consequences
-Saves have format 3 and rules 4, and older ones are refused. A delegated leader pays nothing for what the fleet decides, and gains nothing either. The commander gets no message about the delegation. The window cannot delegate yet, so its own run is unchanged. The news delay will be added to version 3 before anything is released with it.
+Saves have format 3 and rules 4, and older ones are refused. A delegated leader pays nothing for what the fleet decides, and gains nothing either. The exception is a leader who also commands that fleet: whoever holds the office decides, so its choices stay the leader's, as in ADR-0006. The commander gets no message about the delegation. The window cannot delegate yet, so its own run is unchanged. The news delay will be added to version 3 before anything is released with it.
