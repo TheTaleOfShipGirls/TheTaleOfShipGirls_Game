@@ -32,6 +32,7 @@ public class DeskScreenTests
         void Add(object? screen) => text.Append(JsonSerializer.Serialize(screen)).Append('\n');
         Add(desk.Top);
         Add(desk.Map);
+        foreach (var kind in Enum.GetValues<ListKind>()) Add(desk.List(kind));
         Add(desk.Inbox);
         Add(desk.Decision);
         Add(desk.Orders);
@@ -106,7 +107,7 @@ public class DeskScreenTests
         }
         Assert.NotEqual(quiet.Checksum, busy.Checksum);
         Assert.Null(quiet.Panel(Place.Person, "ch-b1"));
-        Assert.Equal([new("Belongs to", "Birch Compact")], quiet.Panel(Place.Station, "st-b1")!.Lines);
+        Assert.Equal([new("Belongs to", "Birch Compact"), new("Not known", "Its commander, its stores and its ships")], quiet.Panel(Place.Station, "st-b1")!.Lines);
     }
 
     [Theory]
@@ -275,6 +276,47 @@ public class DeskScreenTests
         }
         Play(RunKind.Calm, Both);
         Assert.Single(FinishedRuns.Read(store));
+    }
+
+    // The strip and the lists
+
+    [Fact]
+    public void The_bar_says_who_the_player_is_and_where()
+    {
+        var desk = Open();
+        Assert.Equal(("You lead the Amber League", "You are at Amber Quay", new Link(Place.Station, "st-a1", "")), (desk.Top.You, desk.Top.Here, desk.Top.HereLink));
+        Assert.Contains(new Line("You", "You are here, with Teal, Marrow and Fulmar"), desk.Panel(Place.Station, "st-a1")!.Lines);
+        Assert.DoesNotContain(desk.Panel(Place.Station, "st-a2")!.Lines, x => x.Label == "You");
+    }
+
+    [Fact]
+    public void The_lists_show_what_the_leader_has_and_nothing_of_the_others()
+    {
+        var desk = Open();
+        Assert.Equal((3, 1, 5, 6), (desk.List(ListKind.Nation).Count, desk.List(ListKind.Fleets).Count, desk.List(ListKind.Ships).Count, desk.List(ListKind.Stations).Count));
+        Assert.Equal(["Amber Quay", "Saltmere"], desk.List(ListKind.Stations).Take(2).Select(x => x.Title));
+        Assert.All(desk.List(ListKind.Stations).Skip(2), x => Assert.EndsWith("Commander, stores and ships: not known.", x.Text, StringComparison.Ordinal));
+        Assert.Equal("You lead it, as Ines Venn. You are at Amber Quay. It has 2 stations, 1 fleet and 5 ships.", desk.List(ListKind.Nation)[0].Text);
+        Assert.Equal("Another nation. Holds Birch Haven and Coldwater. Its ships and plans are not known.", desk.List(ListKind.Nation)[1].Text);
+        Assert.Equal("Commanded by Fulmar. 5 ships: 4 at Amber Quay and 1 at Saltmere. Convoy CV-1: in port.", desk.List(ListKind.Fleets)[0].Text);
+    }
+
+    /// <summary>An action never disappears: it says why it cannot be done.</summary>
+    [Fact]
+    public void A_ship_at_sea_keeps_its_order_with_the_reason()
+    {
+        var desk = Open(RunKind.Interrupted);
+        Assert.NotNull(Send("sh-a1").Link);
+        desk.InstructConvoy(Both);
+        To(desk, 14401);
+        Assert.Equal(new ListAction("Send her alone", null, "Teal cannot be ordered: the ship is at sea."), Send("sh-a1"));
+        Assert.NotNull(Send("sh-a3").Link);
+        Assert.Equal("Commanded by Fulmar. 5 ships: 2 at Amber Quay, 1 at Saltmere and 2 at sea. Convoy CV-1: under way.", desk.List(ListKind.Fleets)[0].Text);
+        // Every link leads to something that exists.
+        foreach (var link in Enum.GetValues<ListKind>().SelectMany(desk.List).SelectMany(x => x.Actions).Select(x => x.Link).OfType<Link>().Where(x => x.Place is not (Place.Decision or Place.Promises)))
+            Assert.NotNull(desk.Panel(link.Place, link.Id));
+
+        ListAction Send(string ship) => desk.List(ListKind.Ships).Single(x => x.Id == ship).Actions[0];
     }
 
     // Runs that leave the four pinned paths

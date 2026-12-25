@@ -10,6 +10,9 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private const string DecisionKey = "decision";
     private readonly Story story = new(facts, now);
     private readonly Texts texts = new(facts);
+    private readonly Lists lists = new(facts, new(facts, now));
+
+    public IReadOnlyList<ListRow> List(ListKind kind) => lists.Of(kind);
 
     public TopBar Top()
     {
@@ -19,7 +22,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         deadlines.AddRange(facts.Commitments.Where(x => x.Outcome == Outcome.Open).Select(x => (x.Due, story.Title(x), new Link(Place.Promises, x.Id, ""))));
         if (facts.Promise is { Outcome: Outcome.Open } promise) deadlines.Add((promise.Deadline, $"Promise to {story.HolderName(story.Receiver)}", new(Place.Promises, promise.Id, "")));
         var next = deadlines.Where(x => x.Due.Minutes <= demonstration.End).OrderBy(x => x.Due).FirstOrDefault();
-        return new(At(now), next.What is null ? null : $"Next: {next.What}, {At(next.Due)} ({Until(now, next.Due)})", next.Link,
+        return new($"You lead the {story.NameOf(facts.Government)}", lists.Here, facts.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(now), next.What is null ? null : $"Next: {next.What}, {At(next.Due)} ({Until(now, next.Due)})", next.Link,
             Inbox().SelectMany(x => x.Items).Count(x => x.Mark == "NEW" || (x.Default is not null && !read.Contains(x.Key))), facts.Orders.Count, Promises().Count(x => x.State == Of(Outcome.Open)));
     }
 
@@ -375,9 +378,12 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private Panel StationPanel(string id)
     {
         var owner = story.NameOf(facts.World.Stations.Single(x => x.Id == id).Government);
-        if (facts.Stock(id) is not { } stock) return new(story.NameOf(id), [new("Belongs to", owner)], []);
+        if (facts.Stock(id) is not { } stock) return new(story.NameOf(id), [new("Belongs to", owner), new("Not known", "Its commander, its stores and its ships")], []);
         var ships = ShipsIn(id).ToList();
         var lines = new List<Line> { new("Belongs to", owner), new("Commander", story.HolderName(CommandOf(id))), new("Fuel", $"{stock.Fuel} t, {stock.Reserve} t kept back"), new("In port", story.NamesOf(ships.Select(x => x.Id))) };
+        if (id == facts.LeadersPort)
+            lines.Insert(0, new("You", ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Where(x => x != facts.Leader).ToList() is { Count: > 0 } people
+                ? $"You are here, with {story.NamesOf(people)}" : "You are here. No officer is with you"));
         if (story.Sailed is not { } sailed) { if (id == story.Plan.From && now.Minutes < demonstration.DecideBefore && facts.IsUndecided) lines.Add(new("Due out", $"{story.Name}, by the fleet's plan {At(new(demonstration.DecideBefore))}")); }
         else if (story.Arrived is null && id == story.Plan.To) lines.Add(new("Due in", story.Delayed is null ? $"{story.Name}, planned {At(sailed.Facts.Planned!.Value)}" : $"{story.Name}, delayed, no new arrival time"));
         if (id == story.Plan.To) lines.Add(new("Promise", texts.PromiseLine(story)));

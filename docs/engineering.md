@@ -18,6 +18,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-25 · Who am I, and where
+
+The first part of the fourth pull request of step 2.
+
+- A player who tried the sample could not tell which nation was theirs or where the leader was. The bar says both now, and the leader's station says who is there too.
+- Four lists at the left hold the nations, the player's fleets and ships, and the stations. Each row opens in its place and shows what can be done. **An action that cannot be done stays and says why.**
+- No rule and no save changed. The lists read the same class as every other screen, so they show only what the leader was told. The window knows which list and row are open, and the campaign does not.
+- An order to move a fleet is not here. It needs a command of its own and comes with step 4. A ship can be sent alone, as before.
+
 ## 2026-12-25 · News takes time
 
 The second half of the third pull request of step 2.

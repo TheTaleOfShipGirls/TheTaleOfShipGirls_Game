@@ -29,7 +29,7 @@ public partial class Convoy
         var hasNews = urgent.Count > 0 || news is not null;
         var top = hasNews ? NewsHeight + 4 : 0;
         var height = Size.Y - BarHeight - top;
-        body.With(showsWorld ? WorldView() : MapView(), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
+        body.With(showsWorld ? WorldView() : MapView(), Rail(top), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.List is { } kind ? ListView(kind, top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
         var page = new VBoxContainer().Keyed("page").At(0, 0, 1, 1).With(Bar(), body);
         page.AddThemeConstantOverride("separation", 0);
         if (dialog != Dialog.None) page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
@@ -45,28 +45,61 @@ public partial class Convoy
         var speeds = Enumerable.Range(0, Speeds.Length).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
             () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Desk.IsFinished));
         return new PanelContainer { ThemeTypeVariation = "Bar", CustomMinimumSize = new(0, BarHeight) }.Keyed("bar").With(new VBoxContainer().With(
-            Row([Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 110), .. speeds,
-                Desk.IsFinished ? Press("compare-now", "The run is finished. Compare runs", ShowComparison, "Dark")
-                    : bar.Next is null ? null : Press(NextKey(bar.NextLink!), bar.Next, () => Follow(bar.NextLink!), "Dark")]),
+            Row([Press("you", bar.You, () => ToggleList(ListKind.Nation), "Dark"),
+                Press("here", bar.Here, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null),
+                Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 100), .. speeds,
+                new Control().Wide(),
+                Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark")]),
             Row(Press("inbox-button", $"Inbox (I) · {bar.NewItems} new", ToggleInbox, view.HasInbox ? "DarkChosen" : "Dark"),
                 Press("orders-button", $"Orders (O) · {bar.Orders}", () => Toggle(Window.Orders), Chosen(Window.Orders)),
-                Press("promises-button", $"Promises (R) · {bar.OpenPromises} open", () => Toggle(Window.Promises), Chosen(Window.Promises)),
+                Press("promises-button", $"Promises (R) · {bar.OpenPromises}", () => Toggle(Window.Promises), Chosen(Window.Promises)),
                 Press("journal-button", "Journal (J)", () => Toggle(Window.Journal), Chosen(Window.Journal)),
                 Press("world-button", "World (M)", ToggleWorld, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null),
+                Desk.IsFinished ? Press("compare-now", "The run is finished. Compare runs", ShowComparison, "Dark")
+                    : bar.Next is null ? null : Press(NextKey(bar.NextLink!), bar.Next, () => Follow(bar.NextLink!), "Dark"),
                 new Control().Wide(),
-                Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark"),
                 Press("menu", "Menu", LeaveRun, "Dark"))));
 
         string Chosen(Window window) => view.Window == window ? "DarkChosen" : "Dark";
     }
 
+    /// <summary>The four lists. Always there, so that a list is one press away whatever else is open.</summary>
+    private Control Rail(float top)
+    {
+        var rail = new VBoxContainer().With(new[] { (ListKind.Nation, "N"), (ListKind.Fleets, "F"), (ListKind.Ships, "H"), (ListKind.Stations, "T") }.Select(x =>
+            Press($"list-{x.Item1}", $"{x.Item1} ({x.Item2})\n{Desk!.List(x.Item1).Count}", () => ToggleList(x.Item1), view.List == x.Item1 ? "DarkChosen" : "Dark").Sized(Look.Small)));
+        return new PanelContainer { ThemeTypeVariation = "Rail" }.Keyed("rail").At(0, 0, 0, 1, 0, top, RailWidth, 0).With(rail);
+    }
+
+    private Control ListView(ListKind kind, float top, float height)
+    {
+        var list = new VBoxContainer().Wide();
+        foreach (var row in Desk!.List(kind))
+        {
+            var isOpen = openRow == row.Id;
+            list.AddChild(Item($"row-{row.Id}", () =>
+            {
+                openRow = isOpen ? null : row.Id;
+                Refresh();
+            }, $"{(isOpen ? "▾" : "▸")} {row.Title}", row.Text));
+            if (!isOpen) continue;
+            list.AddChild(new HFlowContainer().Keyed($"acts-{row.Id}").With(row.Actions.Select((x, index) =>
+                Press($"act-{row.Id}-{index}", x.Label, () => Follow(x.Link!), isOff: x.Link is null))));
+            foreach (var action in row.Actions.Where(x => x.Why is not null)) list.AddChild(Say(action.Why!, "Quiet"));
+        }
+        var sheet = Sheet("list", kind == ListKind.Nation ? "Nations" : kind.ToString(), height, list).At(0, 0, 0, 0, RailWidth, top, RailWidth + InboxWidth, top);
+        // The instruction window lies over it.
+        if (view.Window == Window.Decision) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        return sheet;
+    }
+
     private Control MapView()
     {
         var map = Desk!.Map;
-        var sea = new Sea().Keyed("sea").At(0, 0, 1, 1, toX: view.Panel is null ? 0 : -PanelWidth);
+        var sea = new Sea().Keyed("sea").At(0, 0, 1, 1, RailWidth, toX: view.Panel is null ? 0 : -PanelWidth);
         sea.Show(map);
         // What lies under a window or the inbox cannot be reached with Tab.
-        if (view.Window is not null || view.HasInbox) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        if (view.Window is not null || view.HasSide) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         foreach (var station in map.Stations)
         {
             var place = Sea.PlaceOf(station.Id);
@@ -106,7 +139,7 @@ public partial class Convoy
         if (panel.CanInstruct) actions.AddChild(Press("instruct", "Instruct this office", OpenDecision));
         var sheet = Sheet("panel", panel.Title, height, Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
         // Reachable only where no window lies over it.
-        if (view.Window is Window.Decision || (view.Window is not null && view.HasInbox)) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        if (view.Window is Window.Decision || (view.Window is not null && view.HasSide)) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return sheet;
     }
 
@@ -122,7 +155,7 @@ public partial class Convoy
                 list.AddChild(Item($"item-{item.Key}", () => Follow(item.Target), $"{mark}   {item.Subject}", $"From {item.From}", item.Times, item.Default));
             }
         }
-        var sheet = Sheet("inbox", "Inbox", height, list).At(0, 0, 0, 0, 0, top, InboxWidth, top);
+        var sheet = Sheet("inbox", "Inbox", height, list).At(0, 0, 0, 0, RailWidth, top, RailWidth + InboxWidth, top);
         // The instruction window lies over it.
         if (view.Window == Window.Decision) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return sheet;
@@ -139,8 +172,8 @@ public partial class Convoy
             Window.Order => ("Order", 760, OrderView()),
             _ => ("Promises", 760, PromisesView())
         };
-        // Beside the inbox if that is open, else beside the side panel.
-        var left = window == Window.Decision ? 140 : view.HasInbox ? InboxWidth + 10 : 70;
+        // Beside the inbox or a list if one is open, else beside the side panel.
+        var left = window == Window.Decision ? 140 : view.HasSide ? RailWidth + InboxWidth + 2 : RailWidth + 4;
         return Sheet("window", title, height - 8, [.. content]).At(0, 0, 0, 0, left, top + 4, left + width, top + 4);
     }
 

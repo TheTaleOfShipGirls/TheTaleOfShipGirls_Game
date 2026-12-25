@@ -70,6 +70,10 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     public string? PortOf(Ship ship) => !ShipsOfHers.Contains(ship) ? throw new ArgumentException("Another government's ship.", nameof(ship))
         : LastMove(ship, Reports) is { } move ? move.Facts.Station : ship.Station;
 
+    /// <summary>The station the leader is at, or null at sea.</summary>
+    public string? LeadersPort => world.Characters.Single(x => x.Id == Leader) is { Escort: { } aboard } ? PortOf(ShipsOfHers.Single(x => x.Id == aboard))
+        : world.Characters.Single(x => x.Id == Leader).Station;
+
     /// <summary>The last time a ship sailed or arrived, for all these reports say.</summary>
     public static Report? LastMove(Ship ship, IEnumerable<Report> told) =>
         Newest(told, x => x.Facts.Ship == ship.Id && x.Kind is EventKind.Departed or EventKind.Arrived);

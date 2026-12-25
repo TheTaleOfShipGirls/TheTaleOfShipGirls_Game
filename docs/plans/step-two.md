@@ -13,6 +13,8 @@ Status: accepted by the project lead, 2026-12-25. It takes the place of an earli
 | 3 | New rules: abilities and fitness for a post, news that takes time, one delegation for each fleet. In two parts: the news come second | The worked examples below are tests |
 | 4 | Panels for a station, a fleet and a person on the world map, with a picture or a placeholder. The inbox opens there too | The window check opens each with mouse and keyboard, and one of a foreign station shows nothing unknown |
 
+Pull request 4 comes in small parts. The first is the frame: who the player is, where the leader is, and the lists of nations, fleets, ships and stations with their actions. A player who tried the convoy sample could not tell the first two. The panels on the world map, appointments, delegation and pictures follow.
+
 ## Rules of pull request 3
 
 - **Abilities**: tactics, logistics and administration, from 1 to 20. They do not change yet.

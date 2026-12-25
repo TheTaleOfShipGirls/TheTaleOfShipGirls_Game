@@ -10,7 +10,7 @@ namespace Maritime.Desktop;
 /// </summary>
 public partial class Convoy : Control
 {
-    internal const float BarHeight = 76, PanelWidth = 380, InboxWidth = 430, NewsHeight = 38;
+    internal const float BarHeight = 76, PanelWidth = 380, InboxWidth = 418, RailWidth = 98, NewsHeight = 38;
     private const double NewsSeconds = 6;
     private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120)];
 
@@ -19,7 +19,11 @@ public partial class Convoy : Control
     private enum Dialog { None, Question, Leave }
 
     /// <summary>What is open beside the map.</summary>
-    private sealed record View(Link? Panel, bool HasInbox, Window? Window, string Id);
+    /// <param name="List">Opens where the inbox does, so only one of them is open.</param>
+    private sealed record View(Link? Panel, bool HasInbox, Window? Window, string Id, ListKind? List = null)
+    {
+        public bool HasSide => HasInbox || List is not null;
+    }
 
     private static readonly View Nothing = new(null, false, null, "");
     private readonly Stack<(View View, string? Focus)> earlier = [];
@@ -34,6 +38,8 @@ public partial class Convoy : Control
     private string? beforeDialog;
     private Question? question;
     private int speed, lastSpeed = 2;
+    /// <summary>The row of a list that shows its actions.</summary>
+    private string? openRow;
     private string? choice, message, resumeText;
     private string introduction = "", startClock = "";
     private bool isQuitting, isSingle, isStored, canResume, canResumePrevious;
@@ -178,6 +184,10 @@ public partial class Convoy : Control
             case Key.O: Toggle(Window.Orders); break;
             case Key.R: Toggle(Window.Promises); break;
             case Key.J: Toggle(Window.Journal); break;
+            case Key.N: ToggleList(ListKind.Nation); break;
+            case Key.F: ToggleList(ListKind.Fleets); break;
+            case Key.H: ToggleList(ListKind.Ships); break;
+            case Key.T: ToggleList(ListKind.Stations); break;
             case Key.M: ToggleWorld(); break;
         }
     }
@@ -237,7 +247,7 @@ public partial class Convoy : Control
             Refresh();
             return;
         }
-        (screen, view, choice, isSingle, message) = (Screen.Run, Nothing, null, false, null);
+        (screen, view, choice, isSingle, message, openRow) = (Screen.Run, Nothing, null, false, null, null);
         SetSpeed(0);
         if (Desk.IsFinished) Finish();
         else Focus("speed-0");
@@ -361,7 +371,14 @@ public partial class Convoy : Control
     private void ToggleInbox()
     {
         if (view is { HasInbox: true, Window: null }) CloseSheet("inbox");
-        else Go(view with { HasInbox = true, Window = null, Id = "" });
+        else Go(view with { HasInbox = true, List = null, Window = null, Id = "" });
+    }
+
+    private void ToggleList(ListKind kind)
+    {
+        openRow = null;
+        if (view.List == kind && view.Window is null) CloseSheet("list");
+        else Go(view with { HasInbox = false, List = kind, Window = null, Id = "" });
     }
 
     private void Toggle(Window window, string id = "")
@@ -375,7 +392,7 @@ public partial class Convoy : Control
         switch (link.Place)
         {
             case Place.Decision:
-                OpenDecision();
+                OpenDecision(link.Id != "");
                 break;
             case Place.Reading:
                 Go(view with { Window = Window.Reading, Id = link.Id });
@@ -387,15 +404,17 @@ public partial class Convoy : Control
                 Go(view with { Window = Window.Journal, Id = "" });
                 break;
             default:
-                Go(new(link, false, null, ""));
+                Go(new(link, false, null, "", view.List));
                 break;
         }
     }
 
-    private void OpenDecision()
+    private void OpenDecision() => OpenDecision(false);
+
+    private void OpenDecision(bool forShip)
     {
         if (view.Window == Window.Decision) return;
-        (choice, isSingle) = (null, Desk!.Decision.Choices.Count == 0);
+        (choice, isSingle) = (null, forShip || Desk!.Decision.Choices.Count == 0);
         Go(view with { Window = Window.Decision, Id = "" });
     }
 
@@ -403,12 +422,14 @@ public partial class Convoy : Control
     {
         if (next == view) return;
         // From one panel to the next there is nothing to come back to.
-        if (view.HasInbox || view.Window is not null || next.HasInbox || next.Window is not null) earlier.Push((view, FocusKey()));
+        if (view.HasSide || view.Window is not null || next.HasSide || next.Window is not null) earlier.Push((view, FocusKey()));
         else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Control>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
+        // A panel that opens beside a list is what was opened last.
+        var isBeside = next is { List: not null, Panel: not null, Window: null } && next.Panel != view.Panel;
         view = next;
         if (next.Window == Window.Reading) Desk!.Read(next.Id);
         Refresh();
-        FocusFirst();
+        FocusFirst(isBeside ? "panel" : null);
     }
 
     private void Back()
@@ -465,6 +486,7 @@ public partial class Convoy : Control
     {
         "window" => open with { Window = null, Id = "" },
         "inbox" => open with { HasInbox = false },
+        "list" => open with { List = null },
         _ => open with { Panel = null }
     };
 
@@ -513,9 +535,9 @@ public partial class Convoy : Control
     }
 
     /// <summary>Move the focus into what was opened last.</summary>
-    private void FocusFirst()
+    private void FocusFirst(string? sheet = null)
     {
-        var top = Find<Control>(this, dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.Panel is not null ? "panel" : "page") ?? this;
+        var top = Find<Control>(this, sheet ?? (dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.List is not null ? "list" : view.Panel is not null ? "panel" : "page")) ?? this;
         var all = All(top).Where(CanFocus).ToList();
         var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
         if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();

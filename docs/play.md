@@ -24,11 +24,13 @@ The app still has the name of an older sample. It opens the convoy. It has no si
 
 ## Play it
 
-1. Choose **Calm passage**. The clock is paused, one minute before the convoy is to sail.
+1. Choose **Calm passage**. The clock is paused, one minute before the convoy is to sail. The top bar says which nation you lead, where you are, and the time.
 2. Press **Next: Escort decision** in the top bar. Convoy CV-1 needs an escort. You promised two ships to Lark at Saltmere, and you promised to meet Teal at Amber Quay at noon. Teal is one of the two.
 3. Read what each choice would do, pick one and confirm it. Or start the clock: you are asked once more, and then the fleet's own plan stands as your choice.
 4. Let the clock run. Reports come into the inbox. Teal writes a letter and waits three days for an answer.
 5. On day 31 the run ends with a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan. All runs outside the three branches below share one place.
+
+The four buttons at the left open lists: the nations, your fleets, your ships and the stations. Press a row to see what you can do with it. What cannot be done now stays there and says why. A list stays open beside a panel, so you can go through it row by row.
 
 **Send one ship** does not settle the escort decision. You are still asked, and the fleet's plan still stands if you give no other instruction. If the ship you sent is one of its two, the plan is refused and no convoy sails.
 
@@ -39,6 +41,7 @@ To stop on the way, save. **Resume the last save** on the first page goes on fro
 | `P` | Pause and go on |
 | `1` `2` `3` | Slow, normal, fast |
 | `I` `O` `R` `J` | Inbox, orders, promises, journal |
+| `N` `F` `H` `T` | The lists of nations, fleets, ships and stations |
 | `M` | World map |
 | `Esc` | Close what was opened last |
 | `Tab`, `Enter` | Reach and press any button without a mouse |

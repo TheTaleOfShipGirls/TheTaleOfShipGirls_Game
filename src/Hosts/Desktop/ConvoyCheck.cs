@@ -181,6 +181,7 @@ internal sealed partial class ConvoyCheck
             await CloseTop();
             Expect(!Has("inbox") && !Has("window"), "closes it");
         }
+        await Lists(name);
         // Following a station closes the inbox, and Esc builds it anew. It must show the item that has the focus again.
         await Press(Key.I);
         var last = $"item-{Desk.Inbox[^1].Items[^1].Key}";
@@ -205,6 +206,46 @@ internal sealed partial class ConvoyCheck
         }
         await CloseTop();
         Expect(!Has("panel") && scene.FocusKey() == "station-st-a1", "returns to the station when its panel closes");
+    }
+
+    /// <summary>Open every list, every row and every action in it.</summary>
+    private async Task Lists(string name)
+    {
+        while (Has("panel")) await CloseTop();
+        foreach (var (kind, key) in new[] { (Maritime.Desk.ListKind.Nation, Key.N), (Maritime.Desk.ListKind.Fleets, Key.F), (Maritime.Desk.ListKind.Ships, Key.H), (Maritime.Desk.ListKind.Stations, Key.T) })
+        {
+            if (byKeyboard) await Press(key);
+            else await Click($"list-{kind}");
+            Expect(Has("list") && FocusIn("list"), $"opens the list of {kind}");
+            await Look($"{name}-list-{kind}");
+            foreach (var row in Desk.List(kind).ToList())
+            {
+                await Use($"row-{row.Id}");
+                Expect(scene.FocusKey() == $"row-{row.Id}" && row.Actions.All(x => Says(x.Why ?? "")), $"opens {row.Title} in its place, with the reasons");
+                await Look($"{name}-row-{row.Id}");
+                foreach (var (action, index) in row.Actions.Select((x, index) => (x, index)))
+                {
+                    var act = $"act-{row.Id}-{index}";
+                    Expect(IsOff(act) == action.Link is null, $"{action.Label} can be pressed if it can be done");
+                    if (action.Link is null) continue;
+                    await Use(act);
+                    Expect(FocusIn(Has("window") ? "window" : "panel"), $"{action.Label} leads somewhere");
+                    await Press(Key.Escape);
+                    Expect(Has("list") && !Has("window") && !Has("panel") && scene.FocusKey() == act, $"Esc returns to {action.Label}");
+                }
+            }
+            await CloseTop();
+            Expect(!Has("list"), "closes the list");
+        }
+        // A list and a panel side by side, each closed by itself.
+        await Use("you");
+        Expect(Has("list"), "the nation in the bar opens its list");
+        await Use("here");
+        Expect(Has("list") && FocusIn("panel") && Says("You are here"), "the place in the bar opens the station beside the list");
+        await Look($"{name}-list-and-panel");
+        await Press(Key.I);
+        Expect(Has("inbox") && !Has("list"), "the inbox takes the place of the list");
+        while (Has("inbox") || Has("list") || Has("panel")) await Press(Key.Escape);
     }
 
     /// <summary>The plan stands only after its question was drawn, and digits choose nothing in a window.</summary>
@@ -667,7 +708,7 @@ internal sealed partial class ConvoyCheck
     private async Task CloseTop()
     {
         if (byKeyboard) await Press(Key.Escape);
-        else await Click(Has("window") ? "close-window" : Has("inbox") ? "close-inbox" : "close-panel");
+        else await Click(Has("window") ? "close-window" : Has("inbox") ? "close-inbox" : Has("panel") ? "close-panel" : "close-list");
     }
 
     private async Task Click(string key)
@@ -751,7 +792,7 @@ internal sealed partial class ConvoyCheck
             if (control is Label or Act) Expect(control.GetThemeFontSize("font_size") >= Desktop.Look.Small, $"{what} is large enough to read");
             if (control is Act) Expect(area.Size.X >= Desktop.Look.Target && area.Size.Y >= Desktop.Look.Target, $"{what} is large enough to click, not {area.Size}");
             if (control is Label or Act { Disabled: false }) Contrast(control, what);
-            if (Patch.KeyOf(control) is "window" or "inbox" or "panel")
+            if (Patch.KeyOf(control) is "window" or "inbox" or "list" or "panel" or "rail")
                 Expect(Math.Abs(area.Size.X - (control.OffsetRight - control.OffsetLeft)) < 1, $"{what} keeps its width, not {area.Size.X}");
             // Up to the next scrolling part everything must fit. Beyond it, only the width must.
             for (var parent = control.GetParent() as Control; parent is not null; parent = parent.GetParent() as Control)
@@ -781,7 +822,7 @@ internal sealed partial class ConvoyCheck
             Expect(marker.GetGlobalRect().GetCenter().DistanceTo(middle) < 2, $"{name}: the convoy stands at the middle of its route");
         }
         // Whatever was opened last must lie on top. The pointer finds what covers it.
-        var top = Convoy.Find<Control>(scene, "dialog") ?? Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "panel") ?? scene;
+        var top = Convoy.Find<Control>(scene, "dialog") ?? Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "list") ?? Convoy.Find<Control>(scene, "panel") ?? scene;
         foreach (var button in Convoy.All(top).OfType<Act>().Where(IsInSight).ToList())
         {
             Push(new InputEventMouseMotion { Position = button.GetGlobalRect().GetCenter() });
