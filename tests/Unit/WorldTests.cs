@@ -114,6 +114,8 @@ public class WorldTests
         // Halfway, by either direction, is the same place.
         Assert.Equal(0, WorldChart.Distance(chart.Along("st-w3", "st-w2", 0.5)!.Value, chart.Along("st-w2", "st-w3", 0.5)!.Value), 0.001);
         Assert.Equal(0, WorldChart.Distance(chart.Along("st-w3", "st-w2", 1)!.Value, Station(chart, "st-w2").Point), 0.001);
+        // With several points in between, backwards means in the opposite order.
+        Assert.Equal(0, WorldChart.Distance(chart.Along("st-w2", "st-w1", 0.3)!.Value, chart.Along("st-w1", "st-w2", 0.7)!.Value), 0.001);
         Assert.Null(chart.Along("st-w3", "st-x", 0.5));
     }
 
