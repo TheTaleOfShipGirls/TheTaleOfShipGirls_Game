@@ -151,6 +151,10 @@ internal sealed partial class ConvoyCheck
         Expect(quits == 1 && !Has("dialog"), "a stored run is closed without a question");
         await Use("close");
         Expect(IsOff("speed-1"), "a finished run does not go on");
+        await Press(Key.H);
+        await Use("row-sh-a5");
+        Expect(IsOff("act-sh-a5-0") && Says("The run is over"), "a finished run takes no order");
+        await Press(Key.Escape);
         await Use("compare-now");
         Expect(Desk.Checksum == checksum, $"the branch {name} ends like its pinned run, not with {Desk.Checksum}");
         await Use("again");
@@ -230,6 +234,10 @@ internal sealed partial class ConvoyCheck
                     if (action.Link is null) continue;
                     await Use(act);
                     Expect(FocusIn(Has("window") ? "window" : "panel"), $"{action.Label} leads somewhere");
+                    if (action.Link is { Place: Maritime.Desk.Place.Decision, Id: { Length: > 0 } ship })
+                        Expect(scene.FocusKey()?.StartsWith($"pick-{ship}:", StringComparison.Ordinal) == true && IsOff("confirm")
+                            && All().Select(Patch.KeyOf).Where(x => x?.StartsWith("pick-", StringComparison.Ordinal) == true).All(x => x!.StartsWith($"pick-{ship}:", StringComparison.Ordinal)), "offers this ship and no other");
+                    if (action.Link.Place == Maritime.Desk.Place.Station) Expect(Says(Desk.Panel(Maritime.Desk.Place.Station, action.Link.Id)!.Title), "opens that station");
                     await Press(Key.Escape);
                     Expect(Has("list") && !Has("window") && !Has("panel") && scene.FocusKey() == act, $"Esc returns to {action.Label}");
                 }
@@ -243,6 +251,10 @@ internal sealed partial class ConvoyCheck
         await Use("here");
         Expect(Has("list") && FocusIn("panel") && Says("You are here"), "the place in the bar opens the station beside the list");
         await Look($"{name}-list-and-panel");
+        // The map names the station and the bar does not, and it is the same panel.
+        scene.Follow(new(Maritime.Desk.Place.Station, "st-a1", "Amber Quay"));
+        await Press(Key.Escape);
+        Expect(Has("list") && !Has("panel"), "one Esc closes a panel that was opened twice");
         await Press(Key.I);
         Expect(Has("inbox") && !Has("list"), "the inbox takes the place of the list");
         while (Has("inbox") || Has("list") || Has("panel")) await Press(Key.Escape);

@@ -210,7 +210,7 @@ public partial class Convoy
         return [Say(order.State, order.Refusal is null ? "Heading" : "Warning"), Fields(lines), InstructButton()];
     }
 
-    private Act InstructButton() => Press("instruct-fleet", "Instruct the fleet", OpenDecision).Narrow();
+    private Act InstructButton() => Press("instruct-fleet", "Instruct the fleet", OpenDecision, isOff: Desk!.IsFinished).Narrow();
 
     private List<Control> PromisesView() => [.. Desk!.Promises.Select(x => Item($"promise-{x.Id}", () => Follow(x.Link),
         $"{x.State}   To {x.To}: {x.What}", $"Due {x.Due}{(x.Left == "" ? "" : $" ({x.Left})")}", x.Detail))];
@@ -218,7 +218,7 @@ public partial class Convoy
     private List<Control> DecisionView(float height)
     {
         var decision = Desk!.Decision;
-        var singles = Desk.Ships.SelectMany(ship => ship.Destinations.Select(to => (Key: $"{ship.Ship}:{to.Station}", ship.Ship, to.Station))).ToList();
+        var singles = Desk.Ships.Where(x => onlyShip is null || x.Ship == onlyShip).SelectMany(ship => ship.Destinations.Select(to => (Key: $"{ship.Ship}:{to.Station}", ship.Ship, to.Station))).ToList();
         var sails = decision.Choices.Select((x, index) => (Key: $"convoy-{index}", Choice: x)).ToList();
         var kind = Row(Kind("Sail the convoy", false), Kind("Send one ship", true));
         var options = new VBoxContainer().Wide();
@@ -244,7 +244,7 @@ public partial class Convoy
                 options.AddChild(Effects(option));
                 (chosen, give) = (option, () => Desk.InstructShip(ship, station));
             }
-            if (singles.Count == 0) options.AddChild(Say("No ship of the fleet is in port."));
+            if (singles.Count == 0) options.AddChild(Say(onlyShip is null ? "No ship of the fleet is in port." : "The ship is not in port any more."));
         }
         var background = new VBoxContainer().Wide();
         foreach (var section in decision.Background) background.With(Say(section.Title, "Heading"), Fields(section.Lines, 72));
@@ -262,7 +262,7 @@ public partial class Convoy
 
         Act Kind(string text, bool single) => Press(single ? "kind-ship" : "kind-convoy", $"{(isSingle == single ? "●" : "○")} {text}", () =>
         {
-            (isSingle, choice) = (single, null);
+            (isSingle, choice, onlyShip) = (single, null, null);
             Refresh();
         }, isSingle == single ? "Chosen" : "Button");
 

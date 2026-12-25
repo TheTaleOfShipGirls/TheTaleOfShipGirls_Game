@@ -38,6 +38,8 @@ public partial class Convoy : Control
     private string? beforeDialog;
     private Question? question;
     private int speed, lastSpeed = 2;
+    /// <summary>The ship that the instruction window was opened for, or null for all of them.</summary>
+    private string? onlyShip;
     /// <summary>The row of a list that shows its actions.</summary>
     private string? openRow;
     private string? choice, message, resumeText;
@@ -392,7 +394,7 @@ public partial class Convoy : Control
         switch (link.Place)
         {
             case Place.Decision:
-                OpenDecision(link.Id != "");
+                OpenDecision(link.Id == "" ? null : link.Id);
                 break;
             case Place.Reading:
                 Go(view with { Window = Window.Reading, Id = link.Id });
@@ -404,18 +406,22 @@ public partial class Convoy : Control
                 Go(view with { Window = Window.Journal, Id = "" });
                 break;
             default:
-                Go(new(link, false, null, "", view.List));
+                // The same place under another text is the same panel.
+                Go(new(link with { Text = "" }, false, null, "", view.List));
                 break;
         }
     }
 
-    private void OpenDecision() => OpenDecision(false);
+    private void OpenDecision() => OpenDecision(null);
 
-    private void OpenDecision(bool forShip)
+    /// <param name="ship">To send this one alone.</param>
+    private void OpenDecision(string? ship)
     {
         if (view.Window == Window.Decision) return;
-        (choice, isSingle) = (null, forShip || Desk!.Decision.Choices.Count == 0);
+        (choice, isSingle, onlyShip) = (null, ship is not null || Desk!.Decision.Choices.Count == 0, ship);
         Go(view with { Window = Window.Decision, Id = "" });
+        // A choice only marks what Confirm would order.
+        if (ship is not null && All(this).Select(Patch.KeyOf).FirstOrDefault(x => x?.StartsWith("pick-", StringComparison.Ordinal) == true) is { } first) Focus(first);
     }
 
     private void Go(View next)
@@ -537,6 +543,12 @@ public partial class Convoy : Control
     /// <summary>Move the focus into what was opened last.</summary>
     private void FocusFirst(string? sheet = null)
     {
+        // With nothing open in a run it goes to Pause.
+        if (screen == Screen.Run && dialog == Dialog.None && view == Nothing && Find<Control>(this, "speed-0") is { } pause)
+        {
+            pause.GrabFocus();
+            return;
+        }
         var top = Find<Control>(this, sheet ?? (dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.List is not null ? "list" : view.Panel is not null ? "panel" : "page")) ?? this;
         var all = All(top).Where(CanFocus).ToList();
         var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);

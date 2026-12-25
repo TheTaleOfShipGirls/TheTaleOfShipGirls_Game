@@ -3,8 +3,10 @@ using static Maritime.Desk.Words;
 namespace Maritime.Desk;
 
 /// <summary>The lists beside the map: what there is, and what the leader can do with it. An action that cannot be done stays and says why.</summary>
-internal sealed class Lists(LeaderFacts facts, Story story)
+internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
 {
+    private const string Over = "The run is over. Nothing can be ordered any more.";
+
     public IReadOnlyList<ListRow> Of(ListKind kind) => kind switch
     {
         ListKind.Nation => [Mine(), .. facts.World.Governments.Where(x => x.Id != facts.Government).Select(Another)],
@@ -46,7 +48,7 @@ internal sealed class Lists(LeaderFacts facts, Story story)
         return new(fleet.Id, story.NameOf(fleet.Id), $"{(commander is null ? "Its post is vacant" : $"Commanded by {story.NameOf(commander)}")}. {Count(ships.Count, "ship")}: {List(where)}."
             + (isConvoys ? $" {story.Name}: {story.Status.ToLowerInvariant()}." : ""), !isConvoys ? [] :
             [
-                commander is null ? new("Instruct", null, $"{story.NameOf(fleet.Id)} cannot be ordered: its post is vacant.") : new("Instruct", new(Place.Decision, "", "")),
+                isOver ? new("Instruct", null, Over) : commander is null ? new("Instruct", null, $"{story.NameOf(fleet.Id)} cannot be ordered: its post is vacant.") : new("Instruct", new(Place.Decision, "", "")),
                 new("Open", new(Place.Fleet, fleet.Id, ""))
             ]);
     }
@@ -57,7 +59,7 @@ internal sealed class Lists(LeaderFacts facts, Story story)
         var send = "Send her alone";
         var actions = new List<ListAction>();
         if (ship.Fleet == story.Plan.Fleet)
-            actions.Add(port is null ? new(send, null, $"{name} cannot be ordered: the ship is at sea.")
+            actions.Add(isOver ? new(send, null, Over) : port is null ? new(send, null, $"{name} cannot be ordered: the ship is at sea.")
                 : facts.HolderOf(facts.FleetPost) is null ? new(send, null, $"{name} cannot be ordered: nobody commands the fleet.") : new(send, new(Place.Decision, ship.Id, "")));
         if (officer is not null) actions.Add(new($"About {story.NameOf(officer)}", new(Place.Person, officer, "")));
         if (port is not null) actions.Add(new($"Open {story.NameOf(port)}", new(Place.Station, port, "")));

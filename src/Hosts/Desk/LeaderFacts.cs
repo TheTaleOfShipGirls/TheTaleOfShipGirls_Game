@@ -49,11 +49,18 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     public IReadOnlyList<Report> ToldTo(Post post) => IsOwn(post)
         ? campaign.Reports(post.Id) : throw new ArgumentException("Another government's post.", nameof(post));
 
-    public IReadOnlyList<CommitmentView> Commitments => [.. campaign.View().People.Commitments.Where(x => x.By == Leader)];
-    public IReadOnlyList<LetterView> Letters => [.. campaign.View().People.Letters.Where(x => x.To == Leader)];
+    /// <summary>An outcome that is still news is open to her.</summary>
+    public IReadOnlyList<CommitmentView> Commitments => [.. campaign.View().People.Commitments.Where(x => x.By == Leader)
+        .Select(x => x.Outcome == Outcome.Open || IsTold(EventKind.CommitmentJudged, x.Id) ? x : x with { Outcome = Outcome.Open, IsMakersFault = false, IsSettled = false })];
 
-    /// <summary>What her fleet promised in her name.</summary>
-    public PromiseView? Promise => campaign.View().People.Promises.FirstOrDefault(x => x.Convoy == Convoy.Id);
+    /// <summary>The letters that have reached her.</summary>
+    public IReadOnlyList<LetterView> Letters => [.. campaign.View().People.Letters.Where(x => x.To == Leader && IsTold(EventKind.LetterSent, x.Id))];
+
+    /// <summary>What her fleet promised in her name. It is open until she hears how it ended.</summary>
+    public PromiseView? Promise => campaign.View().People.Promises.FirstOrDefault(x => x.Convoy == Convoy.Id) is not { } promise ? null
+        : promise.Outcome == Outcome.Open || IsTold(EventKind.PromiseJudged, promise.Id) ? promise : promise with { Outcome = Outcome.Open, Supplied = 0 };
+
+    private bool IsTold(EventKind kind, string subject) => Reports.Any(x => x.Kind == kind && x.Facts.Subject == subject);
     public Standing StandingOf(string person) =>
         campaign.View().People.Standings.FirstOrDefault(x => x.From == person && x.To == Leader)?.Standing ?? Standing.Unchanged;
 

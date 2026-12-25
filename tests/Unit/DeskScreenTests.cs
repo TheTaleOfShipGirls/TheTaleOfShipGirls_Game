@@ -13,10 +13,12 @@ public class DeskScreenTests
     private static readonly string[] Both = ["sh-a1", "sh-a2"], WithoutHer = ["sh-a2"];
     private const string Letter = "letter:me-1";
 
-    private static Desk.Desk Open(RunKind kind = RunKind.Calm, int delay = 720, DeskStore? store = null)
+    private static Desk.Desk Open(RunKind kind = RunKind.Calm, int delay = 720, DeskStore? store = null, int news = 0, Action<JsonNode>? change = null)
     {
         var sample = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/convoy.json")))!;
         sample["fixture"]!["disruptions"]![0]!["delay"] = delay;
+        sample["newsDelay"] = news;
+        change?.Invoke(sample);
         var scenario = new JsonScenarioSource(allowFixture: true).Load(new MemoryStream(Encoding.UTF8.GetBytes(sample.ToJsonString())));
         var campaign = Campaign.Start(scenario, 7);
         campaign.AdvanceTo(new(14399));
@@ -295,7 +297,8 @@ public class DeskScreenTests
         var desk = Open();
         Assert.Equal((3, 1, 5, 6), (desk.List(ListKind.Nation).Count, desk.List(ListKind.Fleets).Count, desk.List(ListKind.Ships).Count, desk.List(ListKind.Stations).Count));
         Assert.Equal(["Amber Quay", "Saltmere"], desk.List(ListKind.Stations).Take(2).Select(x => x.Title));
-        Assert.All(desk.List(ListKind.Stations).Skip(2), x => Assert.EndsWith("Commander, stores and ships: not known.", x.Text, StringComparison.Ordinal));
+        Assert.Equal(["Birch Compact", "Birch Compact", "Cinder Union", "Cinder Union"],
+            desk.List(ListKind.Stations).Skip(2).Select(x => x.Text.Replace(". Commander, stores and ships: not known.", "", StringComparison.Ordinal)));
         Assert.Equal("You lead it, as Ines Venn. You are at Amber Quay. It has 2 stations, 1 fleet and 5 ships.", desk.List(ListKind.Nation)[0].Text);
         Assert.Equal("Another nation. Holds Birch Haven and Coldwater. Its ships and plans are not known.", desk.List(ListKind.Nation)[1].Text);
         Assert.Equal("Commanded by Fulmar. 5 ships: 4 at Amber Quay and 1 at Saltmere. Convoy CV-1: in port.", desk.List(ListKind.Fleets)[0].Text);
@@ -317,6 +320,72 @@ public class DeskScreenTests
             Assert.NotNull(desk.Panel(link.Place, link.Id));
 
         ListAction Send(string ship) => desk.List(ListKind.Ships).Single(x => x.Id == ship).Actions[0];
+    }
+
+    /// <summary>The leader lives aboard one of the convoy's escorts.</summary>
+    private static void Aboard(JsonNode sample)
+    {
+        var leader = sample["characters"]!.AsArray().Single(one => (string?)one!["id"] == "ch-a0")!.AsObject();
+        leader.Remove("station");
+        leader["escort"] = "sh-a2";
+        leader["abilities"] = JsonNode.Parse("""{ "tactics": 9, "logistics": 9, "administration": 9 }""");
+    }
+
+    /// <summary>The leader aboard a ship, a fleet without a commander, and a ship that has moved.</summary>
+    [Fact]
+    public void The_lists_follow_the_leader_the_posts_and_the_ships()
+    {
+        var desk = Open(change: Aboard);
+        Sails(desk, Both);
+        To(desk, 14401);
+        Assert.Equal(("You are at sea", null), (desk.Top.Here, desk.Top.HereLink));
+        Assert.Equal("You are at sea.", desk.List(ListKind.Nation)[0].Actions[0].Why);
+        To(desk, 16000);
+        Assert.Equal("You are at Saltmere", desk.Top.Here);
+        Assert.Equal("Yours. 40 t of fuel, 3 ships in port. You are here.", desk.List(ListKind.Stations)[1].Text);
+
+        var vacant = Open(change: x => x["posts"]!.AsArray().Single(one => (string?)one!["id"] == "po-af")!["holder"] = null);
+        Assert.StartsWith("Its post is vacant.", vacant.List(ListKind.Fleets)[0].Text, StringComparison.Ordinal);
+        Assert.Equal("First Flotilla cannot be ordered: its post is vacant.", vacant.List(ListKind.Fleets)[0].Actions[0].Why);
+        Assert.Equal("Fulmar cannot be ordered: nobody commands the fleet.", vacant.List(ListKind.Ships)[4].Actions[0].Why);
+    }
+
+    [Fact]
+    public void A_finished_run_takes_no_order()
+    {
+        var desk = Open();
+        desk.InstructConvoy(Both);
+        desk.Advance(100_000);
+        Assert.Equal("The run is over. Nothing can be ordered any more.", desk.List(ListKind.Ships)[4].Actions[0].Why);
+        Assert.False(desk.InstructShip("sh-a5", "st-a2").IsQueued);
+        Assert.False(desk.Panel(Place.Fleet, "fl-a")!.CanInstruct);
+    }
+
+    /// <summary>With news that take six hours no screen shows a delay, an outcome or a letter before the leader hears of it.</summary>
+    [Fact]
+    public void No_screen_is_ahead_of_the_news()
+    {
+        var (calm, late) = (Open(news: 360), Open(RunKind.Interrupted, news: 360));
+        foreach (var desk in new[] { calm, late }) desk.InstructConvoy(Both);
+        foreach (var minute in new[] { 14400, 15000, 15119, 15359 })
+        {
+            foreach (var desk in new[] { calm, late }) To(desk, minute);
+            Assert.Equal(Shown(calm), Shown(late));
+        }
+        To(late, 15360);
+        Assert.Contains("Delayed", Shown(late), StringComparison.Ordinal);
+        // The promise is broken at 15840, and the leader hears of it at 16200.
+        To(late, 16199);
+        Assert.Equal("○ Open", late.Promises[0].State);
+        To(late, 16200);
+        Assert.EndsWith("Missed", late.Promises[0].State, StringComparison.Ordinal);
+        // Her letter is written when the officer comes to port, and here only the calm run is that far.
+        To(calm, 15959);
+        Assert.DoesNotContain("Letter from", Shown(calm), StringComparison.Ordinal);
+        To(calm, 15960);
+        Assert.Contains("Reached you Day 12 · 02:00", calm.Inbox[0].Items[0].Times, StringComparison.Ordinal);
+        foreach (var desk in new[] { calm, late })
+            for (var minute = 17000; minute <= 43200; minute += 1310) { To(desk, minute); _ = Shown(desk); }
     }
 
     // Runs that leave the four pinned paths

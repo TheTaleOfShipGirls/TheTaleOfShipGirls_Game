@@ -10,7 +10,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private const string DecisionKey = "decision";
     private readonly Story story = new(facts, now);
     private readonly Texts texts = new(facts);
-    private readonly Lists lists = new(facts, new(facts, now));
+    private readonly Lists lists = new(facts, new(facts, now), now.Minutes >= demonstration.End);
 
     public IReadOnlyList<ListRow> List(ListKind kind) => lists.Of(kind);
 
@@ -94,7 +94,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         }
         foreach (var letter in facts.Letters)
         {
-            var item = Item(letter.Id, $"Letter from {story.NameOf(letter.From)}", story.NameOf(letter.From), letter.Sent, letter.Sent);
+            var item = Item(letter.Id, $"Letter from {story.NameOf(letter.From)}", story.NameOf(letter.From), letter.Sent, story.Told.First(x => x.Kind == EventKind.LetterSent && x.Facts.Subject == letter.Id).Told);
             if (letter.Answer is null) waiting.Add(item with { Mark = $"ANSWER BY {At(letter.ReplyBy)}", Default = "Without an answer: no reply. Nothing is promised." });
             else officer.Add(item with { Mark = "DONE", Subject = item.Subject + $" · {AnswerWord(letter)}" });
         }
@@ -446,7 +446,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             .. ships.Select(ship => new Line(story.NameOf(ship.Id), Capital(story.Whereabouts(ship)))),
             new("Plan", $"{story.Name} with {story.NamesOf(story.Plan.Escorts)}"),
             new("Orders", "Sails convoys and sends single ships. Your instruction outranks its own order.")
-        ], [.. ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Select(PersonLink)], CanInstruct: true);
+        ], [.. ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Select(PersonLink)], CanInstruct: now.Minutes < demonstration.End);
     }
 
     public Reading Journal() => new($"Journal of {story.NameOf(story.Officer)}", At(now), texts.Journal(now), null, [],
