@@ -75,7 +75,7 @@ Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCO
 
 The map of a world: one UTF-8 JSON object. See [the sample](../samples/world.json), an invented world. All fields are required, and unknown or repeated ones fail. The game opens the sample, or another file named by `--world <full path>` or, without that option, by the variable `MARITIME_WORLD`. `Headless world <file>` checks a file and prints its counts.
 
-A point is `[latitude, longitude]` in degrees with at most three decimals, north and east positive. An outline may run past 180° so that it does not jump at the date line, up to ±540°.
+A point is `[latitude, longitude]` in degrees with at most three decimals, north and east positive. An outline may run past 180° so that it does not jump at the date line, up to ±540°. No edge of an outline spans more than 180° from west to east, because nobody could tell which way round it goes: a belt round the world needs a point in between.
 
 | Field | Meaning |
 | --- | --- |
@@ -84,7 +84,7 @@ A point is `[latitude, longitude]` in degrees with at most three decimals, north
 | `land` | Layers painted in order, each with `kind` (`land` or `sea`) and `outline`. The last one over a point says what is there. An outline that crosses itself is drawn in parts |
 | `zones` | `id`, `name`, `anchor` (the middle of its name) and `outline`. An outline may lie over land: the zone is the water in it. Where two overlap, the first counts |
 | `nations` | `id`, `name` |
-| `stations` | `id`, `name`, `position`, `zone`, and `nation`: who holds it when the campaign starts |
+| `stations` | `id`, `name`, `position`, `zone` (as written: whether the station lies in it is not checked), and `nation`: who holds it when the campaign starts |
 | `routes` | `from`, `to` and `waypoints` between them, which can be empty. One entry serves both directions. A leg goes the short way round the Earth |
 
 - An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces or control characters.

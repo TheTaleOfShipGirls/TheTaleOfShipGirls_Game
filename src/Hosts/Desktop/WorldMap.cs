@@ -50,6 +50,8 @@ internal sealed class Globe
     /// <summary>A colour for each nation, as far apart as their number allows.</summary>
     public static Color ColorOf(int nation) => Color.FromHsv((0.55f + nation * 0.381966f) % 1, nation % 3 == 1 ? 0.75f : 0.45f, nation % 2 == 0 ? 1 : 0.85f);
 
+    public static Color ColorOf(ChartStation station) => ColorOf(station.Nation);
+
     public void Fit(Vector2 size)
     {
         // Who saw the whole world still does. Everyone else keeps the size of things.
@@ -240,7 +242,7 @@ public partial class WorldMap : Control
             var isChosen = station == Globe.Station;
             if (isChosen) DrawCircle(at, 11, Look.Light, antialiased: true);
             DrawCircle(at, 7, Look.Shore, antialiased: true);
-            DrawCircle(at, 5.5f, Globe.ColorOf(station.Nation), antialiased: true);
+            DrawCircle(at, 5.5f, Globe.ColorOf(station), antialiased: true);
         }
         if (Convoy is not null)
         {

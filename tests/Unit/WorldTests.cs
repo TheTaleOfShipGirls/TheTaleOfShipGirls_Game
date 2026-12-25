@@ -41,6 +41,10 @@ public class WorldTests
     [InlineData("nations/0/id", "\"\"", "WORLD_NATION A nation has a blank or padded identifier.")]
     [InlineData("zones/0/outline", "[[1, 1], [1, 2], [1, 1]]", "WORLD_ZONE Zone 'zo-1' needs an outline of at least three points.")]
     [InlineData("zones/0/outline", "[[1, -200], [1, 200], [2, 0]]", "WORLD_ZONE Zone 'zo-1' is wider than the whole world.")]
+    [InlineData("zones/0/outline", "[[1, -100], [1, 100], [2, 100], [2, -100]]", "WORLD_ZONE Zone 'zo-1' has an edge of more than 180 degrees. Put a point in between, or let it run past 180.")]
+    [InlineData("land/0/outline", "[[1, 100], [2, 0], [1, -100]]", "WORLD_LAND Land 1 has an edge of more than 180 degrees. Put a point in between, or let it run past 180.")]
+    [InlineData("zones/0/outline", "[[1, 1], [2, 2], [4, 4], [3, 3]]", "WORLD_ZONE Zone 'zo-1' lies on one line and holds no area.")]
+    [InlineData("stations/0/position", "[-80, 0]", "WORLD_STATION Station 'st-a1' lies outside the view.")]
     [InlineData("land/0/kind", "\"swamp\"", "WORLD_LAND Land 1 has the unknown kind 'swamp'.")]
     [InlineData("land/0/outline", "[]", "WORLD_LAND Land 1 needs an outline of at least three points.")]
     [InlineData("view/north", "-70", "WORLD_VIEW The view must lie between 85 south and 85 north, with its left edge between -180 and 180.")]
@@ -119,6 +123,28 @@ public class WorldTests
         Assert.Null(chart.Along("st-w3", "st-x", 0.5));
     }
 
+    [Fact]
+    public void Miles_grow_shorter_towards_the_pole()
+    {
+        var file = Sample();
+        (file["stations"]![0]!["position"], file["stations"]![1]!["position"]) = (JsonNode.Parse("[0, 0]"), JsonNode.Parse("[60, 60]"));
+        // 60 degrees north along a meridian, then 60 east, where the direct way measures 28.955 degrees.
+        file["routes"]!.AsArray().Clear();
+        file["routes"]!.AsArray().Add(JsonNode.Parse("""{"from":"st-a1","to":"st-a2","waypoints":[[60, 0]]}"""));
+        var chart = Chart(file);
+        Assert.Equal(30, chart.Along("st-a1", "st-a2", (60 + 28.955 / 2) / 88.955)!.Value.X, 0.01);
+    }
+
+    [Fact]
+    public void A_zone_can_go_round_the_whole_world()
+    {
+        var file = Sample();
+        file["zones"]![0]!["outline"] = JsonNode.Parse("[[-59, -180], [-59, 0], [-59, 180], [-58, 180], [-58, 0], [-58, -180]]");
+        var chart = Chart(file);
+        var y = chart.Zones[0].Outline.Average(x => x.Y);
+        Assert.All(new[] { -179, -90, 1, 170 }, x => Assert.Equal(chart.Zones[0].Name, chart.ZoneAt(new(x, y))?.Name));
+    }
+
     [Theory]
     [InlineData(RunKind.Calm)]
     [InlineData(RunKind.Interrupted)]
@@ -137,6 +163,8 @@ public class WorldTests
         // It sails at 14400 for 1,200 minutes. The interruption strikes at 15000.
         Assert.Equal(0.25, At(14700), 0.001);
         Assert.Equal(kind == RunKind.Calm ? 0.75 : 0.5, At(15300), 0.001);
+        // Short of the port until she is reported there.
+        Assert.Equal(kind == RunKind.Calm ? 0.95 : 0.5, At(15599), 0.001);
         Assert.Equal(kind == RunKind.Calm ? 1 : 0.5, At(15600), 0.001);
         Assert.Equal(1, At(17000));
     }

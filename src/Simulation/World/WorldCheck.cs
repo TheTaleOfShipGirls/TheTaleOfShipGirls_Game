@@ -62,6 +62,12 @@ public static class WorldCheck
     {
         if (points.Distinct().Count() < 3) throw Fault(code, $"{what} needs an outline of at least three points.");
         if (points.Max(x => x.Longitude) - points.Min(x => x.Longitude) > Turn) throw Fault(code, $"{what} is wider than the whole world.");
+        // Without a point between them, nobody can tell which way round such an edge should go.
+        if (points.Zip(points.Skip(1).Append(points[0])).Any(x => Math.Abs(x.First.Longitude - x.Second.Longitude) > Turn / 2))
+            throw Fault(code, $"{what} has an edge of more than 180 degrees. Put a point in between, or let it run past 180.");
+        var (start, other) = (points[0], points.First(x => x != points[0]));
+        if (points.All(x => (long)(other.Latitude - start.Latitude) * (x.Longitude - start.Longitude) == (long)(other.Longitude - start.Longitude) * (x.Latitude - start.Latitude)))
+            throw Fault(code, $"{what} lies on one line and holds no area.");
     }
 
     private static InvalidDataException Fault(string code, string text) => new($"WORLD_{code} {text}");

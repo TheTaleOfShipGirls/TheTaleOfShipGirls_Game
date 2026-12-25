@@ -27,14 +27,18 @@ One program, split into modules. Each module is the only writer of its state. Ot
 
 **A command that touches several modules** has one handler above them. It asks every module whether it agrees, lets each return its next state, and then replaces the whole campaign state once, or not at all. State is immutable, so a refusal leaves nothing to undo. The handler makes the change atomic. It does not decide what a value means: that rule belongs to the module that owns the value.
 
-**Every rule has one owner**, even while it still sits above the modules:
+**Every rule has one owner**, even while it still sits above the modules. Those that matter for the split:
 
 | Rule today | Where | Owner |
 | --- | --- | --- |
-| Who may order what, and which of several orders of one office acts | `OrderRules` | Government |
+| Who may order what, and which of several orders of one office acts | `Authority`, `OrderRules` | Government |
 | Whether the station has the fuel, who gets it when it is scarce, what a departure takes | `OrderRules` | Economy |
 | Rank of a fleet, which the leader sets | `CampaignState.Priorities` | Government. Economy reads it |
 | Whether a ship can sail, and when she arrives | `Fleet`, `Convoys` | Operations |
+| No voyage to a station of another government | `OrderRules` | Government |
+| Disruptions at sea | `Campaign` | Operations |
+| Order numbers and the list of waiting orders | `Campaign` | Kernel |
+| Forecasts | `Campaign` | The handler plays forward, Intelligence decides what may be asked |
 | Posts, meetings, promises, who is at fault, letters, trust | `PeopleRules` | People |
 | Who learns of an event, and for what reason; what a report shows | `PeopleRules` | Intelligence |
 | What happened, stored once | `CampaignState.Log` and `Events` | Kernel |

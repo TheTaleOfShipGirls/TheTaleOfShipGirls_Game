@@ -16,7 +16,7 @@ public static class JsonWorldSource
             // Check the version first. It decides which fields are known.
             if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("schemaVersion", out var version)
                 && version.ValueKind == JsonValueKind.Number && !(version.TryGetInt32(out var number) && number == WorldData.Version))
-                throw new InvalidDataException($"WORLD_VERSION The file has version {version.GetRawText()}. This game reads version {WorldData.Version}.");
+                throw new InvalidDataException($"WORLD_VERSION The file has version {(version.GetRawText() is { Length: <= 10 } text ? text : "(a long number)")}. This game reads version {WorldData.Version}.");
             return document.Deserialize<WorldData>(Options) ?? throw new JsonException("The file is empty.");
         }
         // The parser reports malformed text in a property name as an invalid operation.

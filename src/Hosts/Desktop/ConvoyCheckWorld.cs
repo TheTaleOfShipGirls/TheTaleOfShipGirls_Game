@@ -17,6 +17,10 @@ internal sealed partial class ConvoyCheck
         Expect(Has("world") && scene.FocusKey() == "world" && Globe.Station is null && Globe.Zone is null, "opens with nothing chosen");
         Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "shows the whole world at first");
         await Look("world-2-whole");
+        var size = Globe.Size;
+        Globe.Fit(size / 2);
+        Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "a smaller window still shows the whole world");
+        Globe.Fit(size);
         await Choosing();
         await Moving();
         await Press(Key.Escape);
@@ -32,6 +36,7 @@ internal sealed partial class ConvoyCheck
 
     private async Task Choosing()
     {
+        Expect(Globe.Chart.Stations.All(x => Globe.Chart.Stations.All(y => x.Nation == y.Nation == (Globe.ColorOf(x) == Globe.ColorOf(y)))), "stations have one colour if they have one holder");
         foreach (var station in Globe.Chart.Stations)
         {
             Globe.GoTo(station.Point);
@@ -117,6 +122,9 @@ internal sealed partial class ConvoyCheck
         await Look($"world-6-{kind}-port");
         await Press(Key.M);
         Expect(!Has("world") && Has("station-st-a1"), "M returns to the sample's map");
+        await Press(Key.M);
+        await Press(Key.Escape);
+        Expect(!Has("world") && Has("station-st-a1"), "Esc does too");
         await Use(Next);
         await Use("pick-convoy-0");
         await Use("confirm");

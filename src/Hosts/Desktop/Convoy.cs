@@ -429,7 +429,12 @@ public partial class Convoy : Control
             GoToStart();
             return;
         }
-        if (screen != Screen.Run || view == Nothing) return;
+        if (screen != Screen.Run) return;
+        if (view == Nothing)
+        {
+            if (showsWorld) ToggleWorld();
+            return;
+        }
         if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
         view = before.View;
         if (view == Nothing) earlier.Clear();
