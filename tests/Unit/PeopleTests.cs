@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Maritime.Simulation;
+using Maritime.Simulation.Kernel;
 using Maritime.Simulation.People;
 using Xunit;
 
@@ -157,7 +158,7 @@ public class PeopleTests
     {
         var campaign = At(Do(Start(), 14400, FleetPost, Both), 30000);
         Assert.Equal((Outcome.Missed, false), (Commitment(campaign).Outcome, Commitment(campaign).IsMakersFault));
-        Assert.Equal(new Cause("po-af/1", FleetCommander), campaign.State.Society.Commitments["me-1"].Cause);
+        Assert.Equal(new Cause("po-af/1", FleetCommander, false, 1), campaign.State.Society.Commitments["me-1"].Cause);
         Assert.Equal(Reasons.ByOffice, campaign.Reports(Officer).Single(x => x.Kind == EventKind.CommitmentJudged).Reason);
         Assert.Null(Mail(campaign));
 
@@ -485,8 +486,7 @@ public class PeopleTests
 
         // The order of that minute was still the old holder's. She no longer holds a post, and her old post is empty.
         var set = campaign.State.Events.Single(x => x.Kind == EventKind.TookPost);
-        Assert.Equal(["ch-a2", Commander, Leader, Harbor, Receiver], set.KnownTo.Select(x => x.Id).Order(StringComparer.Ordinal));
-        Assert.Equal(Commander, set.KnownTo.Single(x => x.Id == Harbor).Holder);
+        Assert.Equal(["ch-a0", "ch-a2", Commander, Leader, Harbor, Receiver], Knowing(campaign, set));
         Assert.Equal(OrderCodes.Vacant, campaign.Preview(new SetFuelReserve(new("st-a2"), 5), Receiver));
         Assert.Equal(OrderCodes.Vacant, Refused(Do(campaign, 1500, Receiver, new SetFuelReserve(new("st-a2"), 5))));
         Assert.Equal(OrderCodes.Vacant, Refused(Do(campaign, 1600, Receiver, new SetFuelReserve(new("st-a2"), 5), instructed: true)));
@@ -599,7 +599,7 @@ public class PeopleTests
         // The leader knows what the office was told, and the meeting. Nobody else hears of the meeting or the letter.
         Assert.Equal(movers.Length + 3, campaign.Reports(Chief).Count);
         foreach (var outsider in new[] { "leader:gov-b", "po-b1", "ch-b2", "nobody" }) Assert.Empty(campaign.Reports(outsider));
-        Assert.Empty(campaign.State.Events.Single(x => x.Kind == EventKind.Interrupted).KnownTo);
+        Assert.Empty(campaign.State.Events.Where(x => x.Kind == EventKind.Interrupted).SelectMany(x => Knowing(campaign, x)));
     }
 
     /// <summary>Two interruptions that differ only in what caused them read alike, to everyone.</summary>
@@ -695,6 +695,28 @@ public class PeopleTests
         Assert.Equal(("none", "none"), (Why(At(Start(), 15840), EventKind.PromiseJudged), Why(At(Start(), 15840), EventKind.CommitmentJudged)));
         Assert.Equal("Departed sh-a1@20000", Why(Do(PromisedAgain("at-home"), 20000, FleetPost, Sail("cv-2", "sh-a1", "sh-a3")), EventKind.CommitmentJudged, Offer));
         Assert.Equal("Appointed po-af@100", Why(Do(Start(), 100, Leader, new AppointOfficer(Officer, FleetPost)), EventKind.TookPost));
+
+        // Of two delays, the later one.
+        var file = Sample();
+        var twice = Branch("interrupted", file with { Fixture = file.Fixture! with { Disruptions = [.. file.Fixture.Disruptions, new("di-2", "cv-1", 60)] } });
+        At(twice, 15199).Disrupt("di-2");
+        Assert.Equal("Delayed sh-a2@15200", Why(At(twice, 15840), EventKind.PromiseJudged));
+        Assert.Equal([15000L, 15200L], twice.Reports(Leader).Where(x => x.Kind == EventKind.Delayed).Select(x => x.Time.Minutes).Distinct());
+
+        // The same for a person who is kept from a meeting. Planned for 14200, she comes at 15420, and the meeting is at 15120.
+        twice = Start(file with
+        {
+            Fixture = file.Fixture with
+            {
+                Convoys = [.. file.Fixture.Convoys, new("cv-9", "fl-a", "st-a2", "st-a1", ["sh-a4"])],
+                Meetings = [file.Fixture.Meetings[0] with { To = Commander }],
+                Disruptions = [new("di-1", "cv-9", 720), new("di-2", "cv-9", 500)]
+            }
+        });
+        Do(twice, 13000, FleetPost, Sail("cv-9", "sh-a4"));
+        At(twice, 13099).Disrupt("di-1");
+        At(twice, 13199).Disrupt("di-2");
+        Assert.Equal("Delayed sh-a4@13200", Why(At(twice, 15120), EventKind.CommitmentJudged));
     }
 
     [Fact]
@@ -939,16 +961,50 @@ public class PeopleTests
 
     private static JsonNode Told(JsonNode state, EventKind kind) => state["events"]!.AsArray().First(x => (int)x!["kind"]! == (int)kind)!;
 
-    /// <summary>The events that follow close the gap, so only its absence shows.</summary>
+    private static string[] Knowing(Campaign campaign, EventRecord item) =>
+        [.. campaign.State.Knowledge.Readers.Keys.Where(x => campaign.State.Knowledge.Knows(x, item.Id))];
+
+    private static JsonNode Reads(JsonNode state, string reader) => Find(state, "readers", reader);
+
+    private static void Unlearn(JsonNode state, JsonNode item)
+    {
+        foreach (var reader in state["readers"]!.AsArray().ToList())
+        {
+            var numbers = reader!["events"]!.AsArray().Select(x => (long)x!).ToList();
+            if (numbers.IndexOf((long)item["id"]!) is not (>= 0 and var at)) continue;
+            foreach (var list in new[] { "events", "reasons", "as" }) reader[list]!.AsArray().RemoveAt(at);
+            if (numbers.Count == 1) state["readers"]!.AsArray().Remove(reader);
+        }
+    }
+
+    /// <summary>Someone learns of an event as she learned of the first one, in its place in the sequence.</summary>
+    private static void Learn(JsonNode state, string reader, long item)
+    {
+        var node = Reads(state, reader);
+        var at = node["events"]!.AsArray().Count(x => (long)x! < item);
+        node["events"]!.AsArray().Insert(at, item);
+        foreach (var list in new[] { "reasons", "as" }) node[list]!.AsArray().Insert(at, node[list]![0]!.DeepClone());
+    }
+
+    /// <summary>The events that follow close the gap and nothing refers to it, so only its absence shows.</summary>
     private static void Forget(JsonNode state, EventKind kind)
     {
-        var events = state["events"]!.AsArray();
-        events.Remove(Told(state, kind));
-        for (var index = 0; index < events.Count; index++)
-        {
-            events[index]!["id"] = index + 1;
-            events[index]!.AsObject().Remove("cause");
-        }
+        var item = Told(state, kind);
+        var gone = (long)item["id"]!;
+        Unlearn(state, item);
+        state["events"]!.AsArray().Remove(item);
+        foreach (var other in state["events"]!.AsArray()) other!.AsObject().Remove("cause");
+        foreach (var list in new[] { "passages", "convoyPassages" })
+            if (state[list] is JsonArray passages) foreach (var passage in passages.Where(x => (long)x!["departure"]! == gone).ToList()) passages.Remove(passage);
+        foreach (var reader in state["readers"]!.AsArray())
+            for (var index = 0; index < reader!["events"]!.AsArray().Count; index++) reader["events"]![index] = Closer((long)reader["events"]![index]!);
+        foreach (var (list, field) in new[] { ("events", "id"), ("passages", "departure"), ("passages", "delay"), ("convoyPassages", "departure"), ("convoyPassages", "delay"),
+            ("commitments", "judgement"), ("letters", "sending"), ("posts", "appointment") })
+            if (state[list] is JsonArray entries)
+                foreach (var entry in entries)
+                    if (entry![field] is { } number) entry[field] = Closer((long)number);
+
+        long Closer(long number) => number > gone ? number - 1 : number;
     }
 
     /// <summary>A letter and its offer, copied for a meeting that does not exist.</summary>
@@ -976,7 +1032,34 @@ public class PeopleTests
         { "meeting judgement forgotten", s => Forget(s, EventKind.CommitmentJudged) },
         { "letter forgotten", s => Forget(s, EventKind.LetterSent) },
         { "answer forgotten", s => Forget(s, EventKind.LetterClosed) },
-        { "event known to nobody", s => Told(s, EventKind.PromiseJudged)["knownTo"] = new JsonArray() },
+        { "event known to nobody", s => Unlearn(s, Told(s, EventKind.PromiseJudged)) },
+        { "knowledge lost", s => s.AsObject().Remove("readers") },
+        { "event known twice", s => Learn(s, Chief, (long)Told(s, EventKind.PromiseJudged)["id"]!) },
+        { "event that never happened", s => Learn(s, Chief, 99) },
+        { "events known out of sequence", s => (Reads(s, Chief)["events"]![0], Reads(s, Chief)["events"]![1]) = (2, 1) },
+        { "reader without an event", s => s["readers"]!.AsArray().Insert(0, JsonNode.Parse("""{"id":"ch-a0","events":[],"reasons":[],"as":[]}""")) },
+        { "reader twice", s => s["readers"]!.AsArray().Insert(0, s["readers"]![0]!.DeepClone()) },
+        { "reason missing", s => Reads(s, Chief)["reasons"]!.AsArray().RemoveAt(0) },
+        { "mark missing", s => Reads(s, Chief)["as"]!.AsArray().RemoveAt(0) },
+        { "mark of an unknown kind", s => Reads(s, Chief)["as"]![0] = 4 + (int)Reads(s, Chief)["as"]![0]! },
+        { "order of another office", s => Reads(s, Receiver)["as"]![0] = 1 },
+        { "fuel shown to a station", s => Reads(s, Receiver)["as"]![0] = 2 },
+        { "silence nobody knows of", s => Reads(s, Officer)["silences"] = new JsonArray("po-af/1") },
+        { "passage lost", s => s["passages"]!.AsArray().RemoveAt(0) },
+        { "all passages lost", s => s.AsObject().Remove("passages") },
+        { "passage of another departure", s => s["passages"]![0]!["departure"] = 2 },
+        { "passage by another decider", s => s["passages"]![0]!["decidedBy"] = 1 },
+        { "passage with a delay", s => s["passages"]![0]!["delay"] = 2 },
+        { "convoy passage lost", s => s.AsObject().Remove("convoyPassages") },
+        { "convoy that sailed in silence", s => s["convoyPassages"]![0]!["wasLeaderSilent"] = true },
+        { "judged by no event", s => Find(s, "commitments", "me-1").AsObject().Remove("judgement") },
+        { "judged by another event", s => Find(s, "commitments", "me-1")["judgement"] = 1 },
+        { "judged by a missing event", s => Find(s, "commitments", "me-1")["judgement"] = 99 },
+        { "open but judged", s => Find(s, "commitments", Offer)["judgement"] = 3 },
+        { "letter sent by another event", s => s["letters"]![0]!["sending"] = 1 },
+        { "caused by another departure", s => Find(s, "commitments", "me-1")["cause"]!["departure"] = 2 },
+        { "caused by a silence that was none", s => Find(s, "commitments", "me-1")["cause"]!["wasLeaderSilent"] = true },
+        { "promise broken by the leader", s => s["promises"]![0]!["isLeadersFault"] = true },
         { "departure of another ship", s => Told(s, EventKind.Departed)["facts"]!["ship"] = "sh-a3" },
         { "miss settled by nothing", s => Find(s, "commitments", "me-1")["isSettled"] = true },
         { "unknown holder", s => Find(s, "posts", FleetPost)["holder"] = "ch-x" },
@@ -1050,9 +1133,9 @@ public class PeopleTests
         { "event before its cause", s => s["events"]![0]!["cause"] = 2 },
         { "event in the future", s => s["events"]!.AsArray()[^1]!["time"] = 17001 },
         { "events out of sequence", s => s["events"]![0]!["time"] = 15121 },
-        { "event known to nobody we know", s => s["events"]![0]!["knownTo"]![0]!["id"] = "ch-x" },
-        { "event known to a null", s => s["events"]![0]!["knownTo"]![0] = null },
-        { "event known to an unknown holder", s => s["events"]![0]!["knownTo"]!.AsArray().First(x => x!["holder"] is not null)!["holder"] = "ch-x" },
+        { "event known to nobody we know", s => Reads(s, Officer)["id"] = "ch-a1x" },
+        { "event known to a null", s => s["readers"]![0] = null },
+        { "event known for a null", s => s["readers"]![0]!["reasons"]![0] = null },
         { "event of an order never given", s => s["events"]![0]!["order"] = "po-af/9" },
         { "event of a broken order reference", s => s["events"]![0]!["order"] = "po-af" },
         { "convoy sent by nobody", s => s["convoys"]![0]!["by"] = "ch-x" },
@@ -1083,11 +1166,13 @@ public class PeopleTests
         Refuse(late, "missed offer settled", s => Find(s, "commitments", Offer)["isSettled"] = true, Longer());
         Refuse(late, "offer made after the last reply", s => Find(s, "commitments", Offer)["made"] = 19921, Longer());
         // A judgement before its deadline.
-        Refuse(At(Start(), 100), "judged early", s => s["events"] = JsonNode.Parse("""[{"id":1,"kind":9,"time":50,"decidedBy":0,"facts":{"subject":"pr-1"},"knownTo":[{"id":"po-a2","reason":"NOT_ARRIVED"}]}]"""));
+        Refuse(At(Start(), 100), "judged early", s => s["events"] = JsonNode.Parse("""[{"id":1,"kind":9,"time":50,"decidedBy":0,"facts":{"subject":"pr-1"}}]"""));
         Refuse(Branch("interrupted"), "refusal invented", s => Told(s, EventKind.Departed)["kind"] = (int)EventKind.Refused);
         var struck = At(Branch("interrupted"), 15100);
         Refuse(struck, "interruption forgotten", s => Forget(s, EventKind.Interrupted));
-        Refuse(struck, "interruption known", s => Told(s, EventKind.Interrupted)["knownTo"] = JsonNode.Parse("""[{"id":"po-a2","reason":"ROUTE_INTERRUPTED"}]"""));
+        Refuse(struck, "interruption known", s => Learn(s, Receiver, (long)Told(s, EventKind.Interrupted)["id"]!));
+        Refuse(struck, "delay forgotten by the ship", s => s["passages"]![0]!.AsObject().Remove("delay"));
+        Refuse(struck, "delay forgotten by the convoy", s => s["convoyPassages"]![0]!.AsObject().Remove("delay"));
         var turned = Do(Start(), 100, FleetPost, Sail("cv-1", "sh-a4"));
         Refuse(turned, "refusal forgotten", s => Forget(s, EventKind.Refused));
         var replaced = At(Start(), 99);
@@ -1098,13 +1183,17 @@ public class PeopleTests
         var absent = Do(Do(Start(), 100, FleetPost, Send("sh-a4", "st-a1")), 200, Leader, new AppointOfficer(Officer, Receiver));
         Refuse(absent, "appointed to her own post", s => Find(s, "posts", Receiver)["appointed"] = Commander);
         Refuse(absent, "appointment forgotten", s => Forget(s, EventKind.Appointed));
+        Refuse(absent, "appointment without its event", s => Find(s, "posts", Receiver).AsObject().Remove("appointment"));
+        Refuse(absent, "appointment by another event", s => Find(s, "posts", Receiver)["appointment"] = 1);
         Refuse(explained, "letter in the future", s => (s["letters"]![0]!["sent"], s["letters"]![0]!["replyBy"]) = (17001, 21321));
         var campaign = Campaign.Start(CampaignTests.Harbor(), 7);
         Assert.Empty(campaign.View().People.Posts);
         Assert.Empty(campaign.Reports("player"));
         Assert.Equal(OrderCodes.Command, campaign.Submit(new("player", 1, new AppointOfficer("a", "b"))).Rejection);
         foreach (var (name, value) in new[] { ("posts", """[{"id":"po-a1"}]"""), ("trusts", """[{"from":"a","to":"b","value":1}]"""),
-            ("promises", """[{"id":"a","outcome":3,"supplied":0}]"""), ("events", """[{"id":1,"kind":0,"time":1,"decidedBy":0,"facts":{},"knownTo":[]}]""") })
+            ("promises", """[{"id":"a","outcome":3,"supplied":0}]"""), ("events", """[{"id":1,"kind":0,"time":1,"decidedBy":0,"facts":{}}]"""),
+            ("readers", """[{"id":"po-a1","events":[1],"reasons":["ORDERED"],"as":[0]}]"""), ("convoyPassages", """[{"convoy":"cv-1","departure":1,"order":"po-af/1","wasLeaderSilent":false}]"""),
+            ("passages", """[{"ship":"sh-a1","departure":1,"order":"po-af/1","decidedBy":0,"facts":{}}]""") })
             Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(CampaignTests.Harbor(),
                 SaveTests.Edited(campaign.Save(), s => s[name] = JsonNode.Parse(value)))).Message);
     }
@@ -1154,7 +1243,6 @@ public class PeopleTests
             Campaign.Load(scenario, At(plain, 60000).Save());
             Assert.DoesNotContain(plain.View().People.Commitments, x => x.Outcome == Outcome.Open);
             Assert.DoesNotContain(plain.View().People.Letters, x => x.Answer is null);
-            Assert.All(plain.State.Events, x => Assert.Equal(x.KnownTo.Length, x.KnownTo.Select(seen => seen.Id).Distinct().Count()));
             kinds.UnionWith(plain.State.Events.Select(x => x.Kind));
         }
         Assert.Equal([], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));

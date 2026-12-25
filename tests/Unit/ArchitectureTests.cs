@@ -64,14 +64,18 @@ public class ArchitectureTests
     }
 
     [Theory]
-    [InlineData("Kernel", "World|Operations|Authority|Supply|People")]
-    [InlineData("World", "Kernel|Operations|Authority|Supply|People")]
-    [InlineData("Operations", "Kernel|World|Authority|Supply|People")]
-    [InlineData("Authority", "Kernel|World|Operations|Supply|People")]
-    [InlineData("Supply", "Kernel|World|Operations|Authority|People")]
-    [InlineData("People", "Kernel|World|Operations|Authority|Supply")]
-    public void Modules_do_not_mention_modules_they_may_not_use(string module, string forbidden)
+    [InlineData("Government")]
+    [InlineData("Intelligence")]
+    [InlineData("Kernel")]
+    [InlineData("Operations")]
+    [InlineData("People")]
+    [InlineData("Supply")]
+    [InlineData("World")]
+    public void Modules_do_not_mention_other_modules(string module)
     {
+        Assert.Contains(module, Modules);
+        // Its types are out of reach without its namespace. A property may be called Government.
+        var forbidden = string.Join('|', Modules.Where(x => x != module).Select(x => $@"Simulation\.{x}|(?<!\.){x}\."));
         // The parent folder composes modules, so no module may name its types.
         var composition = string.Join('|', Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs")
             .SelectMany(File.ReadLines)
@@ -81,8 +85,10 @@ public class ArchitectureTests
         var files = Directory.GetFiles(Repo.PathTo($"src/Simulation/{module}"), "*.cs", SearchOption.AllDirectories);
         Assert.NotEmpty(files);
         var code = files.SelectMany(File.ReadLines).Where(line => !line.TrimStart().StartsWith("//"));
-        Assert.DoesNotContain(code, line => Regex.IsMatch(line, $@"\b({forbidden}|{composition})\b"));
+        Assert.DoesNotContain(code, line => Regex.IsMatch(line, $@"\b(?:{forbidden}|(?:{composition})\b)"));
     }
+
+    private static string[] Modules => [.. Directory.GetDirectories(Repo.PathTo("src/Simulation")).Select(path => Path.GetFileName(path)).Where(name => name is not ("bin" or "obj")).Order(StringComparer.Ordinal)];
 
     /// <summary>
     /// The files above the modules make a change atomic. A new rule belongs into the module that owns its state, so a
@@ -90,19 +96,19 @@ public class ArchitectureTests
     /// </summary>
     [Fact]
     public void No_new_rules_gather_above_the_modules() => Assert.Equal(
-        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "Observed.cs", "OrderRules.cs", "PeopleRules.cs", "PlainText.cs",
+        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs", "PlainText.cs",
             "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
 
     /// <summary>Its rules belong to three modules. It can only get shorter: lower the number with it.</summary>
     [Fact]
-    public void The_shared_people_rules_do_not_grow() => Assert.InRange(File.ReadLines(Repo.PathTo("src/Simulation/PeopleRules.cs")).Count(), 1, 566);
+    public void The_shared_people_rules_do_not_grow() => Assert.InRange(File.ReadLines(Repo.PathTo("src/Simulation/PeopleRules.cs")).Count(), 1, 415);
 
     /// <summary>A host goes through Campaign and Contracts. These are the only calls past them, and each is a pure function.</summary>
     [Fact]
     public void Hosts_do_not_reach_into_modules()
     {
-        const string module = @"\b(?:Kernel|World|Operations|Authority|Supply|People|Government|Economy|Battle|Intelligence|Narrative|Planning)\b";
+        const string module = @"\b(?:Kernel|World|Operations|Government|Supply|People|Economy|Battle|Intelligence|Narrative|Planning)\b";
         var reaches = Directory.GetFiles(Repo.PathTo("src"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !path.StartsWith(Repo.PathTo("src/Simulation") + Path.DirectorySeparatorChar))
             .SelectMany(path => File.ReadLines(path).Select(line => Regex.Match(line, $@"\bSimulation\.({module})")).Where(match => match.Success)
@@ -114,8 +120,7 @@ public class ArchitectureTests
 
     [Fact]
     public void Every_simulation_module_is_covered_by_the_module_rule() =>
-        Assert.Equal(["Authority", "Kernel", "Operations", "People", "Supply", "World"], Directory.GetDirectories(Repo.PathTo("src/Simulation"))
-            .Select(path => Path.GetFileName(path)).Where(name => name is not ("bin" or "obj")).Order());
+        Assert.Equal(["Government", "Intelligence", "Kernel", "Operations", "People", "Supply", "World"], Modules);
 
     private static bool HasFloat(Type type) =>
         type == typeof(float) || type == typeof(double) || type == typeof(Half) || type == typeof(decimal)

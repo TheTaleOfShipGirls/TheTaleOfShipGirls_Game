@@ -10,7 +10,7 @@ using Xunit;
 namespace Maritime.Tests;
 
 /// <summary>
-/// Saves stored on 2026-12-24 under rules 3. They must keep loading. If a change makes that impossible, raise the
+/// Saves stored on 2026-12-25 under rules 3 and format 2. They must keep loading. If a change makes that impossible, raise the
 /// number of the rules or the format, say so in the pull request, and store new ones beside a decision about the old.
 /// </summary>
 public class StoredSaveTests
@@ -81,13 +81,13 @@ public class StoredSaveTests
         Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = by }).Rejection);
 
     [Theory]
-    [InlineData("save-sailed", "e9ed3517ee130277885ef0b83d3fb3289df5588fbbc1943c32ee39482bd1a716")]
-    [InlineData("save-late", "4ffb761fac061f138449fed69127476b46136b94749340e5a3102dd7ecf7621c")]
-    [InlineData("save-letter", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
-    [InlineData("save-answered", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
-    [InlineData("save-home", "ed8d87c46083cda515dfc26d1529f1991b5a24acff46a97720ade8215a20053b")]
-    [InlineData("save-explained", "57420c26c0325a0a88e97b0fa52743d192d37bcf09d3d9cf663cc1c648a0d828")]
-    [InlineData("save-silent", "4a96a491efd2b7bf6c62deeddced755489e567b68d5e9b0c9e9422ffccb643a8")]
+    [InlineData("save-sailed", "84b8c6fb09b83206ed955f9dcb84eed73cf2e5e052dc429f229eecde6344de69")]
+    [InlineData("save-late", "c106c9b4cdb63e531d401b658af8850e01e5256cdf1e08da8323ff58793ae32e")]
+    [InlineData("save-letter", "ad68bf07cb2bf4c33766469058e54d3fb84763a186c03ece7e95cc1cb5b7fd1b")]
+    [InlineData("save-answered", "ad68bf07cb2bf4c33766469058e54d3fb84763a186c03ece7e95cc1cb5b7fd1b")]
+    [InlineData("save-home", "e0ad1292617eb806d37c01ac5670620c847b492bb3075621126ae6184ce963a5")]
+    [InlineData("save-explained", "e147bda1b5919d06aa64707ba0c9656258771ea4d535f783a5ac4e3ae2855838")]
+    [InlineData("save-silent", "fc423959eeba34ff560d56396d91f7ca7aecc2626c29e9153ea3aafbcf3a1ffc")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
         var campaign = Campaign.Load(World, Stored(name));
@@ -103,7 +103,7 @@ public class StoredSaveTests
         foreach (var (name, campaign) in Play())
         {
             if (Environment.GetEnvironmentVariable("STORE_SAVES") is { } folder) File.WriteAllBytes(Path.Combine(folder, $"{name}.json"), campaign.Save());
-            Assert.Equal(Encoding.UTF8.GetString(Stored(name)), Encoding.UTF8.GetString(campaign.Save()));
+            else Assert.Equal(Encoding.UTF8.GetString(Stored(name)), Encoding.UTF8.GetString(campaign.Save()));
         }
     }
 
@@ -161,8 +161,22 @@ public class StoredSaveTests
         var waiting = Campaign.Start(World, 7);
         Give(waiting, Fleet, new DispatchEscort(new("sh-a2"), new("st-a2")), instructed: Leader);
         Give(waiting, Other, new DispatchEscort(new("sh-a3"), new("st-a2")), asked: Leader);
+        // Nor a convoy that sailed because the leader did not answer, and what that broke.
+        var silent = Campaign.Start(World, 7);
+        silent.AdvanceTo(new(14399));
+        Give(silent, Fleet, new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")]), asked: Leader);
+        silent.AdvanceTo(new(16000));
+        // A passage repeats what the departure says, without the fuel. These are not in it.
+        string[] never = [.. new[] { "Fuel", "FuelLeft", "Outcome", "Station", "Subject" }.Select(x => $"Passages.Ships[].value.Facts.{x}")];
+        // Nor such an order that was replaced or refused: sh-a4 is at st-a2 already.
+        var turned = Campaign.Start(World, 7);
+        Give(turned, Fleet, new DispatchEscort(new("sh-a4"), new("st-a1")), asked: Leader);
+        Give(turned, Fleet, new DispatchEscort(new("sh-a4"), new("st-a2")), asked: Leader);
+        turned.AdvanceTo(new(1));
+        Give(turned, Fleet, new DispatchEscort(new("sh-a4"), new("st-a2")), instructed: Leader);
+        turned.AdvanceTo(new(2));
         HashSet<string> all = [], changed = [], used = [];
-        foreach (var campaign in Play().Select(x => x.Campaign).Append(waiting))
+        foreach (var campaign in Play().Select(x => x.Campaign).Concat([waiting, silent, turned]))
         {
             var values = Values(campaign.State);
             Assert.Equal(values, Values(Campaign.Load(World, campaign.Save()).State));
@@ -174,7 +188,7 @@ public class StoredSaveTests
         // What no play changes could be left out of a save unnoticed.
         Assert.Equal(string.Join(' ', passing), string.Join(' ', all.Except(changed).Where(x => !still.Any(part => Holds(part, x)) && !changed.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
         // Orders and entries come only with play, so each value in them counts as changed. It must have been used too.
-        Assert.Equal("", string.Join(' ', changed.Where(x => !used.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
+        Assert.Equal(string.Join(' ', never), string.Join(' ', changed.Where(x => !used.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
 
         static bool Holds(string whole, string part) => part == whole || part.StartsWith(whole + ".", StringComparison.Ordinal) || part.StartsWith(whole + "[", StringComparison.Ordinal);
         static string Place(string value) => System.Text.RegularExpressions.Regex.Replace(value[..value.IndexOf(" = ", StringComparison.Ordinal)], @"\[\d+\]", "[]");
@@ -190,7 +204,8 @@ public class StoredSaveTests
                 {
                     case null or string or Enum:
                     case not null when value.GetType().IsPrimitive:
-                        found.Add($"{path} = {value ?? "nothing"}");
+                        // The first name of a kind is what a new value would hold.
+                        found.Add($"{path} = {(value is Enum && Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) == 0 ? "nothing" : value ?? "nothing")}");
                         break;
                     case IEnumerable list:
                         var index = 0;
@@ -204,7 +219,9 @@ public class StoredSaveTests
                         foreach (var field in value.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
                         {
                             var name = field.Name.TrimStart('<').Split('>')[0];
-                            Walk(path.Length == 0 ? name : $"{path}.{name}", field.GetValue(value));
+                            // Two kinds of entry may both have a Convoy, and an example of one is none of the other.
+                            var owner = value.GetType().BaseType is { IsAbstract: true, Namespace: "Maritime" or "Maritime.Simulation" } ? $"({value.GetType().Name})" : "";
+                            Walk(path.Length == 0 ? name : $"{path}{owner}.{name}", field.GetValue(value));
                         }
                         break;
                 }
@@ -277,6 +294,15 @@ public class StoredSaveTests
 
     // What is refused
 
+    /// <summary>Stored before format 2, when each event said who knew of it. A player reads a sentence, and nothing is lost.</summary>
+    [Fact]
+    public void A_save_of_an_older_form_is_refused_by_name()
+    {
+        Assert.StartsWith("{\"format\":1,", Encoding.UTF8.GetString(Stored("save-format-1")), StringComparison.Ordinal);
+        Assert.Equal(SaveCodes.Format, Refusal(Stored("save-format-1")));
+        Assert.StartsWith("This save is from another version of the game", FileProblems.Explain(SaveCodes.Format), StringComparison.Ordinal);
+    }
+
     private static string? Refusal(byte[] save)
     {
         try
@@ -311,10 +337,10 @@ public class StoredSaveTests
     }
 
     [Theory]
-    [InlineData("\"format\":1", "\"format\":2", SaveCodes.Format)]
+    [InlineData("\"format\":2", "\"format\":3", SaveCodes.Format)]
     [InlineData("\"rules\":3", "\"rules\":4", SaveCodes.Rules)]
     [InlineData("\"rules\":3", "\"rules\":2", SaveCodes.Rules)]
-    [InlineData("\"format\":1", "\"format\":2,\"added\":[]", SaveCodes.Format)]
+    [InlineData("\"format\":2", "\"format\":3,\"added\":[]", SaveCodes.Format)]
     public void A_player_reads_that_a_save_is_from_another_version(string from, string to, string code)
     {
         var demonstration = Demonstration.Convoy(ComparisonTests.Sample(), Stored("convoy-14399"));

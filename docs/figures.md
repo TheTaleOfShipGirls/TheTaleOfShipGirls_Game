@@ -10,7 +10,7 @@ How long things take, how much memory they need and how large a save gets. Nothi
 bash tools/figures.sh
 ```
 
-Release build, Apple M5, 24 GB, macOS, .NET 11.0.1, 2026-12-24. Three runs, and the table gives the lowest and the highest. Other programs were using the machine, so a quiet one is faster. Each time for a save, a load and the reports is the middle one of 20, after a first one that also compiles the code. The first load of a small save takes 35 to 54 ms for that reason. Saving and loading are measured without the disk.
+Release build, Apple M5, 24 GB, macOS, .NET 11.0.1, 2026-12-25. Three runs, and the table gives the lowest and the highest. Other programs were using the machine, so a quiet one is faster. Each time for a save, a load and the reports is the middle one of 20, after a first one that also compiles the code. The first load of a small save takes 42 to 79 ms for that reason. Saving and loading are measured without the disk.
 
 A **record** is a dated entry of the log or a dated event with everyone who learned of it.
 
@@ -18,11 +18,11 @@ A **record** is a dated entry of the log or a dated event with everyone who lear
 
 | What | Time | Peak memory |
 | --- | --- | --- |
-| The 32 comparison runs, 20 days each, with their files | 0.46 to 0.67 s together | 85 MiB |
-| Save at the end of the sample, 6.8 kB | 0.09 to 0.14 ms | 74 MiB with the load |
-| Load that save | 0.9 to 1.4 ms | |
-| One day in which nothing happens, minute by minute | 0.18 to 0.27 ms | 72 MiB with the year |
-| One year in which nothing happens, minute by minute | 47 to 69 ms | |
+| The 32 comparison runs, 20 days each, with their files | 0.51 to 0.88 s together | 86 MiB |
+| Save at the end of the sample, 7.3 kB | 0.11 to 0.23 ms | 76 MiB with the load |
+| Load that save | 1.1 to 2.1 ms | |
+| One day in which nothing happens, minute by minute | 0.20 to 0.40 ms | 73 MiB with the year |
+| One year in which nothing happens, minute by minute | 44 to 78 ms | |
 | The same year in one step | 0.001 ms or less | |
 
 An empty minute costs about 0.1 microseconds. Time that passes is free. What happens in it is not.
@@ -33,14 +33,14 @@ Three ships sail to and fro without a pause, in the sample's world but with endl
 
 | Records | Campaign days | Save | In memory | Save time | Load time | The leader's reports, read once |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 9 | 0 | 3.8 kB | 0.03 MiB | 0.1 ms | 0.5 to 0.7 ms | 0.01 ms or less |
-| 99 | 5 | 24 kB | 0.07 MiB | 0.3 to 0.4 ms | 1.2 to 1.8 ms | 0.02 to 0.04 ms |
-| 534 | 30, like the sample | 122 kB | 0.3 MiB | 1.5 to 2.6 ms | 6 to 9 ms | 0.2 to 0.3 ms |
-| 5,394 | 300, ten times as long | 1.2 MB | 3 MiB | 8 to 14 ms | 23 to 49 ms | 1 to 2 ms |
-| 9,999 | 556 | 2.3 MB | 6 MiB | 24 to 33 ms | 44 to 91 ms | 1 to 6 ms |
-| 99,999 | 5,560 | 23 MB | 58 MiB | 129 to 180 ms | 0.5 to 0.7 s | 13 to 14 ms |
+| 9 | 0 | 4.5 kB | 0.04 MiB | 0.1 ms | 0.6 to 1.1 ms | 0.01 ms or less |
+| 99 | 5 | 22 kB | 0.09 MiB | 0.3 to 0.5 ms | 1.4 to 2.4 ms | 0.01 ms or less |
+| 534 | 30, like the sample | 107 kB | 0.4 MiB | 1.9 to 3.1 ms | 7 to 11 ms | 0.05 ms or less |
+| 5,394 | 300, ten times as long | 1.1 MB | 4 MiB | 13 to 26 ms | 33 to 42 ms | 0.3 to 0.4 ms |
+| 9,999 | 556 | 2.0 MB | 7 MiB | 24 to 34 ms | 42 to 87 ms | 0.4 to 0.8 ms |
+| 99,999 | 5,560 | 21 MB | 72 MiB | 115 to 479 ms | 0.6 to 1.2 s | 8 to 11 ms |
 
-Everything grows in step with the records: about 230 bytes each in a save and 610 in memory. Ten times the length gives ten times the size. Playing the 30 days took 0.3 to 0.4 s and the 300 days 1.1 to 3.6 s. The process that made 100,000 records and loaded them over and over peaked at 0.9 to 1.1 GiB.
+Everything grows in step with the records: about 200 bytes each in a save and 750 in memory. Ten times the length gives ten times the size. Playing the 30 days took 0.5 to 0.7 s and the 300 days 1.3 to 1.4 s. The process that made 100,000 records and loaded them over and over peaked at 1.0 GiB.
 
 ## A whole world
 
@@ -48,26 +48,27 @@ Everything grows in step with the records: about 230 bytes each in a save and 61
 
 | Ships always at sea | One day | 334 days, from day 31 to the end of the year |
 | ---: | ---: | ---: |
-| none, minute by minute | 0.9 to 1.0 ms | not measured |
-| 30 | 0.7 to 2.0 ms | 0.3 to 0.5 s |
-| 300 | 3.5 to 9.6 ms | 1.5 to 1.8 s |
+| none, minute by minute | 1.2 to 1.3 ms | not measured |
+| 30 | 1.7 to 3.3 ms | 0.7 to 0.8 s |
+| 300 | 7.4 to 19 ms | 3.1 to 3.5 s |
 
 | Ships, days | Records | Save | In memory | Save time | Load time | One leader's reports, read once |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 30, 30 days | 2,640 | 0.6 MB | 2 MiB | 7 to 10 ms | 41 to 67 ms | 0.5 to 1 ms |
-| 30, a year | 32,780 | 7.5 MB | 20 MiB | 40 to 47 ms | 0.16 to 0.26 s | 2 ms |
-| 300, 30 days | 26,390 | 6.0 MB | 16 MiB | 29 to 40 ms | 0.19 to 0.23 s | 2 ms |
-| 300, a year | 327,765 | 75 MB | 197 MiB | 0.45 to 0.52 s | 1.4 to 1.5 s | 22 to 24 ms |
+| 30, 30 days | 2,640 | 0.5 MB | 2 MiB | 9 to 10 ms | 63 to 86 ms | 0.05 ms or less |
+| 30, a year | 32,780 | 6.1 MB | 20 MiB | 46 to 50 ms | 0.25 to 0.30 s | 0.3 to 0.5 ms |
+| 300, 30 days | 26,390 | 5.2 MB | 18 MiB | 44 to 49 ms | 0.23 to 0.24 s | 0.1 to 0.2 ms |
+| 300, a year | 327,765 | 64 MB | 214 MiB | 0.45 to 0.63 s | 1.2 to 1.8 s | 2 to 6 ms |
 
-- **The size of the world is no problem for the rules.** At the fastest speed, two minutes of the game pass in a frame, and a whole busy day costs less than one frame.
-- **The history is.** 300 busy ships write about 880 records a day, so they reach the window's limit of 10,000 to 20,000 in 11 to 23 days, and 30 of them in about four to seven months. After a busy year of 300 a save takes half a second and 75 MB. One reading of the reports is longer than a frame, because each leader's reports are found by looking through the events of all nations.
-- The process that measured all of this, with 20 loads of the largest save, peaked at 2.4 GiB.
+- **The size of the world is no problem for the rules.** At the fastest speed, two minutes of the game pass in a frame, and a whole busy day costs about one frame.
+- **The history is.** 300 busy ships write about 880 records a day, so they reach the window's limit of 10,000 to 20,000 in 11 to 23 days, and 30 of them in about four to seven months. After a busy year of 300 a save takes half a second and 64 MB.
+- The process that measured all of this, with 20 loads of the largest save, peaked at 2.2 GiB.
+- **Each reader has a list of what she knows**, kept up to date as things happen. Before that, her reports were found by looking through the events of everyone. In turns on the same machine, the busy year of 300 ships took 1.0 and 1.3 s without the lists and 2.1 and 2.3 s with them. Reading a leader's reports after it went from 22 to 24 ms down to 2 to 6, and a save is 14% smaller.
 
 Only voyages happen in this world. Sea zones have no part in a campaign yet, and neither have production, battles or other nations that plan.
 
 ## When the history needs summarizing
 
-The screens read the leader's reports again whenever they are drawn, and not once: the top bar, the map and the inbox each read them, and each looks through the log. A frame at 60 a second lasts 16.7 ms. Two independent reviews of this page measured what a redraw costs while the clock runs, without the engine's own drawing: advance, top bar and map.
+The screens read the leader's reports again whenever they are drawn, and not once: the top bar, the map and the inbox each read them, and each looks through the leader's reports and the log. A frame at 60 a second lasts 16.7 ms. Two independent reviews of this page measured what a redraw costs while the clock runs, without the engine's own drawing: advance, top bar and map.
 
 | Records | Redraw while the clock runs |
 | ---: | ---: |
@@ -75,10 +76,10 @@ The screens read the leader's reports again whenever they are drawn, and not onc
 | 20,000 | 14 to 18 ms, measured in one of them |
 | 100,000 | 197 to 235 ms |
 
-They come from temporary tests on this machine while other programs used it. The first review had 19.6 and 197 ms, the second 7 to 9 and 202 to 235. `tools/figures.sh` does not repeat them.
+They come from temporary tests on this machine while other programs used it. The first review had 19.6 and 197 ms, the second 7 to 9 and 202 to 235. `tools/figures.sh` does not repeat them. Both measured before each reader had a list of her own, which makes a reading several times faster. The redraw was not measured again, so the limits below are on the safe side.
 
-- **Between 10,000 and 20,000 records** a running clock stops keeping 60 frames a second. At 10,000 a save takes up to 33 ms, about two frames.
-- **At about 100,000 records** every frame takes twelve or more, a save stops the picture for eight to eleven, and a file has 23 MB.
+- **Between 10,000 and 20,000 records** a running clock stops keeping 60 frames a second. At 10,000 a save takes up to 34 ms, about two frames.
+- **At about 100,000 records** every frame takes twelve or more, a save stops the picture for seven to 29, and a file has 21 MB.
 
 The cheaper step comes first: build each screen's facts once for a minute, not once for each part of the screen. Summarizing the history has to follow before campaigns with many ships.
 

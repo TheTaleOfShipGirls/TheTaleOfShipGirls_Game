@@ -7,14 +7,26 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
 - Simulation cost, memory and save growth are measured only with synthetic shuttle loads.
-- The campaign keeps every log entry and event, about 230 bytes each in a save of the convoy sample's kind of world. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window takes a whole frame, because its parts each read the reports again. Reading them once comes first, summarizing the history after it. See the [figures](figures.md).
+- The campaign keeps every log entry and event, about 200 bytes each in a save of the convoy sample's kind of world. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window may take a whole frame, because its parts each read the reports again. Reading them once comes first, summarizing the history after it. See the [figures](figures.md).
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Events are kept in full, for every observer, and need the same summarizing as the log.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
-- Loading trusts the reasons, facts and observers of saved events, and trust values. See ADR-0006.
+- Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
+
+## 2026-12-25 · What each reader knows
+
+The second pull request of step 2. No result, report or forecast changed. Only the form of a save did.
+
+- **Intelligence** keeps for each post, office and person which events they know, and why. Before, each event held the list of who knew of it, and every report was found by looking through all events. A computer player will later read from the same place.
+- **Government** took over who holds a post and who is appointed to one.
+- **No rule searches the past.** What an arrival, a delay or a judgement needs is carried forward: the last sailing of each ship and convoy, what broke a meeting, and the numbers of the events that later ones name as their cause. That has to stand before the history can be cut.
+- **Saves have format 2, and older ones are refused** with a sentence. The stored saves were made again, and one old one stays to prove the refusal. The next pull request of this step breaks saves once more.
+- 3,000 random campaigns gave the same reports, forecasts, refusals and log in the program before and after. The 32 comparison runs differ in the checksums of the save only.
+- The price: a busy year of 300 ships takes about 2.2 s instead of 1.2. Reports read several times faster, and a save is 14% smaller. See the [figures](figures.md).
+- `PeopleRules.cs` went from 566 to 415 lines. 116 of them, changed, are the check at loading, now in `PeopleCheck.cs`. It is no rule, but it still sits above the modules.
 
 ## 2026-12-25 · Before the save changes its form
 

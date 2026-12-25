@@ -9,7 +9,7 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 | # | What | Done when |
 | --- | --- | --- |
 | 1 | Tests that must stand before the save changes its form | A test compares every value in memory with what loading gives back. A script can go on from a save in a new process |
-| 2 | What each person knows becomes a module of its own, Intelligence. Government takes over the offices and the rules about them | No rule searches the past, as [the proposal for bounded history](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/30) lists it. The state and places of the 32 comparison runs, every report and every forecast are the same as before. `PeopleRules.cs` has at least 100 lines fewer. Only the form of a save differs |
+| 2 | What each person knows becomes a module of its own, Intelligence. Government takes over the offices and the rules about them | No rule searches the past: arrivals, delays, judged meetings and promises, who hears of a silence, posts, letters and forecasts have what they need at hand. Only the check at loading searches. The state and places of the 32 comparison runs, every report and every forecast are the same as before. `PeopleRules.cs` has at least 100 lines fewer. Only the form of a save differs |
 | 3 | New rules: abilities and fitness for a post, news that takes time, one delegation for each fleet | The worked examples below are tests |
 | 4 | Panels for a station, a fleet and a person on the world map, with a picture or a placeholder. The inbox opens there too | The window check opens each with mouse and keyboard, and one of a foreign station shows nothing unknown |
 

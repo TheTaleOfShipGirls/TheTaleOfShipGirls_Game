@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Maritime.Simulation;
+using Maritime.Simulation.Kernel;
 using Maritime.Simulation.People;
 using Xunit;
 
