@@ -32,9 +32,9 @@ One program, split into modules. Each module is the only writer of its state. Ot
 | Rule today | Where | Owner |
 | --- | --- | --- |
 | Who may order what, and which of several orders of one office acts | `Authority`, `OrderRules` | Government |
-| Whether the station has the fuel, who gets it when it is scarce, what a departure takes | `OrderRules` | Economy |
+| Whether the station can release the fuel, and who gets it when it is scarce | `OrderRules` | Economy |
 | Rank of a fleet, which the leader sets | `CampaignState.Priorities` | Government. Economy reads it |
-| Whether a ship can sail, and when she arrives | `Fleet`, `Convoys` | Operations |
+| Whether a ship can sail, when she arrives, and how much fuel the voyage burns | `Fleet`, `Convoys` | Operations |
 | No voyage to a station of another government | `OrderRules` | Government |
 | Disruptions at sea | `Campaign` | Operations |
 | Order numbers and the list of waiting orders | `Campaign` | Kernel |
@@ -51,9 +51,10 @@ Nothing moves now, because no rule changes in this step. A rule moves in the ste
 - a project references another it may not;
 - a module names another module, a type from above the modules, or is new and has no rule;
 - a file is added above the modules without a line in the list there, or `PeopleRules.cs` grows;
+- a namespace comes from a project file, a global using or another name, because the tests could not see it;
 - a host reaches past `Campaign` into a module, except three calls to pure functions that the test names.
 
-They compare names in the source, so a value handed on without its type being named would pass.
+They compare names in the source, so a value handed on without its type being named would pass. So would a rule in the wrong module that names nothing foreign. The table above is for the reviewer.
 
 Folders keep their names until a step works on them. `Authority` becomes `Government` and `Supply` becomes `Economy` then, and the rules in `PeopleRules.cs` move into People, Government and Intelligence in the step that puts those three on the map.
 
