@@ -7,7 +7,7 @@ using Maritime.Simulation.People;
 namespace Maritime.Simulation;
 
 /// <summary>Whether a loaded state could have come from play, as far as people are concerned. It changes nothing.</summary>
-internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRules rules)
+internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRules rules, NewsRules news)
 {
     private readonly ImmutableSortedDictionary<string, Character> characters = Society.Sorted(scenario.Details?.Characters ?? [], x => x.Id);
     private readonly ImmutableSortedDictionary<string, ConvoyPromise> promises = Society.Sorted(scenario.Details?.Fixture?.Promises ?? [], x => x.Id);
@@ -20,6 +20,7 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
         if (!offices.Exist)
             return posts.Holders.IsEmpty && posts.Appointed.IsEmpty && society.Commitments.IsEmpty && society.Letters.IsEmpty
                 && society.Promises.IsEmpty && society.Trusts.IsEmpty && events.IsEmpty && state.Knowledge.Readers.IsEmpty
+                && state.Knowledge.OnTheWay.IsEmpty
                 && passages.Ships.IsEmpty && passages.Convoys.IsEmpty;
 
         // Ships stay in stations of their own government.
@@ -44,7 +45,7 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             && Subjects(EventKind.CommitmentJudged).SequenceEqual(society.Commitments.Values.Where(x => x.Outcome != Outcome.Open).Select(x => x.Id))
             && Subjects(EventKind.LetterSent).SequenceEqual(society.Letters.Keys)
             && Subjects(EventKind.LetterClosed).SequenceEqual(society.Letters.Values.Where(x => x.Answer is not null).Select(x => x.Id))
-            && Knows(state) && CarriesForward(state)
+            && Knows(state) && CarriesForward(state) && HasNews(state, now)
             // An arrival is reported from its departure.
             && state.Fleet.Escorts.Where(pair => pair.Value.Voyage is not null).All(pair =>
                 passages.Ships.GetValueOrDefault(pair.Key.Value) is { } sailed && events[(int)sailed.Departure - 1].Time == pair.Value.Voyage!.Departed)
@@ -72,15 +73,33 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             && number >= 1 && state.LastOrders.GetValueOrDefault(order[..at])?.Number >= number;
     }
 
-    /// <summary>Someone knows of every event, except of a cause that nobody may know.</summary>
+    /// <summary>Someone knows of every event or will, except of a cause that nobody may know.</summary>
     private bool Knows(CampaignState state)
     {
-        var known = state.Knowledge.Readers.Values.SelectMany(x => x.Known).Select(x => x.Event).ToHashSet();
+        var known = state.Knowledge.Readers.Values.SelectMany(x => x.Known).Select(x => x.Event).Concat(state.Knowledge.OnTheWay.Keys).ToHashSet();
         return state.Events.All(x => known.Contains(x.Id) != (x.Kind == EventKind.Interrupted))
             && state.Knowledge.Fits(state.Events.Count, id => offices.Find(id) is not null, id => offices.Find(id) is { Kind: OfficeKind.Person },
                 id => offices.LeaderIn(offices.Find(id)!.Government) == id, offices.IsLeaders, number =>
                 state.Events[(int)number - 1] is var item && item.Order is { } order ? (order, Offices.IssuerOf(order))
                     : (item.Cause is { } cause ? state.Events[(int)cause - 1].Order : null, null));
+    }
+
+    /// <summary>All news on the way arrive the delay after their event, and nobody has learned of anything too early.</summary>
+    private bool HasNews(CampaignState state, SimTime now)
+    {
+        var due = state.Schedule.Pending.Where(pair => pair.Value is NewsDue).Select(pair => (((NewsDue)pair.Value).Event, pair.Key.Time)).ToList();
+        return due.Select(x => x.Event).Order().SequenceEqual(state.Knowledge.OnTheWay.Keys)
+            && due.All(x => x.Event >= 1 && x.Event <= state.Events.Count && x.Time == state.Events[(int)x.Event - 1].Time.Plus(news.Delay))
+            && state.Knowledge.OnTheWay.Values.All(x => !x.Readers.IsEmpty && x.Readers.All(reader => offices.Find(reader.Id) is not null)
+                && x.Readers.DistinctBy(reader => reader.Id).Count() == x.Readers.Length && x.Order == Behind(state.Events[(int)x.Event - 1]))
+            && state.Knowledge.Readers.Values.All(x => x.Known.All(known => known.Told <= now && (!known.IsLate || news.Delay > 0)));
+
+        string? Behind(EventRecord item) => item.Order ?? item.Kind switch
+        {
+            EventKind.PromiseJudged => state.Passages.Convoys.GetValueOrDefault(item.Facts.Convoy!) is { } sailed && sailed.Departure < item.Id ? sailed.Order : null,
+            EventKind.CommitmentJudged => state.Society.Commitments[item.Facts.Subject!].Cause?.Order,
+            _ => null
+        };
     }
 
     /// <summary>What is carried forward is what the record says. Only here the past is searched.</summary>
@@ -94,7 +113,7 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             if (item is { Kind: EventKind.Departed, Order: { } order, Facts.Ship: { } ship })
             {
                 expected = expected.With(new Passage(ship, item.Id, order, item.DecidedBy, PeopleRules.WithoutFuel(item.Facts)));
-                if (item.Facts.Convoy is { } convoy) expected = expected.With(new ConvoyPassage(convoy, item.Id, order, silent.Contains(order)));
+                if (item.Facts.Convoy is { } convoy) expected = expected.With(new ConvoyPassage(convoy, item.Id, order, silent.Contains(order), []));
             }
             // Directly after the appointment that overtook it.
             else if (item.Kind == EventKind.Overtaken && !(item.Id > 1 && events[(int)item.Id - 2] is { Kind: EventKind.Appointed } newer
@@ -104,7 +123,7 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             else if (item is { Kind: EventKind.Delayed, Facts: { Ship: { } late, Convoy: { } slowed } })
             {
                 if (!expected.Ships.ContainsKey(late) || !expected.Convoys.ContainsKey(slowed)) return false;
-                expected = expected.Delayed(slowed, late, item.Id);
+                expected = expected.Delayed(slowed, late, item.Id, item.Time);
             }
         }
         return expected.Ships.SequenceEqual(state.Passages.Ships) && expected.Convoys.SequenceEqual(state.Passages.Convoys)
@@ -114,7 +133,9 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
                 && (x.Cause is not { } cause || (cause.WasLeaderSilent == silent.Contains(cause.Order)
                     && events.Find(item => item.Kind == EventKind.Departed && item.Order == cause.Order)?.Id == cause.Departure)))
             && society.Promises.Values.All(x => events.Find(item => item.Kind == EventKind.PromiseJudged && item.Facts.Subject == x.Id) is { } judged
-                && state.Knowledge.Find(promises[x.Id].By, judged.Id) is { } known && Reasons.IsLeaders(known.Reason) == x.IsLeadersFault);
+                && (state.Knowledge.Find(promises[x.Id].By, judged.Id, judged.Time, news.Delay)?.Reason
+                    ?? state.Knowledge.OnTheWay.GetValueOrDefault(judged.Id)?.Readers.FirstOrDefault(reader => reader.Id == promises[x.Id].By)?.Reason) is { } reason
+                && Reasons.IsLeaders(reason) == x.IsLeadersFault);
 
         bool Is(long number, EventKind kind, string subject) => number >= 1 && number <= events.Count && events[(int)number - 1] is var item
             && item.Kind == kind && item.Facts.Subject == subject;

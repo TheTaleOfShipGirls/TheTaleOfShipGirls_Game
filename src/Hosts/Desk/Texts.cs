@@ -48,7 +48,7 @@ internal sealed class Texts(LeaderFacts facts)
     public string Station(SimTime asOf)
     {
         var story = new Story(facts, asOf);
-        var told = facts.ToldTo(story.Receiver).Where(x => x.Time <= asOf && x.Facts.Convoy == story.Plan.Id).ToList();
+        var told = facts.ToldTo(story.Receiver).Where(x => x.Told <= asOf && x.Facts.Convoy == story.Plan.Id).ToList();
         var departures = told.Where(x => x.Kind == EventKind.Departed).ToList();
         var arrivals = told.Where(x => x.Kind == EventKind.Arrived).ToList();
         var judged = told.LastOrDefault(x => x.Kind == EventKind.PromiseJudged);

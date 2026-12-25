@@ -1,0 +1,283 @@
+using System.Text.Json.Nodes;
+using Maritime.Simulation;
+using Maritime.Simulation.Kernel;
+using Maritime.Simulation.People;
+using Xunit;
+
+namespace Maritime.Tests;
+
+/// <summary>
+/// The convoy sample, but news take 360 minutes. ch-a0 leads from st-a1 and is to meet ch-a1 there at 15120. The convoy
+/// cv-1 sails from st-a1 at 14400 with sh-a1 (ch-a1) and sh-a2, should reach st-a2 at 15600, and is promised for 15840.
+/// ch-a3 holds the post there, and ch-a4 commands the fleet from her ship in st-a1.
+/// </summary>
+public class NewsTests
+{
+    private const string Leader = "leader:gov-a", FleetPost = "po-af", Harbor = "po-a1", Receiver = "po-a2";
+    private const string Chief = "ch-a0", Officer = "ch-a1", Commander = "ch-a3", FleetCommander = "ch-a4", Letter = "letter:me-1";
+    private static readonly SailConvoy Both = new(new("cv-1"), [new("sh-a1"), new("sh-a2")]), WithoutHer = new(new("cv-1"), [new("sh-a5")]);
+
+    private static ScenarioV2 Sample(int delay = 360) => ComparisonTests.Sample().Details! with { NewsDelay = delay };
+    private static Campaign Start(ScenarioV2? file = null) => Campaign.Start(Scenario.From(file ?? Sample()), 7);
+
+    private static void Give(Campaign campaign, long at, string office, Command command, string? asked = null, string? instructed = null)
+    {
+        campaign.AdvanceTo(new(at - 1));
+        Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { AskedLeader = asked, InstructedBy = instructed }).Rejection);
+    }
+
+    private static Campaign Sailed(bool isInterrupted, ScenarioV2? file = null, SailConvoy? sail = null, string? instructed = null)
+    {
+        var campaign = Start(file);
+        Give(campaign, 14400, FleetPost, sail ?? Both, instructed: instructed);
+        campaign.AdvanceTo(new(14999));
+        if (isInterrupted) Assert.Null(campaign.Disrupt("di-1").Rejection);
+        return campaign;
+    }
+
+    private static Campaign At(Campaign campaign, long minute)
+    {
+        campaign.AdvanceTo(new(minute));
+        return campaign;
+    }
+
+    /// <summary>When each of them heard of the first event of this kind, or null.</summary>
+    private static long? Heard(Campaign campaign, string observer, EventKind kind) => campaign.Reports(observer).FirstOrDefault(x => x.Kind == kind)?.Told.Minutes;
+
+    private static string[] Forecast(Campaign campaign, string office = Leader) =>
+        [.. campaign.Forecast(new(office, campaign.NextNumber(office), office == Leader ? new SetFleetPriority(new("fl-a"), 1) : new DispatchEscort(new("sh-a3"), new("st-a2"))))
+            .Select(x => $"{x.Id} {x.Outcome}")];
+
+    /// <summary>The leader is at the other end, so there is no meeting.</summary>
+    private static ScenarioV2 LeaderAt(string station, int delay = 360) => With(Sample(delay), Chief, x => x with { Station = station }) is var file && station == "st-a1"
+        ? file : file with { Fixture = file.Fixture! with { Meetings = [] } };
+
+    private static ScenarioV2 With(ScenarioV2 file, string person, Func<Character, Character> change) =>
+        file with { Characters = [.. file.Characters.Select(x => x.Id == person ? change(x) : x)] };
+
+    // Who hears when
+
+    [Fact]
+    public void A_delay_is_known_aboard_at_once_and_to_the_leader_six_hours_later()
+    {
+        var campaign = Sailed(isInterrupted: true);
+        At(campaign, 15359);
+        Assert.Equal((15000, null, null, null), (Heard(campaign, Officer, EventKind.Delayed), Heard(campaign, Leader, EventKind.Delayed),
+            Heard(campaign, Chief, EventKind.Delayed), Heard(campaign, FleetPost, EventKind.Delayed)));
+        At(campaign, 15360);
+        foreach (var reader in new[] { Leader, Chief, FleetPost, FleetCommander })
+            Assert.All(campaign.Reports(reader).Where(x => x.Kind == EventKind.Delayed), x => Assert.Equal((15000, 15360), (x.Time.Minutes, x.Told.Minutes)));
+        Assert.Equal(2, campaign.Reports(Leader).Count(x => x.Kind == EventKind.Delayed));
+        // Still nobody tells the port.
+        Assert.Null(Heard(At(campaign, 30000), Receiver, EventKind.Delayed));
+    }
+
+    [Fact]
+    public void Everyone_in_the_port_sees_a_departure_and_an_arrival_and_the_others_hear_of_them()
+    {
+        var campaign = At(Sailed(isInterrupted: false), 20000);
+        foreach (var here in new[] { FleetPost, FleetCommander, Harbor, Leader, Chief, Officer }) Assert.Equal(14400, Heard(campaign, here, EventKind.Departed));
+        foreach (var far in new[] { Receiver, Commander }) Assert.Equal(14760, Heard(campaign, far, EventKind.Departed));
+        foreach (var here in new[] { Receiver, Commander, Officer }) Assert.Equal(15600, Heard(campaign, here, EventKind.Arrived));
+        foreach (var far in new[] { FleetPost, FleetCommander, Leader, Chief }) Assert.Equal(15960, Heard(campaign, far, EventKind.Arrived));
+        // The promise is judged where the convoy should arrive.
+        Assert.Equal((15840, 15840, 16200, 16200), (Heard(campaign, Receiver, EventKind.PromiseJudged), Heard(campaign, Commander, EventKind.PromiseJudged),
+            Heard(campaign, Leader, EventKind.PromiseJudged), Heard(campaign, FleetPost, EventKind.PromiseJudged)));
+        // Reports are in the order of hearing.
+        Assert.All(new[] { Leader, FleetPost, Receiver, Officer }, x => Assert.Equal(campaign.Reports(x).Select(y => y.Told).Order(), campaign.Reports(x).Select(y => y.Told)));
+    }
+
+    /// <summary>Her ship is in the other port, so only her office can know of its order at once.</summary>
+    [Fact]
+    public void The_office_that_gives_an_order_hears_of_it_at_once_wherever_its_holder_is()
+    {
+        var file = LeaderAt("st-a2");
+        var campaign = At(Sailed(false, file with { Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)] }), 20000);
+        Assert.Equal((14400, 14760), (Heard(campaign, FleetPost, EventKind.Departed), Heard(campaign, Leader, EventKind.Departed)));
+        // The arrival comes from no office. They see it because they are there.
+        Assert.Equal((15600, 15600), (Heard(campaign, FleetPost, EventKind.Arrived), Heard(campaign, Leader, EventKind.Arrived)));
+    }
+
+    [Fact]
+    public void A_letter_travels_and_cannot_be_answered_before_it_arrives()
+    {
+        var campaign = At(Sailed(isInterrupted: false, instructed: Leader), 15600);
+        Assert.Equal((15600, null), (Heard(campaign, Officer, EventKind.LetterSent), Heard(campaign, Chief, EventKind.LetterSent)));
+        Assert.Equal(OrderCodes.UnknownLetter, campaign.Preview(new AnswerLetter(Letter, LetterAnswer.Promise), Chief));
+        // An order acts before the news of its own minute.
+        Give(campaign, 15960, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+        At(campaign, 15960);
+        Assert.Equal(OrderCodes.UnknownLetter, campaign.Reports(Chief).Single(x => x.Kind == EventKind.Refused).Reason);
+        Assert.Equal(15960, Heard(campaign, Chief, EventKind.LetterSent));
+        Give(campaign, 16000, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+        At(campaign, 20000);
+        Assert.Equal((16000, 16360), (Heard(campaign, Chief, EventKind.LetterClosed), Heard(campaign, Officer, EventKind.LetterClosed)));
+    }
+
+    [Fact]
+    public void Both_sides_see_the_time_for_an_answer_pass()
+    {
+        var campaign = At(Sailed(isInterrupted: false, instructed: Leader), 15600 + Society.ReplyMinutes);
+        Assert.Equal(campaign.Now.Minutes, Heard(campaign, Chief, EventKind.LetterClosed));
+        Assert.Equal(campaign.Now.Minutes, Heard(campaign, Officer, EventKind.LetterClosed));
+    }
+
+    [Fact]
+    public void A_missed_meeting_is_plain_to_both_at_its_hour()
+    {
+        var campaign = At(Sailed(isInterrupted: false), 15120);
+        Assert.Equal((15120, 15120), (Heard(campaign, Chief, EventKind.CommitmentJudged), Heard(campaign, Officer, EventKind.CommitmentJudged)));
+    }
+
+    /// <summary>
+    /// The leader is aboard sh-a2. The first convoy sails without her, she writes, and she is promised a place in the next one.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 17000)]
+    [InlineData(true, 17360)]
+    public void That_she_sailed_as_promised_is_seen_only_where_she_sails(bool isAway, long heard)
+    {
+        var file = With(Sample(), Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) });
+        var campaign = Sailed(false, file with
+        {
+            Stations = [.. file.Stations.Select(x => x with { Fuel = 500 })],
+            Fixture = file.Fixture! with { Convoys = [.. file.Fixture.Convoys, new("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a1", "sh-a3"])] }
+        }, WithoutHer, Leader);
+        Give(campaign, 15200, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+        if (isAway) Give(campaign, 15300, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
+        Give(campaign, 17000, FleetPost, new SailConvoy(new("cv-2"), [new("sh-a1")]));
+        At(campaign, 20000);
+        Assert.Equal(heard, Assert.Single(campaign.Reports(Chief), x => x.Reason == Reasons.SailedInConvoy).Told.Minutes);
+        Assert.Equal(17000, Assert.Single(campaign.Reports(Officer), x => x.Reason == Reasons.SailedInConvoy).Told.Minutes);
+    }
+
+    [Fact]
+    public void Who_takes_a_post_while_news_are_on_the_way_reads_them_when_they_arrive()
+    {
+        var campaign = Sailed(isInterrupted: true);
+        Give(campaign, 15100, Leader, new AppointOfficer("ch-a2", FleetPost));
+        At(campaign, 15400);
+        Assert.Equal((15360, 15360, null), (Heard(campaign, FleetPost, EventKind.Delayed), Heard(campaign, "ch-a2", EventKind.Delayed), Heard(campaign, FleetCommander, EventKind.Delayed)));
+    }
+
+    /// <summary>At the port the commander sees that nobody came. Why, only the leader's news say.</summary>
+    [Fact]
+    public void Who_waits_in_the_port_is_not_told_why_before_the_news_could_reach_it()
+    {
+        var campaign = At(Sailed(true, LeaderAt("st-a2", 1000)), 15840);
+        var judged = campaign.Reports(Leader).Single(x => x.Kind == EventKind.PromiseJudged);
+        Assert.Equal((15840, Reasons.NotArrived), (judged.Told.Minutes, judged.Reason));
+        Assert.Null(Heard(campaign, Leader, EventKind.Delayed));
+        // The commander of the fleet reads both later, and by then the reason too.
+        At(campaign, 16840);
+        Assert.Equal((16000, 16840), (Heard(campaign, FleetPost, EventKind.Delayed), Heard(campaign, FleetPost, EventKind.PromiseJudged)));
+        Assert.Equal(Reasons.RouteInterrupted, campaign.Reports(FleetPost).Single(x => x.Kind == EventKind.PromiseJudged).Reason);
+    }
+
+    // What a forecast gives away
+
+    [Fact]
+    public void A_forecast_shows_no_delay_before_its_news()
+    {
+        var (calm, late) = (Sailed(isInterrupted: false), Sailed(isInterrupted: true));
+        foreach (var minute in new[] { 15000, 15200, 15359 })
+        {
+            Assert.Equal(Forecast(At(calm, minute)), Forecast(At(late, minute)));
+            Assert.Contains("pr-1 Kept", Forecast(late));
+            Assert.Equal(Forecast(calm, FleetPost), Forecast(late, FleetPost));
+        }
+        // From then on it is left out, because nobody knows the new arrival.
+        Assert.DoesNotContain(Forecast(At(late, 15360)), x => x.StartsWith("pr-1", StringComparison.Ordinal));
+        Assert.Contains("pr-1 Kept", Forecast(At(calm, 15360)));
+    }
+
+    /// <summary>The convoy is due at 15600, and the news of its delay come at 16440.</summary>
+    [Theory]
+    [InlineData("st-a1", true)]
+    [InlineData("st-a2", false)]
+    public void A_convoy_that_should_be_there_is_expected_any_minute_except_by_those_who_look_at_the_empty_port(string leaderAt, bool isExpected)
+    {
+        var campaign = At(Sailed(true, LeaderAt(leaderAt, 1440)), 15700);
+        Assert.Equal(isExpected, Forecast(campaign).Contains("pr-1 Kept"));
+    }
+
+    // Nothing else changes
+
+    [Fact]
+    public void What_happens_does_not_depend_on_when_it_is_heard()
+    {
+        foreach (var isInterrupted in new[] { false, true })
+        {
+            var campaigns = new[] { 0, 1, 360, 1440 }.Select(delay => At(Sailed(isInterrupted, Sample(delay)), 40000)).ToList();
+            foreach (var campaign in campaigns.Skip(1))
+            {
+                Assert.Equal(campaigns[0].View().Log, campaign.View().Log);
+                Assert.Equal(campaigns[0].State.Events, campaign.State.Events);
+                Assert.Equal(campaigns[0].State.Society.Trusts, campaign.State.Society.Trusts);
+                Assert.Empty(campaign.State.Knowledge.OnTheWay);
+                // In the end each of them has heard the same.
+                foreach (var reader in new[] { Leader, FleetPost, Harbor, Receiver, Chief, Officer, Commander, FleetCommander })
+                    Assert.Equal(campaigns[0].Reports(reader).Select(x => (x.Time, x.Kind, x.Facts.Ship)).Order(), campaign.Reports(reader).Select(x => (x.Time, x.Kind, x.Facts.Ship)).Order());
+            }
+        }
+    }
+
+    [Fact]
+    public void A_reload_while_news_are_on_the_way_changes_nothing()
+    {
+        var end = At(Sailed(isInterrupted: true), 20000).Checksum();
+        foreach (var minute in new[] { 15000, 15001, 15359, 15360, 15840, 16199, 16200, 16320, 16679, 16680 })
+        {
+            var campaign = At(Sailed(isInterrupted: true), minute);
+            Assert.Equal(end, At(Campaign.Load(Scenario.From(Sample()), campaign.Save()), 20000).Checksum());
+        }
+    }
+
+    [Fact]
+    public void News_that_could_not_be_on_the_way_are_refused()
+    {
+        var campaign = At(Sailed(isInterrupted: true), 15359);
+        foreach (var (name, edit) in new (string, Action<JsonNode>)[]
+        {
+            ("no arrival", s => s["pending"]!.AsArray().Remove(Pending(s))),
+            ("another arrival", s => Pending(s)["time"] = 15361),
+            ("another phase", s => Pending(s)["phase"] = 5),
+            ("an unknown event", s => Pending(s)["news"] = 999),
+            ("nothing on the way", s => s["news"]!.AsArray().RemoveAt(0)),
+            ("nobody hears", s => (s["news"]![0]!["readers"], s["news"]![0]!["reasons"]) = (new JsonArray(), new JsonArray())),
+            ("a stranger hears", s => s["news"]![0]!["readers"]![0] = "nobody"),
+            ("twice the same", s => s["news"]![0]!["readers"]![1] = (string)s["news"]![0]!["readers"]![0]!),
+            ("a reason too few", s => s["news"]![0]!["reasons"]!.AsArray().RemoveAt(0)),
+            ("another order", s => s["news"]![0]!["order"] = "po-af/1"),
+            ("heard too early", s => HeardLate(s, (int)Pending(s)["news"]!)),
+        })
+        {
+            var error = Record.Exception(() => Campaign.Load(Scenario.From(Sample()), SaveTests.Edited(campaign.Save(), edit)));
+            Assert.True(error is InvalidDataException { Message: SaveCodes.Invalid }, $"{name}: {error}");
+        }
+
+        static JsonNode Pending(JsonNode state) => state["pending"]!.AsArray().First(x => x!["news"] is not null)!;
+        static void HeardLate(JsonNode state, int number)
+        {
+            var reader = state["readers"]!.AsArray().Single(x => (string)x!["id"]! == Leader)!;
+            reader["events"]!.AsArray().Add(number);
+            reader["reasons"]!.AsArray().Add(Reasons.RouteInterrupted);
+            reader["as"]!.AsArray().Add(2 + 4);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1441)]
+    [InlineData(null)]
+    public void A_scenario_says_how_long_news_take_and_at_most_a_day(int? delay) =>
+        Assert.Equal("NEWS", Assert.Throws<InvalidDataException>(() => Start(Sample() with { NewsDelay = delay })).Message);
+
+    [Fact]
+    public void A_line_of_the_command_names_both_times_only_if_they_differ()
+    {
+        var campaign = At(Sailed(isInterrupted: true), 15360);
+        Assert.EndsWith(" | told Day 11 16:00", string.Join('|', Describe.Report(campaign.Reports(Leader).First(x => x.Kind == EventKind.Delayed)).Split('|').Take(2)).TrimEnd(), StringComparison.Ordinal);
+        Assert.DoesNotContain("told", Describe.Report(campaign.Reports(Officer).First(x => x.Kind == EventKind.Delayed)), StringComparison.Ordinal);
+    }
+}

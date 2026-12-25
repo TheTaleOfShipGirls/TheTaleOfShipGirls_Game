@@ -1,0 +1,136 @@
+using System.Collections.Immutable;
+using Maritime.Simulation.Government;
+using Maritime.Simulation.Intelligence;
+using Maritime.Simulation.Kernel;
+using Maritime.Simulation.Operations;
+using Maritime.Simulation.People;
+
+namespace Maritime.Simulation;
+
+/// <summary>
+/// When each reader hears of an event: at once, or after the news delay of the scenario. See docs/adr/0012-news-takes-time.md.
+/// It asks several modules where people are, so it stands above them.
+/// </summary>
+internal sealed class NewsRules(Scenario scenario, Offices offices)
+{
+    private readonly ImmutableSortedDictionary<string, Character> characters = Society.Sorted(scenario.Details?.Characters ?? [], x => x.Id);
+
+    /// <summary>Minutes. 0 means that everyone hears of everything at once.</summary>
+    public long Delay { get; } = scenario.Details?.NewsDelay ?? 0;
+
+    // Who is where
+
+    public EscortState? ShipOf(CampaignState state, string person) =>
+        characters[person].Escort is { } ship ? state.Fleet.Escorts[new(ship)] : null;
+
+    public string? StationOf(CampaignState state, string person) =>
+        ShipOf(state, person) is { } ship ? ship.Station?.Value : characters[person].Station;
+
+    // Telling
+
+    /// <param name="about">The order that led to the event, if it is not the event's own.</param>
+    /// <param name="own">The event's own order. The office that gave or decided it hears at once.</param>
+    public CampaignState Tell(CampaignState state, EventRecord item, IEnumerable<Observer> told, string? about, Order? own)
+    {
+        var order = item.Order ?? about;
+        // Only the leader, the office that asked and their holders may read of a silence.
+        if (order is not null)
+        {
+            string[] aware = [Offices.IssuerOf(order), Offices.LeaderOf(offices.Find(Offices.IssuerOf(order))!.Government)];
+            told = Knowledge.Discreet(told, [.. aware, .. aware.Select(office => state.Posts.HolderOf(offices, office)).OfType<string>()]);
+        }
+        if (Delay == 0) return Learn(state, item, order, told, null);
+        var all = told.ToLookup(x => HearsAtOnce(state, item, x, own));
+        state = Learn(state, item, order, all[true].Select(x => AsHeardHere(state, item, x)), null);
+        if (!all[false].Any()) return state;
+        // Who holds the office is asked when the news arrive.
+        var news = new News(item.Id, order, [.. all[false].Select(x => x with { Holder = null }).DistinctBy(x => x.Id)]);
+        return state with
+        {
+            Knowledge = state.Knowledge with { OnTheWay = state.Knowledge.OnTheWay.Add(item.Id, news) },
+            Schedule = state.Schedule.Add(item.Time.Plus(Delay), Phase.Report, "", new NewsDue(item.Id))
+        };
+    }
+
+    /// <summary>News reach everyone who has not heard of the event in another way.</summary>
+    public CampaignState Deliver(CampaignState state, long number)
+    {
+        var news = state.Knowledge.OnTheWay[number];
+        var item = state.Events[(int)number - 1];
+        state = state with { Knowledge = state.Knowledge with { OnTheWay = state.Knowledge.OnTheWay.Remove(number) } };
+        return Learn(state, item, news.Order, news.Readers.Select(x => offices.Find(x.Id) is { Kind: OfficeKind.Person }
+            ? x : x with { Holder = state.Posts.HolderOf(offices, x.Id) }), item.Time.Plus(Delay));
+    }
+
+    private CampaignState Learn(CampaignState state, EventRecord item, string? order, IEnumerable<Observer> told, SimTime? late) => state with
+    {
+        Knowledge = state.Knowledge.Learn(item.Id, item.Time, late, item.Order is null ? null : Offices.IssuerOf(item.Order), order, told, offices.IsLeaders)
+    };
+
+    /// <summary>An order reaches those it names at once. What happens is seen by whoever is there, and by the office of the place.</summary>
+    private bool HearsAtOnce(CampaignState state, EventRecord item, Observer reader, Order? own)
+    {
+        if (own is not null && (reader.Id == own.Issuer || reader.Id == own.DecidingOffice)) return true;
+        if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced) return true;
+        // A meeting is judged by the clock, and both know the hour. That someone kept her word by sailing has to be told.
+        if (item.Kind == EventKind.CommitmentJudged && reader.Reason != Reasons.SailedInConvoy) return true;
+        // Both see the deadline of a letter pass. An answer has to travel.
+        if (item.Kind == EventKind.LetterClosed && own is null) return true;
+        var facts = item.Facts;
+        var sailing = item.Kind == EventKind.CommitmentJudged ? ShipOf(state, facts.Person!)!.Voyage : null;
+        var place = item.Kind switch
+        {
+            EventKind.Departed or EventKind.Assigned => facts.From,
+            EventKind.Arrived => facts.Station,
+            EventKind.PromiseJudged => state.Convoys.Plans[new(facts.Convoy!)].To,
+            EventKind.TookPost or EventKind.LetterSent => StationOf(state, facts.Person!),
+            EventKind.LetterClosed => StationOf(state, own!.Issuer),
+            EventKind.CommitmentJudged => sailing!.From.Value,
+            _ => null
+        };
+        if (offices.Find(reader.Id) is { Kind: OfficeKind.Station } port && port.Of == place) return true;
+        var person = offices.Find(reader.Id) is { Kind: OfficeKind.Person } ? reader.Id : reader.Holder;
+        return person is not null && (person == facts.Person && item.Kind != EventKind.LetterClosed
+            || place is not null && StationOf(state, person) == place
+            || ShipOf(state, person)?.Voyage?.Convoy is { } convoy && convoy.Value == (item.Kind switch
+            {
+                EventKind.Departed or EventKind.Delayed => facts.Convoy,
+                EventKind.CommitmentJudged => sailing!.Convoy?.Value,
+                _ => null
+            }));
+    }
+
+    /// <summary>Whoever sees that a convoy is missing need not know why yet.</summary>
+    private Observer AsHeardHere(CampaignState state, EventRecord item, Observer reader) =>
+        item.Kind == EventKind.PromiseJudged && reader.Reason == Reasons.RouteInterrupted
+            && !KnowsOfDelay(state, reader.Id, new(item.Facts.Convoy!)) && !(reader.Holder is { } holder && KnowsOfDelay(state, holder, new(item.Facts.Convoy!)))
+            ? reader with { Reason = Reasons.NotArrived } : reader;
+
+    // Asking
+
+    public bool Knows(CampaignState state, string reader, long item, SimTime time) => state.Knowledge.Find(reader, item, time, Delay) is not null;
+
+    public bool KnowsOfDelay(CampaignState state, string reader, ConvoyId convoy) =>
+        state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && sailed.Delays.Any(x => Knows(state, reader, x.Event, x.Time));
+
+    /// <summary>
+    /// The campaign as this person has to take it: a convoy whose delay is news to come sails by its plan. If it should be there already,
+    /// it arrives in the next minute, unless the person stands in the port and sees that it does not.
+    /// </summary>
+    public CampaignState AsKnownTo(CampaignState state, string? person)
+    {
+        if (Delay == 0 || person is null) return state;
+        var now = state.Schedule.Now;
+        foreach (var (id, voyage) in state.Convoys.Voyages.Where(x => x.Value.Delay > 0 && x.Value.Arrives > now))
+        {
+            var plan = state.Convoys.Plans[id];
+            var planned = voyage.Arrives.Plus(-voyage.Delay);
+            if (KnowsOfDelay(state, person, id) || planned <= now && StationOf(state, person) == plan.To
+                || offices.MoversOf(new(plan.Fleet)).Any(office => state.Posts.HolderOf(offices, office) == person && KnowsOfDelay(state, office, id))) continue;
+            var arrives = planned > now ? planned : now.Plus(1);
+            var (convoys, fleet) = state.Convoys.AsPlanned(state.Fleet, id, arrives);
+            state = state with { Convoys = convoys, Fleet = fleet, Schedule = state.Schedule.Move(new ConvoyDue(id), arrives) };
+        }
+        return state;
+    }
+}

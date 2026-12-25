@@ -632,7 +632,7 @@ public class PeopleTests
     {
         var campaign = At(Branch("at-home"), 30000);
         var told = campaign.Reports(Receiver)[0];
-        Assert.Equal(new(1, EventKind.Assigned, new(14400), Reasons.ByLeader, new()
+        Assert.Equal(new(1, EventKind.Assigned, new(14400), new(14400), Reasons.ByLeader, new()
         {
             Office = FleetPost,
             Given = new(14399),
@@ -971,7 +971,7 @@ public class PeopleTests
     private static JsonNode Told(JsonNode state, EventKind kind) => state["events"]!.AsArray().First(x => (int)x!["kind"]! == (int)kind)!;
 
     private static string[] Knowing(Campaign campaign, EventRecord item) =>
-        [.. campaign.State.Knowledge.Readers.Keys.Where(x => campaign.State.Knowledge.Knows(x, item.Id))];
+        [.. campaign.State.Knowledge.Readers.Keys.Where(x => campaign.State.Knowledge.Of(x).Exists(known => known.Event == item.Id))];
 
     private static JsonNode Reads(JsonNode state, string reader) => Find(state, "readers", reader);
 
@@ -1007,11 +1007,14 @@ public class PeopleTests
             if (state[list] is JsonArray passages) foreach (var passage in passages.Where(x => (long)x!["departure"]! == gone).ToList()) passages.Remove(passage);
         foreach (var reader in state["readers"]!.AsArray())
             for (var index = 0; index < reader!["events"]!.AsArray().Count; index++) reader["events"]![index] = Closer((long)reader["events"]![index]!);
-        foreach (var (list, field) in new[] { ("events", "id"), ("passages", "departure"), ("passages", "delay"), ("convoyPassages", "departure"), ("convoyPassages", "delay"),
+        foreach (var (list, field) in new[] { ("events", "id"), ("passages", "departure"), ("convoyPassages", "departure"),
             ("commitments", "judgement"), ("letters", "sending"), ("posts", "appointment") })
             if (state[list] is JsonArray entries)
                 foreach (var entry in entries)
                     if (entry![field] is { } number) entry[field] = Closer((long)number);
+        foreach (var delay in Delays("passages", "delay").Concat(Delays("convoyPassages", "delays"))) delay!["event"] = Closer((long)delay["event"]!);
+
+        IEnumerable<JsonNode?> Delays(string list, string field) => (state[list]?.AsArray() ?? []).SelectMany(x => x![field] is JsonArray many ? [.. many] : new[] { x[field] }).Where(x => x is not null).ToList();
 
         long Closer(long number) => number > gone ? number - 1 : number;
     }
@@ -1066,7 +1069,7 @@ public class PeopleTests
         { "all passages lost", s => s.AsObject().Remove("passages") },
         { "passage of another departure", s => s["passages"]![0]!["departure"] = 2 },
         { "passage by another decider", s => s["passages"]![0]!["decidedBy"] = 1 },
-        { "passage with a delay", s => s["passages"]![0]!["delay"] = 2 },
+        { "passage with a delay", s => s["passages"]![0]!["delay"] = new JsonObject { ["event"] = 2, ["time"] = 14400 } },
         { "convoy passage lost", s => s.AsObject().Remove("convoyPassages") },
         { "convoy that sailed in silence", s => s["convoyPassages"]![0]!["wasLeaderSilent"] = true },
         { "judged by no event", s => Find(s, "commitments", "me-1").AsObject().Remove("judgement") },
@@ -1189,7 +1192,8 @@ public class PeopleTests
         Refuse(struck, "interruption forgotten", s => Forget(s, EventKind.Interrupted));
         Refuse(struck, "interruption known", s => Learn(s, Receiver, (long)Told(s, EventKind.Interrupted)["id"]!));
         Refuse(struck, "delay forgotten by the ship", s => s["passages"]![0]!.AsObject().Remove("delay"));
-        Refuse(struck, "delay forgotten by the convoy", s => s["convoyPassages"]![0]!.AsObject().Remove("delay"));
+        Refuse(struck, "delay forgotten by the convoy", s => s["convoyPassages"]![0]!["delays"]!.AsArray().RemoveAt(0));
+        Refuse(struck, "delay at another time", s => s["passages"]![0]!["delay"]!["time"] = 15001);
         var turned = Do(Start(), 100, FleetPost, Sail("cv-1", "sh-a4"));
         Refuse(turned, "refusal forgotten", s => Forget(s, EventKind.Refused));
         var replaced = At(Start(), 99);

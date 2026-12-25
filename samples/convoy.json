@@ -4,6 +4,7 @@
     "fleet": {"tactics": 6, "logistics": 4},
     "station": {"logistics": 8, "administration": 2}
   },
+  "newsDelay": 0,
   "names": {
     "gov-a": "Amber League",
     "st-a1": "Amber Quay",

@@ -95,7 +95,7 @@ public class CommandTests
     [Fact]
     public void A_scenario_of_the_version_before_is_still_played_and_offers_no_candidates()
     {
-        var campaign = Start(Sample() with { SchemaVersion = 2, Fitness = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] });
+        var campaign = Start(Sample() with { SchemaVersion = 2, Fitness = null, NewsDelay = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] });
         Give(campaign, 14399, FleetPost, Both, instructed: Leader);
         campaign.AdvanceTo(new(30000));
         Assert.Equal(Outcome.Kept, campaign.View().People.Promises.Single().Outcome);

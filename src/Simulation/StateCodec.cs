@@ -58,7 +58,8 @@ internal static partial class StateCodec
             List(state.Passages.Convoys.Values),
             // Side by side, because a name for each value would make up most of a long save.
             List(state.Knowledge.Readers.Values.Select(x => new SavedReader(x.Id, [.. x.Known.Select(known => known.Event)], [.. x.Known.Select(known => known.Reason)],
-                [.. x.Known.Select(known => (known.IsIssuer ? 1 : 0) + (known.IsLeader ? 2 : 0))], List(x.Silences))))), Options);
+                [.. x.Known.Select(known => (known.IsIssuer ? 1 : 0) + (known.IsLeader ? 2 : 0) + (known.IsLate ? 4 : 0))], List(x.Silences)))),
+            List(state.Knowledge.OnTheWay.Values.Select(x => new SavedNews(x.Event, [.. x.Readers.Select(reader => reader.Id)], [.. x.Readers.Select(reader => reader.Reason)], x.Order)))), Options);
 
     /// <summary>For comparisons only. A save always says who decided.</summary>
     public static CampaignState WithoutDeciders(CampaignState state)
@@ -131,6 +132,7 @@ internal static partial class StateCodec
     {
         OrdersDue => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence),
         EscortDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, due.Escort.Value),
+        NewsDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, News: due.Event),
         ConvoyDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Convoy: due.Convoy.Value),
         DisruptionDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Disruption: due.Disruption),
         PromiseDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Promise: due.Promise),
@@ -178,7 +180,7 @@ internal sealed record SavedState(
     SavedPriority[]? Priorities = null, string[]? Delegated = null, string[]? Disruptions = null,
     SavedPost[]? Posts = null, Commitment[]? Commitments = null, Letter[]? Letters = null,
     PromiseResult[]? Promises = null, Trust[]? Trusts = null, EventRecord[]? Events = null,
-    Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null);
+    Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null, SavedNews[]? News = null);
 internal sealed record SavedStream(string Name, ulong Position);
 internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
 internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null);
@@ -186,11 +188,12 @@ internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, l
 internal sealed record SavedPost(string Id, string? Holder = null, string? Appointed = null, long? Appointment = null);
 /// <summary>One entry of the first three for each event. As adds 1 for the office that gave the order and 2 for a leader's office.</summary>
 internal sealed record SavedReader(string Id, long[] Events, string[] Reasons, int[] As, string[]? Silences = null);
+internal sealed record SavedNews(long Event, string[] Readers, string[] Reasons, string? Order = null);
 internal sealed record SavedStock(string Station, int Tonnes, int Reserve);
 internal sealed record SavedPriority(string Fleet, int Priority);
 internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,
     string? Escort = null, string? Convoy = null, string? Disruption = null,
-    string? Promise = null, string? Commitment = null, string? Letter = null);
+    string? Promise = null, string? Commitment = null, string? Letter = null, long? News = null);
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,

@@ -71,27 +71,27 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             switch (report.Kind)
             {
                 case EventKind.Departed:
-                    list.Add(Item(key, $"{name} has sailed", fleet, report.Time));
+                    list.Add(Item(key, $"{name} has sailed", fleet, report.Time, report.Told));
                     break;
                 case EventKind.Delayed:
-                    list.Add(Item(key, $"{name} is delayed at sea", fleet, report.Time));
+                    list.Add(Item(key, $"{name} is delayed at sea", fleet, report.Time, report.Told));
                     break;
                 case EventKind.Arrived:
-                    list.Add(Item(key, $"{name} has arrived", fleet, report.Time));
-                    if (isConvoy && story.Judged is { } before && before.Time < report.Time) AddReports(report.Time, "closed late");
+                    list.Add(Item(key, $"{name} has arrived", fleet, report.Time, report.Told));
+                    if (isConvoy && story.Judged is { } before && before.Time < report.Time) AddReports(report.Told, "closed late");
                     break;
                 case EventKind.PromiseJudged:
-                    AddReports(report.Time, story.Arrived is null || story.Arrived.Time > report.Time ? "deadline passed" : "closed");
+                    AddReports(report.Told, story.Arrived is null || story.Arrived.Time > report.Time ? "deadline passed" : "closed");
                     break;
                 case EventKind.CommitmentJudged:
                     var what = report.Facts.Subject == story.Meeting.Id ? "Meeting" : facts.Commitments.Single(x => x.Id == report.Facts.Subject).Kind == CommitmentKind.Meeting ? "New meeting" : "Promised place";
-                    officer.Add(Item(key, $"{what} {(report.Facts.Outcome != "KEPT" ? "missed" : what == "Promised place" ? "kept" : "held")}", "your staff", report.Time));
+                    officer.Add(Item(key, $"{what} {(report.Facts.Outcome != "KEPT" ? "missed" : what == "Promised place" ? "kept" : "held")}", "your staff", report.Time, report.Told));
                     break;
             }
         }
         foreach (var letter in facts.Letters)
         {
-            var item = Item(letter.Id, $"Letter from {story.NameOf(letter.From)}", story.NameOf(letter.From), letter.Sent);
+            var item = Item(letter.Id, $"Letter from {story.NameOf(letter.From)}", story.NameOf(letter.From), letter.Sent, letter.Sent);
             if (letter.Answer is null) waiting.Add(item with { Mark = $"ANSWER BY {At(letter.ReplyBy)}", Default = "Without an answer: no reply. Nothing is promised." });
             else officer.Add(item with { Mark = "DONE", Subject = item.Subject + $" · {AnswerWord(letter)}" });
         }
@@ -100,12 +100,12 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
 
         void AddReports(SimTime time, string how)
         {
-            convoy.Add(Item($"national:{time.Minutes}", $"National report · {how}", "your staff", time));
-            convoy.Add(Item($"station:{time.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), time));
+            convoy.Add(Item($"national:{time.Minutes}", $"National report · {how}", "your staff", time, time));
+            convoy.Add(Item($"station:{time.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), time, time));
         }
 
-        InboxItem Item(string key, string subject, string from, SimTime time) =>
-            new(key, read.Contains(key) ? "read" : "NEW", subject, from, time, time, null, new(Place.Reading, key, subject));
+        InboxItem Item(string key, string subject, string from, SimTime time, SimTime told) =>
+            new(key, read.Contains(key) ? "read" : "NEW", subject, from, time, told, null, new(Place.Reading, key, subject));
 
         static IReadOnlyList<InboxItem> Newest(List<InboxItem> items) => [.. items.OrderByDescending(x => x.Reached)];
     }

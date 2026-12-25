@@ -12,7 +12,7 @@ internal sealed class Story
     public Story(LeaderFacts facts, SimTime asOf)
     {
         (this.facts, AsOf) = (facts, asOf);
-        Told = [.. facts.Reports.Where(x => x.Time <= asOf)];
+        Told = [.. facts.Reports.Where(x => x.Told <= asOf)];
         convoy = [.. Told.Where(x => x.Facts.Convoy == facts.Convoy.Id)];
     }
 
