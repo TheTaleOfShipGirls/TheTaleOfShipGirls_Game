@@ -1,6 +1,6 @@
 # Step 2 · Who holds which office, and what each was told
 
-Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appointment, and holds what is still useful from it.
+Status: accepted by the project lead, 2026-12-25. It takes the place of an earlier plan for one appointment, and holds what is still useful from it.
 
 **Goal.** On the map, open a station, a fleet or a person and see who commands, what that office may order, and what the leader has been told and when. Everything in its simplest form, as [ADR-0009](../adr/0009-modules-and-who-owns-what.md) divides it.
 
@@ -16,7 +16,7 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 ## Rules of pull request 3
 
 - **Abilities**: tactics, logistics and administration, from 1 to 20. They do not change yet.
-- **Fitness**, shown when choosing and read by no rule. Fleet: 7 tactics + 3 logistics. Station: 7 logistics + 3 administration. Counted in tenths, so no fraction is needed. Officers less than a point apart are shown as "little to choose", and the screen says that fitness changes no result yet.
+- **Fitness**, shown when choosing and read by no rule. A fleet weighs tactics and logistics, a station logistics and administration. The weights are data in the scenario, in tenths that add up to ten, so no fraction is needed. The examples below use 6 and 4 for a fleet, 8 and 2 for a station. Officers less than a point apart are shown as "little to choose", and the screen says that fitness changes no result yet.
 - **Knowledge**: a leader reads the exact abilities of the leader's own officers from the start, and nothing about others.
 - **Appointments**: one post for each officer, and a fleet's commander may be docked anywhere, both as built. Before the order is given, the screen says when she takes the post and which one she leaves empty. If another officer is appointed while one still waits, she and the leader are told. Today nobody is.
 - **News**: a person hears at once of what happens at the station where she is or aboard her ship. An office hears at once of its own station and its own orders. All else comes after one fixed delay for the whole scenario. How a meeting or a promise is judged does not change (ADR-0006). A forecast must not show a delay before its news: until then it counts with the planned arrival.
@@ -24,9 +24,9 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 
 | Example | Input | Result |
 | --- | --- | --- |
-| Fitness | Tactics 15, logistics 10, administration 8 | Fleet 13.5, station 9.4 |
-| Fitness | Tactics 8, logistics 14, administration 15 | Fleet 9.8, station 14.3 |
-| Fitness | Two officers with 13.5 and 12.6 | "Little to choose" |
+| Fitness | Tactics 12, logistics 9, administration 6 | Fleet 10.8, station 8.4 |
+| Fitness | Tactics 7, logistics 13, administration 16 | Fleet 9.4, station 13.6 |
+| Fitness | Two officers with 10.8 and 9.9 | "Little to choose" |
 | Appointment | Teal is appointed and still at sea, then Lark is appointed to the same post | Teal and the leader read that her appointment was overtaken |
 | Authority | A fleet sets a station's reserve from 60 to 40 | `NOT_AUTHORIZED`, still 60 |
 | Authority | The leader instructs a station without a commander | `OFFICE_VACANT`, still 60 |
@@ -37,7 +37,7 @@ Status: accepted, 2026-12-25. It takes the place of an earlier plan for one appo
 
 - **A save made before pull request 2 cannot be loaded after it.** It is refused with a sentence that says so. The stored saves are made again in that pull request, and one old save stays as the case that must be refused. No release promises more (ADR-0003). This cannot be undone for saves made later, so it comes early. **Pull request 3 is a second such break**: a delegation must be saved, and news changes the rules.
 - **The convoy sample keeps a news delay of 0**, so its results stay comparable. The invented world gets 360 minutes.
-- **Scenario version 3** holds abilities, the delay and a picture's identifier for each officer. Version 2 is still read.
+- **Scenario version 3** holds abilities, the weights of fitness, the delay and a picture's identifier for each officer. Version 2 is still read.
 - **Pictures** come from a folder outside the repository, named by an option or a variable. A name of anything but letters, digits and hyphens is refused. A missing or broken file shows a placeholder. No rule, save or checksum knows of them: the identifier is left out of what identifies a scenario, as names are.
 - **The screens read the reports once for each redraw.** Today each part reads them again, which takes a whole frame at about 10,000 records. See [Figures](../figures.md).
 
