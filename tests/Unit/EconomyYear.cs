@@ -31,12 +31,13 @@ public static class EconomyYear
             {
                 var from = (day * 7 + k * 13) % 96;
                 var (convoy, to, cargo) = (new ConvoyId($"cv-{day * 3 + k + 1:D4}"), ids[(from * 5 + 11) % 96], new Dictionary<string, long> { [goods[k]] = 200 });
-                if (stores.LoadRefusal(convoy, ids[from], to, cargo, 10) is { } code)
+                string[] ships = [$"{convoy}-b", $"{convoy}-a", $"{convoy}-c"];
+                if (stores.LoadRefusal(convoy, ids[from], to, cargo, ships, 10) is { } code)
                 {
                     refused[code] = refused.GetValueOrDefault(code) + 1;
                     continue;
                 }
-                stores = stores.Load(convoy, ids[from], to, cargo, 10);
+                stores = stores.Load(convoy, ids[from], to, cargo, ships, 10);
                 arrivals.Add((day + 17, convoy));
                 sailed++;
             }

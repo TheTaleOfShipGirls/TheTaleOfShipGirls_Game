@@ -29,7 +29,7 @@ public class EconomyExampleTests
         ["cruiser"] = "galleon"
     };
 
-    public static TheoryData<int, bool> Examples() => [.. from index in Enumerable.Range(0, 8) from renamed in new[] { false, true } select (index, renamed)];
+    public static TheoryData<int, bool> Examples() => [.. from index in Enumerable.Range(0, 9) from renamed in new[] { false, true } select (index, renamed)];
 
     public static EconomyPlan Plan(bool renamed = false) => File(renamed)["plan"].Deserialize<EconomyPlan>(Web)!;
 
@@ -54,7 +54,7 @@ public class EconomyExampleTests
     };
 
     [Fact]
-    public void Every_example_of_the_file_is_played() => Assert.Equal(8, File(false)["examples"]!.AsArray().Count);
+    public void Every_example_of_the_file_is_played() => Assert.Equal(9, File(false)["examples"]!.AsArray().Count);
 
     [Theory]
     [MemberData(nameof(Examples))]
@@ -94,15 +94,16 @@ public class EconomyExampleTests
                 case "sail":
                     var (from, to) = (new StationId((string)step["from"]!), new StationId((string)step["to"]!));
                     var (cargo, escortFuel) = (Amounts(step["load"]!), (long?)step["escortFuel"] ?? 0);
-                    refusal = stores.LoadRefusal(convoy, from, to, cargo, escortFuel);
+                    string[] ships = step["cargoShips"]?.Deserialize<string[]>() ?? ["ship.one"];
+                    refusal = stores.LoadRefusal(convoy, from, to, cargo, ships, escortFuel);
                     if (refusal is not null) break;
-                    stores = stores.Load(convoy, from, to, cargo, escortFuel);
+                    stores = stores.Load(convoy, from, to, cargo, ships, escortFuel);
                     var arrives = (long)step["arrives"]! + first;
                     if (!arrivals.TryGetValue(arrives, out var due)) arrivals.Add(arrives, due = []);
                     due.Add(convoy);
                     break;
                 case "lose":
-                    (stores, var lost) = stores.Lose(convoy, stores.Day);
+                    (stores, var lost) = step["ship"] is { } ship ? stores.LoseShip(convoy, (string)ship!, stores.Day) : stores.Lose(convoy, stores.Day);
                     entries.AddRange(lost);
                     break;
                 case "build":
@@ -126,7 +127,9 @@ public class EconomyExampleTests
             if ((string)step["do"]! is "close" or "lose")
             {
                 var only = step["only"]?.AsArray().Select(x => (string)x!).ToHashSet();
-                Assert.Equal(log.Select(x => Entry(x!, first)), entries.Where(x => only is null || only.Contains(x.Of)));
+                // One cargo has an entry for each good, in the order of their names, which another world changes.
+                var expected = log.Select(x => Entry(x!, first)).GroupBy(x => (x.Day, x.Code, x.Of, x.Ship)).SelectMany(x => x.OrderBy(entry => entry.Good, StringComparer.Ordinal));
+                Assert.Equal(expected, entries.Where(x => only is null || only.Contains(x.Of)));
             }
             else
             {
@@ -145,7 +148,7 @@ public class EconomyExampleTests
     private static string Government(JsonNode example) => (string)example["stations"]!.AsObject().First().Value!["government"]!;
     private static Dictionary<string, long> Amounts(JsonNode node) => node.Deserialize<Dictionary<string, long>>()!;
     private static EconomyEntry Entry(JsonNode node, long first) => new((long)node["day"]! + first, (string)node["code"]!, (string)node["of"]!,
-        (string?)node["good"], (long?)node["amount"] ?? 0, (string?)node["hull"]);
+        (string?)node["good"], (long?)node["amount"] ?? 0, (string?)node["hull"], (string?)node["ship"]);
 
     private static StationStores Start(EconomyPlan plan, JsonNode station)
     {

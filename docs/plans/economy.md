@@ -17,7 +17,7 @@ Status: built, 2026-12-25, and not yet called by the game. The names of types an
 | Yard | One hull at a time, or `YARD_BUSY`. A day without its steel is lost: `YARD_WAITING` |
 | Project | One for each government, or `PROJECT_TAKEN`. When it ends, one station receives a fifth good, and hulls laid down afterwards take fewer days |
 | Awakening | Costs an amount of that fifth good at one station, or `MATERIAL_SHORT` and nothing is spent |
-| Cargo | Leaves only above the reserve, with the escorts' fuel, or `FUEL_RESERVE` or `CARGO_RESERVE` and nothing moves |
+| Cargo | Leaves only above the reserve, with the escorts' fuel, or `FUEL_RESERVE` or `CARGO_RESERVE` and nothing moves. Each good is split evenly over the cargo ships in whole units. What is left over goes one unit each to the first ships by identifier. A ship that sinks takes her share, and the rest is credited on arrival |
 
 Whole numbers only. No clock, no random number: the caller says which day it closes. The module stores no history. It returns its entries, and the caller decides what is recorded.
 
@@ -35,6 +35,7 @@ It does not know who holds a station, when a convoy arrives, or what becomes of 
 | A cruiser | 110 days. An escort is ordered at the same yard on day 50 | `YARD_BUSY`. The cruiser is finished on day 110 |
 | Iron stops | A yard with 30 t of steel and 47 t of iron; 600 t of iron come on day 6 | The works wait on days 3 to 5, the yard on days 5 and 6. Building again on day 7 |
 | An awakening | A yard with 13 units of the fifth good and a base with none, price 6 | At the base `MATERIAL_SHORT`. After 6 units arrive, it is paid |
+| Part of a convoy sinks | 1,000 t of fuel and 50 t of supplies on three cargo ships. The first is lost on day 4 | 334 t and 17 t are lost with her. On day 16 the others bring 666 t and 33 t |
 
 Every number here and in the tests is invented. A game's own figures come from data, so none of them is in the code.
 
@@ -59,11 +60,10 @@ One year of 96 stations through the module alone, Release build, Apple M5, .NET 
 - Every order has a refusal beside it that returns a code or null. An order given in spite of one throws.
 - `CloseDay` returns an entry for every short day, about 37,000 in a year of the invented world. Record the first and the last day of a shortage, not each.
 - `CARGO_RECEIVED` and `CARGO_LOST` come once for each good aboard. A convoy without cargo is unknown here, so ask `Cargo` first.
+- `Load` is given the identifiers of the cargo ships. Without any of their own, name one for the whole convoy. `LoseShip` takes one with her share, `Lose` the whole convoy.
 - A finished hull is an entry with her class. Making the ship belongs to Operations.
 - A project gives its yield to the station named at its start, even if that station has changed hands since.
 
 ## Left out
-
-Part of a cargo when one ship of a convoy is lost: the rule is not settled, so a convoy arrives or is lost whole.
 
 More than one hull at a time, trade, money, workers, repair, a reader for a data file, and everything outside the module. The existing `Supply` stays as it is until the wiring replaces it.

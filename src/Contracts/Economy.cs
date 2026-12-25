@@ -36,7 +36,8 @@ public sealed record EconomyStation(string Id, string Class, IReadOnlyDictionary
 /// <summary>What happened in the economy. The module hands it out and keeps none.</summary>
 /// <param name="Of">The station, convoy or government concerned.</param>
 /// <param name="Hull">The class of a finished hull.</param>
-public sealed record EconomyEntry(long Day, string Code, string Of, string? Good = null, long Amount = 0, string? Hull = null);
+/// <param name="Ship">The cargo ship that was lost, if the rest of her convoy sails on or went before her.</param>
+public sealed record EconomyEntry(long Day, string Code, string Of, string? Good = null, long Amount = 0, string? Hull = null, string? Ship = null);
 
 /// <summary>Reasons of a refusal and codes of entries. Those that exist for other orders are in <see cref="OrderCodes"/>.</summary>
 public static class EconomyCodes
@@ -46,6 +47,8 @@ public static class EconomyCodes
     public const string CargoReserve = "CARGO_RESERVE";
     /// <summary>The convoy already carries cargo.</summary>
     public const string CargoAboard = "CARGO_ABOARD";
+    /// <summary>No cargo ship, one without a name, one named twice, or one that is not in the convoy.</summary>
+    public const string CargoShips = "CARGO_SHIPS";
     public const string NoYard = "NO_YARD";
     public const string YardBusy = "YARD_BUSY";
     public const string ProjectTaken = "PROJECT_TAKEN";
