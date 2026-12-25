@@ -26,20 +26,22 @@ Four parts of history, each with its own rule:
 
 **What the present has to hold**, so that no rule looks back:
 - for a voyage: its order, who decided it and how, the planned arrival, the promise's deadline, ships asked for and supplied, and the number of its departure event;
-- for a delay: who was told of it;
-- for a meeting, a letter or a judged promise: the number of its event, because a later event names it as its cause;
-- for each reader: how many reports there have been, and which orders were a silence.
+- for a delay: its event's number, and who was told of it;
+- for an open appointment, a meeting, a letter or a judged promise: the number of its event, because a later event names it as its cause;
+- for a meeting or a promised place that an order has already broken: how that order was decided, and the number of its departure event. It may be judged up to 30 days later;
+- for each reader: how many reports there have been, and which orders were a silence;
+- the last event number, so that counting goes on after quiet months in which nothing is kept.
 
 **The cut** is an event of the campaign's own clock at midnight, so the size of a time step cannot change a result (ADR-0002). It takes out whole days, the oldest first, until both limits hold. Between two cuts one day comes on top.
 
-**The archive** is made of closed parts, one for each day that had records. A part never changes and is named by its checksum, and it holds the name of the part before it. The state keeps only the name of the newest.
-- A part that was cut waits in memory, outside the state, until the next save. That save writes the waiting parts first and then itself. A stop in between leaves parts that nothing uses, and the old save is still whole.
+**The archive** is one folder for all saves. It is made of closed parts, one for each day that had records. A part never changes and is named by its checksum, and it holds the name of the part before it. The state keeps only the name of the newest.
+- A part that was cut waits in memory, outside the state, until the next save. That save writes the waiting parts first and then itself. If it fails, they go on waiting. A stop in between leaves parts that nothing uses, and the old save is still whole.
 - Going on from an earlier save starts a second line from the same parts. Nothing is cut back, and both saves keep their full past. The same holds for the previous save of a slot.
-- A part may be deleted only when no save, current or previous, leads to it.
+- A part may be deleted only when no save, current or previous, leads to it. Nothing is deleted while a save cannot be read or a part is missing, because parts behind the gap only look unused.
 - A forecast plays a copy and throws its parts away.
 - No rule reads the archive. If a part is missing or damaged, the journal says from which day back it cannot be shown, and the campaign goes on.
 
-**Loading** checks the kept days as strictly as today: numbers without a gap from the first one kept, and log and events in agreement. A promise, meeting or letter needs its event only if that day is kept.
+**Loading** checks the kept days as strictly as today: numbers without a gap from the first one kept to the last one given, and log and events in agreement. A promise, meeting or letter needs its event only if that day is kept.
 
 **Amounts are not records.** What a station makes and uses each day changes its stock. It keeps the last 30 daily sums and then monthly ones.
 
@@ -53,14 +55,14 @@ Four parts of history, each with its own rule:
 | A save | 10 MB | 75 MB after a year | 30,000 records are about 7 MB at 230 bytes. The rest is for memories, sums and what later steps add |
 | Entries read for a redraw | 100 | All | Must not depend on the length of a campaign |
 
-Two tests hold the first two, in a made-up campaign of two years with short voyages. They count records and bytes, so they cannot fail at random. Memories and monthly sums grow, so the second has a fixed limit and does not compare one year with the other. Time is measured by `tools/figures.sh`: a save of 7.5 MB took 40 to 47 ms.
+Two tests hold the first two, in a made-up campaign of two years with short voyages. They count records and bytes, so they cannot fail at random. Memories and monthly sums grow, so the second has a fixed limit and does not compare one year with the other. Records take up to 7.4 MB just before a cut, and memories add about 0.7 MB a year. The limit therefore holds for about three years before any sums, and is measured again when the economy exists. Time is measured by `tools/figures.sh`: a save of 7.5 MB took 40 to 47 ms.
 
 **In this order**
 1. Step 2, with Intelligence: rules stop searching the past, each reader has a list of its own, and screens read once.
 2. The first change of step 3: the cut, the archive, the new check at loading and the tests. No economy before it.
 3. With the economy: daily and monthly sums.
 
-**Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts.
+**Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts; a leader's silence breaks a meeting that is due after the cut; an officer takes up a post after the cut that ended her appointment's day; 30 quiet days.
 
 ## Alternatives
 - **One archive file that grows, cut back when the player returns to an earlier save.** The first version of this proposal. The review showed that a stop between the two writes would destroy records that the later save still needs.
@@ -72,6 +74,6 @@ Two tests hold the first two, in a made-up campaign of two years with short voya
 ## Consequences
 - A save has a folder of small files beside it, up to 365 for a year. Copying a save by hand without them loses the older journal and nothing else.
 - Whoever deletes a save has to look at which parts the others still use.
-- Someone who never saves keeps all waiting parts in memory, as today.
+- Someone who never saves keeps all waiting parts in memory, as today. The first save after a long time writes many files at once, which nobody has measured.
 - The form of a save changes in step 2 and again in step 3. Older saves are refused with a sentence that says so (ADR-0003).
 - Not measured: how long the lists for each reader become, and how many memories a long campaign makes. At ten a year for each of 300 officers they would add about 0.7 MB a year, reckoned from 230 bytes each.
