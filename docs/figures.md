@@ -2,7 +2,7 @@
 
 How long things take, how much memory they need and how large a save gets. Nothing here is a promise: the times belong to one machine and one day.
 
-**In short.** The convoy sample is far from any limit. A campaign is comfortable for some thousands of dated records. **At about 10,000 the window would use a whole frame before it draws anything**, so the history needs summarizing, or the screens must stop rereading it, before then. A hundred ships that are always busy write that many in 17 days of campaign time.
+**In short.** The convoy sample is far from any limit. A campaign is comfortable for some thousands of dated records. **Somewhere between 10,000 and 20,000 the window would use a whole frame before it draws anything**, depending on how busy the machine is. So the history needs summarizing, or the screens must stop rereading it, before then. A hundred ships that are always busy write 10,000 in 17 days of campaign time and 20,000 in 33.
 
 ## Method
 
@@ -67,17 +67,18 @@ Only voyages happen in this world. Sea zones have no part in a campaign yet, and
 
 ## When the history needs summarizing
 
-The screens read the leader's reports again whenever they are drawn, and not once: the top bar, the map and the inbox each read them, and each looks through the log. A frame at 60 a second lasts 16.7 ms. The independent review of this page measured a redraw, without the engine's own drawing, on a busy machine:
+The screens read the leader's reports again whenever they are drawn, and not once: the top bar, the map and the inbox each read them, and each looks through the log. A frame at 60 a second lasts 16.7 ms. Two independent reviews of this page measured what a redraw costs while the clock runs, without the engine's own drawing: advance, top bar and map.
 
-| Records | One reading of the reports | Paused: top bar and map | Running: advance, top bar and map |
-| ---: | ---: | ---: | ---: |
-| 10,001 | 3.0 ms | 12.8 ms | 19.6 ms |
-| 100,001 | 20 ms | 146 ms | 197 ms |
+| Records | Redraw while the clock runs |
+| ---: | ---: |
+| 10,000 | 7 to 20 ms |
+| 20,000 | 14 to 18 ms, measured in one of them |
+| 100,000 | 197 to 235 ms |
 
-These come from one run of a temporary test. `tools/figures.sh` does not repeat them.
+They come from temporary tests on this machine while other programs used it. The first review had 19.6 and 197 ms, the second 7 to 9 and 202 to 235. `tools/figures.sh` does not repeat them.
 
-- **At about 10,000 records** a running clock no longer keeps 60 frames a second. A save takes up to 33 ms, about two frames.
-- **At about 100,000 records** every frame takes about twelve, a save stops the picture for eight to eleven, and a file has 23 MB.
+- **Between 10,000 and 20,000 records** a running clock stops keeping 60 frames a second. At 10,000 a save takes up to 33 ms, about two frames.
+- **At about 100,000 records** every frame takes twelve or more, a save stops the picture for eight to eleven, and a file has 23 MB.
 
 The cheaper step comes first: build each screen's facts once for a minute, not once for each part of the screen. Summarizing the history has to follow before campaigns with many ships.
 
