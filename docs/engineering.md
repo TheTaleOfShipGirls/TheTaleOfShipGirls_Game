@@ -15,6 +15,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-24 · Desktop checks in a window on Linux
+
+Pull request 23.
+
+The Linux job runs the desktop checks a second time, in windows on a virtual display. It needed no permission, secret or action. The step takes about 1 min 45 s. In one trial run, pictures of two screens (the decision and the convoy at sea) were looked at. They show the same as on macOS.
+
+It cannot show how the game looks or feels on a real Linux computer: there is no graphics card, window manager, sound, high-density display or vertical sync, and the keys and clicks come from the check itself. It says nothing about a packaged Linux build, because none is made. No picture is compared by a machine.
+
 ## 2026-12-24 · Known gaps of the convoy sample
 
 Pull request 22.

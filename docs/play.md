@@ -81,4 +81,4 @@ Scripts play every branch with clicks and with keys, and measure every screen fo
 - whether it looks right on your display, and after you make the window larger;
 - whether a screen reader can use it.
 
-Windows and Linux with a display are untried.
+On Linux, scripts play it in a window on a virtual display with a software renderer. A real Linux display and Windows are untried.

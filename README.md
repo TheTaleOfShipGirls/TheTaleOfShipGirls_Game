@@ -14,7 +14,7 @@ bash tools/play.sh
 
 `tools/play.sh` builds the desktop scene and starts it. On a Mac it finds Godot in Applications by itself. Use it after every pull. The engine alone starts the last build, and an outdated one fails with errors such as `Script inherits from native type`.
 
-On Linux set GODOT to the absolute path of the .NET executable. The window check draws about 8,100 frames and is ended after 450 seconds. If your machine draws fewer than about 20 frames a second, give it longer: `LIMIT=1800 bash tools/check.sh`. Without GODOT the checks still build both hosts and run the CLI tests. To validate a file independently run
+On Linux set GODOT to the absolute path of the .NET executable. The window check draws about 8,100 frames and is ended after 450 seconds. `WINDOW=1 bash tools/scenes.sh` runs the desktop checks again in real windows, after a build. On Linux without a display put `xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' env` before `WINDOW=1`, as CI does. If your machine draws fewer than about 20 frames a second, give it longer: `LIMIT=1800 bash tools/check.sh`. Without GODOT the checks still build both hosts and run the CLI tests. To validate a file independently run
 
 ```bash
 dotnet run --project src/Hosts/Headless -- samples/harbor.json
