@@ -6,6 +6,6 @@ Contracts defines records and ports. Adapters reads and writes files. Simulation
 
 Inside Simulation, each folder owns its state. Kernel holds time, order and randomness and knows no gameplay. World holds fixed geography. Operations moves escorts and may read World. Authority knows which office may order what. Supply holds fuel. People holds posts, commitments, letters and trust. Campaign composes them, and no folder may refer back to it.
 
-Document changes to identifiers, units and compatibility before changing the contract. Provide valid and failing fixtures. Run bash tools/check.sh with GODOT configured. Report revisions, commands, results, skipped checks and remaining risks. Attach a screenshot for visual changes. A reviewer should reproduce the result before integration.
+Document changes to identifiers, units and compatibility before changing the contract. Provide valid and failing fixtures. Run bash tools/check.sh with GODOT configured. Report revisions, commands, results, skipped checks and remaining risks. Attach a screenshot for visual changes. A reviewer should reproduce the result before integration. The [pull request template](.github/pull_request_template.md) asks for two or three real examples of what the change achieves and for its place in the plan.
 
 Record meaningful changes in the [engineering record](docs/engineering.md) and significant decisions in an [ADR](docs/adr).
