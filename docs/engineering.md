@@ -15,6 +15,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-24 · The state output has a contract
+
+Pull request 24.
+
+`replay ... --state` was an internal check, and others now compare their own rules with it. The table in `contracts/README.md` says which fields they may rely on, and the output carries a version. `tests/check.py` compares real output with that table, so a field cannot change without it. No result and no checksum changed.
+
+- Not in the contract: trust, the journal, the report lines and the words of an order. Their numbers and texts are provisional.
+- A v1 world lists arrivals but no departures. That is stated, not changed.
+
 ## 2026-12-24 · Desktop checks in a window on Linux
 
 Pull request 23.

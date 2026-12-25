@@ -69,13 +69,72 @@ A developer format for tests and comparisons, not for published data. It has no 
 
 Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office or character. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (`instructedBy` or `askedLeader` for something other than a post, for another government's leader, or both at once), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
 
-Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1.
+Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1: `UNKNOWN_ESCORT`, `UNKNOWN_STATION`, `ESCORT_UNDER_WAY`, `ALREADY_THERE` and `NO_ROUTE`.
 
 # Reports
 
 `Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what.
 
-`--state` in place of `--reports <observer>` prints the state as JSON: places, fuel, departures, arrivals, delays, commitments, promises, letters, trust, the journal, orders with their decider, and all reports. It includes hidden facts and is only for checks.
+# State output
+
+`Headless replay <scenario> <script> --state` prints the state at the end of the script as one JSON object. It includes hidden facts, so it is for checks and never for a player. `observed` in the comparison results has the same form, with one addition for a run that stopped early, described there.
+
+**The contract is every row without "can change".** `stateVersion` is 1. It is raised when such a field is renamed, removed, or gets another type or meaning, and when a listed code is renamed, removed or gets another meaning. That holds for the reasons of a refusal too, although the script format has no version. New fields and new codes can come without a new version. A reader must ignore a field it does not know, and must report a code it does not know instead of taking it for a known one. Rows marked "can change" can change at any time. A test compares this table with real output.
+
+Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are those of the scenario. Dated lists are in time order. The sequence within one minute can depend on identifiers and is not promised, so compare the entries of one minute without it. `[]` is a list and `{}` an object with one entry for each identifier.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `stateVersion` | number | 1 |
+| `minute` | number | The minute the state was read |
+| `places{}` | text | For every ship its station, or `from>to` at sea. Free names in a v1 world can contain `>` themselves |
+| `fuel{}` | number | For every station what it holds, the reserve included. Empty in a v1 world |
+| `departures[].ship` | text | One entry for each departure. Empty in a v1 world, which logs only arrivals |
+| `departures[].minute` | number | |
+| `departures[].fuel` | number | What this ship took for the whole voyage |
+| `arrivals[].ship` | text | One entry for each arrival |
+| `arrivals[].minute` | number | |
+| `arrivals[].station` | text | |
+| `delays[].convoy` | text | One entry for each interruption that delayed a convoy at sea |
+| `delays[].minute` | number | When it began |
+| `delays[].minutes` | number | How much later the convoy arrives than planned before it |
+| `commitments[].id` | text | Sorted by this. A meeting of the scenario, or `offer:` and its identifier for one that a letter promised |
+| `commitments[].kind` | text | `MEETING`, `VOYAGE` |
+| `commitments[].by` | text | The character who gave it |
+| `commitments[].to` | text | The character it was given to |
+| `commitments[].due` | number | A meeting of the scenario is judged at this minute. One that a letter promised is kept as soon as it happens and missed at this minute |
+| `commitments[].outcome` | text | `OPEN`, `KEPT`, `MISSED` |
+| `commitments[].isMakersFault` | true or false | Whether the one who gave it answers for a miss |
+| `commitments[].isSettled` | true or false | Whether a miss was explained or made good |
+| `promises[].id` | text | Sorted by this. The convoy promises of the scenario |
+| `promises[].deadline` | number | The minute at which it is judged |
+| `promises[].outcome` | text | `OPEN`, `KEPT`, `PARTLY_KEPT`, `MISSED`. Open until the deadline, even if every escort has arrived before |
+| `promises[].asked` | number | Escorts promised |
+| `promises[].supplied` | number | Escorts that sailed in the promised convoy and arrived with it by the deadline. A ship sent on her own does not count. 0 while the promise is open |
+| `letters[].id` | text | Sorted by this. `letter:` and the identifier of the meeting |
+| `letters[].from` | text | |
+| `letters[].to` | text | |
+| `letters[].sent` | number | |
+| `letters[].replyBy` | number | Without an answer by then, `answer` becomes `NO_REPLY` |
+| `letters[].answer` | text or null | `NO_REPLY`, `EXPLAIN`, `PROMISE`. Null while the letter is open |
+| `orders[].office` | text | One entry for each order that acted, was replaced or was refused. Who gave it. Disruptions stand in a script's orders but are not listed here |
+| `orders[].number` | number | Counts the orders of this office from 1 |
+| `orders[].instructedBy` | text or null | As in the script |
+| `orders[].askedLeader` | text or null | As in the script |
+| `orders[].decidedBy` | text | `UNSTATED`, `PLAYER`, `AI`. As in the script |
+| `orders[].minute` | number | When it acted, was replaced or was refused |
+| `orders[].result` | text | `CARRIED_OUT`, `REPLACED` or the reason of a refusal from the list above |
+| `orders[].order` | text | Can change. What was ordered, in words |
+| `trust[].from` | text | Can change, like all of `trust`: the numbers are provisional. A pair at its first value is left out |
+| `trust[].to` | text | Can change |
+| `trust[].value` | number | Can change. 0 to 100, 50 at the start |
+| `trust[].shown` | text | Can change. `COOLER`, `WARMER` |
+| `journal[].person` | text | Can change, like all of `journal`: what characters learned about themselves |
+| `journal[].minute` | number | Can change |
+| `journal[].kind` | text | Can change |
+| `journal[].outcome` | text or null | Can change |
+| `journal[].reason` | text | Can change |
+| `reports{}[]` | text | Can change. The lines of `--reports` for every observer who was told anything |
 
 # Comparison results
 
@@ -89,5 +148,5 @@ A run is named by branch (`A` on time, `B` kept at home, `C` interrupted, `D` th
 | `scenario`, `save`, `scripts` | File name and SHA-256 of each input |
 | `runs` | `name`, `branch`, `decider`, `stepMinutes`, `stops` and `longestStep` (counted while it ran), `reloadMinute` and `reloadSha256` (of the save read back, null if continuous), `error` (null if the run finished), `days` and `observed`. The saves are in the folder `saves` |
 | `days` | For each day boundary, and the end: `minute`, `checksum` of the full state, `effects` (the same without who decided) and `places` of all ships. `from>to` is a ship at sea |
-| `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice |
+| `observed` | The state at the end, as `--state` prints it. An item that happened twice is listed twice. If the run has an `error`, orders that were handed in but had not acted yet stand last, with `minute` null and `WAITING` as their `result` |
 | `differences` | For two runs that should be equal: the first differing `day` and `minute`, the `path` in the saved state and both values. If they differ only in the longer steps, `inSmallSteps` is false and `minute` is that `day` |
