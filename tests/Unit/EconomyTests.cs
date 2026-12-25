@@ -34,6 +34,7 @@ public class EconomyTests
     [Theory]
     [InlineData("st-x", "st-port", "fuel", 1, 0, "UNKNOWN_STATION")]
     [InlineData("st-yard", "st-x", "fuel", 1, 0, "UNKNOWN_STATION")]
+    [InlineData("st-yard", "st-yard", "fuel", 1, 0, "ALREADY_THERE")]
     [InlineData("st-yard", "st-port", "gold", 1, 0, "UNKNOWN_GOOD")]
     [InlineData("st-yard", "st-port", "fuel", 0, 0, "ORDER_AMOUNT")]
     [InlineData("st-yard", "st-port", "fuel", -1, 0, "ORDER_AMOUNT")]
@@ -67,7 +68,7 @@ public class EconomyTests
         Assert.Equal((100, 550), (landed.Stations[Port].Stock["steel"], landed.Stations[Port].Stock["fuel"]));
         Assert.Equal(OrderCodes.UnknownConvoy, Assert.Throws<InvalidOperationException>(() => landed.Unload(Convoy, 1)).Message);
         Assert.Equal(OrderCodes.UnknownConvoy, Assert.Throws<InvalidOperationException>(() => landed.Lose(Convoy, 1)).Message);
-        Assert.Empty(loaded.Lose(Convoy, 0).Next.Cargo);
+        Assert.Empty(loaded.Lose(Convoy, 1).Next.Cargo);
     }
 
     [Theory]
@@ -90,19 +91,57 @@ public class EconomyTests
         Assert.Equal("B [iron, 1] [steel, 3] a [steel, 2] c [steel, 2]", Shares(sailed.Cargo[Convoy]));
         Assert.Equal((7, 1, 0), (sailed.Cargo[Convoy].Total("steel"), sailed.Cargo[Convoy].Total("iron"), sailed.Cargo[Convoy].Total("fuel")));
 
-        var (less, entries) = sailed.LoseShip(Convoy, "B", 3);
-        Assert.Equal([new(3, "CARGO_LOST", "cv-1", "iron", 1, Ship: "B"), new(3, "CARGO_LOST", "cv-1", "steel", 3, Ship: "B")], entries);
-        Assert.Equal(EconomyCodes.CargoShips, Assert.Throws<InvalidOperationException>(() => less.LoseShip(Convoy, "B", 3)).Message);
-        Assert.Equal(OrderCodes.UnknownConvoy, Assert.Throws<InvalidOperationException>(() => Start.LoseShip(Convoy, "a", 3)).Message);
+        var (less, entries) = sailed.LoseShip(Convoy, "B", 1);
+        Assert.Equal([new(1, "CARGO_LOST", "cv-1", "iron", 1, Ship: "B"), new(1, "CARGO_LOST", "cv-1", "steel", 3, Ship: "B")], entries);
+        Assert.Equal(EconomyCodes.CargoShips, Assert.Throws<InvalidOperationException>(() => less.LoseShip(Convoy, "B", 1)).Message);
+        Assert.Equal(OrderCodes.UnknownConvoy, Assert.Throws<InvalidOperationException>(() => Start.LoseShip(Convoy, "a", 1)).Message);
         // What is left arrives, or is lost with the whole convoy.
-        Assert.Equal([new(4, "CARGO_RECEIVED", "cv-1", "steel", 4)], less.Unload(Convoy, 4).Entries);
-        Assert.Equal(4, less.Unload(Convoy, 4).Next.Stations[Port].Stock["steel"]);
-        Assert.Equal([new(4, "CARGO_LOST", "cv-1", "steel", 4)], less.Lose(Convoy, 4).Entries);
+        Assert.Equal([new(1, "CARGO_RECEIVED", "cv-1", "steel", 4)], less.Unload(Convoy, 1).Entries);
+        Assert.Equal(4, less.Unload(Convoy, 1).Next.Stations[Port].Stock["steel"]);
+        Assert.Equal([new(1, "CARGO_LOST", "cv-1", "steel", 4)], less.Lose(Convoy, 1).Entries);
         // The state between can be saved. With the last ship the cargo is gone, and the convoy is free to load again.
         var loose = less.Cargo[Convoy] with { Ships = less.Cargo[Convoy].Ships.ToImmutableSortedDictionary() };
         AssertSame(less, Stores.Restore(Plan, Two, less.Day, less.Stations, [new(Convoy, loose)], less.Projects));
         AssertSame(sailed, Stores.Restore(Plan, Two, 0, sailed.Stations, [new(Convoy, sailed.Cargo[Convoy] with { Ships = sailed.Cargo[Convoy].Ships.ToImmutableSortedDictionary() })], []));
-        Assert.Empty(less.LoseShip(Convoy, "a", 4).Next.LoseShip(Convoy, "c", 4).Next.Cargo);
+        Assert.Empty(less.LoseShip(Convoy, "a", 1).Next.LoseShip(Convoy, "c", 1).Next.Cargo);
+    }
+
+    [Fact]
+    public void A_ship_carries_for_one_convoy_at_a_time()
+    {
+        var sailed = Start.Load(Convoy, Yard, Port, Of("steel", 2), ["sh-1", "sh-2"], 0);
+        Assert.Equal(OrderCodes.Committed, sailed.LoadRefusal(new("cv-2"), Yard, Port, Of("steel", 1), ["sh-0", "sh-2"], 0));
+        Assert.Null(sailed.LoadRefusal(new("cv-2"), Yard, Port, Of("steel", 1), ["sh-3"], 0));
+        Assert.Null(sailed.Unload(Convoy, 1).Next.LoadRefusal(new("cv-2"), Port, Yard, Of("steel", 1), ["sh-2"], 0));
+    }
+
+    /// <summary>What arrives or sinks belongs to the day that is open, as the day that is closed next does.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void Arrivals_and_losses_belong_to_the_open_day(long day)
+    {
+        var stores = Start.CloseDay(1).Next.CloseDay(2).Next.Load(Convoy, Yard, Port, Of("steel", 1), One, 0);
+        Assert.Throws<InvalidOperationException>(() => stores.Unload(Convoy, day));
+        Assert.Throws<InvalidOperationException>(() => stores.Lose(Convoy, day));
+        Assert.Throws<InvalidOperationException>(() => stores.LoseShip(Convoy, "sh-1", day));
+        Assert.Equal((3, 3, 3), (stores.Unload(Convoy, 3).Entries[0].Day, stores.Lose(Convoy, 3).Entries[0].Day, stores.LoseShip(Convoy, "sh-1", 3).Entries[0].Day));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void A_name_that_is_missing_is_refused_like_an_unknown_one(string? name)
+    {
+        Assert.Equal(OrderCodes.UnknownConvoy, Start.LoadRefusal(new(name!), Yard, Port, Of("fuel", 1), One, 0));
+        Assert.Equal(EconomyCodes.CargoShips, Start.LoadRefusal(Convoy, Yard, Port, Of("fuel", 1), [name!], 0));
+        Assert.Equal(OrderCodes.UnknownStation, Start.LoadRefusal(Convoy, new(name!), Port, Of("fuel", 1), One, 0));
+        Assert.Equal(EconomyCodes.UnknownGood, Start.ReserveRefusal(Yard, name!, 1));
+        Assert.Equal(EconomyCodes.UnknownHullClass, Start.LayDownRefusal(Yard, name!));
+        Assert.Equal(EconomyCodes.NoGovernment, Start.ResearchRefusal(name!, Yard));
+        Assert.Equal(EconomyCodes.NoGovernment, Assert.Throws<InvalidOperationException>(() => Start.LayDown(Yard, "escort", name!)).Message);
+        Assert.Equal(EconomyCodes.CargoShips, Assert.Throws<InvalidOperationException>(() => Start.Load(Convoy, Yard, Port, Of("fuel", 1), One, 0).LoseShip(Convoy, name!, 1)).Message);
     }
 
     /// <summary>One unit on two ships: the second sails empty, and losing her loses nothing.</summary>
@@ -226,16 +265,17 @@ public class EconomyTests
     [Fact]
     public void Only_the_government_that_ended_its_project_builds_faster()
     {
-        var stores = Start.Research("gov-a", Port);
+        // The port sorts first, so a yield that went to the first station would show.
+        var stores = Start.Research("gov-a", Yard);
         for (var day = 1; day <= 69; day++) stores = stores.CloseDay(day).Next;
         Assert.Equal(40, stores.LayDown(Yard, "escort", "gov-a").Stations[Yard].Job!.Days);
         (stores, var entries) = stores.CloseDay(70);
         Assert.Contains(new(70, "PROJECT_COMPLETE", "gov-a"), entries);
-        Assert.Equal((15, 0), (stores.Stations[Port].Stock["essence"], stores.Stations[Yard].Stock["essence"]));
+        Assert.Equal((15, 0), (stores.Stations[Yard].Stock["essence"], stores.Stations[Port].Stock["essence"]));
         Assert.Equal(30, stores.LayDown(Yard, "escort", "gov-a").Stations[Yard].Job!.Days);
         Assert.Equal(40, stores.LayDown(Yard, "escort", "gov-b").Stations[Yard].Job!.Days);
         // It ends once and cannot be begun again.
-        Assert.Equal(15, stores.CloseDay(71).Next.Stations[Port].Stock["essence"]);
+        Assert.Equal(15, stores.CloseDay(71).Next.Stations[Yard].Stock["essence"]);
         Assert.Equal(EconomyCodes.ProjectTaken, stores.ResearchRefusal("gov-a", Port));
     }
 
@@ -358,6 +398,9 @@ public class EconomyTests
         ["what is left over with the last ship"] = () => Load(cargo: [new(Convoy, new(Port, Aboard(Tonnes(5), Tonnes(6))))]),
         ["cargo of an unknown good"] = () => Load(cargo: [new(Convoy, new(Port, Aboard(Start.Stations[Yard].Stock.Clear().Add("gold", 1))))]),
         ["cargo of 0"] = () => Load(cargo: [new(Convoy, new(Port, Aboard(Start.Stations[Yard].Stock.Clear().Add("fuel", 0))))]),
+        ["a ship with two cargoes"] = () => Load(cargo: [new(Convoy, new(Port, Aboard(Tonnes(1)))), new(new("cv-2"), new(Yard, Aboard(Tonnes(1))))]),
+        ["a convoy without a name"] = () => Load(cargo: [new(new(" "), new(Port, Aboard(Tonnes(1))))]),
+        ["a project of nobody"] = () => Load(projects: [new("", new(Port, 1))]),
         ["a project for nowhere"] = () => Load(projects: [new("gov-a", new(Nowhere, 1))]),
         ["a project older than the campaign"] = () => Load(projects: [new("gov-a", new(Port, 11))]),
         ["a project past its end"] = () => Load(day: 200, projects: [new("gov-a", new(Port, 71))])
@@ -413,6 +456,22 @@ public class EconomyTests
 
     private static readonly Dictionary<string, (Func<Stores> Open, string Message)> BadPlans = new()
     {
+        ["no goods"] = (() => Stores.Open(Plan with { Goods = null! }, Two), "ECONOMY_MISSING The plan has no goods."),
+        ["no classes"] = (() => Stores.Open(Plan with { Classes = null! }, Two), "ECONOMY_MISSING The plan has no classes."),
+        ["no works"] = (() => Stores.Open(Plan with { Works = null! }, Two), "ECONOMY_MISSING The plan has no works."),
+        ["no hulls"] = (() => Stores.Open(Plan with { Hulls = null! }, Two), "ECONOMY_MISSING The plan has no hull classes."),
+        ["no project"] = (() => Stores.Open(Plan with { Project = null! }, Two), "ECONOMY_MISSING The plan has no project."),
+        ["no price"] = (() => Stores.Open(Plan with { Awakening = null! }, Two), "ECONOMY_MISSING The plan has no price of an awakening."),
+        ["no opening"] = (() => Stores.Open(WithYard(x => x with { Opening = null! }), Two), "ECONOMY_MISSING Class 'yard' has no opening stock."),
+        ["no makes"] = (() => Stores.Open(WithYard(x => x with { Makes = null! }), Two), "ECONOMY_MISSING Class 'yard' has no list of what it makes."),
+        ["no uses"] = (() => Stores.Open(WithYard(x => x with { Uses = null! }), Two), "ECONOMY_MISSING Class 'yard' has no list of what it uses."),
+        ["no reserve"] = (() => Stores.Open(WithYard(x => x with { Reserve = null! }), Two), "ECONOMY_MISSING Class 'yard' has no reserve."),
+        ["no marks"] = (() => Stores.Open(WithYard(x => x with { Full = null! }), Two), "ECONOMY_MISSING Class 'yard' has no full marks."),
+        ["no terms"] = (() => Stores.Open(WithEscort(x => x with { Terms = null! }), Two), "ECONOMY_MISSING Hull class 'escort' has no terms."),
+        ["no later terms"] = (() => Stores.Open(WithEscort(x => x with { AfterProject = null! }), Two), "ECONOMY_MISSING Hull class 'escort' has no terms after the project."),
+        ["no stations"] = (() => Stores.Open(Plan, null!), "ECONOMY_MISSING The plan has no stations."),
+        ["no class of a station"] = (() => Stores.Open(Plan, [new("st-yard", null!)]), "ECONOMY_CLASS Station 'st-yard' has the unknown class ''."),
+        ["no ship good"] = (() => Stores.Open(Plan with { ShipGood = null! }, Two), "ECONOMY_GOOD Ships burn the unknown good ''."),
         ["good twice"] = (() => Stores.Open(Plan with { Goods = [.. Plan.Goods, "fuel"] }, Two), "ECONOMY_GOOD The good 'fuel' is there twice."),
         ["blank good"] = (() => Stores.Open(Plan with { Goods = [.. Plan.Goods, " "] }, Two), "ECONOMY_GOOD A good has a blank or padded identifier."),
         ["ships burn"] = (() => Stores.Open(Plan with { ShipGood = "gold" }, Two), "ECONOMY_GOOD Ships burn the unknown good 'gold'."),

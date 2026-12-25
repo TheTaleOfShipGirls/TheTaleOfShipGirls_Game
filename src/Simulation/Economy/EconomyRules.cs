@@ -19,6 +19,8 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
 
     public static EconomyRules From(EconomyPlan plan, IEnumerable<EconomyStation> stations)
     {
+        foreach (var (part, what) in new (object?, string)[] { (plan.Goods, "goods"), (plan.Classes, "classes"), (plan.Works, "works"), (plan.Hulls, "hull classes"),
+            (plan.Project, "project"), (plan.Awakening, "price of an awakening"), (stations, "stations") }) Present(part, "The plan", what);
         var goods = Named("GOOD", "good", plan.Goods, x => x).Keys.ToImmutableSortedSet(StringComparer.Ordinal);
         Known(plan.ShipGood, "Ships burn");
         Known(plan.WorkGood, "Work needs");
@@ -26,7 +28,11 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         var classes = Named("CLASS", "class", plan.Classes, x => x.Id);
         foreach (var (id, kind) in classes)
         {
-            foreach (var list in new[] { kind.Makes, kind.Uses, kind.Opening, kind.Reserve, kind.Full }) Amounts($"Class '{id}'", list);
+            foreach (var (list, what) in new[] { (kind.Makes, "list of what it makes"), (kind.Uses, "list of what it uses"), (kind.Opening, "opening stock"), (kind.Reserve, "reserve"), (kind.Full, "full marks") })
+            {
+                Present(list, $"Class '{id}'", what);
+                Amounts($"Class '{id}'", list);
+            }
             WorksOf(id, kind.WorksPerDay);
         }
 
@@ -41,8 +47,9 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         foreach (var (id, hull) in hulls)
         {
             Known(hull.Material, $"Hull class '{id}' is built of");
-            foreach (var terms in new[] { hull.Terms, hull.AfterProject })
+            foreach (var (terms, what) in new[] { (hull.Terms, "terms"), (hull.AfterProject, "terms after the project") })
             {
+                Present(terms, $"Hull class '{id}'", what);
                 Positive(terms.Days, $"The days of hull class '{id}'");
                 Positive(terms.PerDay, $"The material a day of hull class '{id}'");
             }
@@ -58,7 +65,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
 
         StationFigures Figures(EconomyStation station)
         {
-            if (!classes.TryGetValue(station.Class, out var kind)) throw Fault("CLASS", $"Station '{station.Id}' has the unknown class '{station.Class}'.");
+            if (!classes.TryGetValue(station.Class ?? "", out var kind)) throw Fault("CLASS", $"Station '{station.Id}' has the unknown class '{station.Class}'.");
             if (station.Makes is { } own) Amounts($"Station '{station.Id}'", own);
             var worksPerDay = station.WorksPerDay ?? kind.WorksPerDay;
             WorksOf(station.Id, worksPerDay);
@@ -77,7 +84,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
 
         void Known(string good, string what)
         {
-            if (!goods.Contains(good)) throw Fault("GOOD", $"{what} the unknown good '{good}'.");
+            if (good is null || !goods.Contains(good)) throw Fault("GOOD", $"{what} the unknown good '{good}'.");
         }
 
         void Amounts(string what, IReadOnlyDictionary<string, long> amounts)
@@ -88,6 +95,11 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
                 if (amount is < 0 or > Most) throw Fault("AMOUNT", $"{what} has {amount} of '{good}'. An amount lies between 0 and {Most}.");
             }
         }
+    }
+
+    private static void Present(object? part, string owner, string what)
+    {
+        if (part is null) throw Fault("MISSING", $"{owner} has no {what}.");
     }
 
     private static void WorksOf(string id, long perDay)

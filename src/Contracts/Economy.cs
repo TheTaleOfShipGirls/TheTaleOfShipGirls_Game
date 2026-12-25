@@ -51,6 +51,8 @@ public static class EconomyCodes
     public const string CargoShips = "CARGO_SHIPS";
     public const string NoYard = "NO_YARD";
     public const string YardBusy = "YARD_BUSY";
+    /// <summary>The order names no government.</summary>
+    public const string NoGovernment = "NO_GOVERNMENT";
     public const string ProjectTaken = "PROJECT_TAKEN";
     public const string MaterialShort = "MATERIAL_SHORT";
 

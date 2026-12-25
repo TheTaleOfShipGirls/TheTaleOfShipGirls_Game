@@ -79,6 +79,8 @@ public sealed record Stores
     private bool IsConsistent()
     {
         return Day >= 0 && Day <= SimTime.Limit.Minutes / SimTime.MinutesPerDay && Stations.Keys.SequenceEqual(Rules.Stations.Keys) && Stations.All(pair => Holds(pair.Value) && Builds(pair.Key, pair.Value.Job))
+            && !Cargo.Keys.Any(convoy => IsBlank(convoy.Value)) && !Projects.Keys.Any(IsBlank)
+            && Cargo.Values.SelectMany(cargo => cargo.Ships.Keys).CountBy(ship => ship, StringComparer.Ordinal).All(ship => ship.Value == 1)
             && Cargo.Values.All(cargo => Rules.Stations.ContainsKey(cargo.To) && AreShips(cargo.Ships.Keys) && Rules.Goods.All(good => IsEven(cargo, good))
                 && cargo.Ships.Values.All(share => share.All(x => Rules.Goods.Contains(x.Key) && x.Value > 0)))
             && Projects.Values.All(project => Rules.Stations.ContainsKey(project.Receiver) && project.DaysDone >= 0
@@ -92,7 +94,9 @@ public sealed record Stores
             && (new BuildTerms(job.Days, job.PerDay) is var terms && (terms == hull.Terms || (terms == hull.AfterProject && Projects.Values.Any(IsEnded) && job.DaysDone <= Day - Rules.Project.Days))));
     }
 
-    private static bool AreShips(IEnumerable<string> ships) => ships.Any() && !ships.Any(string.IsNullOrWhiteSpace) && ships.Distinct(StringComparer.Ordinal).Count() == ships.Count();
+    private static bool IsBlank(string? name) => string.IsNullOrWhiteSpace(name);
+
+    private static bool AreShips(IEnumerable<string> ships) => ships.Any() && !ships.Any(IsBlank) && ships.Distinct(StringComparer.Ordinal).Count() == ships.Count();
 
     /// <summary>Shares differ by one unit at most, and the first ships have it. That stays so when ships are lost.</summary>
     private static bool IsEven(Cargo cargo, string good)
@@ -121,8 +125,11 @@ public sealed record Stores
         IReadOnlyCollection<string> cargoShips, long escortFuel)
     {
         if (!Stations.TryGetValue(from, out var station) || !Stations.ContainsKey(to)) return OrderCodes.UnknownStation;
+        if (from == to) return OrderCodes.AlreadyThere;
+        if (IsBlank(convoy.Value)) return OrderCodes.UnknownConvoy;
         if (Cargo.ContainsKey(convoy)) return EconomyCodes.CargoAboard;
         if (!AreShips(cargoShips)) return EconomyCodes.CargoShips;
+        if (Cargo.Values.Any(other => cargoShips.Any(other.Ships.ContainsKey))) return OrderCodes.Committed;
         if (cargo.Keys.Any(good => !Rules.Goods.Contains(good))) return EconomyCodes.UnknownGood;
         if (cargo.Count == 0 || escortFuel < 0 || cargo.Values.Any(amount => amount <= 0)) return OrderCodes.Amount;
         if (escortFuel > station.Free(Rules.ShipGood)) return OrderCodes.FuelReserve;
@@ -144,10 +151,11 @@ public sealed record Stores
         return this with { Stations = Stations.SetItem(from, station), Cargo = Cargo.Add(convoy, new(to, shares.ToImmutableSortedDictionary(StringComparer.Ordinal))) };
     }
 
-    /// <summary>The convoy has arrived. What is still aboard is credited whole, even above the full mark. Do this before the day is closed.</summary>
+    /// <summary>The convoy has arrived. What is still aboard is credited whole, even above the full mark.</summary>
+    /// <param name="day">The day that is open, which is the next to close. The same holds for a loss.</param>
     public (Stores Next, ImmutableArray<EconomyEntry> Entries) Unload(ConvoyId convoy, long day)
     {
-        var (next, cargo) = Take(convoy);
+        var (next, cargo) = Take(convoy, day);
         var station = Stations[cargo.To];
         var entries = Entries(EconomyCodes.CargoReceived, convoy, cargo, day);
         foreach (var entry in entries) station = station.Add(entry.Good!, entry.Amount);
@@ -157,22 +165,23 @@ public sealed record Stores
     /// <summary>The convoy and all its cargo are lost.</summary>
     public (Stores Next, ImmutableArray<EconomyEntry> Entries) Lose(ConvoyId convoy, long day)
     {
-        var (next, cargo) = Take(convoy);
+        var (next, cargo) = Take(convoy, day);
         return (next, Entries(EconomyCodes.CargoLost, convoy, cargo, day));
     }
 
     /// <summary>One cargo ship sinks with her share. The others sail on, and after the last of them nothing arrives.</summary>
     public (Stores Next, ImmutableArray<EconomyEntry> Entries) LoseShip(ConvoyId convoy, string ship, long day)
     {
-        var (next, cargo) = Take(convoy);
-        if (!cargo.Ships.TryGetValue(ship, out var share)) throw new InvalidOperationException(EconomyCodes.CargoShips);
+        var (next, cargo) = Take(convoy, day);
+        if (ship is null || !cargo.Ships.TryGetValue(ship, out var share)) throw new InvalidOperationException(EconomyCodes.CargoShips);
         var left = cargo.Ships.Remove(ship);
         return (left.IsEmpty ? next : this with { Cargo = Cargo.SetItem(convoy, cargo with { Ships = left }) },
             [.. share.Select(x => new EconomyEntry(day, EconomyCodes.CargoLost, convoy.Value, x.Key, x.Value, Ship: ship))]);
     }
 
-    private (Stores Next, Cargo Cargo) Take(ConvoyId convoy)
+    private (Stores Next, Cargo Cargo) Take(ConvoyId convoy, long day)
     {
+        Expect(day);
         if (!Cargo.TryGetValue(convoy, out var cargo)) throw new InvalidOperationException(OrderCodes.UnknownConvoy);
         return (this with { Cargo = Cargo.Remove(convoy) }, cargo);
     }
@@ -192,7 +201,7 @@ public sealed record Stores
     }
 
     public string? ReserveRefusal(StationId station, string good, long amount) => !Stations.ContainsKey(station) ? OrderCodes.UnknownStation
-        : !Rules.Goods.Contains(good) ? EconomyCodes.UnknownGood
+        : good is null || !Rules.Goods.Contains(good) ? EconomyCodes.UnknownGood
         : amount < 0 ? OrderCodes.Amount : null;
 
     public Stores WithReserve(StationId station, string good, long amount)
@@ -203,19 +212,20 @@ public sealed record Stores
     }
 
     public string? LayDownRefusal(StationId station, string hull) => !Stations.TryGetValue(station, out var stores) ? OrderCodes.UnknownStation
-        : !Rules.Hulls.ContainsKey(hull) ? EconomyCodes.UnknownHullClass
+        : hull is null || !Rules.Hulls.ContainsKey(hull) ? EconomyCodes.UnknownHullClass
         : !Rules.Stations[station].HasYard ? EconomyCodes.NoYard
         : stores.Job is not null ? EconomyCodes.YardBusy : null;
 
     /// <param name="government">Who orders it. Its project decides the terms, and they stay for this hull.</param>
     public Stores LayDown(StationId station, string hull, string government)
     {
-        Allow(LayDownRefusal(station, hull));
+        Allow(LayDownRefusal(station, hull) ?? (IsBlank(government) ? EconomyCodes.NoGovernment : null));
         var terms = Projects.TryGetValue(government, out var project) && IsEnded(project) ? Rules.Hulls[hull].AfterProject : Rules.Hulls[hull].Terms;
         return this with { Stations = Stations.SetItem(station, Stations[station] with { Job = new(hull, 0, terms.Days, terms.PerDay) }) };
     }
 
     public string? ResearchRefusal(string government, StationId receiver) => !Stations.ContainsKey(receiver) ? OrderCodes.UnknownStation
+        : IsBlank(government) ? EconomyCodes.NoGovernment
         : Projects.ContainsKey(government) ? EconomyCodes.ProjectTaken : null;
 
     public Stores Research(string government, StationId receiver)
@@ -239,11 +249,16 @@ public sealed record Stores
         if (refusal is not null) throw new InvalidOperationException(refusal);
     }
 
+    private void Expect(long day)
+    {
+        if (day != Day + 1) throw new InvalidOperationException($"Day {Day + 1} is open, not {day}.");
+    }
+
     /// <summary>Every station uses, makes and builds, in the order of their identifiers. Then the projects go on.</summary>
     /// <param name="day">The day after the last closed one.</param>
     public (Stores Next, ImmutableArray<EconomyEntry> Entries) CloseDay(long day)
     {
-        if (day != Day + 1) throw new InvalidOperationException($"Day {Day + 1} is the next to close, not {day}.");
+        Expect(day);
         var entries = ImmutableArray.CreateBuilder<EconomyEntry>();
         var stations = Stations.ToBuilder();
         foreach (var (id, station) in Stations) stations[id] = Work(id, station, day, entries);
