@@ -44,6 +44,8 @@ Everything grows in step with the records: about 200 bytes each in a save and 75
 
 ## A whole world
 
+Another run on the same kind of machine, busy with other programs, was slower: 4.1 and 13.7 ms for a day with 30 and 300 ships, and 2.2 s to load the largest save.
+
 96 stations in 7 nations and 300 ships, each with an officer. The world is made up by the command. Every voyage is 600 miles at 15 knots, so a ship writes about 3 records a day. The last column of the first table includes giving the orders.
 
 | Ships always at sea | One day | 334 days, from day 31 to the end of the year |
@@ -62,7 +64,7 @@ Everything grows in step with the records: about 200 bytes each in a save and 75
 - **The size of the world is no problem for the rules.** At the fastest speed, two minutes of the game pass in a frame, and a whole busy day costs about one frame.
 - **The history is.** 300 busy ships write about 880 records a day, so they reach the window's limit of 10,000 to 20,000 in 11 to 23 days, and 30 of them in about four to seven months. After a busy year of 300 a save takes half a second and 64 MB.
 - The process that measured all of this, with 20 loads of the largest save, peaked at 2.2 GiB.
-- **Each reader has a list of what she knows**, kept up to date as things happen. Before that, her reports were found by looking through the events of everyone. In turns on the same machine, the busy year of 300 ships took 1.0 and 1.3 s without the lists and 2.1 and 2.3 s with them. Reading a leader's reports after it went from 22 to 24 ms down to 2 to 6, and a save is 14% smaller.
+- **Each reader has a list of what she knows**, kept up to date as things happen. Before that, her reports were found by looking through the events of everyone. In turns on the same machine, the busy year of 300 ships took 1.0 and 1.3 s without the lists (commit `68a0f0e`) and 2.1 and 2.3 s with them (what became `2aeba94`). Reading a leader's reports after it went from 22 to 24 ms down to 2 to 6, and a save is 14% smaller.
 
 Only voyages happen in this world. Sea zones have no part in a campaign yet, and neither have production, battles or other nations that plan.
 
