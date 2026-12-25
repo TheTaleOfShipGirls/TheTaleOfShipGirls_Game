@@ -59,7 +59,7 @@ Causes are found by their place in the list today, and by number then. A kept ev
 
 Trust is already kept as a number and changes as things happen. It never looks back.
 
-**The two limits.** The period is an optional field of a scenario, at least 1 day. Changing it makes a new scenario, so saves of the old one no longer fit. The number of records is one constant in the code, because the size of a save depends on it.
+**The two limits.** The period is an optional field of a scenario, at least 1 day. Changing it makes a new scenario, so saves of the old one no longer fit. The number of records is one constant in the code, because the size of a save depends on it. If the number and not the period cut the history, the journal says so where the player reads it, for example "Kept: 13 of 30 days, because of the number of records", and the printed state and `tools/figures.sh` name the days kept and which limit cut.
 
 **The cut** is an event of the campaign's own clock at midnight, so the size of a time step cannot change a result (ADR-0002). It takes out whole days, the oldest first, until both limits hold. Between two cuts one day comes on top.
 
@@ -93,7 +93,7 @@ Two tests hold the first two, in a made-up campaign of two years with short voya
 2. Between step 2 and step 3: the cut, the archive, the new check at loading and the tests.
 3. With the economy: daily and monthly sums.
 
-**Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts; a leader's silence breaks a meeting that is due after the cut; an officer takes up a post after the cut that ended her appointment's day; 30 quiet days; the desk shows the same convoys before and after a cut, and no arrival that the leader has not heard of; the printed state works when a departure was cut and its delay was kept.
+**Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts; a leader's silence breaks a meeting that is due after the cut; an officer takes up a post after the cut that ended her appointment's day; 30 quiet days; dense traffic names the number as the limit that cut, and quiet traffic the period; the desk shows the same convoys before and after a cut, and no arrival that the leader has not heard of; the printed state works when a departure was cut and its delay was kept.
 
 ## Alternatives
 - **One archive file that grows, cut back when the player returns to an earlier save.** The first version of this proposal. The review showed that a stop between the two writes would destroy records that the later save still needs.
