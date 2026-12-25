@@ -68,12 +68,12 @@ internal sealed record Knowledge
 
     /// <summary>Whether loaded knowledge fits the record: numbers in sequence, no reader nobody knows, and every silence from an event.</summary>
     /// <param name="orderOf">The order that an event belongs to or follows from.</param>
-    public bool Fits(long last, Predicate<string> isReader, Predicate<string> isPerson, Predicate<string> isLeadersOffice, Func<long, (string? Order, string? Issuer)> orderOf) =>
+    public bool Fits(long last, Predicate<string> isReader, Predicate<string> isPerson, Predicate<string> isLeader, Predicate<string> isLeadersOffice, Func<long, (string? Order, string? Issuer)> orderOf) =>
         Readers.All(pair => isReader(pair.Key) && !pair.Value.Known.IsEmpty
             && pair.Value.Known[0].Event >= 1 && pair.Value.Known[^1].Event <= last
             && pair.Value.Known.Zip(pair.Value.Known.Skip(1)).All(two => two.First.Event < two.Second.Event)
-            // A person learns through her offices of that time, which are not kept.
-            && pair.Value.Known.All(x => isPerson(pair.Key) ? !x.IsIssuer || orderOf(x.Event).Issuer is not null
+            // A person learns through her offices of that time, which are not kept. But a leader never changes.
+            && pair.Value.Known.All(x => isPerson(pair.Key) ? (!x.IsIssuer || orderOf(x.Event).Issuer is not null) && (!x.IsLeader || isLeader(pair.Key))
                 : x.IsIssuer == (orderOf(x.Event).Issuer == pair.Key) && x.IsLeader == isLeadersOffice(pair.Key))
             && pair.Value.Silences.SetEquals(pair.Value.Known.Where(x => x.Reason == Reasons.LeaderSilent).Select(x => orderOf(x.Event).Order).OfType<string>()));
 }

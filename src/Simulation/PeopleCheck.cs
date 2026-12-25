@@ -77,7 +77,8 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
     {
         var known = state.Knowledge.Readers.Values.SelectMany(x => x.Known).Select(x => x.Event).ToHashSet();
         return state.Events.All(x => known.Contains(x.Id) != (x.Kind == EventKind.Interrupted))
-            && state.Knowledge.Fits(state.Events.Count, id => offices.Find(id) is not null, id => offices.Find(id) is { Kind: OfficeKind.Person }, offices.IsLeaders, number =>
+            && state.Knowledge.Fits(state.Events.Count, id => offices.Find(id) is not null, id => offices.Find(id) is { Kind: OfficeKind.Person },
+                id => offices.LeaderIn(offices.Find(id)!.Government) == id, offices.IsLeaders, number =>
                 state.Events[(int)number - 1] is var item && item.Order is { } order ? (order, Offices.IssuerOf(order))
                     : (item.Cause is { } cause ? state.Events[(int)cause - 1].Order : null, null));
     }
