@@ -67,6 +67,8 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
             // Such a station would make nothing for ever, and nobody would be told.
             foreach (var good in worksPerDay > 0 ? makes.Keys.Append(works.Output) : makes.Keys)
                 if (full[good] == 0) throw Fault("AMOUNT", $"Station '{station.Id}' makes '{good}' but has no full mark for it.");
+            if (worksPerDay > 0 && Math.Min(worksPerDay, full[works.Output]) < works.OutputAmount)
+                throw Fault("AMOUNT", $"The works of '{station.Id}' can never put out a whole batch of {works.OutputAmount}.");
             return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening), Every(kind.Reserve), full, kind.HasYard, worksPerDay);
         }
 

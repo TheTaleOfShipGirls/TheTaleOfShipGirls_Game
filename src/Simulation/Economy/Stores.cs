@@ -26,6 +26,8 @@ public sealed record Stores
 {
     private Stores(EconomyRules rules) => Rules = rules;
 
+    private const long MostOfOneGood = 1_000_000_000_000_000_000;
+
     private EconomyRules Rules { get; init; }
 
     /// <summary>The last day that was closed.</summary>
@@ -48,6 +50,9 @@ public sealed record Stores
         IEnumerable<KeyValuePair<ConvoyId, Cargo>> cargo, IEnumerable<KeyValuePair<string, Project>> projects)
     {
         var rules = EconomyRules.From(plan, stations);
+        (stores, cargo, projects) = ([.. stores], [.. cargo], [.. projects]);
+        if (stores.Any(x => x.Value is not { Stock: not null, Reserve: not null }) || cargo.Any(x => x.Value is not { Goods: not null }) || projects.Any(x => x.Value is null))
+            throw new InvalidDataException(SaveCodes.Invalid);
         try
         {
             var restored = new Stores(rules)
@@ -68,16 +73,29 @@ public sealed record Stores
 
     private bool IsConsistent()
     {
-        return Day >= 0 && Stations.Keys.SequenceEqual(Rules.Stations.Keys) && Stations.All(pair => Holds(pair.Value) && Builds(pair.Key, pair.Value.Job))
+        return Day >= 0 && Day <= SimTime.Limit.Minutes / SimTime.MinutesPerDay && Stations.Keys.SequenceEqual(Rules.Stations.Keys) && Stations.All(pair => Holds(pair.Value) && Builds(pair.Key, pair.Value.Job))
             && Cargo.Values.All(cargo => Rules.Stations.ContainsKey(cargo.To) && !cargo.Goods.IsEmpty && cargo.Goods.All(x => Rules.Goods.Contains(x.Key) && x.Value > 0))
             && Projects.Values.All(project => Rules.Stations.ContainsKey(project.Receiver) && project.DaysDone >= 0
-                && project.DaysDone <= Math.Min(Day, Rules.Project.Days));
+                && project.DaysDone <= Math.Min(Day, Rules.Project.Days))
+            && Rules.Goods.All(IsWithinLimit);
 
         bool Holds(StationStores station) => new[] { station.Stock, station.Reserve }.All(x => x.Keys.SequenceEqual(Rules.Goods) && x.Values.All(amount => amount >= 0));
 
         bool Builds(StationId id, YardJob? job) => job is null || (Rules.Stations[id].HasYard && Rules.Hulls.TryGetValue(job.Hull, out var hull)
             && job.DaysDone >= 0 && job.DaysDone < job.Days && job.DaysDone <= Day
-            && (new BuildTerms(job.Days, job.PerDay) is var terms && (terms == hull.Terms || (terms == hull.AfterProject && Projects.Values.Any(IsEnded)))));
+            && (new BuildTerms(job.Days, job.PerDay) is var terms && (terms == hull.Terms || (terms == hull.AfterProject && Projects.Values.Any(IsEnded) && job.DaysDone <= Day - Rules.Project.Days))));
+    }
+
+    /// <summary>All of one good, on land and at sea. The rest of the longest campaign then cannot overflow a stock. A reserve may be anything.</summary>
+    private bool IsWithinLimit(string good)
+    {
+        var room = MostOfOneGood;
+        foreach (var amount in Stations.Values.Select(x => x.Stock[good]).Concat(Cargo.Values.Select(x => x.Goods.GetValueOrDefault(good))))
+        {
+            if (amount > room) return false;
+            room -= amount;
+        }
+        return true;
     }
 
     private bool IsEnded(Project project) => project.DaysDone == Rules.Project.Days;

@@ -11,7 +11,7 @@ public static class EconomyYear
     public sealed record Result(Stores Stores, List<long[]> Totals, List<EconomyEntry> Entries, Dictionary<string, int> Refused, int Sailed);
 
     public static EconomyStation[] Stations() => [.. Enumerable.Range(0, 96).Select(i => i % 8 == 0
-        ? new EconomyStation($"st-{i:D2}", Kinds[i % 16], new Dictionary<string, long> { ["iron"] = 12 }, 16) : new($"st-{i:D2}", Kinds[i % 16]))];
+        ? new EconomyStation($"st-{i:D2}", Kinds[i % 16], new Dictionary<string, long> { ["iron"] = 9 }, 14) : new($"st-{i:D2}", Kinds[i % 16]))];
 
     public static Result Play(EconomyPlan plan, bool reverse = false, int days = 365)
     {
@@ -37,7 +37,7 @@ public static class EconomyYear
                     continue;
                 }
                 stores = stores.Load(convoy, ids[from], to, cargo, 10);
-                arrivals.Add((day + 20, convoy));
+                arrivals.Add((day + 17, convoy));
                 sailed++;
             }
             foreach (var (_, convoy) in arrivals.Where(x => x.Day == day + 1))

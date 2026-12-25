@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Maritime.Tests;
 
-/// <summary>Plays tests/fixtures/economy-examples.json, whose values were worked out by hand.</summary>
+/// <summary>Plays tests/fixtures/economy-examples.json, whose values a calculator written apart from this code worked out.</summary>
 public class EconomyExampleTests
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);

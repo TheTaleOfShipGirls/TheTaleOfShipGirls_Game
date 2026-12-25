@@ -22,7 +22,7 @@ Pull request 32. The [plan](plans/economy.md) has the rules, what the wiring nee
 
 - Stations use, make and build by data: goods, classes of stations and hulls are lists, and a second set with other names runs through the same code.
 - Nothing calls it yet. `Supply` still owns fuel until the wiring puts this module in its place.
-- It keeps no history and returns its entries. A year in which most stations run short gives about 36,000, more than a campaign may keep, so the caller has to choose.
+- It keeps no history and returns its entries. A year in which most stations run short gives about 37,000, more than a campaign may keep, so the caller has to choose.
 
 ## 2026-12-24 · A world map, and modules with owners
 
