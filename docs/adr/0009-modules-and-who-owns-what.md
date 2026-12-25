@@ -27,11 +27,26 @@ One program, split into modules. Each module is the only writer of its state. Ot
 
 **A command that touches several modules** has one handler above them. It asks every module whether it agrees, lets each return its next state, and then replaces the whole campaign state once, or not at all. State is immutable, so a refusal leaves nothing to undo. The handler makes the change atomic. It does not decide what a value means: that rule belongs to the module that owns the value.
 
+**Every rule has one owner**, even while it still sits above the modules:
+
+| Rule today | Where | Owner |
+| --- | --- | --- |
+| Who may order what, and which of several orders of one office acts | `OrderRules` | Government |
+| Whether the station has the fuel, who gets it when it is scarce, what a departure takes | `OrderRules` | Economy |
+| Rank of a fleet, which the leader sets | `CampaignState.Priorities` | Government. Economy reads it |
+| Whether a ship can sail, and when she arrives | `Fleet`, `Convoys` | Operations |
+| Posts, meetings, promises, who is at fault, letters, trust | `PeopleRules` | People |
+| Who learns of an event, and for what reason; what a report shows | `PeopleRules` | Intelligence |
+| What happened, stored once | `CampaignState.Log` and `Events` | Kernel |
+| Whether a save fits together | `StateReader`, `PeopleRules.IsConsistent` | Each module for its own state. The handler for references between them |
+
+Nothing moves now, because no rule changes in this step. A rule moves in the step that next changes it. Until then `PeopleRules.cs` may not grow.
+
 **Tests in `ArchitectureTests` fail the build** when
 
 - a project references another it may not;
 - a module names another module, a type from above the modules, or is new and has no rule;
-- a file is added above the modules without a line in the list there;
+- a file is added above the modules without a line in the list there, or `PeopleRules.cs` grows;
 - a host reaches past `Campaign` into a module, except three calls to pure functions that the test names.
 
 They compare names in the source, so a value handed on without its type being named would pass.
@@ -46,4 +61,6 @@ Folders keep their names until a step works on them. `Authority` becomes `Govern
 ## Consequences
 - A step can be reviewed against one table.
 - The world file and a scenario both name stations and their holders, and only a test keeps the samples alike. They have to become one source before control can change, because a capture must also move authority. Today each station's government is fixed when the campaign starts.
+- An event holds the list of those who learned of it. That makes one record with two owners, Kernel and Intelligence. Intelligence should keep who knows which event by itself, and a save then changes its form.
+- `Campaign.Forecast` plays the whole hidden state forward. It is safe only for what one person answers for, so Planning may not use it for anything else.
 - Until the rules of `PeopleRules.cs` have moved, a change to who learns of an event still touches a file shared by three modules.

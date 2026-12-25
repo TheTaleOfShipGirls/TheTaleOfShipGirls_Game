@@ -94,6 +94,10 @@ public class ArchitectureTests
             "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
 
+    /// <summary>Its rules belong to three modules. It can only get shorter: lower the number with it.</summary>
+    [Fact]
+    public void The_shared_people_rules_do_not_grow() => Assert.InRange(File.ReadLines(Repo.PathTo("src/Simulation/PeopleRules.cs")).Count(), 1, 566);
+
     /// <summary>A host goes through Campaign and Contracts. These are the only calls past them, and each is a pure function.</summary>
     [Fact]
     public void Hosts_do_not_reach_into_modules()
