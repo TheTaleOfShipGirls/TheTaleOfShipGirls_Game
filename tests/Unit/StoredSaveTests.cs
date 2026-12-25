@@ -19,7 +19,7 @@ public class StoredSaveTests
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
-    /// <summary>One play, stored at four moments. Orders of several kinds still wait in each.</summary>
+    /// <summary>One play, stored at four moments with orders of several kinds still waiting, and a short second one.</summary>
     private static IEnumerable<(string Name, Campaign Campaign)> Play()
     {
         var campaign = Campaign.Start(World, 7);
@@ -51,6 +51,17 @@ public class StoredSaveTests
         yield return ("save-letter", campaign);
         campaign.AdvanceTo(new(17100));
         yield return ("save-answered", campaign);
+
+        // Another play: an interruption with nothing to interrupt, and the officer stays at home.
+        campaign = Campaign.Start(World, 7);
+        Assert.Null(campaign.Disrupt("di-1").Rejection);
+        campaign.AdvanceTo(new(14399));
+        Give(campaign, Fleet, new SailConvoy(new("cv-1"), [new("sh-a2")]), Leader);
+        campaign.AdvanceTo(new(16559));
+        Give(campaign, "ch-a0", new AnswerLetter("letter:me-1", LetterAnswer.Promise));
+        campaign.AdvanceTo(new(16600));
+        // The meeting is kept, the promise half kept, and the officer has a place in the next convoy.
+        yield return ("save-home", campaign);
     }
 
     private static void Give(Campaign campaign, string office, Command command, string? instructed = null, string? asked = null) =>
@@ -61,6 +72,7 @@ public class StoredSaveTests
     [InlineData("save-late", "4ffb761fac061f138449fed69127476b46136b94749340e5a3102dd7ecf7621c")]
     [InlineData("save-letter", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
     [InlineData("save-answered", "5e2f7ea50fc100fcc0b579c28cb4087bb452f959f28056114b3e292b2dc93703")]
+    [InlineData("save-home", "ed8d87c46083cda515dfc26d1529f1991b5a24acff46a97720ade8215a20053b")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
         var campaign = Campaign.Load(World, Stored(name));
@@ -113,6 +125,18 @@ public class StoredSaveTests
                     if (IsRecord(Inner(property.PropertyType))) Walk(Inner(property.PropertyType), item);
                 }
         }
+    }
+
+    /// <summary>Kinds of one shape share their fields, so the test above does not tell them apart.</summary>
+    [Fact]
+    public void Together_they_hold_every_kind_of_entry_and_outcome()
+    {
+        var states = Play().Select(x => Campaign.Load(World, Stored(x.Name))).Select(x => (Log: x.View().Log.Select(entry => entry.GetType().Name).ToList(), x.View().People)).ToList();
+        Assert.Equal(typeof(CampaignEntry).Assembly.GetTypes().Where(x => x.IsSubclassOf(typeof(CampaignEntry))).Select(x => x.Name).Order(StringComparer.Ordinal),
+            states.SelectMany(x => x.Log).Distinct().Order(StringComparer.Ordinal));
+        var commitments = states.SelectMany(x => x.People.Commitments).ToList();
+        Assert.Equal(Enum.GetValues<CommitmentKind>(), commitments.Select(x => x.Kind).Distinct().Order());
+        Assert.Equal(Enum.GetValues<Outcome>(), commitments.Select(x => x.Outcome).Concat(states.SelectMany(x => x.People.Promises).Select(x => x.Outcome)).Distinct().Order());
     }
 
     /// <summary>
@@ -193,6 +217,10 @@ public class StoredSaveTests
         Assert.Equal((newer, own), (store.Slots["convoy"], store.Slots["convoy.previous"]));
         Desk.Desk.Resume(demonstration, store, previous: true);
     }
+
+    [Fact]
+    public void Another_scenario_is_not_called_damage() =>
+        Assert.Equal("This save belongs to another scenario. (SAVE_SCENARIO)", FileProblems.Explain(SaveCodes.Scenario));
 
     [Fact]
     public void Every_code_has_words()

@@ -2,7 +2,7 @@
 
 How long things take, how much memory they need and how large a save gets. Nothing here is a promise: the times belong to one machine and one day.
 
-**In short.** The convoy sample is far from any limit. A campaign is comfortable up to about 10,000 dated records and needs its history summarized before about 100,000. A hundred ships that are always busy write that many in less than six months of campaign time.
+**In short.** The convoy sample is far from any limit. A campaign is comfortable for some thousands of dated records. **At about 10,000 the window would use a whole frame before it draws anything**, so the history needs summarizing, or the screens must stop rereading it, before then. A hundred ships that are always busy write that many in 17 days of campaign time.
 
 ## Method
 
@@ -44,16 +44,25 @@ Everything grows in step with the records: about 230 bytes each in a save and 61
 
 ## When the history needs summarizing
 
-The screens read the leader's reports again whenever they are drawn, and a frame at 60 a second lasts 16.7 ms.
+The screens read the leader's reports again whenever they are drawn, and not once: the top bar, the map and the inbox each read them, and each looks through the log. A frame at 60 a second lasts 16.7 ms. The independent review of this page measured a redraw, without the engine's own drawing, on a busy machine:
 
-- **Up to about 10,000 records** nobody notices. Saving takes up to 33 ms, and one reading of the reports up to 6 ms.
-- **At about 100,000 records** one reading takes most of a frame, a save stops the picture for eight to eleven frames, and a file has 23 MB. The summary must exist before that.
+| Records | One reading of the reports | Paused: top bar and map | Running: advance, top bar and map |
+| ---: | ---: | ---: | ---: |
+| 10,001 | 3.0 ms | 12.8 ms | 19.6 ms |
+| 100,001 | 20 ms | 146 ms | 197 ms |
+
+These come from one run of a temporary test. `tools/figures.sh` does not repeat them.
+
+- **At about 10,000 records** a running clock no longer keeps 60 frames a second. A save takes up to 33 ms, about two frames.
+- **At about 100,000 records** every frame takes about twelve, a save stops the picture for eight to eleven, and a file has 23 MB.
+
+The cheaper step comes first: build each screen's facts once for a minute, not once for each part of the screen. Summarizing the history has to follow before campaigns with many ships.
 
 | Ships always at sea | 10,000 records after | 100,000 records after |
 | ---: | ---: | ---: |
 | 3 | 1.5 years | 15 years |
 | 20 | 83 days | 2.3 years |
-| 100 | 17 days | 5.6 months |
+| 100 | 17 days | 5.5 months |
 
 The last table is reckoned from 6 records for each ship and day, not measured. Battles, supply and politics would add records of their own.
 
