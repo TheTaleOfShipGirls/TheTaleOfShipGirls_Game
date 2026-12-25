@@ -4,11 +4,12 @@
 Proposed, 2026-12-25. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). To be decided before the economy adds records.
 
 ## Context
-Every record of a campaign stays in memory and in every save. 300 ships that never rest write about 880 a day, so a year leaves 327,765 records, a save of 75 MB that takes half a second, and 1.5 s to load it ([Figures](../figures.md)). At about 10,000 records, after 11 to 12 such days, the window needs a whole frame before it draws.
+Every record of a campaign stays in memory and in every save. 300 ships that never rest, on voyages of 600 miles, write about 880 a day. A year leaves 327,765 records, a save of 75 MB that takes half a second, and 1.5 s to load it ([Figures](../figures.md)). Shorter voyages write more: with 240 miles, the convoy sample's distance, an independent review counted 66,832 records and 15.2 MB after 30 days, against 26,390 and 6 MB. Somewhere between 10,000 and 20,000 records the window needs a whole frame before it draws.
 
-Nothing can be left out today, for two reasons:
+Nothing can be left out today, for three reasons:
 
 - **Rules search the past.** Who is at fault, why a ship is late and how the leader decided are found by looking back through the events and the log.
+- **Loading checks the whole past.** It wants event numbers from 1 without a gap, compares the log with the events, and wants an event for every promise, meeting and letter that was ever judged.
 - **Screens reread everything.** Each part of a screen goes through all events of all nations to find what the leader was told.
 
 What happened must still be open to an audit, so old records may not simply vanish.
@@ -18,41 +19,59 @@ Four parts of history, each with its own rule:
 
 | Part | Owner | Kept |
 | --- | --- | --- |
-| **The present**: ships, posts, stocks, and everything still open | Each module | Whole. A rule reads only this. What it needs from the past is written here when it happens, for example on the voyage: who decided it and how |
-| **Recent records**: orders, departures, arrivals, delays | Kernel | Whole for 30 days, and longer while something open refers to them |
+| **The present**: ships, posts, stocks, and everything still open | Each module | Whole. A rule reads only this |
+| **Recent records**: orders, departures, arrivals, delays | Kernel | The last 30 days, and never more than 30,000 records. Where traffic is dense that is fewer days: about 13 in the review's case |
 | **What a person remembers**: promises, meetings, letters, posts, losses | People | Whole for the campaign. It grows with what people live through, not with traffic |
-| **Older records** | Kernel | Taken out of the state once a day and added to an archive beside the save. The state keeps their number, one chained checksum, and sums for each month and fleet: voyages, miles, fuel |
+| **Older records** | Kernel | In an archive beside the save. The state keeps sums for each month and fleet: voyages, miles, fuel |
 
-- **The archive is only added to.** The game never needs it to go on, and no rule reads it. If it is missing or damaged, the journal says that older entries cannot be shown. The chained checksum shows whether it belongs to the campaign.
-- **Amounts are not records.** What a station makes and uses each day changes its stock. It keeps the last 30 daily sums and then monthly ones, a fixed number for each station and resource.
-- **A screen may read** the present, the monthly sums, and at most the newest 100 entries of its own reader, all once for a redraw. Intelligence keeps a list for each reader, so nobody looks through other nations' events. Older entries come in pages when someone asks.
+**What the present has to hold**, so that no rule looks back:
+- for a voyage: its order, who decided it and how, the planned arrival, the promise's deadline, ships asked for and supplied, and the number of its departure event;
+- for a delay: who was told of it;
+- for a meeting, a letter or a judged promise: the number of its event, because a later event names it as its cause;
+- for each reader: how many reports there have been, and which orders were a silence.
 
-**Bounds**, for 300 ships that never rest:
+**The cut** is an event of the campaign's own clock at midnight, so the size of a time step cannot change a result (ADR-0002). It takes out whole days, the oldest first, until both limits hold. Between two cuts one day comes on top.
 
-| What | Bound | Today after a year | Why this number |
+**The archive** is made of closed parts, one for each day that had records. A part never changes and is named by its checksum, and it holds the name of the part before it. The state keeps only the name of the newest.
+- A part that was cut waits in memory, outside the state, until the next save. That save writes the waiting parts first and then itself. A stop in between leaves parts that nothing uses, and the old save is still whole.
+- Going on from an earlier save starts a second line from the same parts. Nothing is cut back, and both saves keep their full past. The same holds for the previous save of a slot.
+- A part may be deleted only when no save, current or previous, leads to it.
+- A forecast plays a copy and throws its parts away.
+- No rule reads the archive. If a part is missing or damaged, the journal says from which day back it cannot be shown, and the campaign goes on.
+
+**Loading** checks the kept days as strictly as today: numbers without a gap from the first one kept, and log and events in agreement. A promise, meeting or letter needs its event only if that day is kept.
+
+**Amounts are not records.** What a station makes and uses each day changes its stock. It keeps the last 30 daily sums and then monthly ones.
+
+**A screen may read** the present, the monthly sums, and at most the newest 100 entries of its own reader, all once for a redraw. Intelligence keeps a list for each reader, which loses its oldest entries in the same cut. Older ones come in pages when someone asks.
+
+**Bounds**
+
+| What | Bound | Without this | Why this number |
 | --- | ---: | ---: | --- |
-| Recent records in the state | 30,000 | 327,765 | 30 days gave 26,390 |
-| A save | 10 MB | 75 MB | 30 days gave 6 MB. The rest is for memories, sums and what later steps add |
+| Recent records after a cut | 30,000 | 327,765 after a year | 26,390 are 30 days of 300 ships on long voyages |
+| A save | 10 MB | 75 MB after a year | 30,000 records are about 7 MB at 230 bytes. The rest is for memories, sums and what later steps add |
 | Entries read for a redraw | 100 | All | Must not depend on the length of a campaign |
 
-The first two become tests: the second year of a made-up campaign may not hold more than the first. They count records and bytes, so they cannot fail at random. Time is measured by `tools/figures.sh`: a save of that size took 29 to 40 ms.
+Two tests hold the first two, in a made-up campaign of two years with short voyages. They count records and bytes, so they cannot fail at random. Memories and monthly sums grow, so the second has a fixed limit and does not compare one year with the other. Time is measured by `tools/figures.sh`: a save of 7.5 MB took 40 to 47 ms.
 
 **In this order**
 1. Step 2, with Intelligence: rules stop searching the past, each reader has a list of its own, and screens read once.
-2. The first change of step 3: records older than 30 days go to the archive, with the two tests. No economy before it.
+2. The first change of step 3: the cut, the archive, the new check at loading and the tests. No economy before it.
 3. With the economy: daily and monthly sums.
 
+**Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts.
+
 ## Alternatives
+- **One archive file that grows, cut back when the player returns to an earlier save.** The first version of this proposal. The review showed that a stop between the two writes would destroy records that the later save still needs.
 - **Delete old records.** Simplest, but what is gone cannot be brought back, and an audit or a longer journal could never be added.
 - **Keep everything and make it faster.** Lists for each reader would cure the screens, but not the save, which grows by 75 MB a year.
-- **Save only what is new.** Quick to write, but a load would have to read every part, and one lost part would lose the campaign. The archive has that form, for the part that the game can do without.
+- **A length in days alone.** It does not bound anything: shorter voyages gave two and a half times as many records.
 - **Fewer kinds of record.** A single voyage is written five times today, in the log and in the events. One shared record would save perhaps two of the five. Worth doing in step 2, but the growth stays.
-- **Another length than 30 days.** 60 days would mean about 12 MB, over the bound, and twice the pause for a save. The number stands in one place.
 
 ## Consequences
-- A save has a second file. Copying a save by hand without it loses the older journal and nothing else.
-- Every save at a day's end may write to two files. The archive is written first: after a stop in between it holds more than the save knows of, and the next write cuts it back to what the save counted.
-- Going on from an earlier save shortens the archive in the same way. The later save that was left then still plays, but its journal has a gap. Two saves of one campaign that went different ways need an archive each, so it belongs to the slot and is copied with it.
-- "Something open refers to it" needs a list of such references. A test has to prove that a campaign with and without the old records goes on in the same way.
+- A save has a folder of small files beside it, up to 365 for a year. Copying a save by hand without them loses the older journal and nothing else.
+- Whoever deletes a save has to look at which parts the others still use.
+- Someone who never saves keeps all waiting parts in memory, as today.
 - The form of a save changes in step 2 and again in step 3. Older saves are refused with a sentence that says so (ADR-0003).
-- Not measured: how many memories a long campaign makes. At ten a year for each of 300 officers they would add about 0.7 MB a year, reckoned from 230 bytes each.
+- Not measured: how long the lists for each reader become, and how many memories a long campaign makes. At ten a year for each of 300 officers they would add about 0.7 MB a year, reckoned from 230 bytes each.
