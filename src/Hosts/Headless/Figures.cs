@@ -171,6 +171,7 @@ internal static class Figures
             var traffic = Shuttle(campaign, stations, busy);
             // The first day compiles the code, and by the third every ship is at sea.
             traffic(3);
+            if (campaign.View().Escorts.Count(x => x.Voyage is not null) != busy) throw new InvalidOperationException("Not every ship sailed.");
             Line($"{busy} ships at sea, day 4: {Time(() => traffic(4)).TotalMilliseconds:F1} ms");
             traffic(30);
             Report(scenario, campaign, "leader:n-0");

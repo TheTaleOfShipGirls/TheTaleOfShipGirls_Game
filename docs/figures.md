@@ -46,7 +46,7 @@ Everything grows in step with the records: about 230 bytes each in a save and 61
 
 96 stations in 7 nations and 300 ships, each with an officer. The world is made up by the command. Every voyage is 600 miles at 15 knots, so a ship writes about 3 records a day. The last column of the first table includes giving the orders.
 
-| Ships always at sea | One day | 335 days, from day 31 to the end of the year |
+| Ships always at sea | One day | 334 days, from day 31 to the end of the year |
 | ---: | ---: | ---: |
 | none, minute by minute | 0.9 to 1.0 ms | not measured |
 | 30 | 0.7 to 2.0 ms | 0.3 to 0.5 s |
@@ -60,7 +60,7 @@ Everything grows in step with the records: about 230 bytes each in a save and 61
 | 300, a year | 327,765 | 75 MB | 197 MiB | 0.45 to 0.52 s | 1.4 to 1.5 s | 22 to 24 ms |
 
 - **The size of the world is no problem for the rules.** At the fastest speed, two minutes of the game pass in a frame, and a whole busy day costs less than one frame.
-- **The history is.** After a busy year a save takes half a second and 75 MB. One reading of the reports is longer than a frame, because each leader's reports are found by looking through the events of all nations.
+- **The history is.** 300 busy ships write about 880 records a day, so they reach the window's limit of about 10,000 in 11 to 12 days, and 30 of them in about four months. After a busy year of 300 a save takes half a second and 75 MB. One reading of the reports is longer than a frame, because each leader's reports are found by looking through the events of all nations.
 - The process that measured all of this, with 20 loads of the largest save, peaked at 2.4 GiB.
 
 Only voyages happen in this world. Sea zones have no part in a campaign yet, and neither have production, battles or other nations that plan.
