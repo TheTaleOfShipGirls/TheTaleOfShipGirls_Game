@@ -309,12 +309,56 @@ public class DeskScreenTests
         desk.InstructConvoy(WithoutHer);
         var end = End(desk);
         Assert.Contains("Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 8 h late, because the route was interrupted. "
-            + "Only 1 sailed with it, because you kept Teal back. The first was not your doing, the second was.", end);
+            + "Only 1 escort sailed with it, because you kept Teal back. The first was not your doing, the second was.", end);
         Assert.EndsWith("and the promise to Lark kept. Nobody could foresee the interruption then.", end[^1], StringComparison.Ordinal);
         Assert.DoesNotContain(end, x => x.StartsWith("The clash", StringComparison.Ordinal));
     }
 
     // Runs that leave the four pinned paths
+
+    [Fact]
+    public void The_end_does_not_say_kept_back_of_a_ship_that_was_sent_away()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a1", "st-a2");
+        Sails(desk, WithoutHer);
+        var end = End(desk);
+        Assert.Contains("Partly kept: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 4 h early, but only 1 escort sailed with it, "
+            + "because you had sent Teal away alone. That was your doing.", end);
+        Assert.Contains("You also: Day 11 · 00:00: sent Teal alone to Saltmere.", end);
+    }
+
+    [Fact]
+    public void The_end_blames_only_the_ship_that_the_convoy_needed()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a5", "st-a2");
+        Gives(desk, "sh-a1", "st-a2");
+        DeskTests.LetStand(desk);
+        var end = End(desk);
+        Assert.Contains(end, x => x.Contains("sent Fulmar alone", StringComparison.Ordinal));
+        Assert.Contains(end, x => x.Contains("The convoy never sailed. You had sent Teal away alone.", StringComparison.Ordinal));
+    }
+
+    /// <summary>It left too late to be in time, and then the route was interrupted as well.</summary>
+    [Fact]
+    public void The_end_blames_a_late_departure_and_not_only_the_interruption()
+    {
+        List<string> Late(RunKind kind)
+        {
+            var desk = Open(kind);
+            Gives(desk, "sh-a1", "st-a2");
+            DeskTests.LetStand(desk);
+            To(desk, 14700);
+            Sails(desk, WithoutHer);
+            return End(desk);
+        }
+        const string promise = "Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. ";
+        const string short1 = "Only 1 escort sailed with it, because you had sent Teal away alone. ";
+        Assert.Contains(promise + "The convoy came 1 h 1 min late, because it left only Day 11 · 05:01. " + short1 + "That was your doing.", Late(RunKind.Calm));
+        Assert.Contains(promise + "The convoy came 13 h 1 min late, because the route was interrupted. Without that it would still have come 1 h 1 min late, "
+            + "because it left only Day 11 · 05:01. " + short1 + "The first was not your doing, the rest was.", Late(RunKind.Interrupted));
+    }
 
     [Theory]
     [InlineData("sh-a1", "Teal")]

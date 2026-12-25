@@ -47,10 +47,13 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
     private string? SentAway()
     {
         if (settled.FirstOrDefault(x => x.Entry is OrderRefused && x.Order.Command is SailConvoy) is not { Order.Command: SailConvoy sail } refused) return null;
-        var gone = settled.Where(x => x.Entry is OrderCarriedOut && x.Entry.Time <= refused.Entry.Time).Select(x => x.Order.Command).OfType<DispatchEscort>()
-            .Where(x => sail.Escorts.Contains(x.Escort)).Select(x => x.Escort.Value).Distinct().ToList();
+        var gone = Gone(refused.Entry.Time).Intersect(sail.Escorts.Select(x => x.Value)).ToList();
         return gone.Count == 0 ? null : $"You had sent {story.NamesOf(gone)} away alone";
     }
+
+    /// <summary>The ships that the leader had sent alone by this minute.</summary>
+    private IEnumerable<string> Gone(SimTime by) => settled.Where(x => x.Entry is OrderCarriedOut && x.Entry.Time <= by)
+        .Select(x => x.Order.Command).OfType<DispatchEscort>().Select(x => x.Escort.Value).Distinct();
 
     /// <summary>More than one thing can break a promise, and the reason in a report names only the first.</summary>
     private Line Promise(Report judged, Order? acted)
@@ -66,20 +69,33 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
         }
         else
         {
-            var late = story.Arrived is { } arrived ? $"The convoy came {Against(arrived.Time, story.Deadline)}" : "The convoy had not come by the end";
-            if (story.Delayed is not null && !(story.Arrived?.Time <= story.Deadline)) others.Add($"{late}, because the route was interrupted.");
-            else if (!(story.Arrived?.Time <= story.Deadline)) yours.Add($"{late}, because it left only {At(sailed.Time)}.");
-            var kept = acted?.Command is SailConvoy sail ? story.Plan.Escorts.Except(sail.Escorts.Select(x => x.Value)).ToList() : [];
-            if (kept.Count > 0)
-                (Reasons.IsLeaders(sailed.Reason) ? yours : others).Add($"Only {story.Departures.Count} sailed with it, because {(Reasons.IsLeaders(sailed.Reason) ? "you kept" : "the fleet kept")} {story.NamesOf(kept)} back.");
+            var isLate = !(story.Arrived?.Time <= story.Deadline);
+            var came = story.Arrived is { } arrived ? $"The convoy came {Against(arrived.Time, story.Deadline)}" : "The convoy had not come by the end";
+            if (isLate && story.Delayed is not null)
+            {
+                others.Add($"{came}, because the route was interrupted.");
+                if (sailed.Facts.Planned is { } planned && planned > story.Deadline)
+                    yours.Add($"Without that it would still have come {Against(planned, story.Deadline)}, because it left only {At(sailed.Time)}.");
+            }
+            else if (isLate) yours.Add($"{came}, because it left only {At(sailed.Time)}.");
+            var missing = acted?.Command is SailConvoy sail ? story.Plan.Escorts.Except(sail.Escorts.Select(x => x.Value)).ToList() : [];
+            if (missing.Count > 0)
+            {
+                var away = missing.Intersect(Gone(sailed.Time)).ToList();
+                var isYours = away.Count > 0 || Reasons.IsLeaders(sailed.Reason);
+                (isYours ? yours : others).Add((isLate ? "Only" : $"{came}, but only") + $" {Count(story.Departures.Count, "escort")} sailed with it, because "
+                    + (away.Count > 0 ? $"you had sent {story.NamesOf(away)} away alone." : $"{(isYours ? "you kept" : "the fleet kept")} {story.NamesOf(missing)} back."));
+            }
         }
-        return new(judged.Facts.Outcome == "PARTLY_KEPT" ? "Partly kept" : "Missed", string.Join(' ', [what, .. others, .. yours, Blame(yours.Count > 0, others.Count > 0)]));
+        return new(judged.Facts.Outcome == "PARTLY_KEPT" ? "Partly kept" : "Missed", string.Join(' ', [what, .. others, .. yours, Blame(yours.Count, others.Count)]));
     }
 
-    private static string Blame(bool isYours, bool isOthers) => (isYours, isOthers) switch
+    /// <summary>Under a text that names the causes of others first.</summary>
+    private static string Blame(int yours, int others) => (yours, others) switch
     {
-        (true, true) => "The first was not your doing, the second was.",
-        (true, false) => "That was your doing.",
+        (1, 1) => "The first was not your doing, the second was.",
+        ( > 1, 1) => "The first was not your doing, the rest was.",
+        ( > 0, 0) => "That was your doing.",
         _ => "That was not your doing."
     };
 
@@ -89,14 +105,16 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
         var what = $"Your meeting with {officer} at {story.NameOf(story.Meeting.Station!)}, {At(story.Meeting.Due)}.";
         if (judged.Facts.Outcome == "KEPT") return new("Kept", $"{what} Both of you were there.");
         var then = new Story(facts, story.Meeting.Due);
-        return new("Missed", $"{what} At that hour {officer} was {then.Whereabouts(story.OfficersShip).Split(", since")[0]}, {Cause(judged.Reason)}. {Blame(Reasons.IsLeaders(judged.Reason), false)}");
+        return new("Missed", $"{what} At that hour {officer} was {then.Whereabouts(story.OfficersShip).Split(", since")[0]}, {Cause(judged.Reason)}. {Whose(judged)}");
     }
+
+    private static string Whose(Report judged) => Reasons.IsLeaders(judged.Reason) ? Blame(1, 0) : Blame(0, 1);
 
     private Line Later(Report judged)
     {
         var about = facts.Commitments.Single(x => x.Id == judged.Facts.Subject);
         return judged.Facts.Outcome == "KEPT" ? new("Kept", $"{story.Title(about)}, which you promised in your answer.")
-            : new("Missed", $"{story.Title(about)}, which you promised in your answer, {Cause(judged.Reason)}. {Blame(Reasons.IsLeaders(judged.Reason), false)}");
+            : new("Missed", $"{story.Title(about)}, which you promised in your answer, {Cause(judged.Reason)}. {Whose(judged)}");
     }
 
     /// <summary>One ship could not do both, so one decision settled both promises. Only if the convoy was at sea at the hour of the meeting.</summary>

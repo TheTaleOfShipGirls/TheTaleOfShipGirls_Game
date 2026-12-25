@@ -178,7 +178,7 @@ Open       A place for Teal in the next convoy, by Day 41 · 00:00.
 ==== What you decided, and what it cost
 Who decided: You. You told First Flotilla to send Plover with Convoy CV-1, and Fulmar, who commands it, carried it out. It left Day 11 · 00:00.
 Kept: Your meeting with Teal at Amber Quay, Day 11 · 12:00. Both of you were there.
-Partly kept: Your promise to Lark: 2 escorts by Day 12 · 00:00. Only 1 sailed with it, because you kept Teal back. That was your doing.
+Partly kept: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 4 h early, but only 1 escort sailed with it, because you kept Teal back. That was your doing.
 Still open: A place for Teal in the next convoy, by Day 41 · 00:00. That is after the end of this run.
 The clash: Teal could meet you only by staying behind, and then the convoy was one escort short. The one decision kept one promise and broke half of the other.
 Afterwards: Teal wrote to you, and you made a new promise. Teal is warmer towards you than before, Lark is cooler towards you than before.
@@ -599,7 +599,7 @@ Open       Nothing waits.
 ==== What you decided, and what it cost
 Who decided: You. You told First Flotilla to send Plover with Convoy CV-1, and Fulmar, who commands it, carried it out. It left Day 11 · 00:00.
 Kept: Your meeting with Teal at Amber Quay, Day 11 · 12:00. Both of you were there.
-Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 8 h late, because the route was interrupted. Only 1 sailed with it, because you kept Teal back. The first was not your doing, the second was.
+Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 8 h late, because the route was interrupted. Only 1 escort sailed with it, because you kept Teal back. The first was not your doing, the second was.
 Afterwards: Teal wrote to you, and you did not answer. Teal is warmer towards you than before, Lark is cooler towards you than before.
 The other choice: Send Teal and Plover. As far as you could know when you decided, the meeting with Teal would have been missed and the promise to Lark kept. Nobody could foresee the interruption then.
 
