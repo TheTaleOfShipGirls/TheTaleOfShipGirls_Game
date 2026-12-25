@@ -8,6 +8,8 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
 - Simulation cost, memory and save growth are measured only with synthetic shuttle loads.
 - The campaign keeps every log entry and event, about 200 bytes each in a save of the convoy sample's kind of world. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window may take a whole frame, because its parts each read the reports again. Reading them once comes first, summarizing the history after it. See the [figures](figures.md).
+- The world map draws every zone and route line anew for each frame it moves in, in sight or not. That is fine for the sizes measured, and the first thing to look at if a larger world is slow.
+- The check of the world map says what the code asked the engine to draw. If the engine draws nothing, or a shape is wrong, it still passes. Nobody compares pixels.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Events are kept in full, for every observer, and need the same summarizing as the log.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
@@ -35,6 +37,13 @@ Pull request 29, the first of step 2. [The plan](plans/step-two.md) has the othe
 - A test compares every value in memory with the state after loading, private ones too. The checksum could not notice something that a save leaves out, because it is made from the save. Nothing was missing.
 - `resume` takes the rest of a script, so another process can go on from a save.
 - Two interruptions that differ only in their cause give everyone the same reports. That was so, and is a test now.
+
+## 2026-12-25 · What the review of the world map found
+
+- The window check looked at the state behind the map and would have passed an empty one. It now looks at the last drawing: that all land, zones, routes and stations are in it, that some land differs from water, that stations have the colours of the legend, some names, and where the convoy's mark is.
+- A project file or another name for a namespace could hide a forbidden use between modules. Both fail the build now.
+- How much fuel a voyage burns belongs to Operations, and whether a station can release it to Economy. ADR-0009 said otherwise and the code did not.
+- A world set for playing no longer reaches the checks that expect the sample.
 
 ## 2026-12-24 · A world map, and modules with owners
 

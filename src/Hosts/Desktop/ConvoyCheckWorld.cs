@@ -17,6 +17,14 @@ internal sealed partial class ConvoyCheck
         Expect(Has("world") && scene.FocusKey() == "world" && Globe.Station is null && Globe.Zone is null, "opens with nothing chosen");
         Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "shows the whole world at first");
         await Look("world-2-whole");
+        var chart = Globe.Chart;
+        Expect(Drawn.LandCorners == Globe.Land.GetFaces().Length && Drawn.LandCorners > 0 && Drawn.Zones.Count == chart.Zones.Count && Drawn.Routes.Count == chart.Routes.Count, "draws all land, zones and routes");
+        var colors = Globe.Land.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Color].AsColorArray();
+        Expect(colors.Contains(Desktop.Look.Water) == chart.Land.Any(x => !x.IsLand) && colors.Any(x => x != Desktop.Look.Water), "land has another colour than water");
+        Expect(Drawn.Stations.Count == chart.Stations.Count && chart.Stations.All(x => chart.Stations.All(y => x.Nation == y.Nation == (Drawn.Stations[x.Id] == Drawn.Stations[y.Id])) && Drawn.Stations[x.Id] == Globe.ColorOf(x.Nation)),
+            "draws every station in the colour that the legend has for its holder, and no two holders alike");
+        Expect(Drawn.Names.Count(x => chart.Stations.Any(y => y.Name == x)) >= 5 && Drawn.Names.Any(x => chart.Zones.Any(y => y.Name == x)), "draws names of stations and zones");
+        Expect(Drawn is { ChosenZones: 0, ChosenStation: null, Convoy: null, Ways: 0 }, "draws nothing as chosen, and no convoy");
         var size = Globe.Size;
         Globe.Fit(size / 2);
         Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "a smaller window still shows the whole world");
@@ -36,7 +44,6 @@ internal sealed partial class ConvoyCheck
 
     private async Task Choosing()
     {
-        Expect(Globe.Chart.Stations.All(x => Globe.Chart.Stations.All(y => x.Nation == y.Nation == (Globe.ColorOf(x) == Globe.ColorOf(y)))), "stations have one colour if they have one holder");
         foreach (var station in Globe.Chart.Stations)
         {
             Globe.GoTo(station.Point);
@@ -45,12 +52,14 @@ internal sealed partial class ConvoyCheck
             Mouse(at, true);
             Mouse(at, false);
             await Frames(2);
+            Expect(Drawn.ChosenStation == station.Id && Drawn.Names.Contains(station.Name), $"{station.Name} is drawn as chosen, with its name");
             Expect(Globe.Station == station && Says(station.Name) && Says(Globe.Chart.Nations[station.Nation]) && Says(station.Zone), $"a press on {station.Name} shows its name, holder and waters");
         }
         await Look("world-3-station");
         Globe.GoTo(StationOf("st-a1").Point);
         await Tap(OnScreen(Between("st-a1", "st-a2")));
         Expect(Globe.Station is null && Globe.Zone?.Name == "Amber Sound" && Says("Amber Sound"), "a press on the sea shows its zone");
+        Expect(Drawn.ChosenZones > 0 && Drawn.ChosenStation is null, "the zone is drawn as chosen");
         await Look("world-4-zone");
         var land = Globe.Chart.Land[0].Outline;
         await Tap(OnScreen(new(land.Average(x => x.X), land.Average(x => x.Y))));
@@ -94,8 +103,10 @@ internal sealed partial class ConvoyCheck
         map.GrabFocus();
         foreach (var (key, x, y) in new[] { (Key.Right, 1, 0), (Key.Down, 0, 1), (Key.Left, -1, 0), (Key.Up, 0, -1) })
         {
-            var before = Globe.Center;
+            var (before, number) = (Globe.Center, Drawn.Number);
             await Press(key);
+            await Frames(2);
+            Expect(Drawn.Number > number, $"{key} draws the map again");
             Expect(Math.Sign(Math.Round(Globe.Center.X - before.X, 6)) == x && Math.Sign(Math.Round(Globe.Center.Y - before.Y, 6)) == y && map.HasFocus(), $"{key} moves the map and nothing else");
         }
         var scale = Globe.Scale;
@@ -134,6 +145,8 @@ internal sealed partial class ConvoyCheck
         await To(14999);
         var late = Shift();
         Expect(early > 0.2 && late > early + 0.2, $"the convoy moves with the clock, from {early:F2} to {late:F2}");
+        await Frames(2);
+        Expect(Drawn.Convoy is { } mark && mark.DistanceTo(Globe.On(PinOf())) < 0.5f && Drawn.Ways > 0, "the convoy is drawn where it is now, with its way");
         await To(15300);
         Expect(kind == "calm" ? Shift() > late + 0.2 : Shift() < late + 0.01, $"{kind}: a reported delay stops it, and nothing else does");
         await Look($"world-7-{kind}-sea");
@@ -209,6 +222,8 @@ internal sealed partial class ConvoyCheck
         var (a, b) = (StationOf(one).Point, StationOf(other).Point);
         return new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
     }
+
+    private Drawing Drawn => Convoy.Find<WorldMap>(scene, "world")!.Drawn;
 
     private ChartPoint PinOf() => Convoy.Find<WorldMap>(scene, "world")!.Convoy!.At;
 
