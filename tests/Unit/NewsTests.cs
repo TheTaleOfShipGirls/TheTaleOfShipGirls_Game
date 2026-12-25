@@ -238,6 +238,146 @@ public class NewsTests
             Assert.Equal((minute, isShown), (minute, Forecast(At(campaign, minute)).Contains("pr-1 Kept")));
     }
 
+    /// <summary>The leader said nothing and is elsewhere, so the plan stood unseen. A ship short or a promise kept is not shown before the news.</summary>
+    [Fact]
+    public void A_forecast_does_not_give_a_sailing_away()
+    {
+        var file = LeaderAt("st-a2");
+        var campaign = Start(file);
+        Give(campaign, 14400, FleetPost, WithoutHer);
+        Assert.Contains("pr-1 Missed", Forecast(campaign));
+        Assert.DoesNotContain(Forecast(At(campaign, 14400)), x => x.StartsWith("pr-1", StringComparison.Ordinal));
+        // The office that gave the order knew at once.
+        Assert.Contains("pr-1 PartlyKept", Forecast(campaign, FleetPost));
+        Assert.DoesNotContain(Forecast(At(campaign, 14759)), x => x.StartsWith("pr-1", StringComparison.Ordinal));
+        Assert.Contains("pr-1 PartlyKept", Forecast(At(campaign, 14760)));
+        // The office that gave the order knew at once.
+    }
+
+    /// <summary>Someone in another port sees neither who sent her away nor that she went.</summary>
+    [Fact]
+    public void A_missed_meeting_gives_no_sailing_away()
+    {
+        var seen = At(Sailed(false, Sample(1440)), 15120);
+        // Both read it at the hour. The leader saw the convoy leave, and the officer was aboard.
+        Assert.All(new[] { Chief, Officer }, x => Assert.Equal(Reasons.ByOffice, Judgement(seen, x)));
+
+        // The leader comes back in time, but was at sea when the officer left.
+        var file = With(Sample(1440), Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) });
+        var campaign = Start(file);
+        Give(campaign, 10000, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
+        Give(campaign, 13500, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a1")));
+        Give(campaign, 14000, FleetPost, new DispatchEscort(new("sh-a1"), new("st-a2")));
+        Assert.Contains("me-1 Kept", Forecast(campaign));
+        // Nor does a forecast.
+        Assert.DoesNotContain(Forecast(At(campaign, 14000)), x => x.StartsWith("me-1", StringComparison.Ordinal));
+        At(campaign, 15120);
+        Assert.Equal("st-a1", campaign.View().Escorts.Single(x => x.Id.Value == "sh-a2").Station?.Value);
+        Assert.Equal((Reasons.NotArrived, Reasons.ByOffice), (Judgement(campaign, Chief), Judgement(campaign, Officer)));
+
+        static string Judgement(Campaign from, string reader) => from.Reports(reader).Single(x => x.Kind == EventKind.CommitmentJudged).Reason;
+    }
+
+    /// <summary>
+    /// The convoy left one escort short and was delayed too. The leader waits in the port at the deadline, 1440 minutes
+    /// after the sailing, and can say who decided only if the news of it have come.
+    /// </summary>
+    [Theory]
+    [InlineData(1440, Reasons.NotArrived)]
+    [InlineData(1439, Reasons.ByOffice)]
+    public void A_missing_convoy_gives_no_sailing_away(int delay, string reason)
+    {
+        var campaign = At(Sailed(true, LeaderAt("st-a2", delay), WithoutHer), 15840);
+        Assert.Equal((15840, reason), campaign.Reports(Leader).Where(x => x.Kind == EventKind.PromiseJudged).Select(x => (x.Told.Minutes, x.Reason)).Single());
+    }
+
+    // What only a delay can show
+
+    [Fact]
+    public void A_change_of_the_plan_is_seen_in_the_port_and_heard_of_elsewhere()
+    {
+        var campaign = Start();
+        Give(campaign, 13000, FleetPost, new DispatchEscort(new("sh-a1"), new("st-a2")));
+        Give(campaign, 14400, FleetPost, new SailConvoy(new("cv-1"), [new("sh-a2"), new("sh-a5")]));
+        At(campaign, 20000);
+        // The officer who is not to sail is in the other port. The commander of the fleet sails herself.
+        Assert.Equal((14400, 14400, 14760, 14760), (Heard(campaign, Harbor, EventKind.Assigned), Heard(campaign, FleetCommander, EventKind.Assigned),
+            Heard(campaign, Receiver, EventKind.Assigned), Heard(campaign, Officer, EventKind.Assigned)));
+    }
+
+    /// <summary>The officer learns from the ship beside hers. The leader is not in the port, and she is aboard.</summary>
+    [Fact]
+    public void Everyone_aboard_hears_of_every_ship_that_leaves()
+    {
+        var file = LeaderAt("st-a2");
+        var campaign = Start(With(file, Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) }));
+        Give(campaign, 14400, FleetPost, new SailConvoy(new("cv-1"), [new("sh-a2"), new("sh-a5")]));
+        At(campaign, 14400);
+        Assert.Equal(["sh-a2", "sh-a5"], campaign.Reports(Leader).Where(x => x.Kind == EventKind.Departed).Select(x => x.Facts.Ship));
+        Assert.Equal(["sh-a1", "sh-a5"], campaign.Reports(Leader).Where(x => x.Kind == EventKind.Assigned).Select(x => x.Facts.Ship));
+    }
+
+    [Fact]
+    public void An_answer_is_heard_at_once_in_the_same_port()
+    {
+        var campaign = Sailed(isInterrupted: false, instructed: Leader);
+        Give(campaign, 15700, FleetPost, new DispatchEscort(new("sh-a1"), new("st-a1")));
+        Give(campaign, 17500, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
+        At(campaign, 17500);
+        Assert.Equal((17500, 17500), (Heard(campaign, Chief, EventKind.LetterClosed), Heard(campaign, Officer, EventKind.LetterClosed)));
+    }
+
+    /// <summary>The officer sailed herself. She holds the post of the other port when the news of it come there.</summary>
+    [Fact]
+    public void Nobody_is_told_twice()
+    {
+        var campaign = Sailed(false, Sample(1440));
+        Give(campaign, 15100, Leader, new AppointOfficer(Officer, Receiver));
+        At(campaign, 15840);
+        Assert.Equal(Officer, campaign.State.Posts.Holders[Receiver]);
+        Assert.Equal(15840, Heard(campaign, Receiver, EventKind.Departed));
+        Assert.Single(campaign.Reports(Officer), x => x.Kind == EventKind.Departed && x.Facts.Ship == "sh-a1");
+    }
+
+    /// <summary>Two delays, at 14999 and 15300. From the first news on the convoy is awaited, not only from the last.</summary>
+    [Fact]
+    public void The_first_of_two_delays_is_enough_to_know()
+    {
+        var file = Sample();
+        var campaign = Sailed(true, file with { Fixture = file.Fixture! with { Disruptions = [.. file.Fixture.Disruptions, file.Fixture.Disruptions[0] with { Id = "di-2" }] } });
+        campaign.AdvanceTo(new(15300));
+        Assert.Null(campaign.Disrupt("di-2").Rejection);
+        Assert.Contains("pr-1 Kept", Forecast(At(campaign, 15358)));
+        Assert.DoesNotContain("pr-1 Kept", Forecast(At(campaign, 15400)));
+    }
+
+    /// <summary>The leader is aboard. She was told of the delay, and she knows that she has arrived.</summary>
+    [Fact]
+    public void Who_is_aboard_a_late_convoy_knows_that_it_is_there()
+    {
+        var file = LeaderAt("st-a2");
+        file = With(file, Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) });
+        var campaign = Sailed(true, file with { Fixture = file.Fixture! with { Promises = [file.Fixture.Promises[0] with { Deadline = 20000 }] } });
+        Assert.DoesNotContain("pr-1 Kept", Forecast(At(campaign, 16319)));
+        Assert.Contains("pr-1 Kept", Forecast(At(campaign, 16320)));
+    }
+
+    /// <summary>The new holder of the fleet's post was not told of the delay in person. It is in the papers of the office.</summary>
+    [Fact]
+    public void Whoever_takes_a_post_knows_what_the_office_knows()
+    {
+        var file = Sample();
+        file = file with { Fixture = file.Fixture! with { Promises = [file.Fixture.Promises[0] with { Deadline = 20000 }] } };
+        foreach (var isInterrupted in new[] { false, true })
+        {
+            var campaign = Sailed(isInterrupted, file);
+            Give(campaign, 15400, Leader, new AppointOfficer("ch-a2", FleetPost));
+            At(campaign, 15401);
+            Assert.Equal("ch-a2", campaign.State.Posts.Holders[FleetPost]);
+            Assert.Equal(!isInterrupted, Forecast(campaign, FleetPost).Contains("pr-1 Kept"));
+        }
+    }
+
     // Nothing else changes
 
     [Fact]

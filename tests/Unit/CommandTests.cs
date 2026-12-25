@@ -114,11 +114,12 @@ public class CommandTests
     [Fact]
     public void The_version_before_may_not_carry_what_came_after_it()
     {
-        var old = Sample() with { SchemaVersion = 2, Fitness = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] };
+        var old = Sample() with { SchemaVersion = 2, Fitness = null, NewsDelay = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] };
         ScenarioV2 With(Func<Character, Character> change) => old with { Characters = [.. old.Characters.Select(x => x.Id == Officer ? change(x) : x)] };
         foreach (var (code, file) in new[]
         {
             ("FITNESS", old with { Fitness = Sample().Fitness }),
+            ("NEWS", old with { NewsDelay = 0 }),
             ("ABILITY", With(x => x with { Abilities = new(9, 9, 9) })),
             ("PICTURE", With(x => x with { Picture = "portrait-1" }))
         })

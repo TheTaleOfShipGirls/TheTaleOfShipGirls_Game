@@ -90,25 +90,44 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         };
         if (offices.Find(reader.Id) is { Kind: OfficeKind.Station } port && port.Of == place) return true;
         var person = offices.Find(reader.Id) is { Kind: OfficeKind.Person } ? reader.Id : reader.Holder;
-        return person is not null && (person == facts.Person && item.Kind != EventKind.LetterClosed
+        return person is not null && (person == facts.Person && item.Kind is not (EventKind.LetterClosed or EventKind.Assigned)
             || place is not null && StationOf(state, person) == place
             || ShipOf(state, person)?.Voyage?.Convoy is { } convoy && convoy.Value == (item.Kind switch
             {
-                EventKind.Departed or EventKind.Delayed => facts.Convoy,
+                EventKind.Departed or EventKind.Assigned or EventKind.Delayed => facts.Convoy,
                 EventKind.CommitmentJudged => sailing!.Convoy?.Value,
                 _ => null
             }));
     }
 
-    /// <summary>Whoever sees that a convoy is missing need not know why yet.</summary>
-    private Observer AsHeardHere(CampaignState state, EventRecord item, Observer reader) =>
-        item.Kind == EventKind.PromiseJudged && reader.Reason == Reasons.RouteInterrupted
-            && !KnowsOfDelay(state, reader.Id, new(item.Facts.Convoy!)) && !(reader.Holder is { } holder && KnowsOfDelay(state, holder, new(item.Facts.Convoy!)))
-            ? reader with { Reason = Reasons.NotArrived } : reader;
+    /// <summary>
+    /// Whoever sees that a convoy is missing need not know why yet: not that it was delayed, not who sent it, and not even
+    /// whether it sailed. If it is there with too few ships, they can say why.
+    /// </summary>
+    private Observer AsHeardHere(CampaignState state, EventRecord item, Observer reader)
+    {
+        if (item.Kind != EventKind.PromiseJudged || item.Facts.Supplied > 0) return reader;
+        var convoy = new ConvoyId(item.Facts.Convoy!);
+        var isKnown = reader.Reason switch
+        {
+            Reasons.RouteInterrupted => HasHeard(id => KnowsOfDelay(state, id, convoy)),
+            Reasons.ByLeader or Reasons.LeaderSilent or Reasons.ByOffice => HasHeard(id => Knows(state, id, state.Passages.Convoys[convoy.Value].Departure)),
+            _ => false
+        };
+        return isKnown ? reader : reader with { Reason = Reasons.NotArrived };
+
+        bool HasHeard(Func<string, bool> knows) => knows(reader.Id) || reader.Holder is { } holder && knows(holder);
+    }
 
     // Asking
 
     public bool Knows(CampaignState state, string reader, long item, SimTime time) => state.Knowledge.Find(reader, item, time, Delay) is not null;
+
+    public bool Knows(CampaignState state, string reader, long item) => Knows(state, reader, item, state.Events[(int)item - 1].Time);
+
+    /// <summary>Whether an event is still news to come for this person, for all that she has read in person.</summary>
+    public bool IsUnheard(CampaignState state, string person, long item) =>
+        state.Events[(int)item - 1].Time.Plus(Delay) > state.Schedule.Now && !Knows(state, person, item);
 
     public bool KnowsOfDelay(CampaignState state, string reader, ConvoyId convoy) =>
         state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && sailed.Delays.Any(x => Knows(state, reader, x.Event, x.Time));

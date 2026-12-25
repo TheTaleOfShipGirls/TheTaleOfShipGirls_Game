@@ -13,7 +13,7 @@ Until now everyone who is told of an event reads it in the same minute, however 
 
 | Event | Who hears at once |
 | --- | --- |
-| A departure, or a change of the plan | The office that gave the order and the one that decided it, everyone aboard, and whoever is in that port, with its office |
+| A departure, or a change of the plan | The office that gave the order and the one that decided it, everyone aboard, and whoever is in that port, with its office. An officer who was left out of the plan and is elsewhere hears of it later |
 | A delay | Everyone aboard |
 | An arrival | Whoever is in that port, with its office |
 | A promise falls due | Whoever is in the port where the convoy was to arrive, with its office |
@@ -23,7 +23,7 @@ Until now everyone who is told of an event reads it in the same minute, however 
 | An officer takes a post | She, and whoever is in that port, with its office |
 | An appointment, an order refused or replaced | Everyone concerned, wherever they are. An order still reaches its office without delay |
 
-An office hears at once too if its holder does. **Everyone else** hears after the delay, at the end of that minute. An order acts before the news of its own minute.
+A station's office hears of its own port at once even while its holder is away, because someone there keeps its papers. Any office hears at once if its holder does. **Everyone else** hears after the delay, at the end of that minute. An order acts before the news of its own minute.
 
 **An office hears, not a person.** Who holds it is asked when the news arrives. Whoever took over the post meanwhile reads them, and whoever left it does not.
 
@@ -32,6 +32,10 @@ An office hears at once too if its holder does. **Everyone else** hears after th
 **A letter that has not arrived does not exist** for its reader: an answer is refused as for a letter to someone else.
 
 **A forecast shows nothing that is still news.** If the person who decides has not heard of a delay, the convoy counts with its planned arrival, and once that has passed, as due any minute. Whoever stands in the port sees that it is not there, and it is left out. Whoever has heard of the delay does not see it again until its arrival has been told too.
+
+A sailing that is still news is not shown either: whatever depends on it is left out until the news come. That something is left out can be noticed. To show the forecast as before the sailing, the campaign would have to be taken back.
+
+**A reason gives nothing away.** Whoever sees at the deadline that a convoy or a person is not there, but has not heard of the sailing or the delay, reads only that nobody came. Who decided it is in the news.
 
 **What happens does not change.** Meetings, promises, trust and letters are judged by what is so and not by what is known.
 
@@ -44,5 +48,7 @@ An office hears at once too if its holder does. **Everyone else** hears after th
 - Saves have format 4 and rules 5, and older ones are refused.
 - News on the way are saved, each with who will read them. Loading checks that each arrives at its minute. It does not check that nobody was left out, as for the exact readers of an event (ADR-0006).
 - `NewsRules.cs` is a new file above the modules, because it asks several of them where people are.
+- Someone at sea can read that a new promise was kept before the letter with that promise has reached her. Both are true, only the order is odd.
+- Two ships that arrive in the same minute are docked one after the other, so the first does not see the second arrive and hears of it later.
 - **A refusal still tells the present state.** Whoever tries to send a ship that is late learns that she is at sea. So does the check before an order is given.
-- **The window is not ready for a delay above 0.** A ship's port and a station's fuel are shown as the leader last heard of them. Letters, standings, orders and a station's reserve are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.
+- **The window is not ready for a delay above 0.** A ship's port and a station's fuel are shown as the leader last heard of them. Letters, standings, commitments, the results of promises, the holders of posts, orders and a station's reserve are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.
