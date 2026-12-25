@@ -102,6 +102,8 @@ internal static partial class StateCodec
     private static byte[] Canonical(ScenarioV2 file) => JsonSerializer.SerializeToUtf8Bytes(file with
     {
         Names = ImmutableDictionary<string, string>.Empty,
+        // No rule reads the weights, so they may be tuned under a saved campaign.
+        Fitness = null,
         Governments = Sorted(file.Governments, x => x.Id),
         Factions = Sorted(file.Factions, x => x.Id),
         Stations = Sorted(file.Stations, x => x.Id),

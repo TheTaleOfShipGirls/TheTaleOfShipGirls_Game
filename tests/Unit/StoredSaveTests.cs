@@ -97,14 +97,14 @@ public class StoredSaveTests
         Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = by }).Rejection);
 
     [Theory]
-    [InlineData("save-sailed", "f3bdc0a1307719e35f1e6a6092c04ff43f85a9085786e4f1f60ebedfd28e17d9")]
-    [InlineData("save-late", "4ea0a3e5b5d1498cbdb3ca8cd49b4be345973904af7f7649991926d1fa0a2dda")]
-    [InlineData("save-letter", "ec45626855610ad68badfe5f2b10a814b387c03a0f2a20d95014e47ee37be8f3")]
-    [InlineData("save-answered", "ec45626855610ad68badfe5f2b10a814b387c03a0f2a20d95014e47ee37be8f3")]
-    [InlineData("save-home", "38d594f3b4980252aea5570af4126cf84e8a1beebbf701dfbfe68939c8a6ed0a")]
-    [InlineData("save-explained", "c8ebf0798f4e46fcc6868d8c07b55295dc9f625dbeb931e6a379dad85869a8d5")]
-    [InlineData("save-silent", "23b4ca49d1990c5d0436628eaf9411c5051cd7f86f142ba48dcb44089375e1d0")]
-    [InlineData("save-news", "c45fb56ce9dfd9f3054a7838eb22ac0b449f85aaa2364bfbd35240ff4af8b8d3")]
+    [InlineData("save-sailed", "3bd704e349faef2ddc9dfbf04fead6275a2770e84e260949379101b1de2eb1dc")]
+    [InlineData("save-late", "483a02a920b7025da2f1ea6d98c0d98fefc49e28454a08799dffb5cd3370dc76")]
+    [InlineData("save-letter", "48af3523f816bf41b52a8f3e20d04ef6ec5d4c283ca4110451f8b884b502cdb1")]
+    [InlineData("save-answered", "48af3523f816bf41b52a8f3e20d04ef6ec5d4c283ca4110451f8b884b502cdb1")]
+    [InlineData("save-home", "db9de750bdf925602f14bb0cfa7c33411929e8f8c4bc4802d3fe73a60a3d8735")]
+    [InlineData("save-explained", "08cc2884efa9067dc7606bc55a403bff6f70b256394508bfccabdd63e9fb2194")]
+    [InlineData("save-silent", "a79c8207c0769d387b7bf3637d7b07425989fe64367ff3b652753828d6b88a33")]
+    [InlineData("save-news", "9817efc71799167c5ec108096ccfb9981f487d42252cae9021087c5535b4fe1a")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
         var campaign = Campaign.Load(WorldOf(name), Stored(name));

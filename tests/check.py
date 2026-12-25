@@ -23,7 +23,7 @@ Day 1 00:01  po-af could not send sh-a2 to st-b1: FOREIGN_DESTINATION
 Day 1 00:02  di-1 has no effect
 Day 1 00:02  leader:gov-a orders: fl-d has priority 2
 Day 1 00:02  leader:gov-a orders: fl-d is delegated
-CHECKSUM 78f92b62c8228dce42a9ee2408ad7f22b98cbd70ca09c096dd7479c1116da87f at minute 5"""
+CHECKSUM 7cb50d70ddc60f79594bfbea67f02387ba0538782fab65e7906404d24777800a at minute 5"""
 
 
 STATE_TYPES = {"number": int, "text": str, "true or false": bool, "null": type(None)}
@@ -288,15 +288,15 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
         "on-time": both + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 20:00  ch-a0 orders: letter:me-1 answered: EXPLAIN
-CHECKSUM 1a5fa0d6c15ce1d23505aeef8525a2f39575272eb09bb87a99aa81563e939346 at minute 43200""",
+CHECKSUM 0b9b1af48b44d3c4df354c68e12bb35b8936660d6db40ae09275a6bc5827ae9c at minute 43200""",
         "at-home": sails.format("sh-a2") + leaves.format("sh-a2") + """Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 12:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM b1d527a65bf09122227a9878885a0adf401a637c6d577912a364ff71ebb2a351 at minute 43200""",
+CHECKSUM f317e318d857dbb2e5b811740b0201895c66ff597acf86d4cbb36ef8f2152950 at minute 43200""",
         "interrupted": both + """Day 11 10:00  cv-1 is delayed by di-1, now due Day 12 08:00
 Day 12 08:00  sh-a1 arrives at st-a2
 Day 12 08:00  sh-a2 arrives at st-a2
 Day 13 08:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM df7500f53f4986bed03176c615dde37f31c6c115d003512d5e717acb61726c6c at minute 43200""",
+CHECKSUM 40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb at minute 43200""",
     }.items():
         script = root / f"samples/convoy-{name}.json"
         check(script, 0, run, "--fixture", "replay", convoy_path)
@@ -472,7 +472,7 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     check(root / "samples/convoy-default.json", 0, "Day 11 00:00  po-af by default orders: cv-1 with sh-a1, sh-a2\n" + leaves.format("sh-a1") + leaves.format("sh-a2")
           + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
-CHECKSUM 8ce4f08ee5d0104a682e6623261b6c17051b14c9f6035b790cc5a1b19843fe7e at minute 43200""", "--fixture", "replay", convoy_path)
+CHECKSUM 5fa4e3f23280889ce3c6efc04e334b7c8fcd205a3d5193cf50ec1394a4eb4302 at minute 43200""", "--fixture", "replay", convoy_path)
     shown = subprocess.run(["dotnet", host, "--fixture", "replay", convoy_path, root / "samples/convoy-default.json", "--state"], capture_output=True, text=True, timeout=15)
     assert [order["askedLeader"] for order in json.loads(shown.stdout)["orders"]] == ["leader:gov-a"], shown
 
@@ -487,7 +487,7 @@ CHECKSUM 8ce4f08ee5d0104a682e6623261b6c17051b14c9f6035b790cc5a1b19843fe7e at min
     # The stored save of the comparison is what the sample gives.
     path.write_text(json.dumps({"seed": 7, "orders": [], "untilMinute": 14399}))
     before = Path(directory) / "before"
-    check(path, 0, "CHECKSUM d97131b8970999ead7d0e09595ae4c9916a2cce8ff4644979dd1c66a080c9e6c at minute 14399",
+    check(path, 0, "CHECKSUM 32c43a05ef2c65c8dc3966b049e8b7b2a880b02648cd778030e16837cac772ea at minute 14399",
           "--fixture", "replay", convoy_path, after=("--via-save", "14399", before))
     stored = root / "tests/fixtures/convoy-14399.json"
     assert (before / "replay.json").read_bytes() == stored.read_bytes()

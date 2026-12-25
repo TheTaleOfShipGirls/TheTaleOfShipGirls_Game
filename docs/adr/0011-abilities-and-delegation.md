@@ -17,7 +17,7 @@ A leader who appoints officers needs something to choose by. A leader with sever
 
 **An overtaken appointment.** If another officer is appointed to a post while one still waits for it, the one who waited and the leader are told.
 
-**Scenario version 3** adds the abilities, the weights, and an optional identifier of a picture for each character. The picture is left out of what identifies a scenario, as names are. Version 2 is still read and offers no candidates.
+**Scenario version 3** adds the abilities, the weights, and an optional identifier of a picture for each character. The picture and the weights are left out of what identifies a scenario, as names are, because no rule reads them. So the weights can be tuned under a saved campaign. Version 2 is still read and offers no candidates.
 
 ## Alternatives
 - Weights in code: every scenario would share them, and changing one would need a new program.

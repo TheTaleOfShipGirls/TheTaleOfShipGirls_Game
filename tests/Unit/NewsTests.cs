@@ -317,4 +317,39 @@ public class NewsTests
         Assert.EndsWith(" | told Day 11 16:00", string.Join('|', Describe.Report(campaign.Reports(Leader).First(x => x.Kind == EventKind.Delayed)).Split('|').Take(2)).TrimEnd(), StringComparison.Ordinal);
         Assert.DoesNotContain("told", Describe.Report(campaign.Reports(Officer).First(x => x.Kind == EventKind.Delayed)), StringComparison.Ordinal);
     }
+
+    // What the leader's screens say
+
+    private static Desk.LeaderFacts Seen(Campaign campaign, ScenarioV2 file) => new(campaign, Desk.Demonstration.Convoy(Scenario.From(file), campaign.Save()));
+
+    [Theory]
+    [InlineData("st-a1", 360, 14399, "st-a1", false)]
+    [InlineData("st-a1", 360, 14999, null, true)]
+    [InlineData("st-a1", 360, 15959, null, true)]
+    [InlineData("st-a1", 360, 15960, "st-a2", true)]
+    // From the other end she hears of the departure late, and sees the ships come in.
+    [InlineData("st-a2", 1000, 15399, "st-a1", false)]
+    [InlineData("st-a2", 1000, 15400, null, true)]
+    [InlineData("st-a2", 1000, 15600, "st-a2", true)]
+    public void The_desk_shows_a_ship_and_the_fuel_as_the_leader_last_heard(string leaderAt, int delay, long minute, string? port, bool hasPaid)
+    {
+        var file = LeaderAt(leaderAt, delay);
+        var campaign = minute < 14400 ? At(Start(file), minute) : At(Sailed(false, file), minute);
+        var facts = Seen(campaign, file);
+        var before = file.Stations.Single(x => x.Id == "st-a1").Fuel;
+        var after = Sailed(false, file).View().Stations.Single(x => x.Id.Value == "st-a1").Fuel;
+        Assert.True(after < before);
+        Assert.Equal((port, hasPaid ? after : before), (facts.PortOf(file.Escorts.Single(x => x.Id == "sh-a1")), facts.Stock("st-a1")!.Fuel));
+    }
+
+    [Fact]
+    public void A_late_word_of_the_departure_does_not_send_a_ship_back_to_sea()
+    {
+        // The way is shorter than the news.
+        var file = LeaderAt("st-a2", 1440);
+        var facts = Seen(At(Sailed(false, file), 15840), file);
+        var told = facts.Reports.Where(x => x.Facts.Ship == "sh-a1").ToList();
+        Assert.Equal([EventKind.Arrived, EventKind.Departed], told.Select(x => x.Kind));
+        Assert.Equal("st-a2", facts.PortOf(file.Escorts.Single(x => x.Id == "sh-a1")));
+    }
 }

@@ -45,6 +45,15 @@ public class CommandTests
     }
 
     [Fact]
+    public void The_weights_may_be_tuned_under_a_saved_campaign()
+    {
+        var save = Start().Save();
+        var tuned = Campaign.Load(Scenario.From(Sample() with { Fitness = new(new(1, 9), new(9, 1)) }), save);
+        Assert.Equal(save, tuned.Save());
+        Assert.NotEqual(Start().Candidates(Leader, "po-af").Select(x => x.Fit), tuned.Candidates(Leader, "po-af").Select(x => x.Fit));
+    }
+
+    [Fact]
     public void The_weights_come_from_the_scenario()
     {
         var file = Sample() with { Fitness = new(new(10, 0), new(3, 7)) };

@@ -79,7 +79,7 @@ internal sealed class Story
     /// <summary>Where a ship of hers is, as the reports up to this minute tell it.</summary>
     public string Whereabouts(Ship ship)
     {
-        var last = Told.LastOrDefault(x => x.Facts.Ship == ship.Id && x.Kind is EventKind.Departed or EventKind.Arrived);
+        var last = LeaderFacts.LastMove(ship, Told);
         if (last is null) return $"{NameOf(ship.Station)}, since before the run";
         return last.Kind == EventKind.Arrived ? $"{NameOf(last.Facts.Station!)}, since {At(last.Time)}"
             : $"at sea between {NameOf(last.Facts.From!)} and {NameOf(last.Facts.To!)}, since {At(last.Time)}";

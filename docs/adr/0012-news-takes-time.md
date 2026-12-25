@@ -45,4 +45,4 @@ An office hears at once too if its holder does. **Everyone else** hears after th
 - News on the way are saved, each with who will read them. Loading checks that each arrives at its minute. It does not check that nobody was left out, as for the exact readers of an event (ADR-0006).
 - `NewsRules.cs` is a new file above the modules, because it asks several of them where people are.
 - **A refusal still tells the present state.** Whoever tries to send a ship that is late learns that she is at sea. So does the check before an order is given.
-- **The window is not ready for a delay above 0.** It reads letters, standings and orders from the present state. Its own run has 0. The panels of the next pull request have to read what was told.
+- **The window is not ready for a delay above 0.** A ship's port and a station's fuel are shown as the leader last heard of them. Letters, standings, orders and a station's reserve are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.
