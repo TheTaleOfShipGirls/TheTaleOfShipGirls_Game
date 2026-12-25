@@ -20,7 +20,6 @@ public sealed record Cargo(StationId To, ImmutableSortedDictionary<string, Immut
     public long Total(string good) => Ships.Values.Sum(share => share.GetValueOrDefault(good));
 }
 
-
 /// <summary>A project that has ended stays here with all its days done.</summary>
 public sealed record Project(StationId Receiver, int DaysDone);
 

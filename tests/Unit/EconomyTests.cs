@@ -26,9 +26,9 @@ public class EconomyTests
     [Fact]
     public void A_stations_own_figures_replace_only_what_they_name()
     {
-        var stores = Stores.Open(Plan, [new("st-yard", "yard", Of("iron", 9), 14)]).CloseDay(1).Next;
-        // 7 batches of the works, then 9 of its own iron. Supplies as every yard: 22 used, 14 made.
-        Assert.Equal((900 + 14, 2100 - 35 + 9, 1300 - 22 + 14), (stores.Stations[Yard].Stock["steel"], stores.Stations[Yard].Stock["iron"], stores.Stations[Yard].Stock["supplies"]));
+        var stores = Stores.Open(Plan, [new("st-yard", "yard", Of("iron", 9), 12)]).CloseDay(1).Next;
+        // 3 batches of the works, then 9 of its own iron. Supplies as every yard: 22 used, 14 made.
+        Assert.Equal((900 + 12, 2100 - 21 + 9, 1300 - 22 + 14), (stores.Stations[Yard].Stock["steel"], stores.Stations[Yard].Stock["iron"], stores.Stations[Yard].Stock["supplies"]));
     }
 
     [Theory]
@@ -99,7 +99,9 @@ public class EconomyTests
         Assert.Equal(4, less.Unload(Convoy, 4).Next.Stations[Port].Stock["steel"]);
         Assert.Equal([new(4, "CARGO_LOST", "cv-1", "steel", 4)], less.Lose(Convoy, 4).Entries);
         // The state between can be saved. With the last ship the cargo is gone, and the convoy is free to load again.
-        AssertSame(less, Stores.Restore(Plan, Two, less.Day, less.Stations, less.Cargo, less.Projects));
+        var loose = less.Cargo[Convoy] with { Ships = less.Cargo[Convoy].Ships.ToImmutableSortedDictionary() };
+        AssertSame(less, Stores.Restore(Plan, Two, less.Day, less.Stations, [new(Convoy, loose)], less.Projects));
+        AssertSame(sailed, Stores.Restore(Plan, Two, 0, sailed.Stations, [new(Convoy, sailed.Cargo[Convoy] with { Ships = sailed.Cargo[Convoy].Ships.ToImmutableSortedDictionary() })], []));
         Assert.Empty(less.LoseShip(Convoy, "a", 4).Next.LoseShip(Convoy, "c", 4).Next.Cargo);
     }
 
@@ -175,8 +177,9 @@ public class EconomyTests
     [Theory]
     [InlineData(2400, 2400, 0)]
     [InlineData(2399, 2399, 0)]
-    [InlineData(2397, 2399, 5)]
-    [InlineData(2391, 2399, 20)]
+    [InlineData(2397, 2397, 0)]
+    [InlineData(2395, 2399, 7)]
+    [InlineData(2391, 2399, 14)]
     public void The_works_stop_at_the_full_mark_and_run_only_whole_batches(long steel, long after, long iron)
     {
         var (next, entries) = Load(Both(Holding("steel", steel))).CloseDay(11);
@@ -229,7 +232,7 @@ public class EconomyTests
         (stores, var entries) = stores.CloseDay(70);
         Assert.Contains(new(70, "PROJECT_COMPLETE", "gov-a"), entries);
         Assert.Equal((15, 0), (stores.Stations[Port].Stock["essence"], stores.Stations[Yard].Stock["essence"]));
-        Assert.Equal(32, stores.LayDown(Yard, "escort", "gov-a").Stations[Yard].Job!.Days);
+        Assert.Equal(30, stores.LayDown(Yard, "escort", "gov-a").Stations[Yard].Job!.Days);
         Assert.Equal(40, stores.LayDown(Yard, "escort", "gov-b").Stations[Yard].Job!.Days);
         // It ends once and cannot be begun again.
         Assert.Equal(15, stores.CloseDay(71).Next.Stations[Port].Stock["essence"]);
@@ -251,13 +254,13 @@ public class EconomyTests
     {
         var year = EconomyYear.Play(Plan);
         Assert.Equal([140400, 21600, 98940, 69600, 0], year.Totals[0]);
-        Assert.Equal([64673, 1485, 80860, 57920, 105], year.Totals[180]);
-        Assert.Equal([57330, 1479, 88800, 57920, 105], year.Totals[365]);
-        Assert.Equal((219, 177, 699, 1), (year.Sailed, year.Refused["CARGO_RESERVE"], year.Refused["FUEL_RESERVE"], year.Stores.Cargo.Count));
-        Assert.Equal([("CARGO_RECEIVED", 218), ("HULL_COMPLETE", 75), ("PROJECT_COMPLETE", 7), ("SHORT", 36768), ("WORKS_WAITING", 1809), ("YARD_WAITING", 404)],
+        Assert.Equal([64583, 6760, 80860, 59891, 105], year.Totals[180]);
+        Assert.Equal([57290, 6600, 88800, 60086, 105], year.Totals[365]);
+        Assert.Equal((234, 162, 699, 1), (year.Sailed, year.Refused["CARGO_RESERVE"], year.Refused["FUEL_RESERVE"], year.Stores.Cargo.Count));
+        Assert.Equal([("CARGO_RECEIVED", 233), ("HULL_COMPLETE", 84), ("PROJECT_COMPLETE", 7), ("SHORT", 36780), ("WORKS_WAITING", 431), ("YARD_WAITING", 202)],
             year.Entries.CountBy(x => x.Code).Select(x => (x.Key, x.Value)).Order());
         var shorts = year.Entries.Where(x => x.Code == EconomyCodes.Short).ToList();
-        Assert.Equal((378312, 51), (shorts.Sum(x => x.Amount), shorts[0].Day));
+        Assert.Equal((378422, 51), (shorts.Sum(x => x.Amount), shorts[0].Day));
     }
 
     [Fact]
@@ -275,7 +278,7 @@ public class EconomyTests
     {
         var before = EconomyYear.Play(Plan, days: 100).Stores.Research("gov-late", new("st-09"));
         Assert.NotEmpty(before.Cargo);
-        Assert.Equal([12, 15], before.Stations.Values.Select(x => x.Job?.PerDay).OfType<long>().Distinct().Order());
+        Assert.Equal([12, 16], before.Stations.Values.Select(x => x.Job?.PerDay).OfType<long>().Distinct().Order());
         var after = Stores.Restore(Plan, EconomyYear.Stations(), before.Day, before.Stations, before.Cargo, before.Projects);
         AssertSame(before, after);
         for (var day = before.Day + 1; day <= 180; day++)
@@ -340,11 +343,11 @@ public class EconomyTests
         ["no project value"] = () => Load(projects: [new("gov-a", null!)]),
         ["work of less than no days"] = () => Load(Both(YardWith(x => x with { Job = new("escort", -1, 40, 12) }))),
         ["a project of less than no days"] = () => Load(projects: [new("gov-a", new(Port, -1))]),
-        ["more work on better terms than days since the project"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 6, 32, 15) })), day: 75, projects: [new("gov-a", new(Port, 70))]),
+        ["more work on better terms than days since the project"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 6, 30, 16) })), day: 75, projects: [new("gov-a", new(Port, 70))]),
         ["a hull without a yard"] = () => Load([new(Yard, Start.Stations[Yard]), new(Port, Start.Stations[Port] with { Job = new("escort", 1, 40, 12) })]),
         ["an unknown hull"] = () => Load(Both(YardWith(x => x with { Job = new("raft", 1, 40, 12) }))),
         ["terms of no class"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 1, 39, 12) }))),
-        ["better terms before any project ended"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 1, 32, 15) })), day: 100),
+        ["better terms before any project ended"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 1, 30, 16) })), day: 100),
         ["a finished hull in the yard"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 40, 40, 12) })), day: 50),
         ["more work than days"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 11, 40, 12) }))),
         ["cargo to nowhere"] = () => Load(cargo: [new(Convoy, new(Nowhere, Aboard(Start.Stations[Yard].Stock.Clear().Add("fuel", 1))))]),
@@ -369,6 +372,28 @@ public class EconomyTests
     {
         Assert.Equal(10, Load().Day);
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Broken[fault]()).Message);
+    }
+
+    /// <summary>The checks of a save must stop at what play can reach, and not one day before it.</summary>
+    [Fact]
+    public void A_state_at_the_edge_of_what_can_happen_loads()
+    {
+        var stores = Start.Research("gov-a", Port);
+        for (var day = 1; day <= 70; day++) stores = stores.CloseDay(day).Next;
+        stores = stores.LayDown(Yard, "escort", "gov-a").CloseDay(71).Next;
+        Assert.Equal(new YardJob("escort", 1, 30, 16), stores.Stations[Yard].Job);
+        AssertSame(stores, Stores.Restore(Plan, Two, 71, stores.Stations, stores.Cargo, stores.Projects));
+
+        var last = SimTime.Limit.Minutes / SimTime.MinutesPerDay;
+        Assert.Equal(last, Load(day: last).Day);
+        Assert.Throws<InvalidDataException>(() => Load(day: last + 1));
+    }
+
+    [Fact]
+    public void Works_of_exactly_one_batch_a_day_are_allowed()
+    {
+        var plan = WithYard(x => x with { Opening = Of("iron", 7), Full = new Dictionary<string, long> { ["supplies"] = 9, ["steel"] = 4 }, Uses = Of("fuel", 0) });
+        Assert.Equal(4, Stores.Open(plan, [new("st-yard", "yard", WorksPerDay: 4)]).CloseDay(1).Next.Stations[Yard].Stock["steel"]);
     }
 
     /// <summary>A station may hold back any amount, so a save with one has to load. The most a save may hold still leaves room for what comes.</summary>
@@ -399,8 +424,8 @@ public class EconomyTests
         ["class works"] = (() => Stores.Open(WithYard(x => x with { WorksPerDay = -1 }), Two), "ECONOMY_AMOUNT The works of 'yard' put out -1. An amount lies between 0 and 1000000."),
         ["makes without a mark"] = (() => Stores.Open(WithYard(x => x with { Makes = Of("essence", 1) }), Two), "ECONOMY_AMOUNT Station 'st-yard' makes 'essence' but has no full mark for it."),
         ["works without a mark"] = (() => Stores.Open(Plan, [new("st-port", "port", WorksPerDay: 2)]), "ECONOMY_AMOUNT Station 'st-port' makes 'steel' but has no full mark for it."),
-        ["works below a batch"] = (() => Stores.Open(Plan, [new("st-yard", "yard", WorksPerDay: 1)]), "ECONOMY_AMOUNT The works of 'st-yard' can never put out a whole batch of 2."),
-        ["mark below a batch"] = (() => Stores.Open(WithYard(x => x with { Full = new Dictionary<string, long> { ["supplies"] = 9, ["steel"] = 1 } }), Two), "ECONOMY_AMOUNT The works of 'st-yard' can never put out a whole batch of 2."),
+        ["works below a batch"] = (() => Stores.Open(Plan, [new("st-yard", "yard", WorksPerDay: 1)]), "ECONOMY_AMOUNT The works of 'st-yard' can never put out a whole batch of 4."),
+        ["mark below a batch"] = (() => Stores.Open(WithYard(x => x with { Full = new Dictionary<string, long> { ["supplies"] = 9, ["steel"] = 1 } }), Two), "ECONOMY_AMOUNT The works of 'st-yard' can never put out a whole batch of 4."),
         ["recipe output"] = (() => Stores.Open(Plan with { Works = Plan.Works with { Output = "gold" } }, Two), "ECONOMY_GOOD The works make the unknown good 'gold'."),
         ["project amount"] = (() => Stores.Open(Plan with { Project = new(70, "essence", 0) }, Two), "ECONOMY_AMOUNT The yield of the project is 0. It must be between 1 and 1000000."),
         ["recipe good"] = (() => Stores.Open(Plan with { Works = Plan.Works with { Input = "gold" } }, Two), "ECONOMY_GOOD The works use the unknown good 'gold'."),
@@ -409,7 +434,7 @@ public class EconomyTests
         ["hull twice"] = (() => Stores.Open(Plan with { Hulls = [.. Plan.Hulls, Plan.Hulls[0]] }, Two), "ECONOMY_HULL The hull class 'escort' is there twice."),
         ["hull good"] = (() => Stores.Open(WithEscort(x => x with { Material = "gold" }), Two), "ECONOMY_GOOD Hull class 'escort' is built of the unknown good 'gold'."),
         ["hull days"] = (() => Stores.Open(WithEscort(x => x with { Terms = new(0, 12) }), Two), "ECONOMY_AMOUNT The days of hull class 'escort' is 0. It must be between 1 and 1000000."),
-        ["hull a day"] = (() => Stores.Open(WithEscort(x => x with { AfterProject = new(32, 0) }), Two), "ECONOMY_AMOUNT The material a day of hull class 'escort' is 0. It must be between 1 and 1000000."),
+        ["hull a day"] = (() => Stores.Open(WithEscort(x => x with { AfterProject = new(30, 0) }), Two), "ECONOMY_AMOUNT The material a day of hull class 'escort' is 0. It must be between 1 and 1000000."),
         ["project good"] = (() => Stores.Open(Plan with { Project = new(70, "gold", 1) }, Two), "ECONOMY_GOOD The project gives the unknown good 'gold'."),
         ["project days"] = (() => Stores.Open(Plan with { Project = new(0, "essence", 1) }, Two), "ECONOMY_AMOUNT The days of the project is 0. It must be between 1 and 1000000."),
         ["price good"] = (() => Stores.Open(Plan with { Awakening = new("gold", 1) }, Two), "ECONOMY_GOOD An awakening costs the unknown good 'gold'."),

@@ -31,9 +31,9 @@ It does not know who holds a station, when a convoy arrives, or what becomes of 
 | Supplies run out | A yard 7 days into a hull, with 300 t of steel and 30 t of supplies; 250 t of supplies come on day 5 | Works on days 1 and 2, short by 8 t and then 22 t, works again on day 5: 10 days done |
 | Relief of a base | A port with 4,400 t of fuel and a reserve of 450 is asked for 3,900 t and 120 t for the escorts | `CARGO_RESERVE`. 2,100 t and 120 t may sail |
 | A hull | Two yards lay down an escort, 12 t of steel a day for 40 days, with 900 t of steel and with none | Day 40: the first is finished with 740 t left. The second has 26 days done |
-| A project | Begun on day 0, 70 days. Hulls laid down on days 50 and 90 | Finished on days 90 and 122: the second takes 32 days |
+| A project | Begun on day 0, 70 days. Hulls laid down on days 50 and 90 | Finished on days 90 and 120: the second takes 30 days |
 | A cruiser | 110 days. An escort is ordered at the same yard on day 50 | `YARD_BUSY`. The cruiser is finished on day 110 |
-| Iron stops | A yard with 30 t of steel and 47 t of iron; 600 t of iron come on day 6 | The works wait on days 3 to 5, the yard on days 5 and 6. Building again on day 7 |
+| Iron stops | A yard with 30 t of steel and 38 t of iron; 600 t of iron come on day 6 | The works wait on days 3 to 5, the yard on days 5 and 6. Building again on day 7 |
 | An awakening | A yard with 13 units of the fifth good and a base with none, price 6 | At the base `MATERIAL_SHORT`. After 6 units arrive, it is paid |
 | Part of a convoy sinks | 1,000 t of fuel and 50 t of supplies on three cargo ships. The first is lost on day 4 | 334 t and 17 t are lost with her. On day 16 the others bring 666 t and 33 t |
 
@@ -49,7 +49,7 @@ Every number here and in the tests is invented. A game's own figures come from d
 
 ## Measured
 
-One year of 96 stations through the module alone, Release build, Apple M5, .NET 11.0.1, the middle of 40 runs: 9 ms and 15 MiB allocated. With yards that never rest, seven projects and 219 convoys: 16 ms and 18 MiB.
+One year of 96 stations through the module alone, Release build, Apple M5, .NET 11.0.1, the middle of 40 runs on a busy machine: 17 ms and 15 MiB allocated. With yards that never rest, seven projects and 234 convoys of three ships: 34 ms and 20 MiB.
 
 ## For the wiring
 
