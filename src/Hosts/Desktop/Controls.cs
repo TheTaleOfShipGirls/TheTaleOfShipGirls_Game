@@ -94,6 +94,13 @@ internal static class Patch
         return control;
     }
 
+    /// <summary>A text that can have the focus and does nothing with it.</summary>
+    public static Label Focusable(this Label label, string key)
+    {
+        label.FocusMode = Control.FocusModeEnum.All;
+        return label.Keyed(key);
+    }
+
     public static string? KeyOf(Node control) => control.HasMeta(KeyName) ? control.GetMeta(KeyName).AsString() : null;
 
     public static void Children(Node shown, IReadOnlyList<Control> wanted)

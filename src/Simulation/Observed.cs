@@ -16,10 +16,12 @@ public sealed record SeenEntry(string Person, long Minute, string Kind, string? 
 public sealed record SeenOrder(string Office, long Number, string? InstructedBy, string? AskedLeader, string DecidedBy, string Order, long? Minute, string Result);
 
 /// <summary>
-/// Everything a check needs to know about one campaign, in plain values. It holds hidden facts such as trust
+/// Everything a check needs to know about one campaign, in plain values. The command line prints it, and others
+/// read that: contracts/README.md says which fields they may rely on. It holds hidden facts such as trust
 /// numbers, so it is for tests and the command line and never for a player's screen.
 /// </summary>
 public sealed record Observed(
+    int StateVersion,
     long Minute,
     IReadOnlyDictionary<string, string> Places,
     IReadOnlyDictionary<string, int> Fuel,
@@ -50,6 +52,7 @@ public sealed record Observed(
         var observers = people.Concat((scenario.Details?.Posts ?? []).Select(x => x.Id))
             .Concat((scenario.Details?.Governments ?? []).Select(x => Authority.Offices.LeaderOf(x.Id)));
         return new(
+            1,
             view.Now.Minutes,
             PlacesIn(view),
             view.Stations.ToImmutableSortedDictionary(x => x.Id.Value, x => x.Fuel, StringComparer.Ordinal),
