@@ -1,7 +1,7 @@
 # ADR-0006 — People, promises and who knows what
 
 ## Status
-Accepted, 2026-12-22, with pull request 13. The part on silence was accepted on 2026-12-23 with pull request 15, the rule for a person with several posts is proposed with pull request 19. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
+Accepted, 2026-12-22, with pull request 13. The part on silence was accepted on 2026-12-23 with pull request 15, the rule for a person with several posts is proposed with pull request 19. A fleet can be delegated since [ADR-0011](0011-abilities-and-delegation.md), and then nobody has to ask the leader. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
 
 ## Context
 Official orders must have personal consequences, and nobody may learn more than they could know. Offices exist, but not the people who hold them.

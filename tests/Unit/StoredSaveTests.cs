@@ -10,7 +10,7 @@ using Xunit;
 namespace Maritime.Tests;
 
 /// <summary>
-/// Saves stored on 2026-12-25 under rules 3 and format 2. They must keep loading. If a change makes that impossible, raise the
+/// Saves stored on 2026-12-25 under rules 4 and format 3. They must keep loading. If a change makes that impossible, raise the
 /// number of the rules or the format, say so in the pull request, and store new ones beside a decision about the old.
 /// </summary>
 public class StoredSaveTests
@@ -41,12 +41,16 @@ public class StoredSaveTests
         campaign.AdvanceTo(new(15999));
         Give(campaign, Leader, new AppointOfficer("ch-a1", "po-a2"));
         Give(campaign, Leader, new SetFleetPriority(new("fl-d"), 2));
+        Give(campaign, Leader, new SetFleetDelegation(new("fl-d"), true));
         campaign.AdvanceTo(new(16000));
         Give(campaign, Leader, new SetFleetPriority(new("fl-a"), -1));
         Give(campaign, Leader, new AppointOfficer("ch-a4", "po-ad"));
         Give(campaign, "po-a1", new SetFuelReserve(new("st-a1"), 20));
         // The convoy is late, the meeting and the promise have failed, and an officer waits for a post.
         yield return ("save-late", campaign);
+        campaign.AdvanceTo(new(16001));
+        // The officer who waits is overtaken.
+        Give(campaign, Leader, new AppointOfficer("ch-a3", "po-a2"));
         campaign.AdvanceTo(new(17000));
         Give(campaign, "ch-a0", new AnswerLetter("letter:me-1", LetterAnswer.Promise));
         yield return ("save-letter", campaign);
@@ -81,13 +85,13 @@ public class StoredSaveTests
         Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = by }).Rejection);
 
     [Theory]
-    [InlineData("save-sailed", "84b8c6fb09b83206ed955f9dcb84eed73cf2e5e052dc429f229eecde6344de69")]
-    [InlineData("save-late", "c106c9b4cdb63e531d401b658af8850e01e5256cdf1e08da8323ff58793ae32e")]
-    [InlineData("save-letter", "ad68bf07cb2bf4c33766469058e54d3fb84763a186c03ece7e95cc1cb5b7fd1b")]
-    [InlineData("save-answered", "ad68bf07cb2bf4c33766469058e54d3fb84763a186c03ece7e95cc1cb5b7fd1b")]
-    [InlineData("save-home", "e0ad1292617eb806d37c01ac5670620c847b492bb3075621126ae6184ce963a5")]
-    [InlineData("save-explained", "e147bda1b5919d06aa64707ba0c9656258771ea4d535f783a5ac4e3ae2855838")]
-    [InlineData("save-silent", "fc423959eeba34ff560d56396d91f7ca7aecc2626c29e9153ea3aafbcf3a1ffc")]
+    [InlineData("save-sailed", "d126a0c9c3c531f1ad612e6e6880aa766a1afa654bf5b785a377cb618626103d")]
+    [InlineData("save-late", "d491393a3c30ed8a142a88fcfd12ceb3495c1e009293cdd6d8414df0207bfa7c")]
+    [InlineData("save-letter", "80e11674f4ff8a75d73eff55dc62417d621ff971add40c67d9073c9892d2f405")]
+    [InlineData("save-answered", "80e11674f4ff8a75d73eff55dc62417d621ff971add40c67d9073c9892d2f405")]
+    [InlineData("save-home", "60a5a2bdce53b24aea0914c0c94727bec8e044932e3633762f1be343df3361bd")]
+    [InlineData("save-explained", "868e54549d2df9ceaa5f3d31b5581cdb72dfbb8de6139ec5914f24f214b6bb55")]
+    [InlineData("save-silent", "165064bc7dfbe599e33f3986ec9c3804bb383f9d45adfe3145399097bb9accc1")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
         var campaign = Campaign.Load(World, Stored(name));
@@ -337,10 +341,10 @@ public class StoredSaveTests
     }
 
     [Theory]
-    [InlineData("\"format\":2", "\"format\":3", SaveCodes.Format)]
-    [InlineData("\"rules\":3", "\"rules\":4", SaveCodes.Rules)]
-    [InlineData("\"rules\":3", "\"rules\":2", SaveCodes.Rules)]
-    [InlineData("\"format\":2", "\"format\":3,\"added\":[]", SaveCodes.Format)]
+    [InlineData("\"format\":3", "\"format\":4", SaveCodes.Format)]
+    [InlineData("\"rules\":4", "\"rules\":5", SaveCodes.Rules)]
+    [InlineData("\"rules\":4", "\"rules\":3", SaveCodes.Rules)]
+    [InlineData("\"format\":3", "\"format\":4,\"added\":[]", SaveCodes.Format)]
     public void A_player_reads_that_a_save_is_from_another_version(string from, string to, string code)
     {
         var demonstration = Demonstration.Convoy(ComparisonTests.Sample(), Stored("convoy-14399"));

@@ -31,6 +31,14 @@ JSON rules and number ranges are those of v1. Every field is required except `es
 
 Identifiers are permanent, unique across the whole file and 1 to 64 characters of `a-z`, `0-9` and `-`. A prefix has no meaning.
 
+**Version 3** is version 2 with these additions. The sample has it. Version 2 is still read, and refuses all of them. See the [decision](../docs/adr/0011-abilities-and-delegation.md).
+
+| Field | Rules |
+| --- | --- |
+| `fitness` | Required. `fleet` has `tactics` and `logistics`, `station` has `logistics` and `administration`: how much each counts in such a post, in tenths. 0 to 10, and the two of one post add up to 10 |
+| `abilities` of a character | `tactics`, `logistics` and `administration`, each from 1 to 20. Required with `escort`, and not allowed without |
+| `picture` of a character | Optional. The name of a picture, in the form of an identifier. It never affects a result, and nothing checks that the picture exists |
+
 `fixture` holds scripted test data. **Published files never contain it.** The reader reports `FIXTURE` if a well-formed file has the field at all, even as null, unless the host allows it, for example `Headless --fixture <scenario.json>`. `--fixture` also comes first for `replay` and `resume`. Minutes count from the campaign start, and every number is above 0.
 
 | Collection | Fields | Rules |
@@ -40,7 +48,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `meetings` | `id`, `station`, `start`, `by`, `to` | The leader of the government that owns the station promised an officer of that government to meet her there. A leader without a ship must already be there |
 | `disruptions` | `id`, `convoy`, `delay` | Minutes. Does nothing until a script activates it |
 
-Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
+Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `FITNESS`, `ABILITY`, `PICTURE`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
 
 # Replay script
 
@@ -58,13 +66,14 @@ A developer format for tests and comparisons, not for published data. It has no 
 | Sail a convoy | `issuer`, `convoy`, `escorts`: exactly the ships that go | The post of its fleet |
 | Keep fuel back | `issuer`, `station`, `fuelReserve`: whole tonnes | The post of that station |
 | Rank a fleet | `issuer`, `fleet`, `priority`: any integer, higher first, 0 at the start | The leader |
+| Delegate a fleet | `issuer`, `fleet`, `delegation`: `delegated`, or `limited` as at the start | The leader |
 | Appoint an officer | `issuer`, `officer`, `post` | The leader |
 | Answer a letter | `issuer`, `letter`, `answer`: `explain` or `promise` | None. The issuer is the character it is addressed to |
 | Start a disruption | `disruption` | None. Each works once |
 
 - In a v1 world the issuer is any name, and only a ship can be dispatched. In a v2 world it is a post, or `leader:` and a government, for example `leader:gov-a`, or a character for her own letters.
 - The letter about the meeting `me-1` is `letter:me-1`.
-- Orders can have `instructedBy`, the office of the leader who told a post to give it, for example `leader:gov-a`, and `decidedBy`: `player` or `ai`. In place of `instructedBy`, `askedLeader` names the leader's office that was asked and did not answer in time. The order is then the declared default and counts as that leader's choice. Leave it out if nobody asked the leader. No result depends on `decidedBy`.
+- Orders can have `instructedBy`, the office of the leader who told a post to give it, for example `leader:gov-a`, and `decidedBy`: `player` or `ai`. In place of `instructedBy`, `askedLeader` names the leader's office that was asked and did not answer in time. The order is then the declared default and counts as that leader's choice. Leave it out if nobody asked the leader. For a delegated fleet it has no effect: the order is the fleet's own. No result depends on `decidedBy`.
 - Orders of one minute act in the sequence of [ADR-0005](../docs/adr/0005-offices-and-voyages.md), and in v1 in the sequence of the file.
 
 Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office or character. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (`instructedBy` or `askedLeader` for something other than a post, for another government's leader, or both at once), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
@@ -148,7 +157,7 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `orders[].office` | text | One entry for each order that acted, was replaced or was refused. Who gave it. Disruptions stand in a script's orders but are not listed here |
 | `orders[].number` | number | Counts the orders of this office from 1 |
 | `orders[].instructedBy` | text or null | As in the script |
-| `orders[].askedLeader` | text or null | As in the script |
+| `orders[].askedLeader` | text or null | As in the script. Null if the fleet was delegated when the order acted |
 | `orders[].decidedBy` | text | `UNSTATED`, `PLAYER`, `AI`. As in the script |
 | `orders[].minute` | number | When it acted, was replaced or was refused |
 | `orders[].result` | text | `CARRIED_OUT`, `REPLACED` or the reason of a refusal from the list above |

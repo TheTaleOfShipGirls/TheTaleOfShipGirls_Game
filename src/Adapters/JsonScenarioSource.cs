@@ -29,7 +29,7 @@ public sealed class JsonScenarioSource(bool allowFixture = false) : IScenarioSou
                 isV2 = number switch
                 {
                     Scenario.SupportedVersion => false,
-                    ScenarioV2.Version => true,
+                    ScenarioV2.Version or ScenarioV2.WithAbilities => true,
                     _ => throw new InvalidDataException("VERSION")
                 };
             if (!isV2)

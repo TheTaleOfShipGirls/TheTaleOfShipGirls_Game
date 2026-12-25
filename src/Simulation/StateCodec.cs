@@ -45,6 +45,7 @@ internal static partial class StateCodec
                 pair.Value.Departed.Minutes, pair.Value.Arrives.Minutes, pair.Value.Delay, pair.Value.By))),
             List(state.Fuel.Stations.Select(pair => new SavedStock(pair.Key.Value, pair.Value.Tonnes, pair.Value.Reserve))),
             List(state.Priorities.Select(pair => new SavedPriority(pair.Key, pair.Value))),
+            List(state.Delegated),
             List(state.Disruptions),
             List(state.Posts.Holders.Keys.Union(state.Posts.Appointed.Keys).Order(StringComparer.Ordinal).Select(post => new SavedPost(
                 post, state.Posts.Holders.GetValueOrDefault(post), state.Posts.Appointed.GetValueOrDefault(post)?.Officer, state.Posts.Appointed.GetValueOrDefault(post)?.Event))),
@@ -106,7 +107,7 @@ internal static partial class StateCodec
         Routes = Sorted(file.Routes),
         Fleets = Sorted(file.Fleets, x => x.Id),
         Escorts = Sorted(file.Escorts, x => x.Id),
-        Characters = Sorted(file.Characters.Select(x => x with { Factions = Sorted(x.Factions, id => id) }), x => x.Id),
+        Characters = Sorted(file.Characters.Select(x => x with { Factions = Sorted(x.Factions, id => id), Picture = null }), x => x.Id),
         Posts = Sorted(file.Posts, x => x.Id),
         Fixture = file.Fixture is not { } script ? null : new(
             Sorted(script.Convoys.Select(x => x with { Escorts = Sorted(x.Escorts, id => id) }), x => x.Id),
@@ -144,6 +145,7 @@ internal static partial class StateCodec
         SailConvoy sail => new(order.Issuer, order.Number, Convoy: sail.Convoy.Value, Escorts: [.. sail.Escorts.Select(ship => ship.Value)]),
         SetFuelReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Reserve: reserve.Tonnes),
         SetFleetPriority priority => new(order.Issuer, order.Number, Fleet: priority.Fleet.Value, Priority: priority.Priority),
+        SetFleetDelegation delegation => new(order.Issuer, order.Number, Fleet: delegation.Fleet.Value, Delegated: delegation.IsDelegated),
         AppointOfficer appoint => new(order.Issuer, order.Number, Officer: appoint.Officer, Post: appoint.Post),
         AnswerLetter answer => new(order.Issuer, order.Number, Letter: answer.Letter, Answer: (int)answer.Answer),
         _ => throw new NotSupportedException(order.Command.GetType().Name)
@@ -173,7 +175,7 @@ internal sealed record SavedState(
     string Scenario, long Now, long LastSequence, ulong Seed, SavedStream[] Streams,
     SavedEscort[] Escorts, SavedEvent[] Pending, SavedOrder[] LastOrders, SavedEntry[] Log,
     SavedOrder[]? Waiting = null, SavedConvoy[]? Convoys = null, SavedStock[]? Fuel = null,
-    SavedPriority[]? Priorities = null, string[]? Disruptions = null,
+    SavedPriority[]? Priorities = null, string[]? Delegated = null, string[]? Disruptions = null,
     SavedPost[]? Posts = null, Commitment[]? Commitments = null, Letter[]? Letters = null,
     PromiseResult[]? Promises = null, Trust[]? Trusts = null, EventRecord[]? Events = null,
     Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null);
@@ -192,7 +194,7 @@ internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequ
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,
-    string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null);
+    string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null, bool? Delegated = null);
 internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
     long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
     string? Disruption = null, string[]? Lots = null);

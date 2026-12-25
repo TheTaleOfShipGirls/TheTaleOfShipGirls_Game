@@ -34,6 +34,8 @@ One program, split into modules. Each module is the only writer of its state. Ot
 | Who may order what, and which of several orders of one office acts | `Government`, `OrderRules` | Government |
 | Whether the station can release the fuel, and who gets it when it is scarce | `OrderRules` | Economy |
 | Rank of a fleet, which the leader sets | `CampaignState.Priorities` | Government. Economy reads it |
+| Whether a fleet is delegated, and whose order its plan then is | `CampaignState.Delegated`, `OrderRules` | Government |
+| How well an officer suits a post | `People` | People |
 | Whether a ship can sail, when she arrives, and how much fuel the voyage burns | `Fleet`, `Convoys` | Operations |
 | No voyage to a station of another government | `OrderRules` | Government |
 | Disruptions at sea | `Campaign` | Operations |

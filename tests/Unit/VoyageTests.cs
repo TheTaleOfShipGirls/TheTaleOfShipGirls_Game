@@ -536,12 +536,13 @@ public class VoyageTests
                 for (var count = random.Next(4); count > 0; count--)
                 {
                     string[] ships = ["sh-a1", "sh-a2", "sh-a3", "sh-a4", "sh-a5"], places = ["st-a1", "st-a2", "st-b1"];
-                    Command command = random.Next(6) switch
+                    Command command = random.Next(7) switch
                     {
                         0 => new SailConvoy(First, random.GetItems(ships, random.Next(1, 3)).Select(ship => new EscortId(ship))),
                         1 => new SailConvoy(Second, [new("sh-a3"), new("sh-a5")]),
                         2 => new SetFuelReserve(Home, random.Next(40)),
                         3 => new SetFleetPriority(new("fl-d"), random.Next(-1, 2)),
+                        4 => new SetFleetDelegation(new("fl-d"), random.Next(2) == 0),
                         _ => Send(ships[random.Next(5)], places[random.Next(3)])
                     };
                     var office = new[] { FleetPost, OtherFleetPost, StationPost, Leader }[random.Next(4)];
@@ -718,6 +719,7 @@ public class VoyageTests
             new(1, StationPost, FuelReserve: 1), new(1, Leader, Fleet: "fl-a"), new(1, Leader, Priority: 1),
             new(1, FleetPost, "sh-a1", "st-a2", Convoy: "cv-1", Escorts: ["sh-a1"]), new(1, FleetPost, "sh-a1", "st-a2", Priority: 1),
             new(1, FleetPost, "sh-a1", "st-a2", DecidedBy: "dice"), new(1, FleetPost, Disruption: "di-1"), new(1, Disruption: "di-1", InstructedBy: Leader),
+            new(1, Leader, Delegation: "delegated"), new(1, Leader, Fleet: "fl-a", Delegation: "full"), new(1, Leader, Fleet: "fl-a", Priority: 1, Delegation: "limited"),
             new(1, Leader, Officer: "ch-a1"), new(1, Leader, Post: "po-a1"), new(1, "ch-a0", Letter: "letter:me-1"),
             new(1, "ch-a0", Letter: "letter:me-1", Answer: "noReply"), new(1, "ch-a0", Letter: "letter:me-1", Answer: "explain", Officer: "ch-a1")
         ];

@@ -15,8 +15,7 @@ internal static class ScenarioV2Check
             .Concat(file.Fixture is not { } script ? [] : script.Convoys.Select(x => x?.Id)
                 .Concat(script.Promises.Select(x => x?.Id)).Concat(script.Meetings.Select(x => x?.Id))
                 .Concat(script.Disruptions.Select(x => x?.Id))))
-            Require(id is { Length: > 0 and <= 64 }
-                && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') && ids.Add(id), "ID");
+            Require(id is not null && IsIdentifier(id) && ids.Add(id), "ID");
         Require(file.Names.All(name => ids.Contains(name.Key) && !string.IsNullOrWhiteSpace(name.Value)
             && name.Value == name.Value.Trim() && !name.Value.Any(char.IsControl) && PlainText.CanBeSaved(name.Value)), "NAME");
     }
@@ -55,6 +54,16 @@ internal static class ScenarioV2Check
                 && factions.TryGetValue(id, out var faction) && faction.Government == person.Government), "FACTION");
         }
 
+        // Version 2 has none of these.
+        var hasAbilities = file.SchemaVersion == ScenarioV2.WithAbilities;
+        Require(hasAbilities == (file.Fitness is not null), "FITNESS");
+        Require(file.Fitness is not { } weights || AreTenths(weights.Fleet.Tactics, weights.Fleet.Logistics)
+            && AreTenths(weights.Station.Logistics, weights.Station.Administration), "FITNESS");
+        // Whoever has no ship can hold no post.
+        Require(file.Characters.All(x => (x.Abilities is not null) == (hasAbilities && x.Escort is not null)
+            && (x.Abilities is not { } can || new[] { can.Tactics, can.Logistics, can.Administration }.All(value => value is >= 1 and <= 20))), "ABILITY");
+        Require(file.Characters.All(x => x.Picture is null || hasAbilities && IsIdentifier(x.Picture)), "PICTURE");
+
         // One post for every station and fleet, and none for anything else.
         Require(file.Posts.Select(x => (x.Kind, x.Of)).ToHashSet().SetEquals(
                 file.Stations.Select(x => (Post.StationKind, x.Id)).Concat(file.Fleets.Select(x => (Post.FleetKind, x.Id))))
@@ -91,6 +100,9 @@ internal static class ScenarioV2Check
         entries.ToDictionary(id, StringComparer.Ordinal);
 
     private static bool AreDistinct(string[] ids) => ids.Distinct(StringComparer.Ordinal).Count() == ids.Length;
+
+    private static bool IsIdentifier(string id) => id is { Length: > 0 and <= 64 } && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
+    private static bool AreTenths(int one, int other) => one >= 0 && other >= 0 && one <= 10 && one + other == 10;
 
     private static void Require(bool holds, string code)
     {

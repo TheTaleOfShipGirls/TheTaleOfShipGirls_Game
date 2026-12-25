@@ -73,14 +73,15 @@ public sealed class Replay
     private static Order Read(ReplayOrder order, long number)
     {
         if (order.Issuer is null || new object?[] { order.Escort ?? order.Destination, order.Convoy ?? (object?)order.Escorts,
-            order.Station ?? (object?)order.FuelReserve, order.Fleet ?? (object?)order.Priority, order.Officer ?? order.Post, order.Letter ?? order.Answer }
+            order.Station ?? (object?)order.FuelReserve, order.Fleet ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer }
             .Count(field => field is not null) != 1) throw Malformed();
         return new(order.Issuer, number, order switch
         {
             { Escort: { } ship, Destination: { } destination } => new DispatchEscort(new(ship), new(destination)),
             { Convoy: { } id, Escorts: { } ships } => new SailConvoy(new(id), ships.Select(ship => new EscortId(ship))),
             { Station: { } id, FuelReserve: { } tonnes } => new SetFuelReserve(new(id), tonnes),
-            { Fleet: { } id, Priority: { } priority } => new SetFleetPriority(new(id), priority),
+            { Fleet: { } id, Priority: { } priority, Delegation: null } => new SetFleetPriority(new(id), priority),
+            { Fleet: { } id, Priority: null, Delegation: "delegated" or "limited" } => new SetFleetDelegation(new(id), order.Delegation == "delegated"),
             { Officer: { } officer, Post: { } post } => new AppointOfficer(officer, post),
             { Letter: { } letter, Answer: "explain" } => new AnswerLetter(letter, LetterAnswer.Explain),
             { Letter: { } letter, Answer: "promise" } => new AnswerLetter(letter, LetterAnswer.Promise),
