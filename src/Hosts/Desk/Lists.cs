@@ -59,7 +59,7 @@ internal sealed class Lists(LeaderFacts facts, Story story)
         if (ship.Fleet == story.Plan.Fleet)
             actions.Add(port is null ? new(send, null, $"{name} cannot be ordered: the ship is at sea.")
                 : facts.HolderOf(facts.FleetPost) is null ? new(send, null, $"{name} cannot be ordered: nobody commands the fleet.") : new(send, new(Place.Decision, ship.Id, "")));
-        if (officer is not null) actions.Add(new($"Meet {story.NameOf(officer)}", new(Place.Person, officer, "")));
+        if (officer is not null) actions.Add(new($"About {story.NameOf(officer)}", new(Place.Person, officer, "")));
         if (port is not null) actions.Add(new($"Open {story.NameOf(port)}", new(Place.Station, port, "")));
         return new(ship.Id, name, $"{story.NameOf(ship.Fleet)}. {(officer is null ? "No officer" : $"Officer: {story.NameOf(officer)}")}. {Capital(story.Whereabouts(ship))}.", actions);
     }
