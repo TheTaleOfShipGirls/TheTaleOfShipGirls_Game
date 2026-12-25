@@ -1,7 +1,7 @@
 # ADR-0010 — How history stays bounded
 
 ## Status
-Proposed, 2026-12-25. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). To be decided before the economy adds records.
+Accepted, 2026-12-25. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). Not built yet: it comes before the economy adds records.
 
 ## Context
 Every record of a campaign stays in memory and in every save. 300 ships that never rest, on voyages of 600 miles, write about 880 a day. A year leaves 327,765 records, a save of 75 MB that takes half a second, and 1.5 s to load it ([Figures](../figures.md)). Shorter voyages write more: with 240 miles, the convoy sample's distance, an independent review counted 66,832 records and 15.2 MB after 30 days, against 26,390 and 6 MB. Somewhere between 10,000 and 20,000 records the window needs a whole frame before it draws.
@@ -29,7 +29,9 @@ Four parts of history, each with its own rule:
 - for a delay: its event's number, and who was told of it;
 - for an open appointment, a meeting, a letter or a judged promise: the number of its event, because a later event names it as its cause;
 - for a meeting or a promised place that an order has already broken: how that order was decided, and the number of its departure event. It may be judged up to 30 days later;
-- for each reader: how many reports there have been, and which orders were a silence;
+- for each reader: how many reports there have been, and which orders were a silence. A silence is dropped in the cut that takes its order away, unless something still open carries that order. So this list is bounded as the records are;
+- for each office: how many of its orders were refused;
+- for news on the way: their event. The cut leaves an event alone until everybody has been told of it;
 - the last event number, so that counting goes on after quiet months in which nothing is kept.
 
 **Rules that change**, because each looks back today:
@@ -54,16 +56,22 @@ Causes are found by their place in the list today, and by number then. A kept ev
 
 | Reader | Looks for | Then |
 | --- | --- | --- |
-| The leader's desk | Whether a convoy sailed, is late, arrived or still waits for a decision, from all reports and the whole log | Intelligence keeps what the leader last heard of each convoy, and the last order for it. The voyage must not serve here: it knows an arrival that the leader has not heard of |
+| The leader's desk: a convoy | Whether it sailed, is late, arrived or still waits for a decision, from all reports and the whole log | Intelligence keeps what the leader last heard of each convoy, and the last order for it. The voyage must not serve here: it knows an arrival that the leader has not heard of |
+| The desk: a ship | The last report of her sailing or arriving. Without one it says that she has been at her first station "since before the run", which is false after a cut | Intelligence keeps what the leader last heard of each ship, with its time. "Since before the run" is said only if there has never been a word of her |
+| The desk: an officer | Whether the officer was delayed, and whether the meeting was judged | The judged meeting keeps its time, its cause and the last delay before it. It is a memory, so it is never cut |
+| The board: refused orders | It counts them in the whole log | The office's count |
+| The board: is the run on the script | Which orders acted in the whole run | Only the sample has a script. Its scenario names a period longer than its run, so nothing is cut there. After a cut the heading is left out and not guessed |
+| Headless `replay` and `--reports` | Every order and every report | They print the kept days. If something was cut, the first line says from which day on, and how many reports there have been in all |
 | The printed state (`--state`) | One entry for each departure, arrival, delay and order | It lists the kept days only. That changes what its fields mean, so `stateVersion` goes up |
 
 Trust is already kept as a number and changes as things happen. It never looks back.
 
-**The two limits.** The period is an optional field of a scenario, at least 1 day. Changing it makes a new scenario, so saves of the old one no longer fit. The number of records is one constant in the code, because the size of a save depends on it. If the number and not the period cut the history, the journal says so where the player reads it, for example "Kept: 13 of 30 days, because of the number of records", and the printed state and `tools/figures.sh` name the days kept and which limit cut.
+**The two limits.** The period is an optional field of a scenario, at least 1 day. Changing it makes a new scenario, so saves of the old one no longer fit. The number of records is one constant in the code, because the size of a save depends on it. It decides what a state holds, so changing it needs a new number for the rules, and older saves are then refused. If the number and not the period cut the history, the journal says so where the player reads it, for example "Kept: 13 of 30 days, because of the number of records", and the printed state and `tools/figures.sh` name the days kept and which limit cut.
 
 **The cut** is an event of the campaign's own clock at midnight, so the size of a time step cannot change a result (ADR-0002). It takes out whole days, the oldest first, until both limits hold. Between two cuts one day comes on top.
 
 **The archive** is one folder for all saves. It is made of closed parts, one for each day that had records. A part never changes and is named by its checksum, and it holds the name of the part before it. The state keeps only the name of the newest.
+- **Two names, because of the comparison.** A player and an AI who give the same orders must end with the same effects checksum, and it leaves out who decided. A part holds who decided, so its name would differ after the first cut. The state therefore keeps a second name, made of the same records without who decided and of the second name before it. The effects checksum leaves out the first name and holds the second, so it still covers all that was cut. The full checksum holds both.
 - A part that was cut waits in memory, outside the state, until the next save. That save writes the waiting parts first and then itself. If it fails, they go on waiting. A stop in between leaves parts that nothing uses, and the old save is still whole.
 - Going on from an earlier save starts a second line from the same parts. Nothing is cut back, and both saves keep their full past. The same holds for the previous save of a slot.
 - A part may be deleted only when no save, current or previous, leads to it. Nothing is deleted while a save cannot be read or a part is missing, because parts behind the gap only look unused.
@@ -95,6 +103,16 @@ Two tests hold the first two, in a made-up campaign of two years with short voya
 
 **Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts; a leader's silence breaks a meeting that is due after the cut; an officer takes up a post after the cut that ended her appointment's day; 30 quiet days; dense traffic names the number as the limit that cut, and quiet traffic the period; the desk shows the same convoys before and after a cut, and no arrival that the leader has not heard of; the printed state works when a departure was cut and its delay was kept.
 
+And these, one for each promise made above:
+- A player and an AI with the same orders have the same effects checksum after a cut, and different full ones. Another order that was cut still changes the effects checksum.
+- A missing part and a damaged one each give their message with the right day, and the campaign goes on.
+- A part that a save still leads to is never deleted, neither while another save cannot be read nor behind a gap.
+- A forecast across midnight leaves no part behind, in memory or on disk.
+- With 412 reports the list ends with "The newest 100 of 412", and without the archive with the other line.
+- A ship last heard of before the cut is shown where the leader last heard of her, and the count of refused orders stays.
+- News on the way over a midnight still arrive when the number of records cuts all but one day.
+- After two years no list of silences holds an order that is neither kept nor carried by something open.
+
 ## Alternatives
 - **One archive file that grows, cut back when the player returns to an earlier save.** The first version of this proposal. The review showed that a stop between the two writes would destroy records that the later save still needs.
 - **Delete old records.** Simplest, but what is gone cannot be brought back, and an audit or a longer journal could never be added.
@@ -107,5 +125,5 @@ Two tests hold the first two, in a made-up campaign of two years with short voya
 - A save has a folder of small files beside it, up to 365 for a year. Copying a save by hand without them loses the older journal and nothing else.
 - Whoever deletes a save has to look at which parts the others still use.
 - Someone who never saves keeps all waiting parts in memory, as today. The first save after a long time writes many files at once, which nobody has measured.
-- The form of a save changes in step 2 and again in step 3. Older saves are refused with a sentence that says so (ADR-0003).
+- The form of a save changes in step 2, again between step 2 and step 3 with the cut and the archive, and in step 3 with the economy. Older saves are refused with a sentence that says so (ADR-0003).
 - Not measured: how long the lists for each reader become, and how many memories a long campaign makes. At ten a year for each of 300 officers they would add about 0.7 MB a year, reckoned from 230 bytes each.
