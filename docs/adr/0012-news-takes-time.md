@@ -33,7 +33,7 @@ A station's office hears of its own port at once even while its holder is away, 
 
 **A forecast shows nothing that is still news.** If the person who decides has not heard of a delay, the convoy counts with its planned arrival, and once that has passed, as due any minute. Whoever stands in the port sees that it is not there, and it is left out. Whoever has heard of the delay does not see it again until its arrival has been told too.
 
-A sailing that is still news is not shown either: whatever depends on it is left out until the news come. That something is left out can be noticed. To show the forecast as before the sailing, the campaign would have to be taken back.
+A sailing that is still news is not shown either: whatever depends on it is left out until the news come, or until the person sees the ship in the port where she is. What an office of hers has read counts as read. That something is left out can be noticed. To show the forecast as before the sailing, the campaign would have to be taken back.
 
 **A reason gives nothing away.** Whoever sees at the deadline that a convoy or a person is not there, but has not heard of the sailing or the delay, reads only that nobody came. Who decided it is in the news.
 
@@ -50,5 +50,6 @@ A sailing that is still news is not shown either: whatever depends on it is left
 - `NewsRules.cs` is a new file above the modules, because it asks several of them where people are.
 - Someone at sea can read that a new promise was kept before the letter with that promise has reached her. Both are true, only the order is odd.
 - Two ships that arrive in the same minute are docked one after the other, so the first does not see the second arrive and hears of it later.
+- A promised place in the next convoy can still tell a little. If none sailed, the leader reads at the deadline that no order was given. If one sailed without her unseen, only that nobody came.
 - **A refusal still tells the present state.** Whoever tries to send a ship that is late learns that she is at sea. So does the check before an order is given.
 - **The window is not ready for a delay above 0.** A ship's port and a station's fuel are shown as the leader last heard of them. Letters, standings, commitments, the results of promises, the holders of posts, orders and a station's reserve are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.

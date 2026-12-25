@@ -63,7 +63,7 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     public StationView? Stock(string station) => !IsOwnStation(station) ? null
         : campaign.View().Stations.Single(x => x.Id.Value == station) with
         {
-            Fuel = Newest(x => x.Kind == EventKind.Departed && x.Facts.From == station)?.Facts.FuelLeft ?? world.Stations.Single(x => x.Id == station).Fuel
+            Fuel = Newest(x => x.Facts.FuelLeft is not null && x.Facts.From == station)?.Facts.FuelLeft ?? world.Stations.Single(x => x.Id == station).Fuel
         };
 
     /// <summary>The port her ship lies in, or null at sea, as she last heard of it. Where at sea, and until when, is not told.</summary>
@@ -80,8 +80,8 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     private Report? Newest(Func<Report, bool> about) => Newest(Reports, about);
 
-    /// <summary>By when it happened: news of a departure can come after the ship herself.</summary>
-    private static Report? Newest(IEnumerable<Report> told, Func<Report, bool> about) => told.Where(about).OrderBy(x => x.Time).LastOrDefault();
+    /// <summary>By when it happened: news of a departure can come after the ship herself. A ship can arrive and leave in one minute, but not the other way round.</summary>
+    private static Report? Newest(IEnumerable<Report> told, Func<Report, bool> about) => told.Where(about).OrderBy(x => (x.Time, x.Kind == EventKind.Departed)).LastOrDefault();
 
     public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
 

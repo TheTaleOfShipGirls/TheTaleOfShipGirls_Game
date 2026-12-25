@@ -62,7 +62,13 @@ internal sealed record Knowledge
         var readers = Readers;
         foreach (var id in observers.SelectMany(x => new[] { x.Id, x.Holder }).OfType<string>().Distinct())
         {
-            if (late is not null && Find(id, item, time, 0) is not null) continue;
+            if (late is not null && Find(id, item, time, 0) is { } before)
+            {
+                // She read it in a post. The accounts come with the news to her as the leader.
+                if (!before.IsLeader && observers.Exists(x => x.Holder == id && isLeadersOffice(x.Id)))
+                    readers = readers.SetItem(id, readers[id] with { Known = readers[id].Known.Replace(before, before with { IsLeader = true }) });
+                continue;
+            }
             var through = observers.Where(x => x.Id == id).Concat(observers.Where(x => x.Holder == id)).ToList();
             var reason = through.Select(x => x.Reason).MinBy(x => x switch { Reasons.LeaderSilent => 0, Reasons.NotArrived => 2, _ => 1 })!;
             var (_, known, silences) = readers.GetValueOrDefault(id) ?? new(id, [], ImmutableSortedSet.Create<string>(StringComparer.Ordinal));

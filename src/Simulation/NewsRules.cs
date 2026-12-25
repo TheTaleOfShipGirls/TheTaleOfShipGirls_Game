@@ -112,6 +112,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         {
             Reasons.RouteInterrupted => HasHeard(id => KnowsOfDelay(state, id, convoy)),
             Reasons.ByLeader or Reasons.LeaderSilent or Reasons.ByOffice => HasHeard(id => Knows(state, id, state.Passages.Convoys[convoy.Value].Departure)),
+            // The post that gives the order knows that it gave none.
+            Reasons.NotSailed => reader.Id == offices.PostOf(state.Convoys.Plans[convoy].Fleet),
             _ => false
         };
         return isKnown ? reader : reader with { Reason = Reasons.NotArrived };
@@ -125,9 +127,17 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
 
     public bool Knows(CampaignState state, string reader, long item) => Knows(state, reader, item, state.Events[(int)item - 1].Time);
 
-    /// <summary>Whether an event is still news to come for this person, for all that she has read in person.</summary>
-    public bool IsUnheard(CampaignState state, string person, long item) =>
-        state.Events[(int)item - 1].Time.Plus(Delay) > state.Schedule.Now && !Knows(state, person, item);
+    /// <summary>
+    /// Whether a sailing is still news to come for this person: neither she nor an office of hers has read of it, and none of
+    /// the ships lies in the port where she is. News of a minute come at its end.
+    /// </summary>
+    /// <param name="now">The minute that is played. The clock of the state stands still until the whole step is done.</param>
+    public bool IsUnheard(CampaignState state, SimTime now, string person, long departure)
+    {
+        if (Delay == 0 || state.Events[(int)departure - 1] is not { } sailed || sailed.Time.Plus(Delay) < now || Knows(state, person, departure)) return false;
+        return !state.Posts.Holders.Any(x => x.Value == person && Knows(state, x.Key, departure))
+            && (StationOf(state, person) is not { } here || here == sailed.Facts.From || state.Fleet.Escorts[new(sailed.Facts.Ship!)].Station?.Value != here);
+    }
 
     public bool KnowsOfDelay(CampaignState state, string reader, ConvoyId convoy) =>
         state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && sailed.Delays.Any(x => Knows(state, reader, x.Event, x.Time));

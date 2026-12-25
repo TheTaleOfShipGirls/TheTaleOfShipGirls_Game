@@ -276,14 +276,14 @@ internal sealed class PeopleRules
         if (isKept && open.After is { } missed) society = society.Settle(missed);
         if (isKept || isFault) society = society.Remember(open.To, open.By, isKept ? Deed.KeptCommitment : Deed.BrokeCommitment);
         // The delays that kept someone away. Who was not told of one only sees that nobody came.
-        var delays = reason != Reasons.DelayedAtSea ? [] : new[] { open.By, open.To }.Where(person => !IsAt(state, person, open.Station!))
-            .Select(person => PassageOf(state, person)?.Delay).OfType<DelayEvent>().ToList();
-        string For(string person) => reason == Reasons.DelayedAtSea && !delays.Exists(delay => news.Knows(state, person, delay.Event, delay.Time))
-            || (reason == Reasons.ByOffice || Reasons.IsLeaders(reason)) && open.Cause is { } cause && news.IsUnheard(state, person, cause.Departure) ? Reasons.NotArrived : reason;
+        var away = reason != Reasons.DelayedAtSea ? [] : new[] { open.By, open.To }.Where(person => !IsAt(state, person, open.Station!))
+            .Select(person => PassageOf(state, person)).OfType<Passage>().ToList();
+        string For(string person) => reason == Reasons.DelayedAtSea && !away.Exists(x => x.Facts.Convoy is { } convoy && news.KnowsOfDelay(state, person, new(convoy)))
+            || (reason == Reasons.ByOffice || Reasons.IsLeaders(reason)) && open.Cause is { } cause && news.IsUnheard(state, now, person, cause.Departure) ? Reasons.NotArrived : reason;
         var cause = reason switch
         {
             Reasons.ByLeader or Reasons.LeaderSilent or Reasons.ByOffice => open.Cause!.Departure,
-            Reasons.DelayedAtSea => delays.Max(x => (long?)x.Event),
+            Reasons.DelayedAtSea => away.Max(x => x.Delay?.Event),
             Reasons.SailedInConvoy => PassageOf(state, open.To)!.Departure,
             _ => null
         };
@@ -305,9 +305,9 @@ internal sealed class PeopleRules
     public (List<Commitment> Commitments, List<ConvoyPromise> Promises) Foreseeable(CampaignState state, string? person)
     {
         if (person is null) return ([], []);
-        bool IsLate(ConvoyId convoy) => news.IsAwaited(state, person, convoy) || state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && news.IsUnheard(state, person, sailed.Departure);
-        bool IsAboardLate(string who) => PassageOf(state, who) is { } sailed && (news.IsUnheard(state, person, sailed.Departure) || sailed.Facts.Convoy is { } convoy && IsLate(new(convoy)));
-        return ([.. state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && x.By == person && !IsAboardLate(x.By) && !IsAboardLate(x.To))],
+        bool IsLate(ConvoyId convoy) => news.IsAwaited(state, person, convoy) || state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && news.IsUnheard(state, state.Schedule.Now, person, sailed.Departure);
+        bool IsAboardLate(string who) => PassageOf(state, who) is { } sailed && (news.IsUnheard(state, state.Schedule.Now, person, sailed.Departure) || sailed.Facts.Convoy is { } convoy && IsLate(new(convoy)));
+        return ([.. state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && x.By == person && !(x.Cause is { } cause && news.IsUnheard(state, state.Schedule.Now, person, cause.Departure)) && !IsAboardLate(x.By) && !IsAboardLate(x.To))],
             [.. promises.Values.Where(x => !state.Society.Promises.ContainsKey(x.Id) && !IsLate(new(x.Convoy))
                 && offices.MoversOf(FleetOf(state, x)).Any(office => HolderOf(state, office) == person))]);
     }
