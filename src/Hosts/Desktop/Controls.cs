@@ -162,6 +162,12 @@ internal static class Patch
             case (Label old, Label label):
                 (old.Text, old.AutowrapMode, old.VerticalAlignment) = (label.Text, label.AutowrapMode, label.VerticalAlignment);
                 break;
+            case (WorldMap old, WorldMap map):
+                old.Take(map);
+                break;
+            case (NationSign old, NationSign sign):
+                old.Nation = sign.Nation;
+                break;
             case (Sea old, Sea sea):
                 old.Show(sea.Map);
                 break;

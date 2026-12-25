@@ -1,6 +1,7 @@
 using Maritime;
 using Maritime.Headless;
 using Maritime.Simulation;
+using Maritime.Simulation.World;
 
 var allowFixture = args is ["--fixture", ..];
 if (allowFixture) args = args[1..];
@@ -30,9 +31,12 @@ try
             && count > 0 && length > 0:
             Bench.Run(count, length);
             return 0;
+        case ["world", var path]:
+            using (var file = File.OpenRead(path)) Console.WriteLine(WorldCheck.Inspect(JsonWorldSource.Load(file)));
+            return 0;
         case ["figures", var kind, var root] when Figures.Print(kind, root):
             return 0;
-        case [var path] when path is not ("replay" or "resume" or "bench" or "compare" or "figures"):
+        case [var path] when path is not ("replay" or "resume" or "bench" or "compare" or "world" or "figures"):
             Console.WriteLine(ScenarioCheck.Inspect(LoadScenario(path)));
             return 0;
         default:
@@ -45,6 +49,7 @@ try
                        Headless compare <scenario.json> <save.json> <reload minute> <new folder> <script.json>...
                        Headless resume <scenario.json> <folder> <until minute>
                        Headless bench <escorts> <days>
+                       Headless world <world.json>
                        Headless figures <runs | save | idle | records | length | world> <checkout>
                 Put --fixture first to allow scripted test data in the scenario.
                 """);

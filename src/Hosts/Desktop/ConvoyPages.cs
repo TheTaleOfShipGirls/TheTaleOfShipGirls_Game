@@ -19,6 +19,8 @@ public partial class Convoy
         canResumePrevious ? Press("resume-previous", "Resume the save before it", () => Begin(() => Maritime.Desk.Desk.Resume(demonstration, Store, previous: true))).Narrow() : null,
         Say("Finished runs", "Heading"),
         Row(Press("compare", "Compare finished runs", ShowComparison, isOff: finished.Count == 0), Say(finished.Count == 0 ? "None yet. Play a run to its end." : $"{finished.Count} of at most 3 are kept.")),
+        Say("World", "Heading"),
+        Row(Press("world-open", "World map", ShowWorld, isOff: globe is null), Say(worldProblem is null ? "Look around. Nothing can be ordered there yet." : $"The world file cannot be used. {worldProblem}")),
         message is null ? null : Say(message, "Warning")));
 
     private Control RunPage()
@@ -27,7 +29,7 @@ public partial class Convoy
         var hasNews = urgent.Count > 0 || news is not null;
         var top = hasNews ? NewsHeight + 4 : 0;
         var height = Size.Y - BarHeight - top;
-        body.With(MapView(), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
+        body.With(showsWorld ? WorldView() : MapView(), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
         var page = new VBoxContainer().Keyed("page").At(0, 0, 1, 1).With(Bar(), body);
         page.AddThemeConstantOverride("separation", 0);
         if (dialog != Dialog.None) page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
@@ -50,6 +52,7 @@ public partial class Convoy
                 Press("orders-button", $"Orders (O) · {bar.Orders}", () => Toggle(Window.Orders), Chosen(Window.Orders)),
                 Press("promises-button", $"Promises (R) · {bar.OpenPromises} open", () => Toggle(Window.Promises), Chosen(Window.Promises)),
                 Press("journal-button", "Journal (J)", () => Toggle(Window.Journal), Chosen(Window.Journal)),
+                Press("world-button", "World (M)", ToggleWorld, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null),
                 new Control().Wide(),
                 Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark"),
                 Press("menu", "Menu", LeaveRun, "Dark"))));

@@ -13,7 +13,19 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and observers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
+- The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
+
+## 2026-12-24 · A world map, and modules with owners
+
+Pull request 26.
+
+From here the game grows by small playable steps, each with every part it needs in a simple form. This is the first: a map to look at. It is loaded from a [file](../contracts/README.md#world-file-v1), so another world needs no change to the code. The repository holds only an invented one. [ADR-0009](adr/0009-modules-and-who-owns-what.md) names the modules to come and who owns what, and tests keep them apart.
+
+- The convoy moves by its planned times and by reports, not by its true voyage. The delay test runs both ways.
+- An outline drawn by hand can cross itself, and the engine then draws nothing. Such an outline is cut into parts.
+- With a world of 96 stations and 52 zones the map drew 240 frames in about 4.1 s while it was dragged, on an Apple M5. That is 60 a second, probably the limit of the display and not of the map.
+- Left out: fixed zoom steps, land coloured by holder, a list of places, orders on the map, and control that changes.
 
 ## 2026-12-24 · Figures, stored saves and a test by hand
 

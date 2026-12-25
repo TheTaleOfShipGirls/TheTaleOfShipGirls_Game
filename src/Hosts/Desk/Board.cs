@@ -37,7 +37,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var routes = facts.World.Routes.Where(x => string.CompareOrdinal(x.From, x.To) < 0)
             .Select(x => new RouteMark(x.From, x.To, x.DistanceNm, atSea && Same(x.From, x.To, story.Plan.From, story.Plan.To)));
         return new([.. stations], [.. routes], new(story.Plan.Id, story.Name, story.Plan.From, story.Plan.To, story.Status, story.Departures.Count,
-            atSea ? null : story.Arrived is null ? story.Plan.From : story.Plan.To));
+            atSea ? null : story.Arrived is null ? story.Plan.From : story.Plan.To, story.Share));
     }
 
     public string Introduction() => $"You lead the {story.NameOf(facts.Government)}. {story.NameOf(story.Plan.Fleet)} is to sail {story.Name}, "

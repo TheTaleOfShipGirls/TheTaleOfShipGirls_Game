@@ -11,6 +11,10 @@ if [[ -n ${GODOT:-} ]]; then
     started=$(bash tools/play.sh --headless --quit-after 5 2>&1) || { echo "$started" >&2; exit 1; }
     grep -Fxq CONVOY_SCENE_OK <<<"$started" \
         || { echo "$started" >&2; echo 'play.sh did not start the current scene.' >&2; exit 1; }
+    # The variable names a world as the option does.
+    world=$(MARITIME_WORLD=samples/world.json bash tools/play.sh --headless --quit-after 5 2>&1)
+    grep -Fxq 'WORLD_REFUSED WORLD_PATH The path must be a full one.' <<<"$world" \
+        || { echo "$world" >&2; echo 'MARITIME_WORLD was not read.' >&2; exit 1; }
     # A scene that hangs must be ended from outside and must not pass, even if it did
     # everything else that is asked of it.
     hang=$(mktemp)

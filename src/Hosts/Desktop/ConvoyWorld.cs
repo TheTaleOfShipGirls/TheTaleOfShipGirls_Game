@@ -1,0 +1,108 @@
+using Godot;
+using Maritime.Desk;
+using static Maritime.Desktop.Look;
+
+namespace Maritime.Desktop;
+
+/// <summary>The world map in the convoy window: from the first page alone, and in a run in place of the sample's own map.</summary>
+public partial class Convoy
+{
+    /// <summary>Another world, by its full path. The variable is for a program that is started without a command line.</summary>
+    internal const string WorldOption = "--world", WorldVariable = "MARITIME_WORLD";
+    private const float InfoWidth = 270;
+    private Globe? globe;
+    private string? worldProblem;
+    private bool showsWorld;
+
+    internal Globe? World => globe;
+
+    /// <summary>A world that was asked for and cannot be used is never replaced by the sample without a word.</summary>
+    internal void LoadWorld(string? path)
+    {
+        (globe, worldProblem, showsWorld) = (null, null, false);
+        try
+        {
+            // The engine changes the working folder, so a relative path would mean another file.
+            if (path is not null && !Path.IsPathFullyQualified(path)) throw new InvalidDataException("WORLD_PATH The path must be a full one.");
+            using var file = path is null ? Resource("world.json") : File.OpenRead(path);
+            globe = new(new(JsonWorldSource.Load(file)));
+            GD.Print($"WORLD_OK {globe.Chart.Summary}");
+        }
+        catch (Exception error) when (IsFileProblem(error))
+        {
+            worldProblem = error is InvalidDataException ? error.Message : "WORLD_MISSING The file could not be read.";
+            GD.Print($"WORLD_REFUSED {worldProblem}");
+        }
+    }
+
+    private void ShowWorld()
+    {
+        screen = Screen.World;
+        Refresh();
+        Focus("world");
+    }
+
+    private void ToggleWorld()
+    {
+        if (globe is null) return;
+        showsWorld = !showsWorld;
+        if (showsWorld && Pin() is { } pin) globe.GoTo(pin.At);
+        Refresh();
+        if (showsWorld) Focus("world");
+    }
+
+    /// <summary>The convoy, if this world has both its stations.</summary>
+    private ConvoyPin? Pin()
+    {
+        if (globe is null || Desk is null) return null;
+        var convoy = Desk.Map.Convoy;
+        return globe.Chart.Along(convoy.From, convoy.To, convoy.Share) is { } at
+            ? new($"{convoy.Name} · {convoy.Status}", globe.Chart.Way(convoy.From, convoy.To)!, at) : null;
+    }
+
+    private Control WorldPage()
+    {
+        var bar = new PanelContainer { ThemeTypeVariation = "Bar" }.Keyed("bar").With(Row(
+            Say("World map", "Clock", wraps: false).Wide(), Press("world-back", "Back (Esc)", GoToStart, "Dark")));
+        var body = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true }.Keyed("body").With(WorldView());
+        var page = new VBoxContainer().Keyed("page").At(0, 0, 1, 1).With(bar, body);
+        page.AddThemeConstantOverride("separation", 0);
+        return page;
+    }
+
+    private Control WorldView()
+    {
+        var pin = Pin();
+        var map = new WorldMap { Globe = globe!, Convoy = pin, Changed = Refresh }.Keyed("world").At(0, 0, 1, 1);
+        if (pin is not null) map.OpenConvoy = () => Follow(new(Place.Convoy, Desk!.Map.Convoy.Id, Desk.Map.Convoy.Name));
+        var tools = Row(
+            Press("world-in", "+", () => View(x => x.Zoom(1.5f, x.Size / 2)), "Dark"),
+            Press("world-out", "−", () => View(x => x.Zoom(1 / 1.5f, x.Size / 2)), "Dark"),
+            Press("world-all", "Whole world", () => View(x => x.ShowAll()), "Dark"),
+            Press("world-next", "Next station", () => View(x => x.Next()), "Dark"),
+            pin is null ? null : Press("world-convoy", "Show the convoy", () => View(x => x.GoTo(pin.At)), "Dark")).Keyed("world-tools").At(0, 1, 0, 1, 12, -12, 12, -12);
+        tools.GrowVertical = GrowDirection.Begin;
+        var info = new VBoxContainer();
+        if (globe!.Station is { } station)
+            info.With(Say(station.Name, "Heading"), Fields([new("Holder", globe.Chart.Nations[station.Nation]), new("Waters", station.Zone)], 60));
+        else if (globe.Zone is { } zone) info.With(Say(zone.Name, "Heading"), Say("A sea zone."));
+        else info.AddChild(Say("Press a station or a sea zone. Drag the map to move it, and use the wheel or + and − to zoom."));
+        if (Desk is not null && pin is null) info.AddChild(Say("This world does not have the convoy's stations.", "Quiet"));
+        var nations = new VBoxContainer().Wide();
+        nations.AddThemeConstantOverride("separation", 0);
+        for (var index = 0; index < globe.Chart.Nations.Count; index++)
+            nations.AddChild(Row(new NationSign { Nation = index }, Say(globe.Chart.Nations[index], wraps: false)));
+        info.With(Say("Stations by holder", "Quiet"), new Scroll { Highest = 250 }.Keyed("world-nations").Wide().With(nations));
+        var box = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("world-info").With(info).At(1, 1, 1, 1, -InfoWidth - 12, -12, -12, -12);
+        box.GrowVertical = GrowDirection.Begin;
+        var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);
+        if (view.Window is not null || view.HasInbox) whole.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        return whole;
+
+        void View(Action<Globe> change)
+        {
+            change(globe!);
+            Refresh();
+        }
+    }
+}

@@ -11,6 +11,12 @@ bash tools/scene.sh "$result" --harbor --replay "$PWD/samples/harbor.json" "$PWD
 bash tools/scene.sh "$names" --harbor --replay "$PWD/samples/names.json" "$PWD/samples/names-voyage.json" 2000 & unusual=$!
 bash tools/scene.sh UI_CHECK_OK --harbor --ui-check & controls=$!
 bash tools/scene.sh CONVOY_CHECK_OK --convoy-check & convoy=$!
+bash tools/scene.sh WORLD_CHECK_OK --world-check & world=$!
+# Another world is loaded by its path, and one that cannot be used is refused by name.
+refused=$(mktemp)
+trap 'rm -f "$refused"' EXIT
+sed 's/"nation": "gov-b"/"nation": "gov-x"/' samples/world.json >"$refused"
+bash tools/scene.sh "WORLD_REFUSED WORLD_NATION Station 'st-b1' is held by the unknown nation 'gov-x'." --world "$refused" & other=$!
 failed=0
-for job in $slow $fast $unusual $controls $convoy; do wait "$job" || failed=1; done
+for job in $slow $fast $unusual $controls $convoy $world $other; do wait "$job" || failed=1; done
 ((failed == 0)) || { echo 'A desktop check failed.' >&2; exit 1; }

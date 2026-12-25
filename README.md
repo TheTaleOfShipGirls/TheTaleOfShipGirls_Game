@@ -1,6 +1,6 @@
 # Harbor Check
 
-A naval strategy starter with a synthetic two-station scenario. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. The desktop window plays a convoy sample as its leader sees it: decide on the escort, read reports, answer a letter and compare finished runs.
+A naval strategy starter with a synthetic two-station scenario. The command-line host validates a scenario using the same C# libraries. A deterministic simulation kernel runs one voyage from numbered orders. A campaign can be saved, checked and resumed exactly. The desktop window plays a convoy sample as its leader sees it: decide on the escort, read reports, answer a letter and compare finished runs. A world map, loaded from a file, shows stations, their holders and the convoy on its way.
 
 ## Run from the repository root
 
@@ -33,6 +33,8 @@ Equal orders give equal checksums on every platform. Add `--via-save 100 <folder
 The window opens the convoy sample. [How to play it](docs/play.md) has the keys, the branches and where saves go.
 
 ![The convoy at sea](docs/images/convoy.png)
+
+![The convoy on the world map](docs/images/world.png)
 
 `bash tools/play.sh -- --harbor` starts the older scene with one escort, which the replay checks use. `bash tools/play.sh -- --convoy-check <folder>` plays the convoy checks in a visible window and saves a picture of every screen. Give the absolute path of an existing folder. Nothing ends this run if it hangs, and it only counts attempts to close its window. Press Ctrl+C in the terminal then.
 

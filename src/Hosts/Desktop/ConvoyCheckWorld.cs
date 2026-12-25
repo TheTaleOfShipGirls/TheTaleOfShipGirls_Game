@@ -1,0 +1,221 @@
+using Godot;
+using Maritime.Desk;
+
+namespace Maritime.Desktop;
+
+/// <summary>Looks around the sample world with real keys, clicks, drags and the wheel, and follows the convoy on it.</summary>
+internal sealed partial class ConvoyCheck
+{
+    private Globe Globe => scene.World!;
+    private ChartStation StationOf(string id) => Globe.Chart.Stations.Single(x => x.Id == id);
+    private Vector2 OnScreen(ChartPoint place) => Convoy.Find<WorldMap>(scene, "world")!.GetGlobalRect().Position + Globe.On(place);
+
+    private async Task LookAround()
+    {
+        await Look("world-1-start");
+        await Use("world-open");
+        Expect(Has("world") && scene.FocusKey() == "world" && Globe.Station is null && Globe.Zone is null, "opens with nothing chosen");
+        Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "shows the whole world at first");
+        await Look("world-2-whole");
+        var size = Globe.Size;
+        Globe.Fit(size / 2);
+        Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "a smaller window still shows the whole world");
+        Globe.Fit(size);
+        await Choosing();
+        await Moving();
+        await Press(Key.Escape);
+        Expect(Has("calm") && scene.FocusKey() == "title", "Esc returns to the start");
+        foreach (var keyboard in new[] { false, true })
+        {
+            byKeyboard = keyboard;
+            await FollowConvoy("calm");
+            await FollowConvoy("interrupted");
+        }
+        await Refusals();
+    }
+
+    private async Task Choosing()
+    {
+        Expect(Globe.Chart.Stations.All(x => Globe.Chart.Stations.All(y => x.Nation == y.Nation == (Globe.ColorOf(x) == Globe.ColorOf(y)))), "stations have one colour if they have one holder");
+        foreach (var station in Globe.Chart.Stations)
+        {
+            Globe.GoTo(station.Point);
+            var at = OnScreen(station.Point);
+            // Near the lower edge a far station can lie under what is over the map. There it cannot be pressed.
+            Mouse(at, true);
+            Mouse(at, false);
+            await Frames(2);
+            Expect(Globe.Station == station && Says(station.Name) && Says(Globe.Chart.Nations[station.Nation]) && Says(station.Zone), $"a press on {station.Name} shows its name, holder and waters");
+        }
+        await Look("world-3-station");
+        Globe.GoTo(StationOf("st-a1").Point);
+        await Tap(OnScreen(Between("st-a1", "st-a2")));
+        Expect(Globe.Station is null && Globe.Zone?.Name == "Amber Sound" && Says("Amber Sound"), "a press on the sea shows its zone");
+        await Look("world-4-zone");
+        var land = Globe.Chart.Land[0].Outline;
+        await Tap(OnScreen(new(land.Average(x => x.X), land.Average(x => x.Y))));
+        Expect(Globe.Station is null && Globe.Zone is null, "a press on land shows nothing");
+        for (var index = 0; index <= Globe.Chart.Stations.Count; index++)
+        {
+            await Use("world-next");
+            var next = Globe.Chart.Stations[index % Globe.Chart.Stations.Count];
+            Expect(Globe.Station == next && new Rect2(Vector2.Zero, Globe.Size).HasPoint(Globe.On(next.Point)), $"the next station is {next.Name}, in sight");
+        }
+    }
+
+    private async Task Moving()
+    {
+        await Use("world-all");
+        Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "shows the whole world again");
+        var map = Convoy.Find<WorldMap>(scene, "world")!;
+        var corner = map.GetGlobalRect().Position;
+        var pointer = new Vector2(500, 200);
+        // While the world is lower than the map, it stays in the middle.
+        foreach (var _ in new[] { 1, 2 }) await Use("world-in");
+        var held = Globe.At(pointer);
+        for (var i = 0; i < 10; i++)
+        {
+            foreach (var pressed in new[] { true, false })
+                Push(new InputEventMouseButton { Position = corner + pointer, ButtonIndex = MouseButton.WheelUp, Pressed = pressed, Factor = 1 });
+            await Frames(1);
+        }
+        Expect(Globe.Scale > 16 * Globe.Size.X / 360 && WorldChart.Distance(held, Globe.At(pointer)) < 0.1, "the wheel comes nearer to what is under the pointer");
+        // A drag takes the sea with it and chooses nothing.
+        held = Globe.At(pointer);
+        Mouse(corner + pointer, true);
+        for (var step = 1; step <= 10; step++)
+        {
+            Push(new InputEventMouseMotion { Position = corner + pointer + new Vector2(12, 7) * step, Relative = new(12, 7), ButtonMask = MouseButtonMask.Left });
+            await Frames(1);
+        }
+        Push(new InputEventMouseButton { Position = corner + pointer + new Vector2(120, 70), ButtonIndex = MouseButton.Left });
+        Expect(WorldChart.Distance(held, Globe.At(pointer + new Vector2(120, 70))) < 0.1, "a drag takes the map with it");
+        Expect(Globe.Zone is null && Globe.Station == Globe.Chart.Stations[0], "a drag chooses nothing");
+        map.GrabFocus();
+        foreach (var (key, x, y) in new[] { (Key.Right, 1, 0), (Key.Down, 0, 1), (Key.Left, -1, 0), (Key.Up, 0, -1) })
+        {
+            var before = Globe.Center;
+            await Press(key);
+            Expect(Math.Sign(Math.Round(Globe.Center.X - before.X, 6)) == x && Math.Sign(Math.Round(Globe.Center.Y - before.Y, 6)) == y && map.HasFocus(), $"{key} moves the map and nothing else");
+        }
+        var scale = Globe.Scale;
+        Push(new InputEventKey { Keycode = Key.Minus, Unicode = '-', Pressed = true });
+        Expect(Globe.Scale < scale, "- goes farther away");
+        Push(new InputEventKey { Keycode = Key.Plus, Unicode = '+', Pressed = true });
+        Expect(Math.Abs(Globe.Scale - scale) < 0.001, "+ comes nearer");
+        await Use("world-in");
+        Expect(Globe.Scale > scale, "the button comes nearer too");
+        await Use("world-out");
+        // All the way round, and against the upper edge.
+        for (var i = 0; i < 400; i++) Globe.Pan(new(-200, 200));
+        Expect(Globe.Center.X is >= 0 and < 360 && Globe.At(Vector2.Zero).Y >= -0.001, "the world goes round and ends at its upper edge");
+        await Look("world-5-edge");
+        for (var i = 0; i < 60; i++) Globe.Zoom(0.5f, pointer);
+        Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "goes no farther than the whole world");
+    }
+
+    private async Task FollowConvoy(string kind)
+    {
+        await Use(kind);
+        await Press(Key.M);
+        Expect(Has("world") && Shift() == 0, "the convoy waits at its station");
+        await Look($"world-6-{kind}-port");
+        await Press(Key.M);
+        Expect(!Has("world") && Has("station-st-a1"), "M returns to the sample's map");
+        await Press(Key.M);
+        await Press(Key.Escape);
+        Expect(!Has("world") && Has("station-st-a1"), "Esc does too");
+        await Use(Next);
+        await Use("pick-convoy-0");
+        await Use("confirm");
+        await Use("world-button");
+        await To(14700);
+        var early = Shift();
+        await To(14999);
+        var late = Shift();
+        Expect(early > 0.2 && late > early + 0.2, $"the convoy moves with the clock, from {early:F2} to {late:F2}");
+        await To(15300);
+        Expect(kind == "calm" ? Shift() > late + 0.2 : Shift() < late + 0.01, $"{kind}: a reported delay stops it, and nothing else does");
+        await Look($"world-7-{kind}-sea");
+        var pin = OnScreen(PinOf());
+        Mouse(pin, true);
+        Mouse(pin, false);
+        await Frames(2);
+        Expect(Has("panel") && Says("Convoy CV-1"), "a press on the convoy opens its panel");
+        await Look($"world-8-{kind}-panel");
+        await CloseTop();
+        Expect(!Has("panel") && Has("world"), "closing the panel leaves the map");
+        await Press(Key.I);
+        await Look($"world-9-{kind}-inbox");
+        await CloseTop();
+        await To(17000);
+        Expect(Math.Abs(Shift() - 1) < 0.001, "the convoy has arrived");
+        await Press(Key.Key3);
+        var time = Desk.Now.Minutes;
+        await Until(() => Desk.Now.Minutes > time + 30);
+        await Tap(OnScreen(StationOf("st-a2").Point) + new Vector2(0, -12));
+        Expect(Globe.Station?.Id == "st-a2", "a press works while the clock runs");
+        await Press(Key.P);
+        await Leave();
+    }
+
+    private async Task Refusals()
+    {
+        byKeyboard = false;
+        var folder = Directory.CreateTempSubdirectory("world-check-").FullName;
+        var file = Path.Combine(folder, "world.json");
+        foreach (var (path, text) in new[] { (file, "WORLD_MISSING The file could not be read."), ("world.json", "WORLD_PATH The path must be a full one.") })
+        {
+            scene.LoadWorld(path);
+            scene.GoToStart();
+            Expect(IsOff("world-open") && Says(text), $"says {text}");
+        }
+        File.WriteAllText(file, "{");
+        scene.LoadWorld(file);
+        scene.GoToStart();
+        await Look("world-10-refused");
+        Expect(IsOff("world-open") && Says("WORLD_JSON"), "says that the file is damaged");
+        await Use("calm");
+        await Press(Key.M);
+        Expect(IsOff("world-button") && !Has("world") && Has("station-st-a1"), "a run goes on without a world");
+        await Leave();
+        // An outline without any area, then one like a figure of eight in a world without the convoy's stations.
+        const string bare = """{"schemaVersion":1,"view":{"north":60,"south":-60,"west":0},"land":[LAND],"zones":[{"id":"z","name":"Sea","anchor":[0,0],"outline":[[50,0],[50,90],[-50,90]]}],"nations":[{"id":"n","name":"Nation"}],"stations":[{"id":"s","name":"Port","position":[0,50],"zone":"z","nation":"n"}],"routes":[]}""";
+        File.WriteAllText(file, bare.Replace("LAND", """{"kind":"land","outline":[[0,0],[0,10],[0,20],[0,10]]}"""));
+        scene.LoadWorld(file);
+        scene.GoToStart();
+        Expect(IsOff("world-open") && Says("WORLD_LAND"), "says that an outline cannot be drawn");
+        File.WriteAllText(file, bare.Replace("LAND", """{"kind":"land","outline":[[0,0],[10,10],[10,0],[0,10]]}"""));
+        scene.LoadWorld(file);
+        scene.GoToStart();
+        Expect(Globe.Land.GetFaces().Length == 6, "both halves of a coast that crosses itself are drawn");
+        await Use("calm");
+        await Press(Key.M);
+        Expect(Has("world") && !Has("world-convoy") && Says("does not have the convoy's stations"), "says why there is no convoy");
+        await Look("world-11-elsewhere");
+        await Leave();
+        Directory.Delete(folder, recursive: true);
+    }
+
+    private async Task Tap(Vector2 at)
+    {
+        Mouse(at, true);
+        Mouse(at, false);
+        await Frames(2);
+    }
+
+    private ChartPoint Between(string one, string other)
+    {
+        var (a, b) = (StationOf(one).Point, StationOf(other).Point);
+        return new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+    }
+
+    private ChartPoint PinOf() => Convoy.Find<WorldMap>(scene, "world")!.Convoy!.At;
+
+    /// <summary>How far east the convoy is drawn between its two stations, from 0 to 1.</summary>
+    private double Shift()
+    {
+        var (from, to) = (StationOf("st-a1").Point.X, StationOf("st-a2").Point.X);
+        return (PinOf().X - from) / (to - from);
+    }
+}

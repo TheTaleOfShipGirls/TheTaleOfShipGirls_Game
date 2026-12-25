@@ -32,6 +32,8 @@ fi
 limit=${LIMIT:-450}
 # An alarm of 0 would mean no limit.
 [[ $limit =~ ^[1-9][0-9]*$ ]] || { echo "LIMIT must be a whole number of seconds, not $limit." >&2; exit 2; }
+# A check ends by itself. The first page does not, whatever world it is given.
+[[ ${1:-} != --world ]] || run+=(--quit-after 5)
 if (($#)); then run+=(-- "$@"); else run+=(--quit-after 5); fi
 status=0
 perl -e 'alarm shift; exec @ARGV or die "Cannot start $ARGV[0]\n"' "$limit" "${run[@]}" 2>&1 | tee "$log" || status=$?
