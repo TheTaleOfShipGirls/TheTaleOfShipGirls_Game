@@ -93,7 +93,10 @@ public class ArchitectureTests
         Assert.DoesNotContain(projects, path => XDocument.Load(path).Descendants().Any(item => item.Name.LocalName == "Using"));
         var code = Directory.GetFiles(Repo.PathTo("src"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !path.Contains(".godot"));
-        Assert.DoesNotContain(code.SelectMany(File.ReadLines), line => Regex.IsMatch(line, @"^\s*(?:global\s+using\b|using\s+\w+\s*=)"));
+        // A file in the simulation's namespace could name its modules without the word Simulation.
+        Assert.DoesNotContain(code.Where(path => !path.StartsWith(Repo.PathTo("src/Simulation") + Path.DirectorySeparatorChar)).SelectMany(File.ReadLines),
+            line => Regex.IsMatch(line, @"^\s*namespace\s+Maritime\.Simulation\b"));
+        Assert.DoesNotContain(code.SelectMany(File.ReadLines), line => Regex.IsMatch(line, @"^\s*(?:global\s+using\b|using\s+@?\w+\s*=)"));
     }
 
     /// <summary>

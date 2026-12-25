@@ -18,9 +18,11 @@ internal sealed partial class ConvoyCheck
         Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "shows the whole world at first");
         await Look("world-2-whole");
         var chart = Globe.Chart;
-        Expect(Drawn.LandCorners == Globe.Land.GetFaces().Length && Drawn.LandCorners > 0 && Drawn.Zones >= chart.Zones.Count && Drawn.Routes >= chart.Routes.Count, "draws all land, zones and routes");
-        Expect(Drawn.Stations.Count == chart.Stations.Count && chart.Stations.All(x => chart.Stations.All(y => x.Nation == y.Nation == (Drawn.Stations[x.Id] == Drawn.Stations[y.Id]))),
-            "draws every station, in one colour if they have one holder and in another if not");
+        Expect(Drawn.LandCorners == Globe.Land.GetFaces().Length && Drawn.LandCorners > 0 && Drawn.Zones.Count == chart.Zones.Count && Drawn.Routes.Count == chart.Routes.Count, "draws all land, zones and routes");
+        var colors = Globe.Land.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Color].AsColorArray();
+        Expect(colors.Contains(Desktop.Look.Water) == chart.Land.Any(x => !x.IsLand) && colors.Any(x => x != Desktop.Look.Water), "land has another colour than water");
+        Expect(Drawn.Stations.Count == chart.Stations.Count && chart.Stations.All(x => chart.Stations.All(y => x.Nation == y.Nation == (Drawn.Stations[x.Id] == Drawn.Stations[y.Id])) && Drawn.Stations[x.Id] == Globe.ColorOf(x.Nation)),
+            "draws every station in the colour that the legend has for its holder, and no two holders alike");
         Expect(Drawn.Names.Count(x => chart.Stations.Any(y => y.Name == x)) >= 5 && Drawn.Names.Any(x => chart.Zones.Any(y => y.Name == x)), "draws names of stations and zones");
         Expect(Drawn is { ChosenZones: 0, ChosenStation: null, Convoy: null, Ways: 0 }, "draws nothing as chosen, and no convoy");
         var size = Globe.Size;

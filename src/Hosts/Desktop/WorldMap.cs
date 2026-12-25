@@ -124,7 +124,10 @@ internal sealed record ConvoyPin(string Text, IReadOnlyList<ChartPoint> Way, Cha
 /// <param name="Convoy">Where its mark was drawn.</param>
 internal sealed record Drawing(int Number)
 {
-    public int LandCorners, Zones, Routes, ChosenZones, Ways;
+    public int LandCorners, ChosenZones, Ways;
+    /// <summary>Those with a line in sight, each once, whatever the number of turns it is seen in.</summary>
+    public HashSet<string> Zones { get; } = [];
+    public HashSet<IReadOnlyList<ChartPoint>> Routes { get; } = [];
     public Dictionary<string, Color> Stations { get; } = [];
     public string? ChosenStation;
     public Vector2? Convoy;
@@ -243,10 +246,10 @@ public partial class WorldMap : Control
                 Drawn.LandCorners = Globe.Land.SurfaceGetArrayLen(0);
             }
             DrawSetTransform(Vector2.Zero);
-            foreach (var zone in chart.Zones) Drawn.Zones += Line([.. zone.Outline, zone.Outline[0]], turn, new(Look.Haze, 0.3f), 1);
-            foreach (var route in chart.Routes) Drawn.Routes += Line(route, turn, new(Look.Haze, 0.6f), 1.5f);
-            if (Globe.Zone is { } chosen) Drawn.ChosenZones += Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Light, 3);
-            if (Convoy is not null) Drawn.Ways += Line(Convoy.Way, turn, Look.Amber, 2);
+            foreach (var zone in chart.Zones) if (Line([.. zone.Outline, zone.Outline[0]], turn, new(Look.Haze, 0.3f), 1)) Drawn.Zones.Add(zone.Id);
+            foreach (var route in chart.Routes) if (Line(route, turn, new(Look.Haze, 0.6f), 1.5f)) Drawn.Routes.Add(route);
+            if (Globe.Zone is { } chosen && Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Light, 3)) Drawn.ChosenZones++;
+            if (Convoy is not null && Line(Convoy.Way, turn, Look.Amber, 2)) Drawn.Ways++;
         }
         // What lies beyond the edges of the view is not part of the map.
         var (top, bottom) = (Globe.Pixel(new(0, 0)).Y, Globe.Pixel(new(0, chart.Height)).Y);
@@ -283,13 +286,13 @@ public partial class WorldMap : Control
         if (HasFocus()) DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
     }
 
-    /// <returns>1 if any of it is in sight, else 0.</returns>
-    private int Line(IReadOnlyList<ChartPoint> points, int turn, Color color, float width)
+    /// <returns>Whether any of it is in sight.</returns>
+    private bool Line(IReadOnlyList<ChartPoint> points, int turn, Color color, float width)
     {
         Vector2[] line = [.. points.Select(x => Globe.Pixel(x.Turned(turn)))];
         DrawPolyline(line, color, width, true);
         var area = line.Aggregate(new Rect2(line[0], Vector2.Zero), (all, point) => all.Expand(point));
-        return area.Intersects(new(Vector2.Zero, Size), includeBorders: true) ? 1 : 0;
+        return color.A > 0.1f && area.Intersects(new(Vector2.Zero, Size), includeBorders: true);
     }
 
     private void Label(string text, Vector2 at, Color color, List<Rect2> taken, bool always = false, bool isCentered = false)
