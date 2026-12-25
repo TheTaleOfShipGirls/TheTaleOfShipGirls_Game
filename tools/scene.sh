@@ -27,7 +27,8 @@ if [[ -n ${APP:-} ]]; then
     home=$(mktemp -d)
     run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin ${DISPLAY:+"DISPLAY=$DISPLAY"} ${XAUTHORITY:+"XAUTHORITY=$XAUTHORITY"} "$APP" "${screen[@]}")
 else
-    run=("$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
+    # A world that someone set for playing is not the sample that the checks expect.
+    run=(env -u MARITIME_WORLD "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
 fi
 limit=${LIMIT:-450}
 # An alarm of 0 would mean no limit.
