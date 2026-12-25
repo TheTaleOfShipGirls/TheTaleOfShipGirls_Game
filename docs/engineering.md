@@ -7,7 +7,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
 - Simulation cost, memory and save growth are measured only with synthetic shuttle loads.
-- The campaign keeps every log entry and event, about 230 bytes each in a save of the convoy sample's kind of world. At about 10,000 of them, which 100 busy ships write in 17 days, redrawing the window takes a whole frame, because its parts each read the reports again. Reading them once comes first, summarizing the history after it. See the [figures](figures.md).
+- The campaign keeps every log entry and event, about 230 bytes each in a save of the convoy sample's kind of world. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window takes a whole frame, because its parts each read the reports again. Reading them once comes first, summarizing the history after it. See the [figures](figures.md).
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Events are kept in full, for every observer, and need the same summarizing as the log.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
@@ -40,7 +40,7 @@ From here the game grows by small playable steps, each with every part it needs 
 Pull request 25.
 
 - `tools/figures.sh` measures the convoy sample and a growing history. [Figures](figures.md) has the method, the results and the point at which the history needs summarizing.
-- Five saves of two plays hold every value, every kind of log entry and every outcome that a save can hold, and two files hold what the window writes. They must keep loading. Whoever changes the format or the rules has to decide about them openly. ADR-0003 still allows refusing older saves until a release promises otherwise.
+- Seven saves of four plays hold every field, every kind of log entry and every named value that a save can hold, and two files hold what the window writes. They must keep loading. Whoever changes the format or the rules has to decide about them openly. ADR-0003 still allows refusing older saves until a release promises otherwise.
 - Every changed byte and every cut of a stored save is refused with a code. That already worked. What the window said was the same sentence for every reason. It now tells another version, another scenario and damage apart. A file of the window has no version of its own, so one of a later form still counts as damaged.
 - A world of 96 stations, 7 nations and 300 ships plays a busy year in about two seconds, and its save has 75 MB. The size of the world costs little and its history costs much. Pull request 28.
 - [Ten minutes by hand](hand-test.md) is a checklist, because no person has used the window yet.
