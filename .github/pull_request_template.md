@@ -8,7 +8,7 @@ Two or three concrete ones with real values: an input and its output, or an acti
 | --- | --- |
 | | |
 
-## Place in the plan
+## Where this sits in the plan
 Which step this belongs to, which pull request of how many expected ones it is, and what comes next.
 
 ## Changes

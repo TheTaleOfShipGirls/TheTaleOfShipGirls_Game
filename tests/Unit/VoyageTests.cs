@@ -757,6 +757,28 @@ public class VoyageTests
         Assert.Equal(before.Positions, campaign.State.Random.Positions);
     }
 
+    /// <summary>A delegated fleet asks nobody. A leader cannot leave yet, so only a save can hold this.</summary>
+    [Fact]
+    public void A_delegated_fleet_draws_lots_and_sails_even_without_a_leader()
+    {
+        var file = WithHome(TwoFleets(), 72, 60);
+        var world = Scenario.From(file with
+        {
+            Names = ImmutableDictionary<string, string>.Empty,
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = null } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0")],
+            Fixture = file.Fixture! with { Meetings = [] }
+        });
+        var campaign = Campaign.Start(world, 7);
+        // Another government's delegation, moved to this fleet.
+        Assert.True(campaign.Submit(new("leader:gov-b", 1, new SetFleetDelegation(new("fl-b"), true))).IsQueued);
+        campaign = Campaign.Load(world, SaveTests.Edited(Step(campaign).Save(), state => state["delegated"]![0] = "fl-d"));
+        Assert.True(campaign.Submit(new(OtherFleetPost, 1, Send("sh-a3")) { AskedLeader = Leader }).IsQueued);
+        Step(Give(campaign, FleetPost, Send("sh-a1")));
+        Assert.Equal(new[] { FleetPost, OtherFleetPost }.Order(), Assert.Single(campaign.View().Log.OfType<LotsDrawn>()).Offices.Order());
+        Assert.Equal(OrderCodes.FuelReserve, Assert.Single(campaign.View().Log.OfType<OrderRefused>()).Code);
+    }
+
     [Fact]
     public void Only_fleets_whose_orders_can_be_carried_out_draw_lots()
     {

@@ -56,9 +56,9 @@ public class CommandTests
     [Fact]
     public void The_weights_come_from_the_scenario()
     {
-        var file = Sample() with { Fitness = new(new(10, 0), new(3, 7)) };
+        var file = Sample() with { Fitness = new(new(10, 0), new(2, 8)) };
         var campaign = Start(file with { Characters = [.. file.Characters.Select(x => x.Id == Officer ? x with { Abilities = new(12, 9, 6) } : x)] });
-        Assert.Equal((120, 69), (campaign.Candidates(Leader, FleetPost).Single(x => x.Officer == Officer).Fit,
+        Assert.Equal((120, 66), (campaign.Candidates(Leader, FleetPost).Single(x => x.Officer == Officer).Fit,
             campaign.Candidates(Leader, "po-a1").Single(x => x.Officer == Officer).Fit));
     }
 
@@ -109,6 +109,20 @@ public class CommandTests
         campaign.AdvanceTo(new(30000));
         Assert.Equal(Outcome.Kept, campaign.View().People.Promises.Single().Outcome);
         Assert.Empty(campaign.Candidates(Leader, FleetPost));
+    }
+
+    [Fact]
+    public void The_version_before_may_not_carry_what_came_after_it()
+    {
+        var old = Sample() with { SchemaVersion = 2, Fitness = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] };
+        ScenarioV2 With(Func<Character, Character> change) => old with { Characters = [.. old.Characters.Select(x => x.Id == Officer ? change(x) : x)] };
+        foreach (var (code, file) in new[]
+        {
+            ("FITNESS", old with { Fitness = Sample().Fitness }),
+            ("ABILITY", With(x => x with { Abilities = new(9, 9, 9) })),
+            ("PICTURE", With(x => x with { Picture = "portrait-1" }))
+        })
+            Assert.Equal(code, Assert.Throws<InvalidDataException>(() => Start(file)).Message);
     }
 
     [Fact]

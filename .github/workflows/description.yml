@@ -1,0 +1,30 @@
+name: description
+
+# A workflow of its own, so that editing a description does not run the other checks again.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: description-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  headings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: The description has its two required headings
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          status=0
+          for heading in "Examples" "Where this sits in the plan"; do
+            if ! grep -qiE "^## +$heading[[:space:]]*$" <<< "$BODY"; then
+              echo "::error::The description has no '## $heading' section. See .github/pull_request_template.md."
+              status=1
+            fi
+          done
+          exit $status
