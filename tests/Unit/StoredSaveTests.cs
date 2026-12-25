@@ -127,6 +127,63 @@ public class StoredSaveTests
         }
     }
 
+    /// <summary>
+    /// Compares the state in memory with the state after loading, value by value and private ones too. A checksum cannot:
+    /// it is made from the saved form, so it misses whatever that leaves out.
+    /// </summary>
+    [Fact]
+    public void Loading_gives_back_every_value_in_memory()
+    {
+        // Never changes in play, so it comes from the scenario or the seed.
+        string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Fuel.Stations[].key", "Random.Seed"];
+        // Used only within a minute, so nothing of it is there between two.
+        string[] passing = ["Schedule.Current", "Society.Deeds"];
+        var start = Values(Campaign.Start(World, 7).State);
+        HashSet<string> all = [], changed = [];
+        foreach (var (_, campaign) in Play())
+        {
+            var values = Values(campaign.State);
+            Assert.Equal(values, Values(Campaign.Load(World, campaign.Save()).State));
+            all.UnionWith(values.Select(Place));
+            changed.UnionWith(values.Except(start).Select(Place));
+        }
+        // What no play changes could be left out of a save unnoticed.
+        Assert.Equal(string.Join(' ', passing), string.Join(' ', all.Except(changed).Where(x => !still.Any(part => Holds(part, x)) && !changed.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
+
+        static bool Holds(string whole, string part) => part == whole || part.StartsWith(whole + ".", StringComparison.Ordinal) || part.StartsWith(whole + "[", StringComparison.Ordinal);
+        static string Place(string value) => System.Text.RegularExpressions.Regex.Replace(value[..value.IndexOf(" = ", StringComparison.Ordinal)], @"\[\d+\]", "[]");
+        static List<string> Values(object state)
+        {
+            var found = new List<string>();
+            Walk("", state);
+            return found;
+
+            void Walk(string path, object? value)
+            {
+                switch (value)
+                {
+                    case null or string or Enum:
+                    case not null when value.GetType().IsPrimitive:
+                        found.Add($"{path} = {value ?? "nothing"}");
+                        break;
+                    case IEnumerable list:
+                        var index = 0;
+                        foreach (var item in list) Walk($"{path}[{index++}]", item);
+                        if (index == 0) found.Add($"{path} = empty");
+                        break;
+                    default:
+                        // One field for each property that holds something, whoever may read it.
+                        foreach (var field in value.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                        {
+                            var name = field.Name.TrimStart('<').Split('>')[0];
+                            Walk(path.Length == 0 ? name : $"{path}.{name}", field.GetValue(value));
+                        }
+                        break;
+                }
+            }
+        }
+    }
+
     /// <summary>Kinds of one shape share their fields, so the test above does not tell them apart.</summary>
     [Fact]
     public void Together_they_hold_every_kind_of_entry_and_outcome()

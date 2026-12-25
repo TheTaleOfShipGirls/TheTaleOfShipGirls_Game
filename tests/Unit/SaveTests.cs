@@ -245,6 +245,26 @@ public class SaveTests
     }
 
     [Fact]
+    public void A_replay_that_reloads_goes_on_with_what_the_store_returns()
+    {
+        var replay = new Replay(Campaign.Start(CampaignTests.Harbor(), 7), new(7, [], 10));
+        replay.StepTo(5);
+        var before = replay.Campaign;
+        // The same campaign in other bytes. Only reading them back can return these.
+        var store = new DeskStore();
+        Assert.Equal(before.Save(), replay.Reload(CampaignTests.Harbor(), store, "slot"));
+        Assert.NotSame(before, replay.Campaign);
+        Assert.Equal(before.Save(), store.Slots["slot"]);
+        Assert.Throws<InvalidOperationException>(() => replay.Reload(CampaignTests.Harbor(), new OldStore(Campaign.Start(CampaignTests.Harbor(), 7).Save()), "slot"));
+    }
+
+    private sealed class OldStore(byte[] save) : ICampaignStore
+    {
+        public void Write(string slot, ReadOnlySpan<byte> save) { }
+        public byte[] Read(string slot, bool previous = false) => save;
+    }
+
+    [Fact]
     public void A_replay_continues_only_with_the_same_campaign()
     {
         var replay = new Replay(Campaign.Start(Harbor, 7), new(7, [], 10));

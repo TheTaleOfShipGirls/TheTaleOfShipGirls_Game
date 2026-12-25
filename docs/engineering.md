@@ -16,6 +16,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-25 · Before the save changes its form
+
+Pull request 29, the first of step 2. [The plan](plans/step-two.md) has the others.
+
+- A test compares every value in memory with the state after loading, private ones too. The checksum could not notice something that a save leaves out, because it is made from the save. Nothing was missing.
+- `resume` takes the rest of a script, so another process can go on from a save.
+- Two interruptions that differ only in their cause give everyone the same reports. That was so, and is a test now.
+
 ## 2026-12-24 · A world map, and modules with owners
 
 Pull request 26.

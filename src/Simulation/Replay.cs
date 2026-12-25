@@ -32,6 +32,25 @@ public sealed class Replay
         Campaign = reloaded;
     }
 
+    /// <summary>Save, and carry on with what the store returns.</summary>
+    /// <returns>The bytes that were read back.</returns>
+    public byte[] Reload(Scenario scenario, ICampaignStore store, string slot)
+    {
+        store.Write(slot, Campaign.Save());
+        var stored = store.Read(slot);
+        ContinueWith(Campaign.Load(scenario, stored));
+        return stored;
+    }
+
+    /// <summary>
+    /// Go on with a script from a save that was made while it was played. A save at a minute already holds the orders
+    /// of that minute, so only later ones are given.
+    /// </summary>
+    public static Replay Resume(Campaign campaign, ReplayScript script) => new(campaign, script with
+    {
+        Orders = [.. script.Orders.Where(order => order is null || order.AtMinute > campaign.Now.Minutes)]
+    });
+
     /// <summary>Advance to a minute or the end of the script, giving each order on time.</summary>
     public void StepTo(long minute)
     {
