@@ -313,6 +313,31 @@ public class CommandTests
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, s => Overtaken(s)["cause"] = numbers[0])).Message);
     }
 
+    /// <summary>The notice before it has the same order and post and another officer, so only its kind tells that nobody was appointed there.</summary>
+    [Fact]
+    public void Nobody_is_overtaken_twice()
+    {
+        var campaign = Start();
+        for (var minute = 0; minute < 3; minute++) Give(campaign, minute, Leader, new AppointOfficer(new[] { Officer, "ch-a2", "ch-a4" }[minute], "po-a2"));
+        campaign.AdvanceTo(new(3));
+        var last = campaign.State.Events[^1];
+        Assert.Equal((EventKind.Overtaken, "ch-a2", 2), (last.Kind, last.Facts.Person, campaign.State.Events.Count(x => x.Kind == EventKind.Overtaken)));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, state =>
+        {
+            var events = state["events"]!.AsArray();
+            var second = events[^1]!.DeepClone();
+            (second["id"], second["cause"], second["facts"]!["person"]) = (last.Id + 1, campaign.State.Events.First(x => x.Kind == EventKind.Overtaken).Cause, Officer);
+            events.Add(second);
+            foreach (var id in new[] { Officer, Leader, Chief })
+            {
+                var reader = state["readers"]!.AsArray().Single(x => (string)x!["id"]! == id)!;
+                reader["events"]!.AsArray().Add(last.Id + 1);
+                reader["reasons"]!.AsArray().Add("NEWER_ORDER");
+                reader["as"]!.AsArray().Add(id == Officer ? 0 : 3);
+            }
+        })).Message);
+    }
+
     [Theory]
     [MemberData(nameof(Forgeries))]
     public void A_save_that_play_could_not_have_made_is_refused(string label, Action<JsonNode> edit)

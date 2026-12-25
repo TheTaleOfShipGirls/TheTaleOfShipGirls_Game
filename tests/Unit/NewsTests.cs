@@ -88,14 +88,35 @@ public class NewsTests
     }
 
     /// <summary>Her ship is in the other port, so only her office can know of its order at once.</summary>
-    [Fact]
-    public void The_office_that_gives_an_order_hears_of_it_at_once_wherever_its_holder_is()
+    [Theory]
+    [InlineData(null, 14760)]
+    [InlineData(Leader, 14400)]
+    public void The_offices_that_give_and_decide_an_order_hear_of_it_at_once_wherever_their_holders_are(string? instructed, long leader)
     {
         var file = LeaderAt("st-a2");
-        var campaign = At(Sailed(false, file with { Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)] }), 20000);
-        Assert.Equal((14400, 14760), (Heard(campaign, FleetPost, EventKind.Departed), Heard(campaign, Leader, EventKind.Departed)));
+        var campaign = At(Sailed(false, file with { Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)] }, instructed: instructed), 20000);
+        Assert.Equal((14400, leader), (Heard(campaign, FleetPost, EventKind.Departed), Heard(campaign, Leader, EventKind.Departed)));
         // The arrival comes from no office. They see it because they are there.
         Assert.Equal((15600, 15600), (Heard(campaign, FleetPost, EventKind.Arrived), Heard(campaign, Leader, EventKind.Arrived)));
+    }
+
+    [Fact]
+    public void An_office_hears_of_its_own_port_at_once_even_while_nobody_holds_it()
+    {
+        var file = Sample();
+        var campaign = At(Sailed(false, file with { Posts = [.. file.Posts.Select(x => x.Id is Harbor or Receiver ? x with { Holder = null } : x)] }), 20000);
+        Assert.Equal((14400, 15600, 15840), (Heard(campaign, Harbor, EventKind.Departed), Heard(campaign, Receiver, EventKind.Arrived), Heard(campaign, Receiver, EventKind.PromiseJudged)));
+    }
+
+    [Fact]
+    public void Who_takes_a_post_is_seen_in_the_port_and_heard_of_elsewhere()
+    {
+        var campaign = Start();
+        Give(campaign, 100, Leader, new AppointOfficer("ch-a2", Receiver));
+        Give(campaign, 101, FleetPost, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        At(campaign, 5000);
+        Assert.Equal((1301, 1301, 1661, 1661), (Heard(campaign, "ch-a2", EventKind.TookPost), Heard(campaign, Commander, EventKind.TookPost),
+            Heard(campaign, Leader, EventKind.TookPost), Heard(campaign, Harbor, EventKind.TookPost)));
     }
 
     [Fact]
@@ -133,9 +154,10 @@ public class NewsTests
     /// The leader is aboard sh-a2. The first convoy sails without her, she writes, and she is promised a place in the next one.
     /// </summary>
     [Theory]
-    [InlineData(false, 17000)]
-    [InlineData(true, 17360)]
-    public void That_she_sailed_as_promised_is_seen_only_where_she_sails(bool isAway, long heard)
+    [InlineData("stays", 17000)]
+    [InlineData("sails with her", 17000)]
+    [InlineData("is away", 17360)]
+    public void That_she_sailed_as_promised_is_seen_only_where_she_sails(string leader, long heard)
     {
         var file = With(Sample(), Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) });
         var campaign = Sailed(false, file with
@@ -144,8 +166,8 @@ public class NewsTests
             Fixture = file.Fixture! with { Convoys = [.. file.Fixture.Convoys, new("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a1", "sh-a3"])] }
         }, WithoutHer, Leader);
         Give(campaign, 15200, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
-        if (isAway) Give(campaign, 15300, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
-        Give(campaign, 17000, FleetPost, new SailConvoy(new("cv-2"), [new("sh-a1")]));
+        if (leader == "is away") Give(campaign, 15300, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
+        Give(campaign, 17000, FleetPost, new SailConvoy(new("cv-2"), leader == "sails with her" ? [new("sh-a1"), new("sh-a2")] : [new("sh-a1")]));
         At(campaign, 20000);
         Assert.Equal(heard, Assert.Single(campaign.Reports(Chief), x => x.Reason == Reasons.SailedInConvoy).Told.Minutes);
         Assert.Equal(17000, Assert.Single(campaign.Reports(Officer), x => x.Reason == Reasons.SailedInConvoy).Told.Minutes);
@@ -202,15 +224,17 @@ public class NewsTests
     }
 
     /// <summary>The convoy is there at 16320, before the deadline. Where the leader is, that is news at 16680.</summary>
-    [Fact]
-    public void Who_knows_of_a_delay_does_not_see_the_arrival_in_a_forecast_before_its_news()
+    [Theory]
+    [InlineData("st-a1", 16680)]
+    [InlineData("st-a2", 16320)]
+    public void Who_knows_of_a_delay_does_not_see_the_arrival_in_a_forecast_before_its_news(string leaderAt, long seen)
     {
-        var file = Sample();
+        var file = LeaderAt(leaderAt);
         var campaign = Sailed(true, file with
         {
             Fixture = file.Fixture! with { Promises = [file.Fixture.Promises[0] with { Deadline = 20000 }] }
         });
-        foreach (var (minute, isShown) in new[] { (15359, true), (15360, false), (16319, false), (16320, false), (16679, false), (16680, true) })
+        foreach (var (minute, isShown) in new[] { (15359, true), (15360, false), (16319, false), (16320, seen <= 16320), (16679, seen <= 16679), (16680, true) })
             Assert.Equal((minute, isShown), (minute, Forecast(At(campaign, minute)).Contains("pr-1 Kept")));
     }
 
