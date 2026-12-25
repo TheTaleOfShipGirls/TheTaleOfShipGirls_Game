@@ -17,13 +17,13 @@ internal static class BattleFixture
         list.ToImmutableSortedDictionary(x => x.Kind, x => ImmutableArray.Create(x.Layer));
 
     public static BattleWeapon Weapon(string kind, string type, string layer, int reload, int @base, int damage, int group) =>
-        new(kind, type, layer, 15000, reload, @base, 200, damage, 50, 25, 10, group);
+        new(kind, type, layer, 14000, reload, @base, 170, damage, 50, 25, 10, group);
 
     private static (int Hull, int Burn, BattleWeapon[] Weapons, int[] Salvos) Class(string kind) => kind switch
     {
-        "heavy" => (840, 240, [Weapon("heavy_gun", "gun", "surface", 2, 310, 120, 1)], [90]),
+        "heavy" => (840, 240, [Weapon("heavy_gun", "gun", "surface", 3, 310, 190, 1)], [90]),
         "cruiser" => (420, 130, [Weapon("medium_gun", "gun", "surface", 1, 250, 40, 1), Weapon("ship_torpedo", "torpedo", "surface", 15, 200, 260, 2)], [140, 6]),
-        "escort" => (150, 60, [Weapon("light_gun", "gun", "surface", 1, 240, 18, 1), Weapon("depth_charge", "depth_charge", "submerged", 5, 300, 90, 2)], [120, 20]),
+        "escort" => (150, 55, [Weapon("light_gun", "gun", "surface", 1, 240, 18, 1), Weapon("depth_charge", "depth_charge", "submerged", 5, 300, 90, 2)], [110, 20]),
         "carrier" => (600, 260, [Weapon("light_gun", "gun", "surface", 1, 240, 18, 1)], [100]),
         "submarine" => (90, 20, [Weapon("sub_torpedo", "torpedo", "surface", 10, 260, 280, 1)], [10]),
         _ => (120, 25, [], []),
@@ -34,18 +34,18 @@ internal static class BattleFixture
     {
         var (full, burn, weapons, salvos) = Class(kind);
         var north = id[0] == 'n';
-        return new(id, north ? "north" : "south", north ? "force-n" : "force-s", kind, kind, kind == "submarine" ? "submerged" : "surface", north ? 20000 : 40000, 20000,
+        return new(id, north ? "north" : "south", north ? "force-n" : "force-s", kind, kind, kind == "submarine" ? "submerged" : "surface", north ? 18000 : 43000, 21000,
             new(full, new(400, 700), new(5, burn, burn * 3), [], None, [.. weapons], new(0, 0, 0), 0, 10, 0, 0),
-            new(hull ?? full, 200_000, salvos.Select((count, n) => (n + 1, count)).ToImmutableSortedDictionary(x => x.Item1, x => x.count),
+            new(hull ?? full, 170_000, salvos.Select((count, n) => (n + 1, count)).ToImmutableSortedDictionary(x => x.Item1, x => x.count),
                 aircraft == 0 ? None : None.Add("bomber", aircraft), 0, 0, 0),
             stores is { } tonnes ? new(ImmutableSortedDictionary<string, long>.Empty.Add("stores", tonnes)) : null, new(role, 0, 0, null));
     }
 
     public static BattleSide Side(string id, string? commander = null) => new(id, $"government-{id}",
-        new(new(None, 15000, 30, 20, 50), 0, new("guard", None, 0, []), commander, ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, int>>.Empty, []));
+        new(new(None, 14000, 30, 20, 50), 0, new("guard", None, 0, []), commander, ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, int>>.Empty, []));
 
     public static BattleRequest Request(params BattleUnit[] units) => new("b1", 1, new(2000), new(3440), new(60000, 40000),
-        [new("x-north", "north", 0, 20000, "way-north"), new("x-south", "south", 60000, 20000, "way-south")], new(None),
+        [new("x-north", "north", 0, 17000, "way-north"), new("x-south", "south", 60000, 17000, "way-south")], new(None),
         [Side("north"), Side("south")], [.. units], []);
 
     public static Engagements Begin(BattleRequest request, BattleRules? rules = null)

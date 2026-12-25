@@ -11,6 +11,7 @@ internal static class RequestCheck
 
     public static void Rules(BattleRules rules)
     {
+        if (rules is null) throw new ArgumentException("BATTLE_RULES There are no rules.");
         if (rules.Minutes is < 1 or > Most) throw Fault("minutes");
         if (rules.AircraftFire is < 0 or > Most) throw Fault("fire of an aircraft");
         if (rules.LuckLeast < 0 || rules.LuckMost < rules.LuckLeast || rules.LuckMost > Most) throw Fault("luck");
@@ -54,6 +55,7 @@ internal static class RequestCheck
             Refuse(now.Fuel < 0 || now.AviationFuel < 0 || now.Ordnance < 0 || now.TorpedoProtection < 0
                 || now.Salvos.Values.Any(x => x < 0) || now.Aircraft.Values.Any(x => x < 0), BattleCodes.NegativeStock);
             Refuse(able.HullPoints > Most || now.HullPoints > able.HullPoints || able.Burn.Cruise is < 0 or > Most || now.Aircraft.Values.Sum(x => (long)x) > Most
+                || now.Salvos.Values.Sum(x => (long)x) > Most
                 || able.Weapons.Length > MostWeapons || able.Weapons.Any(x => x.Reload < 1 || x.Base is < 0 or > Most || x.Damage is < 0 or > Most), BattleCodes.FigureRange);
         }
         Refuse(request.EarlierContacts.Any(x => x.ObservedAt >= request.Start), BattleCodes.ContactNotEarlier);
@@ -67,15 +69,15 @@ internal static class RequestCheck
     }
 
     private static bool Complete(BattleRequest? x) => x is not null && Named(x.Id) && x.Area is not null && x.Conditions?.SensorPercent is not null
-        && All(x.Exits, exit => Named(exit.Id, exit.Side)) && All(x.Sides, side => Named(side.Id) && Complete(side.Policy)) && All(x.Units, Complete)
-        && All(x.EarlierContacts, contact => Named(contact.Side, contact.Unit));
+        && All(x.Exits, exit => Named(exit.Id, exit.Side, exit.LeadsTo)) && All(x.Sides, side => Named(side.Id, side.Government) && Complete(side.Policy)) && All(x.Units, Complete)
+        && All(x.EarlierContacts, contact => Named(contact.Side, contact.Unit, contact.Level));
 
     private static bool Complete(BattlePolicy? x) => x is { Doctrine.ClassWeights: not null, Order.ClassWeights: not null, CommanderTraits: not null }
-        && !x.Order.Waypoints.IsDefault && !x.Succession.IsDefault;
+        && Named(x.Order.Posture) && All(x.Order.Waypoints, _ => true) && All(x.Succession, ship => Named(ship)) && x.CommanderTraits.Values.All(traits => traits is not null);
 
-    private static bool Complete(BattleUnit x) => Named(x.Id, x.Side, x.Kind, x.Class, x.Layer) && Named(x.Behaviour?.Role)
+    private static bool Complete(BattleUnit x) => Named(x.Id, x.Side, x.Force, x.Kind, x.Class, x.Layer) && Named(x.Behaviour?.Role) && (x.Cargo is null || x.Cargo.Goods is not null)
         && x is { Condition: { Salvos: not null, Aircraft: not null }, Capabilities: { Speed: not null, Burn: not null, Signature: not null, Armour: not null } }
-        && All(x.Capabilities.Sensors, _ => true) && All(x.Capabilities.Weapons, weapon => Named(weapon.Kind, weapon.Type, weapon.TargetLayer));
+        && All(x.Capabilities.Sensors, sensor => Named(sensor.Kind, sensor.Detects)) && All(x.Capabilities.Weapons, weapon => Named(weapon.Kind, weapon.Type, weapon.TargetLayer));
 
     private static bool All<T>(ImmutableArray<T> list, Func<T, bool> complete) where T : class => !list.IsDefault && list.All(x => x is not null && complete(x));
 

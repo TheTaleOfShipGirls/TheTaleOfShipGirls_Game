@@ -117,6 +117,7 @@ internal static class Outcome
     {
         var id = request.Id;
         var sides = Sides(request);
+        var contacts = sides.SelectMany(side => Of(request, side).Select((unit, n) => (unit.Id, Number: n + 1))).ToDictionary(x => x.Id, x => x.Number, StringComparer.Ordinal);
         var records = ImmutableArray.CreateBuilder<BattleRecord>();
         var news = sides.ToDictionary(side => side, _ => new List<BattleNews>(), StringComparer.Ordinal);
         foreach (var (unit, after, _) in fates.Where(x => x.After.HullPoints == 0))
@@ -125,7 +126,7 @@ internal static class Outcome
             var by = strongestEnemy(side)!;
             records.Add(new UnitSunk(id, records.Count + 1, now, unit.Id, unit.X, unit.Y, by.Attacks[0].Kind, by.Unit.Id, request.Start, after, unit.Cargo));
             news[side].Add(new OwnUnitSunk(side, now, unit.Id, unit.X, unit.Y, by.Attacks[0].Type));
-            news[other].Add(new EnemySunkObserved(other, now, Of(request, side).IndexOf(unit) + 1));
+            news[other].Add(new EnemySunkObserved(other, now, contacts[unit.Id]));
         }
         foreach (var (unit, after, exit) in fates.Where(x => x.After.HullPoints > 0))
         {

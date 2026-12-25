@@ -9,7 +9,7 @@ public interface IBattleDraws
     (int Value, IBattleDraws Next) Draw(string stream, int bound);
 }
 
-/// <summary>The figures of the outcome rule. They are data: no rule holds a number of its own or names a kind of ship.</summary>
+/// <summary>The figures of the outcome rule. They are data, and no rule names a kind of ship. Only the spread of one ship's loss is fixed: from nothing to twice the average.</summary>
 /// <param name="Minutes">From the start to the result.</param>
 /// <param name="AircraftFire">What one aircraft aboard adds to the fire of her ship.</param>
 /// <param name="LuckLeast">Permille of a side's strength.</param>
