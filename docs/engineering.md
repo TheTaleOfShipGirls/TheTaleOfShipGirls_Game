@@ -30,6 +30,14 @@ The first half of the third pull request of step 2. News that takes time are the
 - 3,000 random campaigns gave the same results in the program before and after, apart from the new notice, which 2,128 of them contain. In the 32 comparison runs no expected value changed, only checksums.
 - One example in the plan was impossible: with weights of 6 and 4, fitness is an even number of tenths, so 9.9 cannot occur. It says 10.0 now.
 
+## 2026-12-25 · The inside of the economy
+
+Pull request 32. The [plan](plans/economy.md) has the rules, what the wiring needs and what is left out.
+
+- Stations use, make and build by data: goods, classes of stations and hulls are lists, and a second set with other names runs through the same code.
+- Nothing calls it yet. `Supply` still owns fuel until the wiring puts this module in its place.
+- It keeps no history and returns its entries. A year in which most stations run short gives about 37,000, more than a campaign may keep, so the caller has to choose.
+
 ## 2026-12-25 · What each reader knows
 
 The second pull request of step 2. No result, report or forecast changed. Only the form of a save did.
