@@ -1,7 +1,7 @@
 # ADR-0010 — How history stays bounded
 
 ## Status
-Accepted, 2026-12-25. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). Not built yet: it comes before the economy adds records.
+Accepted as proposed, 2026-12-25 03:00 UTC. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). Not built yet: it comes before the economy adds records.
 
 ## Context
 Every record of a campaign stays in memory and in every save. 300 ships that never rest, on voyages of 600 miles, write about 880 a day. A year leaves 327,765 records, a save of 75 MB that takes half a second, and 1.5 s to load it ([Figures](../figures.md)). Shorter voyages write more: with 240 miles, the convoy sample's distance, an independent review counted 66,832 records and 15.2 MB after 30 days, against 26,390 and 6 MB. Somewhere between 10,000 and 20,000 records the window needs a whole frame before it draws.
@@ -30,8 +30,8 @@ Four parts of history, each with its own rule:
 - for an open appointment, a meeting, a letter or a judged promise: the number of its event, because a later event names it as its cause;
 - for a meeting or a promised place that an order has already broken: how that order was decided, and the number of its departure event. It may be judged up to 30 days later;
 - for each reader: how many reports there have been, and which orders were a silence. A silence is dropped in the cut that takes its order away, unless something still open carries that order. So this list is bounded as the records are;
-- for each office: how many of its orders were refused;
-- for news on the way: their event. The cut leaves an event alone until everybody has been told of it;
+- for each office: how many of its orders were refused. Government owns this count, as it owns who may order what;
+- for news on the way: a copy of the event they tell of. The event itself goes into the archive with its day, so the kept numbers never have a gap. Whoever hears of it later reads the copy, which leaves the reader's list in that list's next cut;
 - the last event number, so that counting goes on after quiet months in which nothing is kept.
 
 **Rules that change**, because each looks back today:
@@ -110,7 +110,7 @@ And these, one for each promise made above:
 - A forecast across midnight leaves no part behind, in memory or on disk.
 - With 412 reports the list ends with "The newest 100 of 412", and without the archive with the other line.
 - A ship last heard of before the cut is shown where the leader last heard of her, and the count of refused orders stays.
-- News on the way over a midnight still arrive when the number of records cuts all but one day.
+- News on the way over a midnight still arrive when the cut has taken the day they tell of. The kept numbers have no gap then, and the save loads.
 - After two years no list of silences holds an order that is neither kept nor carried by something open.
 
 ## Alternatives
