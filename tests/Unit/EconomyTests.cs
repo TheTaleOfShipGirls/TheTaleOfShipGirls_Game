@@ -293,7 +293,7 @@ public class EconomyTests
         ["a hull without a yard"] = () => Load([new(Yard, Start.Stations[Yard]), new(Port, Start.Stations[Port] with { Job = new("escort", 1, 40, 12) })]),
         ["an unknown hull"] = () => Load(Both(YardWith(x => x with { Job = new("raft", 1, 40, 12) }))),
         ["terms of no class"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 1, 39, 12) }))),
-        ["better terms before any project ended"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 1, 32, 15) }))),
+        ["better terms before any project ended"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 1, 32, 15) })), day: 100),
         ["a finished hull in the yard"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 40, 40, 12) })), day: 50),
         ["more work than days"] = () => Load(Both(YardWith(x => x with { Job = new("escort", 11, 40, 12) }))),
         ["cargo to nowhere"] = () => Load(cargo: [new(Convoy, new(Nowhere, Start.Stations[Yard].Stock.Clear().Add("fuel", 1)))]),
