@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Maritime.Simulation;
+using Maritime.Simulation.Kernel;
 using Maritime.Simulation.People;
 using Xunit;
 
@@ -141,6 +142,24 @@ public class SilenceTests
         Assert.Contains("TookPost:po-af:ORDERED_BY_LEADER", Seen(campaign, "ch-a4"));
         Assert.Contains("Departed:sh-a1:LEADER_SILENT", Seen(campaign, Officer));
         Assert.Contains("CommitmentJudged:me-1:LEADER_SILENT", Seen(campaign, Officer));
+    }
+
+    /// <summary>
+    /// The leader sails because the fleet's default took the ship, and misses the meeting. The officer who waited has taken over the
+    /// fleet since. She hears of the miss in person, holds the office that asked, and had not heard of the silence before.
+    /// </summary>
+    [Fact]
+    public void Whoever_holds_the_office_that_asked_may_read_of_the_silence_in_her_own_affairs()
+    {
+        var scenario = Sample(file => file with { Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2" } : x)] });
+        foreach (var (post, reason) in new[] { (FleetPost, Reasons.LeaderSilent), (Harbor, Reasons.ByLeader) })
+        {
+            var campaign = Appoint(Play(WithoutHer, Source.Silence, 14500, scenario), Officer, post);
+            campaign.AdvanceTo(new(15119));
+            Assert.DoesNotContain(Seen(campaign, Officer), line => line.EndsWith(Reasons.LeaderSilent, StringComparison.Ordinal));
+            campaign.AdvanceTo(new(15120));
+            Assert.Contains($"CommitmentJudged:me-1:{reason}", Seen(campaign, Officer));
+        }
     }
 
     /// <summary>He commands the fleet when it asks and the receiving port when the promise is judged. The port learns nothing from him.</summary>

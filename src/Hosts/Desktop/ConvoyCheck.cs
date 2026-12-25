@@ -12,10 +12,10 @@ internal sealed partial class ConvoyCheck
     /// <summary>The checksums of the comparison runs, from tests/fixtures/convoy-expected.json.</summary>
     private static readonly (string Name, string Start, string? Choice, long AnswerAt, string? Answer, string Checksum)[] Branches =
     [
-        ("both", "calm", "convoy-0", 17039, "Explain", "302033c6b3fad33a89553d754297f471a8f5ce9b5c753577e623956e86365034"),
-        ("one", "calm", "convoy-1", 16559, "Promise", "182095d4e5b8d0fe6e5aa3d53aaab30b728f73262c0967b45cf1f161c91bd91d"),
-        ("interrupted", "interrupted", "convoy-0", 17759, "Promise", "27121093c9667810277cb9deebdc0df772dd2e32408efe70e6a4ea40f4f765f8"),
-        ("default", "calm", null, 0, null, "35722ba01fc23a05dde7f9aae28bd3024e8c7c41fc50a9a8b56faa45b5613345")
+        ("both", "calm", "convoy-0", 17039, "Explain", "9ce14d0efeb424e8d7cd53d05b9299f6bb816ced00890fe4265d74ecf622fb6e"),
+        ("one", "calm", "convoy-1", 16559, "Promise", "dfd07e71b887966a82b49e5c2440679fca1dfa738053bc8fcd7ef21b85fceba5"),
+        ("interrupted", "interrupted", "convoy-0", 17759, "Promise", "504b87d256b08a81905888ed8e9a1a5cd7ee2f1be6bc222619ec319f960d578b"),
+        ("default", "calm", null, 0, null, "9f73f7ad9caa7911273e40a59b8a0bbc5142c66978665598323eaaec6701e300")
     ];
 
     private sealed class CheckStore(ICampaignStore files) : ICampaignStore

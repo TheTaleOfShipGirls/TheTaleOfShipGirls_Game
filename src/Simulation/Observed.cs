@@ -50,7 +50,7 @@ public sealed record Observed(
         }
         var people = (scenario.Details?.Characters ?? []).Select(x => x.Id).Order(StringComparer.Ordinal).ToList();
         var observers = people.Concat((scenario.Details?.Posts ?? []).Select(x => x.Id))
-            .Concat((scenario.Details?.Governments ?? []).Select(x => Authority.Offices.LeaderOf(x.Id)));
+            .Concat((scenario.Details?.Governments ?? []).Select(x => Government.Offices.LeaderOf(x.Id)));
         return new(
             1,
             view.Now.Minutes,
