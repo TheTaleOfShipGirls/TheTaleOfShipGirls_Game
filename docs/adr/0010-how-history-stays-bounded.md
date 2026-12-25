@@ -37,17 +37,29 @@ Four parts of history, each with its own rule:
 | Rule | Looks for | Carried forward in |
 | --- | --- | --- |
 | Arrival and delay of a ship | Her last departure | The voyage |
-| Who hears that the leader was silent | The order behind the cause of an event | The voyage |
+| Who hears that the leader was silent | The order behind the cause of an event | The voyage, or what broke the meeting or promise. The voyage may be gone when a meeting is judged |
 | Whether the leader ordered or was silent, when a meeting or a promise fails | The order in the log | What broke it, kept with the meeting or promise |
 | Cause of a judged meeting, and who was told of the delay behind it | The last departure and the last delay of a person | One of each for every officer, until her next replaces it |
 | Cause of a judged promise | The last departure or delay of its convoy | The convoy's voyage |
 | Taking up a post, sending a letter, closing a letter | The event of the appointment, the judged meeting, the letter | Each of the three |
-| Forecast of a promise | The event that judged it | The judged promise says whether the leader is at fault |
+| Forecast of a promise | The event that judged it | The judged promise keeps its reason and says whether the leader is at fault |
 | Reports of a reader: number, and a silence once known | All events | The reader's list |
 | The next event number | The length of the list | The last number |
 | The check at loading | All events and the log | The kept days alone |
+| Preview of an order | The refusal in the log, one minute ahead | The rule returns the result itself |
+
+Causes are found by their place in the list today, and by number then. A kept event may name a cause that was cut.
+
+**Readers outside the rules** look back as well:
+
+| Reader | Looks for | Then |
+| --- | --- | --- |
+| The leader's desk | Whether a convoy sailed, is late, arrived or still waits for a decision, from all reports and the whole log | Intelligence keeps what the leader last heard of each convoy, and the last order for it. The voyage must not serve here: it knows an arrival that the leader has not heard of |
+| The printed state (`--state`) | One entry for each departure, arrival, delay and order | It lists the kept days only. That changes what its fields mean, so `stateVersion` goes up |
 
 Trust is already kept as a number and changes as things happen. It never looks back.
+
+**The two limits.** The period is an optional field of a scenario, at least 1 day. Changing it makes a new scenario, so saves of the old one no longer fit. The number of records is one constant in the code, because the size of a save depends on it.
 
 **The cut** is an event of the campaign's own clock at midnight, so the size of a time step cannot change a result (ADR-0002). It takes out whole days, the oldest first, until both limits hold. Between two cuts one day comes on top.
 
@@ -81,13 +93,13 @@ Two tests hold the first two, in a made-up campaign of two years with short voya
 2. Between step 2 and step 3: the cut, the archive, the new check at loading and the tests.
 3. With the economy: daily and monthly sums.
 
-**Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts; a leader's silence breaks a meeting that is due after the cut; an officer takes up a post after the cut that ended her appointment's day; 30 quiet days.
+**Tests of the second change**, besides the bounds: a campaign with and without its old records goes on in the same way; going on from an earlier save keeps the later one whole; a stop between the two writes loses nothing; a new campaign in a used slot leaves the previous save its past; any division of time gives the same parts; a leader's silence breaks a meeting that is due after the cut; an officer takes up a post after the cut that ended her appointment's day; 30 quiet days; the desk shows the same convoys before and after a cut, and no arrival that the leader has not heard of; the printed state works when a departure was cut and its delay was kept.
 
 ## Alternatives
 - **One archive file that grows, cut back when the player returns to an earlier save.** The first version of this proposal. The review showed that a stop between the two writes would destroy records that the later save still needs.
 - **Delete old records.** Simplest, but what is gone cannot be brought back, and an audit or a longer journal could never be added.
 - **Keep everything and make it faster.** Lists for each reader would cure the screens, but not the save, which grows by 75 MB a year.
-- **Fixed numbers in the code.** The period and the number of records belong to a scenario, because a small world can afford more.
+- **A fixed period in the code.** Simpler, but a small world can afford a longer one, so it belongs to the scenario.
 - **A length in days alone.** It does not bound anything: shorter voyages gave two and a half times as many records.
 - **Fewer kinds of record.** A single voyage is written five times today, in the log and in the events. One shared record would save perhaps two of the five. Worth doing in step 2, but the growth stays.
 
