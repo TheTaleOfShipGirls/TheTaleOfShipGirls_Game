@@ -2,9 +2,9 @@
 # Run the desktop scene headlessly. Godot exits 0 after an unhandled exception, so inspect the log.
 # Limit: the engine does not log an exception lost in an unobserved background task.
 # Set APP to test an exported app in place of the editor build.
-# The scene ends itself after 400 seconds. LIMIT, in seconds, also ends one that hangs. An alarm survives exec and
-# needs nothing from the scene. macOS has no timeout command. It ends only that program: a child that keeps the
-# output open is waited for.
+# LIMIT, in seconds, ends a scene that hangs. The longest check draws about 8,100 frames, so a machine that draws
+# fewer than 20 in a second needs more than the default. An alarm survives exec and needs nothing from the scene.
+# macOS has no timeout command. It ends only that program: a child that keeps the output open is waited for.
 # Usage: scene.sh <expected line> [scene arguments...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
