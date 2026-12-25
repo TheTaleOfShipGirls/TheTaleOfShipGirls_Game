@@ -37,6 +37,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | --- | --- |
 | `fitness` | Required. `fleet` has `tactics` and `logistics`, `station` has `logistics` and `administration`: how much each counts in such a post, in tenths. 0 to 10, and the two of one post add up to 10 |
 | `abilities` of a character | `tactics`, `logistics` and `administration`, each from 1 to 20. Required with `escort`, and not allowed without |
+| `newsDelay` | Required. Minutes from 0 to 1440 until an event is known to those who were not there. See the [decision](../docs/adr/0012-news-takes-time.md) |
 | `picture` of a character | Optional. The name of a picture, in the form of an identifier. It never affects a result, and nothing checks that the picture exists |
 
 `fixture` holds scripted test data. **Published files never contain it.** The reader reports `FIXTURE` if a well-formed file has the field at all, even as null, unless the host allows it, for example `Headless --fixture <scenario.json>`. `--fixture` also comes first for `replay` and `resume`. Minutes count from the campaign start, and every number is above 0.
@@ -48,7 +49,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `meetings` | `id`, `station`, `start`, `by`, `to` | The leader of the government that owns the station promised an officer of that government to meet her there. A leader without a ship must already be there |
 | `disruptions` | `id`, `convoy`, `delay` | Minutes. Does nothing until a script activates it |
 
-Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `FITNESS`, `ABILITY`, `PICTURE`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
+Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `FITNESS`, `NEWS`, `ABILITY`, `PICTURE`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
 
 # Replay script
 
@@ -104,7 +105,7 @@ A refusal starts with a code and says what is wrong, for example `WORLD_NATION S
 
 # Reports
 
-`Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what.
+`Headless replay <scenario> <script> --reports <observer>` prints what one post, leader's office or character was told, for checks. The game reads the same facts from `Campaign.Reports`. [ADR-0006](../docs/adr/0006-people-and-promises.md) states who learns what, and [ADR-0012](../docs/adr/0012-news-takes-time.md) when. A line starts with when it happened. If the observer heard of it later, `told` follows. Lines are in the order of hearing.
 
 **Who is told of a delay at sea:** everyone aboard whose ship it is, the office of her fleet, the office of her leader, and whoever holds these two offices. Nobody else: not the station she left, and not the station that waits for her. That one reads that she was late when she arrives. Before, it reads only that she has not arrived, and only if a promise to it falls due. In an office without a holder no person is told, and whoever takes the post later reads it in the office's reports, not in her own. Only a convoy can be delayed: no interruption strikes a ship that sails alone. No report names or hints at the cause.
 

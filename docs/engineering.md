@@ -18,6 +18,17 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-25 · News takes time
+
+The second half of the third pull request of step 2.
+
+- Whoever is at the place or aboard hears of an event at once. Everyone else hears after one delay that the scenario names. [ADR-0012](adr/0012-news-takes-time.md)
+- Every report has the time it was told beside the time it happened. A letter cannot be answered before it arrives.
+- **A forecast could have given a delay away.** It now takes the world as the person who decides knows it. Random campaigns played in pairs, equal but for one interruption, found a second leak: whoever knew of a delay saw in a forecast that the convoy had arrived. That is closed and has a test.
+- What happens is the same with any delay. The convoy sample has 0, and in the 32 comparison runs only checksums changed.
+- **Saves have format 4 and rules 5, and older ones are refused.** The stored saves were made again, with one more in which news are on the way.
+- The window still reads letters and standings from the present state, so it is not ready for a delay above 0.
+
 ## 2026-12-25 · Abilities and delegation
 
 The first half of the third pull request of step 2. News that takes time are the second half: together they were too much for one review.

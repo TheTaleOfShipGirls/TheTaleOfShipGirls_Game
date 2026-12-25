@@ -1,0 +1,48 @@
+# ADR-0012 — News takes time
+
+## Status
+Proposed, 2026-12-25, with the second half of the third pull request of [step 2](../plans/step-two.md). Extends the part on who learns what in [ADR-0006](0006-people-and-promises.md), and [ADR-0011](0011-abilities-and-delegation.md) by one field of scenario version 3.
+
+## Context
+Until now everyone who is told of an event reads it in the same minute, however far away. A leader should decide with what has reached the leader, and see when that was.
+
+## Decision
+**One delay for the whole scenario**, `newsDelay`, from 0 to 1440 minutes. Who is told of an event stays as in ADR-0006. Only when changes. With 0 everything is as before, and the convoy sample has 0.
+
+**At once** hears whoever is there:
+
+| Event | Who hears at once |
+| --- | --- |
+| A departure, or a change of the plan | The office that gave the order and the one that decided it, everyone aboard, and whoever is in that port, with its office |
+| A delay | Everyone aboard |
+| An arrival | Whoever is in that port, with its office |
+| A promise falls due | Whoever is in the port where the convoy was to arrive, with its office |
+| A meeting is judged | Both, because both know the hour |
+| She sailed in a convoy, as promised | She, and the leader only in that port or in that convoy |
+| A letter, or the answer to it | The writer, and whoever is in the same port. Nobody has to be told that the time for an answer has passed |
+| An officer takes a post | She, and whoever is in that port, with its office |
+| An appointment, an order refused or replaced | Everyone concerned, wherever they are. An order still reaches its office without delay |
+
+An office hears at once too if its holder does. **Everyone else** hears after the delay, at the end of that minute. An order acts before the news of its own minute.
+
+**An office hears, not a person.** Who holds it is asked when the news arrives. Whoever took over the post meanwhile reads them, and whoever left it does not.
+
+**A report has two times**, when it happened and when it was told, and reports are in the order of telling.
+
+**A letter that has not arrived does not exist** for its reader: an answer is refused as for a letter to someone else.
+
+**A forecast shows nothing that is still news.** If the person who decides has not heard of a delay, the convoy counts with its planned arrival, and once that has passed, as due any minute. Whoever stands in the port sees that it is not there, and it is left out. Whoever has heard of the delay does not see it again until its arrival has been told too.
+
+**What happens does not change.** Meetings, promises, trust and letters are judged by what is so and not by what is known.
+
+## Alternatives
+- A delay by distance: needs the way that news takes, and a rule for ships at sea. One number is enough to find out whether late news makes the game better.
+- Keep the time of telling beside each entry in a save: it follows from the event and the delay, so one mark for "late" is enough and a save cannot contradict itself.
+- Show a forecast as it will be and mark it uncertain: it would give the delay away.
+
+## Consequences
+- Saves have format 4 and rules 5, and older ones are refused.
+- News on the way are saved, each with who will read them. Loading checks that each arrives at its minute. It does not check that nobody was left out, as for the exact readers of an event (ADR-0006).
+- `NewsRules.cs` is a new file above the modules, because it asks several of them where people are.
+- **A refusal still tells the present state.** Whoever tries to send a ship that is late learns that she is at sea. So does the check before an order is given.
+- **The window is not ready for a delay above 0.** It reads letters, standings and orders from the present state. Its own run has 0. The panels of the next pull request have to read what was told.
