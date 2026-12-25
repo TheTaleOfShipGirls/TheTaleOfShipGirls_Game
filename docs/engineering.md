@@ -39,7 +39,7 @@ The second pull request of step 2. No result, report or forecast changed. Only t
 - **No rule searches the past.** What an arrival, a delay or a judgement needs is carried forward: the last sailing of each ship and convoy, what broke a meeting, and the numbers of the events that later ones name as their cause. That has to stand before the history can be cut.
 - **Saves have format 2, and older ones are refused** with a sentence. The stored saves were made again, and one old one stays to prove the refusal. The next pull request of this step breaks saves once more.
 - 3,000 random campaigns gave the same reports, forecasts, refusals and log in the program before and after. The 32 comparison runs differ in the checksums of the save only.
-- The price: a busy year of 300 ships takes about 2.2 s instead of 1.2. Reports read several times faster, and a save is 14% smaller. See the [figures](figures.md).
+- The price: a busy year of 300 ships takes about 2.2 s instead of 1.2, and loading its save about 1.5 s instead of 1.0. Reports read several times faster, and a save is 14% smaller. See the [figures](figures.md).
 - `PeopleRules.cs` went from 566 to 415 lines. 116 of them, changed, are the check at loading, now in `PeopleCheck.cs`. It is no rule, but it still sits above the modules.
 
 ## 2026-12-25 · Before the save changes its form

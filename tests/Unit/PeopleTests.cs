@@ -838,6 +838,15 @@ public class PeopleTests
             (late.Reports(Harbor)[^1].Reason, late.Reports(Receiver)[^1].Reason, late.Reports(Leader)[^1].Reason));
     }
 
+    /// <summary>The check at loading uses the same function, so it could not notice.</summary>
+    [Fact]
+    public void A_new_voyage_leaves_the_delay_of_the_last_one_behind()
+    {
+        var campaign = At(Branch("interrupted"), 17000);
+        Assert.NotNull(campaign.State.Passages.Ships["sh-a1"].Delay);
+        Assert.Null(Do(campaign, 17001, FleetPost, Send("sh-a1", "st-a1")).State.Passages.Ships["sh-a1"].Delay);
+    }
+
     /// <summary>The leader sails in the convoy to meet ch-a3, who waits ashore.</summary>
     private static ScenarioV2 LeaderAboard(int delay)
     {
@@ -1044,6 +1053,14 @@ public class PeopleTests
         { "mark of an unknown kind", s => Reads(s, Chief)["as"]![0] = 4 + (int)Reads(s, Chief)["as"]![0]! },
         { "order of another office", s => Reads(s, Receiver)["as"]![0] = 1 },
         { "fuel shown to a station", s => Reads(s, Receiver)["as"]![0] = 2 },
+        { "judgement read as if by the office that gave its order", s =>
+            {
+                var reader = Reads(s, Officer);
+                var judged = (long)Told(s, EventKind.CommitmentJudged)["id"]!;
+                reader["as"]![reader["events"]!.AsArray().Select(x => (long)x!).ToList().IndexOf(judged)] = 1;
+            }
+        },
+        { "fuel accounts read by an officer", s => Reads(s, Officer)["as"]!.AsArray()[0] = 2 },
         { "silence nobody knows of", s => Reads(s, Officer)["silences"] = new JsonArray("po-af/1") },
         { "passage lost", s => s["passages"]!.AsArray().RemoveAt(0) },
         { "all passages lost", s => s.AsObject().Remove("passages") },
