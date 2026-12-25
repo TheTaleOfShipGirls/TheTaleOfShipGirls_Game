@@ -118,6 +118,22 @@ internal sealed class Globe
 /// <summary>The convoy on the world map, by what the leader was told.</summary>
 internal sealed record ConvoyPin(string Text, IReadOnlyList<ChartPoint> Way, ChartPoint At);
 
+/// <summary>What was drawn last, by kind, so that a check can tell an empty map from a full one. It says nothing about pixels.</summary>
+/// <param name="Number">Of the drawing, from 1.</param>
+/// <param name="Stations">The colour each was drawn in.</param>
+/// <param name="Convoy">Where its mark was drawn.</param>
+internal sealed record Drawing(int Number)
+{
+    public int LandCorners, ChosenZones, Ways;
+    /// <summary>Those with a line in sight, each once, whatever the number of turns it is seen in.</summary>
+    public HashSet<string> Zones { get; } = [];
+    public HashSet<IReadOnlyList<ChartPoint>> Routes { get; } = [];
+    public Dictionary<string, Color> Stations { get; } = [];
+    public string? ChosenStation;
+    public Vector2? Convoy;
+    public HashSet<string> Names { get; } = [];
+}
+
 /// <summary>Draws the world and turns the pointer and the keys into a view and a selection.</summary>
 public partial class WorldMap : Control
 {
@@ -129,6 +145,7 @@ public partial class WorldMap : Control
     internal ConvoyPin? Convoy { get; set; }
     internal Action Changed { get; set; } = null!;
     internal Action? OpenConvoy { get; set; }
+    internal Drawing Drawn { get; private set; } = new(0);
 
     public WorldMap() => (FocusMode, ClipContents, MouseDefaultCursorShape) = (FocusModeEnum.All, true, CursorShape.Drag);
 
@@ -216,18 +233,23 @@ public partial class WorldMap : Control
     {
         if (Globe.Scale == 0) Globe.Fit(Size);
         var chart = Globe.Chart;
+        Drawn = new(Drawn.Number + 1);
         DrawRect(new(Vector2.Zero, Size), Look.Water);
         var middle = (int)Math.Floor(Globe.Center.X / WorldChart.Turn);
         // Outlines may lie more than a turn away from where they are seen.
         for (var turn = middle - 2; turn <= middle + 2; turn++)
         {
             DrawSetTransform(Globe.Pixel(new(turn * WorldChart.Turn, 0)), 0, new Vector2(Globe.Scale, Globe.Scale));
-            if (Globe.Land.GetSurfaceCount() > 0) DrawMesh(Globe.Land, null);
+            if (Globe.Land.GetSurfaceCount() > 0)
+            {
+                DrawMesh(Globe.Land, null);
+                Drawn.LandCorners = Globe.Land.SurfaceGetArrayLen(0);
+            }
             DrawSetTransform(Vector2.Zero);
-            foreach (var zone in chart.Zones) Line([.. zone.Outline, zone.Outline[0]], turn, new(Look.Haze, 0.3f), 1);
-            foreach (var route in chart.Routes) Line(route, turn, new(Look.Haze, 0.6f), 1.5f);
-            if (Globe.Zone is { } chosen) Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Light, 3);
-            if (Convoy is not null) Line(Convoy.Way, turn, Look.Amber, 2);
+            foreach (var zone in chart.Zones) if (Line([.. zone.Outline, zone.Outline[0]], turn, new(Look.Haze, 0.3f), 1)) Drawn.Zones.Add(zone.Id);
+            foreach (var route in chart.Routes) if (Line(route, turn, new(Look.Haze, 0.6f), 1.5f)) Drawn.Routes.Add(route);
+            if (Globe.Zone is { } chosen && Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Light, 3)) Drawn.ChosenZones++;
+            if (Convoy is not null && Line(Convoy.Way, turn, Look.Amber, 2)) Drawn.Ways++;
         }
         // What lies beyond the edges of the view is not part of the map.
         var (top, bottom) = (Globe.Pixel(new(0, 0)).Y, Globe.Pixel(new(0, chart.Height)).Y);
@@ -239,16 +261,22 @@ public partial class WorldMap : Control
         {
             var at = Globe.On(station.Point);
             taken.Add(new(at - new Vector2(8, 8), new(16, 16)));
-            var isChosen = station == Globe.Station;
-            if (isChosen) DrawCircle(at, 11, Look.Light, antialiased: true);
+            if (station == Globe.Station)
+            {
+                DrawCircle(at, 11, Look.Light, antialiased: true);
+                Drawn.ChosenStation = station.Id;
+            }
             DrawCircle(at, 7, Look.Shore, antialiased: true);
-            DrawCircle(at, 5.5f, Globe.ColorOf(station), antialiased: true);
+            var color = Globe.ColorOf(station);
+            DrawCircle(at, 5.5f, color, antialiased: true);
+            Drawn.Stations[station.Id] = color;
         }
         if (Convoy is not null)
         {
             var at = Globe.On(Convoy.At);
             foreach (var (size, color) in new[] { (10, Look.Shore), (8, Look.Amber) })
                 DrawColoredPolygon([at + new Vector2(0, -size), at + new Vector2(size, 0), at + new Vector2(0, size), at + new Vector2(-size, 0)], color);
+            Drawn.Convoy = at;
             Label(Convoy.Text, at, Look.Amber, taken, always: true);
         }
         if (Globe.Station is { } picked) Label(picked.Name, Globe.On(picked.Point), Look.Light, taken, always: true);
@@ -258,8 +286,14 @@ public partial class WorldMap : Control
         if (HasFocus()) DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
     }
 
-    private void Line(IReadOnlyList<ChartPoint> points, int turn, Color color, float width) =>
-        DrawPolyline([.. points.Select(x => Globe.Pixel(x.Turned(turn)))], color, width, true);
+    /// <returns>Whether any of it is in sight.</returns>
+    private bool Line(IReadOnlyList<ChartPoint> points, int turn, Color color, float width)
+    {
+        Vector2[] line = [.. points.Select(x => Globe.Pixel(x.Turned(turn)))];
+        DrawPolyline(line, color, width, true);
+        var area = line.Aggregate(new Rect2(line[0], Vector2.Zero), (all, point) => all.Expand(point));
+        return color.A > 0.1f && area.Intersects(new(Vector2.Zero, Size), includeBorders: true);
+    }
 
     private void Label(string text, Vector2 at, Color color, List<Rect2> taken, bool always = false, bool isCentered = false)
     {
@@ -274,6 +308,7 @@ public partial class WorldMap : Control
         var start = area.Position + new Vector2(0, font.GetAscent(Look.Small));
         DrawStringOutline(font, start, text, fontSize: Look.Small, size: 4, modulate: Look.Shore);
         DrawString(font, start, text, fontSize: Look.Small, modulate: color);
+        Drawn.Names.Add(text);
     }
 }
 
