@@ -49,6 +49,7 @@ internal sealed class ConvoyCheck
         string? failure = null;
         try
         {
+            Expect(scene.FocusKey() == "title", "the program itself starts with the focus on nothing that starts a run");
             scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
             scene.GoToStart();
             var check = new ConvoyCheck(scene, pictures);
@@ -74,6 +75,10 @@ internal sealed class ConvoyCheck
     private async Task PlayAll()
     {
         Expect(IsOff("resume") && IsOff("compare"), "a first start offers no save and no comparison");
+        Expect(scene.FocusKey() == "title", "starts with the focus on nothing that starts a run");
+        await Press(Key.Tab, shift: true);
+        Expect(scene.FocusKey() is not (null or "title"), "Shift+Tab leaves the title");
+        scene.GoToStart();
         await Look("start");
         foreach (var keyboard in new[] { false, true })
         {
@@ -322,12 +327,12 @@ internal sealed class ConvoyCheck
         Convoy.Find<Act>(scene, "journal-button")!.GrabFocus();
         // A double click on the window's button, with its second half in the same frame or a little later.
         // Time from an earlier question must not count.
-        scene.AskedFor = Convoy.QuestionTime;
+        scene.AskedFor = 1;
         foreach (var _ in new[] { 1, 2 }) scene.Notification((int)Node.NotificationWMCloseRequest);
-        scene.AskedFor = Convoy.QuestionTime - 0.01;
+        scene.AskedFor = 0.5;
         scene.Notification((int)Node.NotificationWMCloseRequest);
         Expect(quits == 0, "the second half of a double click does not close the window");
-        await Until(() => scene.AskedFor >= Convoy.QuestionTime);
+        await Until(() => scene.AskedFor >= 1);
         Expect(quits == 0 && Has("leave") && Says("Leave this run?"), "closing the window asks before a run is lost");
         await CloseWindow();
         Expect(quits == 1, "closing it again goes through");
@@ -336,6 +341,12 @@ internal sealed class ConvoyCheck
         await CloseWindow();
         await Use("leave");
         Expect(quits == 2 && Has("leave"), "leaving closes the window that was to be closed");
+        await Press(Key.Escape);
+        await Use("menu");
+        // Long enough that only the reason for the question can stop it.
+        scene.AskedFor = 1;
+        await CloseWindow();
+        Expect(quits == 2 && Has("leave"), "a question that the menu asked does not answer for closing the window");
         await Press(Key.Escape);
         await Leave();
         Expect(quits == 2, "leaving by the menu goes to the start");
@@ -617,7 +628,7 @@ internal sealed class ConvoyCheck
         await Use("compare");
         await Look("saves-4-comparison");
         await Press(Key.Escape);
-        Expect(Has("calm"), "Esc returns to the start");
+        Expect(Has("calm") && scene.FocusKey() == "title", "Esc returns to the start, with the focus on nothing that starts a run");
     }
 
     private async Task Leave()
@@ -625,7 +636,9 @@ internal sealed class ConvoyCheck
         await Use("menu");
         await Look("leave");
         await Use("leave");
-        Expect(Has("calm"), "leaves the run");
+        Expect(Has("calm") && scene.FocusKey() == "title", "leaves the run, with the focus on nothing that starts one");
+        await Press(Key.Enter);
+        Expect(Has("calm"), "Enter pressed twice does not start a run");
     }
 
     // The player's hands
@@ -686,10 +699,10 @@ internal sealed class ConvoyCheck
         Push(new InputEventMouseButton { Position = at, ButtonIndex = MouseButton.Left, Pressed = pressed, ButtonMask = pressed ? MouseButtonMask.Left : 0 });
     }
 
-    private async Task Press(Key key, bool command = false)
+    private async Task Press(Key key, bool command = false, bool shift = false)
     {
         foreach (var pressed in new[] { true, false })
-            Push(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, CommandOrControlAutoremap = command });
+            Push(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, CommandOrControlAutoremap = command, ShiftPressed = shift });
         await Frames(2);
     }
 
@@ -785,7 +798,7 @@ internal sealed class ConvoyCheck
         var around = Behind(control.GetParent());
         var own = control is Act act ? ((StyleBoxFlat)act.GetThemeStylebox("normal")).BgColor : around;
         Expect(Ratio(control.GetThemeColor("font_color"), own) >= 4.5, $"{what} stands out from what is behind it");
-        if (control is not Act) return;
+        if (control.FocusMode != Control.FocusModeEnum.All) return;
         var focus = (StyleBoxFlat)control.GetThemeStylebox("focus");
         Expect(focus.BorderWidthTop >= 2 && focus.BorderColor.A == 1 && Ratio(focus.BorderColor, around) >= 3, $"{what} shows its focus");
 
