@@ -211,7 +211,7 @@ public class PeopleTests
     public void A_leader_with_a_ship_can_be_the_one_who_is_absent(bool byLeader, int trust)
     {
         var file = Sample();
-        file = file with { Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2" } : x)] };
+        file = file with { Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) } : x)] };
         var campaign = At(Do(Start(file), 14400, FleetPost, Send("sh-a2", "st-a2"), byLeader), 15120);
         Assert.Equal((Outcome.Missed, byLeader, trust), (Commitment(campaign).Outcome, Commitment(campaign).IsMakersFault, Trust(campaign, Officer)));
     }
@@ -853,7 +853,7 @@ public class PeopleTests
         var file = Sample();
         return file with
         {
-            Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2" } : x)],
+            Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) } : x)],
             Fixture = file.Fixture! with
             {
                 Meetings = [new("me-1", "st-a2", 15700, Chief, Commander)],

@@ -23,7 +23,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
 
     /// <summary>A v1 world has no fuel, convoys or offices to command.</summary>
     public bool IsKnown(Command command) =>
-        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetFleetPriority or AppointOfficer
+        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetFleetPriority or SetFleetDelegation or AppointOfficer
             or AnswerLetter { Answer: LetterAnswer.Explain or LetterAnswer.Promise });
 
     public static IEnumerable<string?> Texts(Command command) => command switch
@@ -32,6 +32,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         SailConvoy sail => [sail.Convoy.Value, .. sail.Escorts.Select(ship => ship.Value)],
         SetFuelReserve reserve => [reserve.Station.Value],
         SetFleetPriority priority => [priority.Fleet.Value],
+        SetFleetDelegation delegation => [delegation.Fleet.Value],
         AppointOfficer appoint => [appoint.Officer, appoint.Post],
         AnswerLetter answer => [answer.Letter],
         _ => throw new NotSupportedException(command.GetType().Name)
@@ -73,7 +74,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             {
                 var chosen = acting[(order.Issuer, Offices.Subject(order.Command))];
                 state = chosen == order ? CarryOut(state, now, order) : people.NotCarriedOut(
-                    state with { Log = state.Log.Add(new OrderReplaced(now, order, chosen.Number)) }, now, order, EventKind.Replaced, Reasons.NewerOrder);
+                    state with { Log = state.Log.Add(new OrderReplaced(now, AsItCounts(state, order), chosen.Number)) }, now, AsItCounts(state, order), EventKind.Replaced, Reasons.NewerOrder);
             }
         }
         return state;
@@ -131,13 +132,19 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return (origin, ships.Sum(ship => state.Fleet.FuelFor(ship, miles)));
     }
 
+    /// <summary>Under delegation nobody has to ask the leader, so a default is the fleet's own order. An instruction stays one.</summary>
+    public Order AsItCounts(CampaignState state, Order order) =>
+        order.AskedLeader is not null && offices.Find(order.Issuer) is { Kind: OfficeKind.Fleet } post && state.Delegated.Contains(post.Of)
+            ? order with { AskedLeader = null } : order;
+
     // The missing leader comes first. Otherwise the fleet that acted before would decide which reason is given.
-    private string? Refusal(CampaignState state, Order order) =>
-        order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
+    private string? Refusal(CampaignState state, Order given) => AsItCounts(state, given) is var order
+        && order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
             : Refusal(state, order.Issuer, order.Command);
 
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
+        order = AsItCounts(state, order);
         var refusal = Refusal(state, order);
         if (refusal is { } code)
         {
@@ -171,6 +178,8 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 {
                     Priorities = priority == 0 ? state.Priorities.Remove(ranked.Value) : state.Priorities.SetItem(ranked.Value, priority)
                 };
+            case SetFleetDelegation { Fleet: var trusted, IsDelegated: var isDelegated }:
+                return state with { Delegated = isDelegated ? state.Delegated.Add(trusted.Value) : state.Delegated.Remove(trusted.Value) };
             case AppointOfficer appoint:
                 return people.Appoint(state, now, order, appoint);
             case AnswerLetter answer:
@@ -216,6 +225,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         SailConvoy sail => !state.Convoys.Plans.ContainsKey(sail.Convoy) ? OrderCodes.UnknownConvoy : null,
         SetFuelReserve reserve => !state.Fuel.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
         SetFleetPriority priority => !state.Fleet.HasFleet(priority.Fleet) ? OrderCodes.UnknownFleet : null,
+        SetFleetDelegation delegation => !state.Fleet.HasFleet(delegation.Fleet) ? OrderCodes.UnknownFleet : null,
         AppointOfficer or AnswerLetter => people.Unknown(state, office, command),
         _ => OrderCodes.Command
     };

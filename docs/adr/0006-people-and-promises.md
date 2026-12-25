@@ -1,7 +1,7 @@
 # ADR-0006 — People, promises and who knows what
 
 ## Status
-Accepted, 2026-12-22, with pull request 13. The part on silence was accepted on 2026-12-23 with pull request 15, the rule for a person with several posts is proposed with pull request 19. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
+Accepted, 2026-12-22, with pull request 13. The part on silence was accepted on 2026-12-23 with pull request 15, the rule for a person with several posts is proposed with pull request 19. A fleet can be delegated since [ADR-0011](0011-abilities-and-delegation.md), and then nobody has to ask the leader. Builds on [ADR-0005](0005-offices-and-voyages.md). Every trust number is provisional.
 
 ## Context
 Official orders must have personal consequences, and nobody may learn more than they could know. Offices exist, but not the people who hold them.
@@ -59,4 +59,4 @@ If the leader's post is vacant, a marked default is refused with `OFFICE_VACANT`
 
 `RulesVersion` stays 3 although results of existing orders can change: a fleet whose order is refused no longer joins the draw for fuel, and `OFFICE_VACANT` now comes before other reasons. That is acceptable only because version 3 has never been released. After a release, such a change needs a new number.
 
-**What a save is trusted for.** Loading checks identifiers, times, deadlines and that events, log, judgements and letters fit each other. An event must name the office that its order names. Each event is known to someone, except an interruption, which is known to nobody. What is carried forward from the past, such as the last departure of a ship, must be what the events say. It does not check the reason, the cause, the decider, the other facts or the exact readers of an event, whether a promise was kept as its event says, a trust value between 0 and 100, or whether the fuel in store matches the log. Only replaying the campaign could prove them. The checksum finds accidental damage there. Someone who edits a save and renews its checksum changes only their own game.
+**What a save is trusted for.** Loading checks identifiers, times, deadlines and that events, log, judgements and letters fit each other. An event must name the office that its order names. Each event is known to someone, except an interruption, which is known to nobody. What is carried forward from the past, such as the last departure of a ship, must be what the events say. It does not check the reason, the cause, the decider, the other facts or the exact readers of an event, whether a delegation was ordered, whether a notice of an overtaken appointment is missing, whether a promise was kept as its event says, a trust value between 0 and 100, or whether the fuel in store matches the log. Only replaying the campaign could prove them. The checksum finds accidental damage there. Someone who edits a save and renews its checksum changes only their own game.

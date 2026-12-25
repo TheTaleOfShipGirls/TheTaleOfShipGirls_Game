@@ -13,8 +13,8 @@ namespace Maritime.Simulation;
 
 internal static partial class StateCodec
 {
-    private const int FormatVersion = 2;
-    private const int RulesVersion = 3;
+    private const int FormatVersion = 3;
+    private const int RulesVersion = 4;
 
     /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
     private const long LargestCounter = long.MaxValue / 2;
@@ -77,7 +77,7 @@ internal static partial class StateCodec
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
-            || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Disruptions)
+            || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
             || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers)
             || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)) throw Invalid();
@@ -95,12 +95,14 @@ internal static partial class StateCodec
         var fuel = FuelStores.Restore(scenario, (saved.Fuel ?? []).Select(
             item => KeyValuePair.Create(new StationId(item.Station), new FuelStock(item.Tonnes, item.Reserve))));
         var priorities = (saved.Priorities ?? []).ToImmutableSortedDictionary(item => item.Fleet, item => item.Priority, StringComparer.Ordinal);
+        var delegated = (saved.Delegated ?? []).ToImmutableSortedSet(StringComparer.Ordinal);
         var disruptions = (saved.Disruptions ?? []).ToImmutableSortedSet(StringComparer.Ordinal);
         var strikes = schedule.Pending.Values.OfType<DisruptionDue>().Select(due => due.Disruption).ToList();
         var struck = disruptions.Except(strikes);
         var known = (scenario.Details?.Fixture?.Disruptions ?? []).ToDictionary(item => item.Id, StringComparer.Ordinal);
         if (!disruptions.All(known.ContainsKey) || strikes.Distinct().Count() != strikes.Count
             || priorities.Any(item => item.Value == 0 || !fleet.HasFleet(new(item.Key)))
+            || delegated.Any(id => !fleet.HasFleet(new(id)))
             // A delay needs a cause that has struck.
             || convoys.Voyages.Any(pair => pair.Value.Delay > struck.Where(id => known[id].Convoy == pair.Key.Value).Sum(id => (long)known[id].Delay)))
             throw Invalid();
@@ -154,7 +156,7 @@ internal static partial class StateCodec
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
         var state = new CampaignState(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
             stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log,
-            waiting, convoys, fuel, priorities, disruptions, new Posts
+            waiting, convoys, fuel, priorities, delegated, disruptions, new Posts
             {
                 Holders = (saved.Posts ?? []).Where(post => post.Holder is not null)
                     .ToImmutableSortedDictionary(post => post.Id, post => post.Holder!, StringComparer.Ordinal),
@@ -207,6 +209,7 @@ internal static partial class StateCodec
         { Convoy: { } convoy, Escorts: { } escorts } => new SailConvoy(new(convoy), escorts.Select(ship => new EscortId(ship))),
         { Station: { } station, Reserve: { } reserve } => new SetFuelReserve(new(station), reserve),
         { Fleet: { } fleet, Priority: { } priority } => new SetFleetPriority(new(fleet), priority),
+        { Fleet: { } fleet, Delegated: { } isDelegated } => new SetFleetDelegation(new(fleet), isDelegated),
         { Officer: { } officer, Post: { } post } => new AppointOfficer(officer, post),
         { Letter: { } letter, Answer: { } answer } => new AnswerLetter(letter, (LetterAnswer)answer),
         _ => throw Invalid()

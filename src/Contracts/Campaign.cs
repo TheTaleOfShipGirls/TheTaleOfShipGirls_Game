@@ -169,4 +169,5 @@ public sealed record CampaignView(
     IReadOnlyList<CampaignEntry> Log,
     IReadOnlyList<StationView> Stations,
     IReadOnlyList<ConvoyView> Convoys,
-    PeopleView People);
+    PeopleView People,
+    IReadOnlyList<FleetId> DelegatedFleets);

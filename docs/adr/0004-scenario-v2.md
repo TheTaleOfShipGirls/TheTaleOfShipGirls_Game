@@ -3,6 +3,8 @@
 ## Status
 Accepted, 2026-12-22. A producer of scenario data confirmed the identifier form, the name table, whole knots and the fuel unit. Rules for offices, fuel and convoys followed in [ADR-0005](0005-offices-and-voyages.md).
 
+Version 3 adds to it, see [ADR-0011](0011-abilities-and-delegation.md).
+
 ## Context
 Voyages that cost fuel, and orders that come from an office, need facts v1 does not have: who governs a station, which fleet a ship belongs to, who holds a post. v1 also uses one string as identifier and display name. Files and saves that use v1 must keep working.
 
