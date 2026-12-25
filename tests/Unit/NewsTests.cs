@@ -378,6 +378,61 @@ public class NewsTests
         }
     }
 
+    /// <summary>She sees the convoy come in. That it had left is news for another four hours, but no secret.</summary>
+    [Fact]
+    public void Who_sees_the_convoy_arrive_knows_that_it_sailed()
+    {
+        var file = LeaderAt("st-a2", 1440);
+        var campaign = At(Sailed(false, file with { Fixture = file.Fixture! with { Promises = [file.Fixture.Promises[0] with { Deadline = 20000 }] } }), 15599);
+        Assert.DoesNotContain("pr-1 Kept", Forecast(campaign));
+        Assert.Contains("pr-1 Kept", Forecast(At(campaign, 15600)));
+        Assert.Null(Heard(campaign, Leader, EventKind.Departed));
+    }
+
+    /// <summary>The office gave the order and knew of the sailing at once, and its new holder reads its papers.</summary>
+    [Fact]
+    public void A_new_holder_knows_of_the_sailing_that_her_office_ordered()
+    {
+        var campaign = Sailed(false, Sample(1440));
+        Give(campaign, 15100, Leader, new AppointOfficer("ch-a2", FleetPost));
+        Assert.Contains("pr-1 Kept", Forecast(At(campaign, 15101), FleetPost));
+    }
+
+    /// <summary>She hears of the sailing in the post of that port. What fuel is left, only the leader's office reads.</summary>
+    [Fact]
+    public void A_leader_who_holds_a_post_reads_the_fuel_when_the_news_reach_the_leaders_office()
+    {
+        var file = With(LeaderAt("st-a2"), Chief, x => x with { Station = null, Escort = "sh-a4", Abilities = new(9, 9, 9) });
+        file = With(file, Commander, x => x with { Escort = "sh-a2" });
+        file = file with { Posts = [.. file.Posts.Select(x => x.Id == Harbor ? x with { Holder = Chief } : x.Id == Receiver ? x with { Holder = null } : x)] };
+        var campaign = Start(file);
+        Give(campaign, 1000, FleetPost, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        Assert.Null(At(campaign, 1359).Reports(Chief).Single(x => x.Kind == EventKind.Departed).Facts.FuelLeft);
+        Assert.NotNull(At(campaign, 1360).Reports(Chief).Single(x => x.Kind == EventKind.Departed).Facts.FuelLeft);
+        Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(file), campaign.Save()).Checksum());
+    }
+
+    /// <summary>However far the clock is moved at once, the same is told. The leader sails away from the meeting herself.</summary>
+    [Theory]
+    [InlineData(0, 14000)]
+    [InlineData(0, 15120)]
+    [InlineData(360, 14000)]
+    [InlineData(1440, 14000)]
+    public void A_reason_does_not_depend_on_the_step_of_the_clock(int delay, long sails)
+    {
+        Campaign Play(long step)
+        {
+            var campaign = Start(With(Sample(delay), Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) }));
+            Give(campaign, sails, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")), instructed: Leader);
+            while (campaign.Now.Minutes < 20000) campaign.AdvanceTo(new(Math.Min(20000, campaign.Now.Minutes + step)));
+            return campaign;
+        }
+        var campaigns = new long[] { 20000, 500, 7, 1 }.Select(Play).ToList();
+        Assert.All(campaigns, x => Assert.Equal(campaigns[0].Checksum(), x.Checksum()));
+        var reason = campaigns[0].Reports(Officer).Single(x => x.Kind == EventKind.CommitmentJudged).Reason;
+        Assert.Equal(delay == 1440 ? Reasons.NotArrived : Reasons.ByLeader, reason);
+    }
+
     // Nothing else changes
 
     [Fact]
