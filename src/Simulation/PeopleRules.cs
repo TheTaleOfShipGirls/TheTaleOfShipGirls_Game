@@ -83,10 +83,14 @@ internal sealed class PeopleRules
 
     public CampaignState Appoint(CampaignState state, SimTime now, Order order, AppointOfficer appoint)
     {
-        var old = state.Posts.HeldBy(appoint.Officer);
+        var (old, waiting) = (state.Posts.HeldBy(appoint.Officer), state.Posts.Appointed.GetValueOrDefault(appoint.Post));
         state = Record(state, now, EventKind.Appointed, order, null, new() { Person = appoint.Officer, Subject = appoint.Post },
             [.. Told(appoint.Officer, Reasons.ByLeader), .. new[] { appoint.Post, old, order.Issuer }.OfType<string>().Select(id => Desk(state, id, Reasons.ByLeader))]);
-        return AtEndOf(now, state with { Posts = state.Posts.Appoint(appoint.Officer, appoint.Post, state.Events[^1].Id) });
+        state = state with { Posts = state.Posts.Appoint(appoint.Officer, appoint.Post, state.Events[^1].Id) };
+        if (waiting is not null && waiting.Officer != appoint.Officer)
+            state = Record(state, now, EventKind.Overtaken, order, waiting.Event, new() { Person = waiting.Officer, Subject = appoint.Post },
+                [.. Told(waiting.Officer, Reasons.NewerOrder), Desk(state, order.Issuer, Reasons.NewerOrder)]);
+        return AtEndOf(now, state);
     }
 
     public CampaignState Answer(CampaignState state, SimTime now, Order order, AnswerLetter answer)
@@ -407,9 +411,4 @@ internal sealed class PeopleRules
     private Observer Desk(CampaignState state, string id, string reason) => new(id, reason, HolderOf(state, id));
 
     public static string Code(Enum value) => string.Concat(value.ToString().Select((c, i) => char.IsUpper(c) && i > 0 ? $"_{c}" : $"{char.ToUpperInvariant(c)}"));
-
-    /// <summary>The events that one post, office or person learned of, oldest first.</summary>
-    public static IEnumerable<Report> Reports(CampaignState state, string observer) =>
-        state.Knowledge.Of(observer).Select((known, index) => state.Events[(int)known.Event - 1] is var item
-            ? Knowledge.Show(index + 1, known, item.Kind, item.Time, item.Facts, item.Order) : null!);
 }

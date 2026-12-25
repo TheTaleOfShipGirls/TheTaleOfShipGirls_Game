@@ -1,6 +1,7 @@
 namespace Maritime;
 
-/// <summary>The second file shape, as written. See contracts/README.md.</summary>
+/// <summary>The second file shape, as written, and the third, which adds abilities. See contracts/README.md.</summary>
+/// <param name="Fitness">Exactly in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
     IReadOnlyDictionary<string, string> Names,
@@ -12,10 +13,19 @@ public sealed record ScenarioV2(
     Ship[] Escorts,
     Character[] Characters,
     Post[] Posts,
-    Fixture? Fixture = null)
+    Fixture? Fixture = null,
+    Fitness? Fitness = null)
 {
-    public const int Version = 2;
+    public const int Version = 2, WithAbilities = 3;
 }
+
+/// <summary>How much each ability counts in a post, in tenths. Those of one post add up to ten.</summary>
+public sealed record Fitness(FleetWeights Fleet, StationWeights Station);
+public sealed record FleetWeights(int Tactics, int Logistics);
+public sealed record StationWeights(int Logistics, int Administration);
+
+/// <summary>Each from 1 to 20.</summary>
+public sealed record Abilities(int Tactics, int Logistics, int Administration);
 
 /// <summary>The leader is a character who may be a ship or a person at a station.</summary>
 public sealed record Government(string Id, string? Leader);
@@ -29,7 +39,10 @@ public sealed record FleetEntry(string Id, string Government);
 public sealed record Ship(string Id, string Fleet, string Station, int SpeedKnots, int BurnMilliPerNm);
 
 /// <summary>Exactly one of Escort and Station is present. With Escort, the character is that ship.</summary>
-public sealed record Character(string Id, string Government, string[] Factions, string? Escort = null, string? Station = null);
+/// <param name="Abilities">In version 3 for everyone with a ship.</param>
+/// <param name="Picture">The name of a picture that a host may have. It never affects a result.</param>
+public sealed record Character(string Id, string Government, string[] Factions, string? Escort = null, string? Station = null,
+    Abilities? Abilities = null, string? Picture = null);
 
 /// <summary>Command of one station or one fleet. Only a character who is a ship can hold it.</summary>
 public sealed record Post(string Id, string Kind, string Of, string? Holder)

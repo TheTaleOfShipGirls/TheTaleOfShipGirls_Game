@@ -1,5 +1,9 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
+  "fitness": {
+    "fleet": {"tactics": 6, "logistics": 4},
+    "station": {"logistics": 8, "administration": 2}
+  },
   "names": {
     "gov-a": "Amber League",
     "st-a1": "Amber Quay",
@@ -101,20 +105,20 @@
   ],
   "characters": [
     {"id": "ch-a0", "government": "gov-a", "factions": [], "station": "st-a1"},
-    {"id": "ch-a1", "government": "gov-a", "factions": ["fa-a1", "fa-a2"], "escort": "sh-a1"},
-    {"id": "ch-a2", "government": "gov-a", "factions": ["fa-a1"], "escort": "sh-a3"},
-    {"id": "ch-a3", "government": "gov-a", "factions": ["fa-a2"], "escort": "sh-a4"},
-    {"id": "ch-a4", "government": "gov-a", "factions": ["fa-a1", "fa-a2"], "escort": "sh-a5"},
+    {"id": "ch-a1", "government": "gov-a", "factions": ["fa-a1", "fa-a2"], "escort": "sh-a1", "abilities": {"tactics": 12, "logistics": 9, "administration": 6}},
+    {"id": "ch-a2", "government": "gov-a", "factions": ["fa-a1"], "escort": "sh-a3", "abilities": {"tactics": 7, "logistics": 13, "administration": 16}},
+    {"id": "ch-a3", "government": "gov-a", "factions": ["fa-a2"], "escort": "sh-a4", "abilities": {"tactics": 10, "logistics": 10, "administration": 11}},
+    {"id": "ch-a4", "government": "gov-a", "factions": ["fa-a1", "fa-a2"], "escort": "sh-a5", "abilities": {"tactics": 15, "logistics": 8, "administration": 5}},
     {"id": "ch-b0", "government": "gov-b", "factions": [], "station": "st-b1"},
-    {"id": "ch-b1", "government": "gov-b", "factions": ["fa-b1", "fa-b2"], "escort": "sh-b1"},
-    {"id": "ch-b2", "government": "gov-b", "factions": ["fa-b1"], "escort": "sh-b3"},
-    {"id": "ch-b3", "government": "gov-b", "factions": ["fa-b2"], "escort": "sh-b4"},
-    {"id": "ch-b4", "government": "gov-b", "factions": ["fa-b1", "fa-b2"], "escort": "sh-b5"},
+    {"id": "ch-b1", "government": "gov-b", "factions": ["fa-b1", "fa-b2"], "escort": "sh-b1", "abilities": {"tactics": 9, "logistics": 14, "administration": 8}},
+    {"id": "ch-b2", "government": "gov-b", "factions": ["fa-b1"], "escort": "sh-b3", "abilities": {"tactics": 6, "logistics": 11, "administration": 17}},
+    {"id": "ch-b3", "government": "gov-b", "factions": ["fa-b2"], "escort": "sh-b4", "abilities": {"tactics": 13, "logistics": 7, "administration": 9}},
+    {"id": "ch-b4", "government": "gov-b", "factions": ["fa-b1", "fa-b2"], "escort": "sh-b5", "abilities": {"tactics": 14, "logistics": 12, "administration": 4}},
     {"id": "ch-c0", "government": "gov-c", "factions": [], "station": "st-c1"},
-    {"id": "ch-c1", "government": "gov-c", "factions": ["fa-c1", "fa-c2"], "escort": "sh-c1"},
-    {"id": "ch-c2", "government": "gov-c", "factions": ["fa-c1"], "escort": "sh-c3"},
-    {"id": "ch-c3", "government": "gov-c", "factions": ["fa-c2"], "escort": "sh-c4"},
-    {"id": "ch-c4", "government": "gov-c", "factions": ["fa-c1", "fa-c2"], "escort": "sh-c5"}
+    {"id": "ch-c1", "government": "gov-c", "factions": ["fa-c1", "fa-c2"], "escort": "sh-c1", "abilities": {"tactics": 11, "logistics": 6, "administration": 13}},
+    {"id": "ch-c2", "government": "gov-c", "factions": ["fa-c1"], "escort": "sh-c3", "abilities": {"tactics": 8, "logistics": 15, "administration": 10}},
+    {"id": "ch-c3", "government": "gov-c", "factions": ["fa-c2"], "escort": "sh-c4", "abilities": {"tactics": 5, "logistics": 12, "administration": 12}},
+    {"id": "ch-c4", "government": "gov-c", "factions": ["fa-c1", "fa-c2"], "escort": "sh-c5", "abilities": {"tactics": 16, "logistics": 10, "administration": 7}}
   ],
   "posts": [
     {"id": "po-a1", "kind": "station", "of": "st-a1", "holder": "ch-a2"},

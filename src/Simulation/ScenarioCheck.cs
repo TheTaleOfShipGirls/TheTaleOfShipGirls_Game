@@ -4,7 +4,7 @@ public static class ScenarioCheck
 {
     public static string Inspect(Scenario world)
     {
-        if (world.SchemaVersion != (world.Details is null ? Scenario.SupportedVersion : ScenarioV2.Version)) throw new InvalidDataException("VERSION");
+        if (world.Details is null ? world.SchemaVersion != Scenario.SupportedVersion : world.SchemaVersion is not (ScenarioV2.Version or ScenarioV2.WithAbilities)) throw new InvalidDataException("VERSION");
         if (world.Stations.Length < 2 || world.Routes.Length == 0 || world.Escorts.Length == 0)
             throw new InvalidDataException("INCOMPLETE");
         if (world.Details is { } file) Simulation.ScenarioV2Check.Identifiers(file);

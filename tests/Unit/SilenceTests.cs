@@ -151,7 +151,7 @@ public class SilenceTests
     [Fact]
     public void Whoever_holds_the_office_that_asked_may_read_of_the_silence_in_her_own_affairs()
     {
-        var scenario = Sample(file => file with { Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2" } : x)] });
+        var scenario = Sample(file => file with { Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) } : x)] });
         foreach (var (post, reason) in new[] { (FleetPost, Reasons.LeaderSilent), (Harbor, Reasons.ByLeader) })
         {
             var campaign = Appoint(Play(WithoutHer, Source.Silence, 14500, scenario), Officer, post);
@@ -191,7 +191,7 @@ public class SilenceTests
     {
         var scenario = Sample(file => Held(file, (Harbor, Chief)) with
         {
-            Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a3" } : x.Id == "ch-a2" ? x with { Escort = "sh-a2" } : x)],
+            Characters = [.. file.Characters.Select(x => x.Id == Chief ? x with { Station = null, Escort = "sh-a3", Abilities = new(9, 9, 9) } : x.Id == "ch-a2" ? x with { Escort = "sh-a2" } : x)],
             Fixture = file.Fixture! with { Promises = [.. file.Fixture.Promises.Select(x => x with { By = Harbor })] }
         });
         var campaign = Play(isDelayed ? Both : WithoutHer, Source.Silence, 14999, scenario);

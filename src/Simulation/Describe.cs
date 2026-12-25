@@ -26,6 +26,7 @@ public static class Describe
         SailConvoy sail => $"{sail.Convoy} with {string.Join(", ", sail.Escorts)}",
         SetFuelReserve reserve => $"{reserve.Station} keeps {reserve.Tonnes} t",
         SetFleetPriority priority => $"{priority.Fleet} has priority {priority.Priority}",
+        SetFleetDelegation delegation => $"{delegation.Fleet} is {(delegation.IsDelegated ? "delegated" : "limited")}",
         AppointOfficer appoint => $"{appoint.Officer} takes {appoint.Post}",
         AnswerLetter answer => $"{answer.Letter} answered: {PeopleRules.Code(answer.Answer)}",
         _ => throw new NotSupportedException(command.GetType().Name)

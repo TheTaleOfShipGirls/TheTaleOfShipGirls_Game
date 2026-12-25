@@ -22,7 +22,8 @@ Day 1 00:01  po-af replaced order 1 by order 2
 Day 1 00:01  po-af could not send sh-a2 to st-b1: FOREIGN_DESTINATION
 Day 1 00:02  di-1 has no effect
 Day 1 00:02  leader:gov-a orders: fl-d has priority 2
-CHECKSUM c3631566a7a0bbc9a785a6e035177beeda82d23ead3a24021394fadb5798ca99 at minute 5"""
+Day 1 00:02  leader:gov-a orders: fl-d is delegated
+CHECKSUM a77f633a1201a8994936ddfd8dd87768fff4a763a2862c1a05b9dba70697b7b2 at minute 5"""
 
 
 STATE_TYPES = {"number": int, "text": str, "true or false": bool, "null": type(None)}
@@ -62,7 +63,8 @@ with tempfile.TemporaryDirectory() as directory:
     check(path, 1, "INVALID_JSON")
     check(root / "samples/harbor.json", 0, "Stations=2 Routes=1 Escorts=1")
     for field, value, error in [
-        ("schemaVersion", 3, "VERSION"),
+        ("schemaVersion", 4, "VERSION"),
+        ("schemaVersion", 3, "INVALID_JSON"),
         ("schemaVersion", 2, "INVALID_JSON"),
         ("details", None, "INVALID_JSON"),
         ("stations", ["Pier", "Pier"], "STATION_ID"),
@@ -84,7 +86,7 @@ with tempfile.TemporaryDirectory() as directory:
     for text, error in [
         (raw.replace('{"schemaVersion": 1', '{"schemaVersion": 2, "schemaVersion": 1'), "INVALID_JSON"),
         (raw.replace('"distanceNm": 120', '"distanceNm": 5, "distanceNm": 120'), "INVALID_JSON"),
-        (raw.replace("{", '{"depots": [], ', 1).replace('"schemaVersion": 1', '"schemaVersion": 3'), "VERSION"),
+        (raw.replace("{", '{"depots": [], ', 1).replace('"schemaVersion": 1', '"schemaVersion": 4'), "VERSION"),
         (raw.replace('"schemaVersion": 1', '"schemaVersion": "1"'), "INVALID_JSON"),
         (raw.replace('"stations": [', '"stations": ["Driftbank ", '), "STATION_ID"),
         (raw.replace('"id": "Kestrel"', '"id": " Kestrel"'), "ESCORT_ID"),
@@ -117,6 +119,19 @@ with tempfile.TemporaryDirectory() as directory:
     check(root / "samples/voyage.json", 1, "ORDER_ISSUER", "replay", path)
     for place, value, error in [
         (["schemaVersion"], 1, "INVALID_JSON"),
+        (["schemaVersion"], 2, "FITNESS"),
+        (["fitness"], ..., "FITNESS"),
+        (["fitness", "fleet", "tactics"], 5, "FITNESS"),
+        (["fitness", "station"], {"logistics": 11, "administration": -1}, "FITNESS"),
+        (["fitness", "station", "logistics"], ..., "INVALID_JSON"),
+        (["fitness", "fleet", "tactics"], 6.0, "INVALID_JSON"),
+        (["characters", 1, "abilities"], ..., "ABILITY"),
+        (["characters", 0, "abilities"], {"tactics": 1, "logistics": 1, "administration": 1}, "ABILITY"),
+        (["characters", 1, "abilities", "tactics"], 0, "ABILITY"),
+        (["characters", 1, "abilities", "administration"], 21, "ABILITY"),
+        (["characters", 1, "abilities", "logistics"], ..., "INVALID_JSON"),
+        (["characters", 1, "picture"], "../teal", "PICTURE"),
+        (["characters", 1, "picture"], "", "PICTURE"),
         (["posts"], None, "INVALID_JSON"),
         (["names"], None, "INVALID_JSON"),
         (["governments", 0, "leader"], ..., "INVALID_JSON"),
@@ -269,15 +284,15 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
         "on-time": both + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 20:00  ch-a0 orders: letter:me-1 answered: EXPLAIN
-CHECKSUM 9ce14d0efeb424e8d7cd53d05b9299f6bb816ced00890fe4265d74ecf622fb6e at minute 43200""",
+CHECKSUM b7cbebe1aaeaf5c6502345b740a1c14d33dff88f6a4f933e9d52c5b6c98f8427 at minute 43200""",
         "at-home": sails.format("sh-a2") + leaves.format("sh-a2") + """Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 12:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM dfd07e71b887966a82b49e5c2440679fca1dfa738053bc8fcd7ef21b85fceba5 at minute 43200""",
+CHECKSUM 17885cef232c2bed2717fdc5a95aa36682d42ac85476bf1d4166a0f515f94480 at minute 43200""",
         "interrupted": both + """Day 11 10:00  cv-1 is delayed by di-1, now due Day 12 08:00
 Day 12 08:00  sh-a1 arrives at st-a2
 Day 12 08:00  sh-a2 arrives at st-a2
 Day 13 08:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM 504b87d256b08a81905888ed8e9a1a5cd7ee2f1be6bc222619ec319f960d578b at minute 43200""",
+CHECKSUM 088e67c73119d158b17f2a716d860469ef0518c6d48d8ec6d55fa4f0c0605ce3 at minute 43200""",
     }.items():
         script = root / f"samples/convoy-{name}.json"
         check(script, 0, run, "--fixture", "replay", convoy_path)
@@ -325,6 +340,23 @@ CHECKSUM 504b87d256b08a81905888ed8e9a1a5cd7ee2f1be6bc222619ec319f960d578b at min
     ]:
         check(root / f"samples/convoy-{name}.json", 0, reports, "--fixture", "replay", convoy_path, after=("--reports", observer))
 
+    # The version before has no abilities, and is still read.
+    data = copy.deepcopy(convoy)
+    data["schemaVersion"] = 2
+    del data["fitness"]
+    path.write_text(json.dumps(data))
+    check(path, 1, "ABILITY", "--fixture")
+    for person in data["characters"]:
+        person.pop("abilities", None)
+    path.write_text(json.dumps(data))
+    check(path, 0, counts, "--fixture")
+    data["characters"][1]["picture"] = "portrait-1"
+    path.write_text(json.dumps(data))
+    check(path, 1, "PICTURE", "--fixture")
+    data = convoy | {"characters": [convoy["characters"][0], *(x | {"picture": "portrait-1"} for x in convoy["characters"][1:])]}
+    path.write_text(json.dumps(data))
+    check(path, 0, counts, "--fixture")
+
     # Every other kind of order and log line. Two fleets of one government want the last fuel.
     data = copy.deepcopy(convoy)
     data["fleets"].append({"id": "fl-d", "government": "gov-a"})
@@ -339,6 +371,7 @@ CHECKSUM 504b87d256b08a81905888ed8e9a1a5cd7ee2f1be6bc222619ec319f960d578b at min
         {"atMinute": 0, "issuer": "po-af", "escort": "sh-a1", "destination": "st-a2", "instructedBy": "leader:gov-a", "decidedBy": "ai"},
         {"atMinute": 0, "issuer": "po-ad", "escort": "sh-a3", "destination": "st-a2"},
         {"atMinute": 1, "issuer": "leader:gov-a", "fleet": "fl-d", "priority": 2},
+        {"atMinute": 1, "issuer": "leader:gov-a", "fleet": "fl-d", "delegation": "delegated"},
         {"atMinute": 1, "disruption": "di-1"},
     ]}))
     check(path, 0, MIXED, "--fixture", "replay", mixed)
@@ -432,7 +465,7 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     check(root / "samples/convoy-default.json", 0, "Day 11 00:00  po-af by default orders: cv-1 with sh-a1, sh-a2\n" + leaves.format("sh-a1") + leaves.format("sh-a2")
           + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
-CHECKSUM fcf00d75e98d5c027348867cff54161675dafb967f77c23cf7e3c3935d0961e4 at minute 43200""", "--fixture", "replay", convoy_path)
+CHECKSUM 11cfcee324f2eb6cd3a16e4efa08e57eb88e129f8d7a198ba8922921b1b907aa at minute 43200""", "--fixture", "replay", convoy_path)
     shown = subprocess.run(["dotnet", host, "--fixture", "replay", convoy_path, root / "samples/convoy-default.json", "--state"], capture_output=True, text=True, timeout=15)
     assert [order["askedLeader"] for order in json.loads(shown.stdout)["orders"]] == ["leader:gov-a"], shown
 
@@ -447,7 +480,7 @@ CHECKSUM fcf00d75e98d5c027348867cff54161675dafb967f77c23cf7e3c3935d0961e4 at min
     # The stored save of the comparison is what the sample gives.
     path.write_text(json.dumps({"seed": 7, "orders": [], "untilMinute": 14399}))
     before = Path(directory) / "before"
-    check(path, 0, "CHECKSUM 2ad5adf84b07c6f32248eefac86da4f5eb6e1772ea4f73aecb48d1b5bf0371fe at minute 14399",
+    check(path, 0, "CHECKSUM e4d5f7f543d5c339c76f4c3b581dd9428f5a94d33f1ee114d06734240ac75882 at minute 14399",
           "--fixture", "replay", convoy_path, after=("--via-save", "14399", before))
     stored = root / "tests/fixtures/convoy-14399.json"
     assert (before / "replay.json").read_bytes() == stored.read_bytes()

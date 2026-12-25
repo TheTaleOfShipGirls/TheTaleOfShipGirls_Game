@@ -10,7 +10,7 @@ Status: accepted by the project lead, 2026-12-25. It takes the place of an earli
 | --- | --- | --- |
 | 1 | Tests that must stand before the save changes its form | A test compares every value in memory with what loading gives back. A script can go on from a save in a new process |
 | 2 | What each person knows becomes a module of its own, Intelligence. Government takes over the offices and the rules about them | No rule searches the past: arrivals, delays, judged meetings and promises, who hears of a silence, posts, letters and forecasts have what they need at hand. Only the check at loading searches. The state and places of the 32 comparison runs, every report and every forecast are the same as before. `PeopleRules.cs` has at least 100 lines fewer. Only the form of a save differs |
-| 3 | New rules: abilities and fitness for a post, news that takes time, one delegation for each fleet | The worked examples below are tests |
+| 3 | New rules: abilities and fitness for a post, news that takes time, one delegation for each fleet. In two parts: the news come second | The worked examples below are tests |
 | 4 | Panels for a station, a fleet and a person on the world map, with a picture or a placeholder. The inbox opens there too | The window check opens each with mouse and keyboard, and one of a foreign station shows nothing unknown |
 
 ## Rules of pull request 3
@@ -26,7 +26,7 @@ Status: accepted by the project lead, 2026-12-25. It takes the place of an earli
 | --- | --- | --- |
 | Fitness | Tactics 12, logistics 9, administration 6 | Fleet 10.8, station 8.4 |
 | Fitness | Tactics 7, logistics 13, administration 16 | Fleet 9.4, station 13.6 |
-| Fitness | Two officers with 10.8 and 9.9 | "Little to choose" |
+| Fitness | Two officers with 10.8 and 10.0 | "Little to choose" |
 | Appointment | Teal is appointed and still at sea, then Lark is appointed to the same post | Teal and the leader read that her appointment was overtaken |
 | Authority | A fleet sets a station's reserve from 60 to 40 | `NOT_AUTHORIZED`, still 60 |
 | Authority | The leader instructs a station without a commander | `OFFICE_VACANT`, still 60 |
