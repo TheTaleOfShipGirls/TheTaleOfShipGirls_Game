@@ -60,7 +60,7 @@ Everything grows in step with the records: about 230 bytes each in a save and 61
 | 300, a year | 327,765 | 75 MB | 197 MiB | 0.45 to 0.52 s | 1.4 to 1.5 s | 22 to 24 ms |
 
 - **The size of the world is no problem for the rules.** At the fastest speed, two minutes of the game pass in a frame, and a whole busy day costs less than one frame.
-- **The history is.** 300 busy ships write about 880 records a day, so they reach the window's limit of about 10,000 in 11 to 12 days, and 30 of them in about four months. After a busy year of 300 a save takes half a second and 75 MB. One reading of the reports is longer than a frame, because each leader's reports are found by looking through the events of all nations.
+- **The history is.** 300 busy ships write about 880 records a day, so they reach the window's limit of 10,000 to 20,000 in 11 to 23 days, and 30 of them in about four to seven months. After a busy year of 300 a save takes half a second and 75 MB. One reading of the reports is longer than a frame, because each leader's reports are found by looking through the events of all nations.
 - The process that measured all of this, with 20 loads of the largest save, peaked at 2.4 GiB.
 
 Only voyages happen in this world. Sea zones have no part in a campaign yet, and neither have production, battles or other nations that plan.
