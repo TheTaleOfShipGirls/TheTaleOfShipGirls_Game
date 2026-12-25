@@ -1,6 +1,6 @@
 # The inside of the Economy module
 
-Status: proposed, 2026-12-25. The names of types and calls are being agreed with the owner of the campaign's core. No rule is written before that.
+Status: built, 2026-12-25, and not yet called by the game. The names of types and calls were agreed with the owner of the campaign's core before any rule was written.
 
 **Goal.** Stations hold goods, use and make them each day, turn iron into steel and build hulls. All of it is pure functions over one immutable state, tested alone. Nothing in the game calls it yet: wiring it into the campaign, saves, orders and screens is a later change by another author.
 
@@ -43,10 +43,24 @@ It does not know who holds a station, when a convoy arrives, or what becomes of 
 - Stations given in another order give the same result. A state taken apart and restored goes on the same. Contradictory parts are refused.
 - Goods balance: what is there at the end is what was there, plus made and received, less used and sent.
 
+- A year of an invented world of 96 stations gives the stocks and counts of a calculator written apart from this code.
+
 ## Measured
 
-One year of 96 stations through the module alone: time and allocations, in the pull request.
+One year of 96 stations through the module alone, Release build, Apple M5, .NET 11.0.1, the middle of 40 runs: 13 ms and 15 MiB allocated. With yards that never rest, seven projects and 228 convoys: 20 ms and 18 MiB.
+
+## For the wiring
+
+- `Stores.Open` and `Stores.Restore` make the state. Its parts `Day`, `Stations`, `Cargo` and `Projects` are plain records, and a save has to hold all four.
+- Unload what arrives on a day, then close that day. Each day is closed once and in order.
+- Every order has a refusal beside it that returns a code or null. An order given in spite of one throws.
+- `CloseDay` returns an entry for every short day, about 36,000 in a year of the invented world. Record the first and the last day of a shortage, not each.
+- `CARGO_RECEIVED` and `CARGO_LOST` come once for each good aboard. A convoy without cargo is unknown here, so ask `Cargo` first.
+- A finished hull is an entry with her class. Making the ship belongs to Operations.
+- A project gives its yield to the station named at its start, even if that station has changed hands since.
 
 ## Left out
+
+Part of a cargo when one ship of a convoy is lost: the rule is not settled, so a convoy arrives or is lost whole.
 
 More than one hull at a time, trade, money, workers, repair, a reader for a data file, and everything outside the module. The existing `Supply` stays as it is until the wiring replaces it.

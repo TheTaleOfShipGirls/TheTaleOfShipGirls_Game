@@ -1,0 +1,90 @@
+{
+ "note": "Worked by hand. Every name and number is invented. A step is an order given during a day, or a number of days closed. A good that a station's stock does not name is 0. expect holds the stocks named, every entry of that step (or only those of the stations in only), and the days of work done on a hull, null when the yard is empty.",
+ "plan": {
+  "goods": ["fuel", "steel", "supplies", "iron", "essence"],
+  "shipGood": "fuel",
+  "workGood": "supplies",
+  "classes": [
+   {"id": "yard", "makes": {"supplies": 20}, "uses": {"fuel": 20, "supplies": 30}, "opening": {"fuel": 3000, "steel": 1500, "supplies": 1800, "iron": 1800}, "reserve": {"fuel": 600, "supplies": 600, "iron": 300}, "full": {"fuel": 6000, "steel": 3000, "supplies": 4000, "iron": 3600}, "hasYard": true, "worksPerDay": 10},
+   {"id": "oil port", "makes": {"fuel": 200}, "uses": {"fuel": 5, "supplies": 5}, "opening": {"fuel": 6000, "supplies": 600}, "reserve": {"fuel": 600, "supplies": 150}, "full": {"fuel": 15000, "supplies": 1500}, "hasYard": false, "worksPerDay": 0},
+   {"id": "ore port", "makes": {"iron": 90}, "uses": {"fuel": 5, "supplies": 5}, "opening": {"fuel": 600, "supplies": 600, "iron": 4500}, "reserve": {"fuel": 150, "supplies": 150}, "full": {"fuel": 1500, "supplies": 1500, "iron": 13500}, "hasYard": false, "worksPerDay": 0},
+   {"id": "port", "makes": {"supplies": 25}, "uses": {"fuel": 5, "supplies": 5}, "opening": {"fuel": 600, "supplies": 1500}, "reserve": {"fuel": 150, "supplies": 150}, "full": {"fuel": 1500, "supplies": 5000}, "hasYard": false, "worksPerDay": 0},
+   {"id": "base", "makes": {}, "uses": {"fuel": 15, "supplies": 15}, "opening": {"fuel": 2400, "supplies": 1500}, "reserve": {"fuel": 600, "supplies": 450}, "full": {"fuel": 5000, "supplies": 3000}, "hasYard": false, "worksPerDay": 0},
+   {"id": "outpost", "makes": {}, "uses": {"fuel": 5, "supplies": 5}, "opening": {"fuel": 600, "supplies": 600}, "reserve": {"fuel": 150, "supplies": 150}, "full": {"fuel": 1500, "supplies": 1500}, "hasYard": false, "worksPerDay": 0}
+  ],
+  "works": {"input": "iron", "inputAmount": 3, "output": "steel", "outputAmount": 2},
+  "hulls": [
+   {"id": "escort", "material": "steel", "terms": {"days": 75, "perDay": 16}, "afterProject": {"days": 60, "perDay": 20}},
+   {"id": "cruiser", "material": "steel", "terms": {"days": 225, "perDay": 16}, "afterProject": {"days": 180, "perDay": 20}}
+  ],
+  "project": {"days": 120, "good": "essence", "amount": 20},
+  "awakening": {"good": "essence", "amount": 10}
+ },
+ "examples": [
+  {"name": "A quiet day, and a full store", "stations": {"port.one": {"government": "gov.a", "class": "port", "stock": {"fuel": 600, "steel": 0, "supplies": 4990}}}, "steps": [
+    {"do": "close", "days": 1, "expect": {"stock": {"port.one": {"fuel": 595, "steel": 0, "supplies": 5000}}, "log": []}},
+    {"do": "close", "days": 1, "expect": {"stock": {"port.one": {"fuel": 590, "steel": 0, "supplies": 5000}}, "log": []}}
+  ]},
+  {"name": "Supplies run out and the yard stops until a convoy comes", "stations": {"yard.one": {"government": "gov.a", "class": "yard", "stock": {"fuel": 100, "steel": 500, "supplies": 40, "iron": 600}, "job": {"hull": "escort", "done": 10}}, "port.one": {"government": "gov.a", "class": "port", "stock": {"fuel": 600, "steel": 0, "supplies": 1500}}}, "steps": [
+    {"do": "sail", "convoy": "convoy.one", "from": "port.one", "to": "yard.one", "load": {"supplies": 300}, "arrives": 5, "expect": {"stock": {"port.one": {"fuel": 600, "steel": 0, "supplies": 1200}}, "log": [{"day": 0, "code": "SAILED", "of": "convoy.one"}]}},
+    {"do": "close", "days": 2, "expect": {"stock": {"yard.one": {"fuel": 60, "steel": 488, "supplies": 20, "iron": 570}}, "log": [], "done": {"yard.one": 12}}},
+    {"do": "close", "days": 2, "expect": {"stock": {"yard.one": {"fuel": 20, "steel": 488, "supplies": 0, "iron": 570}}, "log": [{"day": 3, "code": "SHORT", "of": "yard.one", "good": "supplies", "amount": 10}, {"day": 4, "code": "SHORT", "of": "yard.one", "good": "supplies", "amount": 30}], "done": {"yard.one": 12}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.one": {"fuel": 0, "steel": 482, "supplies": 290, "iron": 555}}, "log": [{"day": 5, "code": "CARGO_RECEIVED", "of": "convoy.one", "good": "supplies", "amount": 300}], "done": {"yard.one": 13}}}
+  ]},
+  {"name": "A convoy relieves a base; one order is refused and one cargo is lost", "stations": {"base.one": {"government": "gov.a", "class": "base", "stock": {"fuel": 250, "steel": 0, "supplies": 1500}}, "oil.one": {"government": "gov.b", "class": "oil port", "stock": {"fuel": 6000, "steel": 0, "supplies": 600}}}, "steps": [
+    {"do": "sail", "convoy": "convoy.one", "from": "oil.one", "to": "base.one", "load": {"fuel": 5400}, "arrives": 20, "escortFuel": 150, "expect": {"stock": {"oil.one": {"fuel": 6000, "steel": 0, "supplies": 600}}, "log": [{"day": 0, "code": "CARGO_RESERVE", "of": "convoy.one"}]}},
+    {"do": "sail", "convoy": "convoy.home", "from": "base.one", "to": "oil.one", "load": {"supplies": 100}, "arrives": 20, "escortFuel": 150, "expect": {"stock": {"base.one": {"fuel": 250, "steel": 0, "supplies": 1500}}, "log": [{"day": 0, "code": "FUEL_RESERVE", "of": "convoy.home"}]}},
+    {"do": "sail", "convoy": "convoy.two", "from": "oil.one", "to": "base.one", "load": {"fuel": 3000}, "arrives": 20, "escortFuel": 150, "expect": {"stock": {"oil.one": {"fuel": 2850, "steel": 0, "supplies": 600}}, "log": [{"day": 0, "code": "SAILED", "of": "convoy.two"}]}},
+    {"do": "sail", "convoy": "convoy.three", "from": "oil.one", "to": "base.one", "load": {"fuel": 500}, "arrives": 18, "expect": {"stock": {"oil.one": {"fuel": 2350, "steel": 0, "supplies": 600}}, "log": [{"day": 0, "code": "SAILED", "of": "convoy.three"}]}},
+    {"do": "close", "days": 5, "expect": {"stock": {"base.one": {"fuel": 175, "steel": 0, "supplies": 1425}}, "log": []}},
+    {"do": "lose", "convoy": "convoy.three", "expect": {"stock": {"base.one": {"fuel": 175, "steel": 0, "supplies": 1425}}, "log": [{"day": 5, "code": "CARGO_LOST", "of": "convoy.three", "good": "fuel", "amount": 500}]}},
+    {"do": "close", "days": 14, "expect": {"stock": {"base.one": {"fuel": 0, "steel": 0, "supplies": 1215}}, "log": [{"day": 17, "code": "SHORT", "of": "base.one", "good": "fuel", "amount": 5}, {"day": 18, "code": "SHORT", "of": "base.one", "good": "fuel", "amount": 15}, {"day": 19, "code": "SHORT", "of": "base.one", "good": "fuel", "amount": 15}]}},
+    {"do": "close", "days": 1, "expect": {"stock": {"base.one": {"fuel": 2985, "steel": 0, "supplies": 1200}, "oil.one": {"fuel": 6250, "steel": 0, "supplies": 500}}, "log": [{"day": 20, "code": "CARGO_RECEIVED", "of": "convoy.two", "good": "fuel", "amount": 3000}]}}
+  ]},
+  {"name": "1,200 t of steel and 75 days become a hull; a yard short of steel waits", "stations": {"yard.one": {"government": "gov.a", "class": "yard", "stock": {"fuel": 3000, "steel": 1500, "supplies": 1800, "iron": 1800}}, "yard.two": {"government": "gov.a", "class": "yard", "stock": {"fuel": 3000, "steel": 0, "supplies": 1800, "iron": 1800}}, "port.one": {"government": "gov.a", "class": "port", "stock": {"fuel": 600, "steel": 0, "supplies": 1500}}}, "steps": [
+    {"do": "build", "at": "yard.one", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 0, "code": "LAID_DOWN", "of": "yard.one", "hull": "escort"}]}},
+    {"do": "build", "at": "yard.two", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 0, "code": "LAID_DOWN", "of": "yard.two", "hull": "escort"}]}},
+    {"do": "build", "at": "yard.one", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 0, "code": "YARD_BUSY", "of": "yard.one"}]}},
+    {"do": "build", "at": "port.one", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 0, "code": "NO_YARD", "of": "port.one"}]}},
+    {"do": "close", "days": 5, "expect": {"stock": {"yard.one": {"fuel": 2900, "steel": 1470, "supplies": 1750, "iron": 1725}, "yard.two": {"fuel": 2900, "steel": 2, "supplies": 1750, "iron": 1725}}, "log": [{"day": 1, "code": "YARD_WAITING", "of": "yard.two", "good": "steel"}, {"day": 3, "code": "YARD_WAITING", "of": "yard.two", "good": "steel"}], "done": {"yard.one": 5, "yard.two": 3}}},
+    {"do": "close", "days": 70, "only": ["yard.one"], "expect": {"stock": {"yard.one": {"fuel": 1500, "steel": 1050, "supplies": 1050, "iron": 675}, "yard.two": {"fuel": 1500, "steel": 14, "supplies": 1050, "iron": 675}}, "log": [{"day": 75, "code": "HULL_COMPLETE", "of": "yard.one", "hull": "escort"}], "done": {"yard.one": null, "yard.two": 46}}}
+  ]},
+  {"name": "A research project ends, and the next hull is quicker", "stations": {"yard.one": {"government": "gov.a", "class": "yard", "stock": {"fuel": 5000, "steel": 1500, "supplies": 3000, "iron": 3600}}}, "steps": [
+    {"do": "research", "government": "gov.a", "station": "yard.one", "expect": {"stock": {}, "log": []}},
+    {"do": "research", "government": "gov.a", "station": "yard.one", "expect": {"stock": {}, "log": [{"day": 0, "code": "PROJECT_TAKEN", "of": "gov.a"}]}},
+    {"do": "close", "days": 100, "expect": {"stock": {"yard.one": {"fuel": 3000, "steel": 2500, "supplies": 2000, "iron": 2100}}, "log": []}},
+    {"do": "build", "at": "yard.one", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 100, "code": "LAID_DOWN", "of": "yard.one", "hull": "escort"}]}},
+    {"do": "close", "days": 75, "expect": {"stock": {"yard.one": {"fuel": 1500, "steel": 2050, "supplies": 1250, "iron": 975, "essence": 20}}, "log": [{"day": 120, "code": "PROJECT_COMPLETE", "of": "gov.a"}, {"day": 175, "code": "HULL_COMPLETE", "of": "yard.one", "hull": "escort"}]}},
+    {"do": "build", "at": "yard.one", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 175, "code": "LAID_DOWN", "of": "yard.one", "hull": "escort"}]}},
+    {"do": "close", "days": 59, "expect": {"stock": {"yard.one": {"fuel": 320, "steel": 1460, "supplies": 660, "iron": 90, "essence": 20}}, "log": [], "done": {"yard.one": 59}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.one": {"fuel": 300, "steel": 1450, "supplies": 650, "iron": 75, "essence": 20}}, "log": [{"day": 235, "code": "HULL_COMPLETE", "of": "yard.one", "hull": "escort"}], "done": {"yard.one": null}}}
+  ]},
+  {"name": "3,600 t of steel and 225 days become a cruiser, and the yard is closed to anything else", "stations": {"yard.one": {"government": "gov.a", "class": "yard", "stock": {"fuel": 5000, "steel": 1500, "supplies": 3000, "iron": 3600}}, "yard.two": {"government": "gov.a", "class": "yard", "stock": {"fuel": 5000, "steel": 1000, "supplies": 3000, "iron": 3600}}}, "steps": [
+    {"do": "build", "at": "yard.one", "hull": "cruiser", "expect": {"stock": {}, "log": [{"day": 0, "code": "LAID_DOWN", "of": "yard.one", "hull": "cruiser"}]}},
+    {"do": "build", "at": "yard.two", "hull": "cruiser", "expect": {"stock": {}, "log": [{"day": 0, "code": "LAID_DOWN", "of": "yard.two", "hull": "cruiser"}]}},
+    {"do": "close", "days": 100, "expect": {"stock": {"yard.one": {"fuel": 3000, "steel": 900, "supplies": 2000, "iron": 2100}}, "log": [], "done": {"yard.one": 100}}},
+    {"do": "build", "at": "yard.one", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 100, "code": "YARD_BUSY", "of": "yard.one"}]}},
+    {"do": "close", "days": 66, "expect": {"stock": {"yard.two": {"fuel": 1680, "steel": 4, "supplies": 1340, "iron": 1110}}, "log": [], "done": {"yard.two": 166}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.two": {"fuel": 1660, "steel": 14, "supplies": 1330, "iron": 1095}}, "log": [{"day": 167, "code": "YARD_WAITING", "of": "yard.two", "good": "steel"}], "done": {"yard.two": 166}}},
+    {"do": "close", "days": 58, "only": ["yard.one"], "expect": {"stock": {"yard.one": {"fuel": 500, "steel": 150, "supplies": 750, "iron": 225}, "yard.two": {"fuel": 500, "steel": 2, "supplies": 750, "iron": 225}}, "log": [{"day": 225, "code": "HULL_COMPLETE", "of": "yard.one", "hull": "cruiser"}], "done": {"yard.one": null, "yard.two": 203}}}
+  ]},
+  {"name": "Iron stops: the steelworks stops first, then the yard, until a convoy brings iron", "stations": {"yard.one": {"government": "gov.a", "class": "yard", "stock": {"fuel": 3000, "steel": 40, "supplies": 1800, "iron": 40}}, "ore.one": {"government": "gov.a", "class": "ore port", "stock": {"fuel": 600, "supplies": 600, "iron": 4500}}}, "steps": [
+    {"do": "build", "at": "yard.one", "hull": "escort", "expect": {"stock": {}, "log": [{"day": 0, "code": "LAID_DOWN", "of": "yard.one", "hull": "escort"}]}},
+    {"do": "sail", "convoy": "convoy.ore", "from": "ore.one", "to": "yard.one", "load": {"iron": 900}, "arrives": 6, "expect": {"stock": {"ore.one": {"iron": 3600}}, "log": [{"day": 0, "code": "SAILED", "of": "convoy.ore"}]}},
+    {"do": "close", "days": 2, "expect": {"stock": {"yard.one": {"steel": 28, "iron": 10}}, "log": [], "done": {"yard.one": 2}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.one": {"steel": 18, "iron": 1}}, "log": [{"day": 3, "code": "WORKS_WAITING", "of": "yard.one", "good": "iron"}], "done": {"yard.one": 3}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.one": {"steel": 2, "iron": 1}}, "log": [{"day": 4, "code": "WORKS_WAITING", "of": "yard.one", "good": "iron"}], "done": {"yard.one": 4}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.one": {"steel": 2, "iron": 1}}, "log": [{"day": 5, "code": "WORKS_WAITING", "of": "yard.one", "good": "iron"}, {"day": 5, "code": "YARD_WAITING", "of": "yard.one", "good": "steel"}], "done": {"yard.one": 4}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.one": {"steel": 12, "iron": 886}}, "log": [{"day": 6, "code": "CARGO_RECEIVED", "of": "convoy.ore", "good": "iron", "amount": 900}, {"day": 6, "code": "YARD_WAITING", "of": "yard.one", "good": "steel"}], "done": {"yard.one": 4}}},
+    {"do": "close", "days": 1, "expect": {"stock": {"yard.one": {"fuel": 2860, "steel": 6, "supplies": 1730, "iron": 871}, "ore.one": {"iron": 4230}}, "log": [], "done": {"yard.one": 5}}}
+  ]},
+  {"name": "The fifth good is spent where the ship lies, and travels as cargo", "stations": {"yard.one": {"government": "gov.a", "class": "yard", "stock": {"fuel": 3000, "steel": 1500, "supplies": 1800, "iron": 1800, "essence": 20}}, "base.one": {"government": "gov.a", "class": "base", "stock": {"fuel": 2400, "supplies": 1500}}}, "steps": [
+    {"do": "awaken", "at": "base.one", "expect": {"stock": {"base.one": {"essence": 0}}, "log": [{"day": 0, "code": "MATERIAL_SHORT", "of": "base.one"}]}},
+    {"do": "sail", "convoy": "convoy.one", "from": "yard.one", "to": "base.one", "load": {"essence": 10}, "arrives": 20, "expect": {"stock": {"yard.one": {"essence": 10}}, "log": [{"day": 0, "code": "SAILED", "of": "convoy.one"}]}},
+    {"do": "awaken", "at": "yard.one", "expect": {"stock": {"yard.one": {"essence": 0}}, "log": [{"day": 0, "code": "MATERIAL_SPENT", "of": "yard.one", "amount": 10}]}},
+    {"do": "awaken", "at": "yard.one", "expect": {"stock": {"yard.one": {"essence": 0}}, "log": [{"day": 0, "code": "MATERIAL_SHORT", "of": "yard.one"}]}},
+    {"do": "close", "days": 20, "expect": {"stock": {"base.one": {"essence": 10}}, "log": [{"day": 20, "code": "CARGO_RECEIVED", "of": "convoy.one", "good": "essence", "amount": 10}]}},
+    {"do": "awaken", "at": "base.one", "expect": {"stock": {"base.one": {"essence": 0}}, "log": [{"day": 20, "code": "MATERIAL_SPENT", "of": "base.one", "amount": 10}]}}
+  ]}
+ ]
+}

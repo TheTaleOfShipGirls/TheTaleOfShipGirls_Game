@@ -1,0 +1,116 @@
+using System.Collections.Immutable;
+
+namespace Maritime.Simulation.Economy;
+
+/// <summary>What one station does in a day. Uses and Makes hold only amounts above 0, the others every good.</summary>
+internal sealed record StationFigures(ImmutableSortedDictionary<string, long> Makes, ImmutableSortedDictionary<string, long> Uses,
+    ImmutableSortedDictionary<string, long> Opening, ImmutableSortedDictionary<string, long> Reserve, ImmutableSortedDictionary<string, long> Full,
+    bool HasYard, long WorksPerDay);
+
+/// <summary>
+/// A plan that has been checked, sorted for use. It never changes during a campaign. Each message of a refusal starts with
+/// a code and names the fault.
+/// </summary>
+internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string ShipGood, string WorkGood, ImmutableSortedDictionary<StationId, StationFigures> Stations,
+    WorksRecipe Works, ImmutableSortedDictionary<string, HullClass> Hulls, ProjectTerms Project, GoodPrice Awakening)
+{
+    /// <summary>Keeps every sum of a long campaign far from overflow.</summary>
+    private const long Most = 1_000_000;
+
+    public static EconomyRules From(EconomyPlan plan, IEnumerable<EconomyStation> stations)
+    {
+        var goods = Named("GOOD", "good", plan.Goods, x => x).Keys.ToImmutableSortedSet(StringComparer.Ordinal);
+        Known(plan.ShipGood, "Ships burn");
+        Known(plan.WorkGood, "Work needs");
+
+        var classes = Named("CLASS", "class", plan.Classes, x => x.Id);
+        foreach (var (id, kind) in classes)
+        {
+            foreach (var list in new[] { kind.Makes, kind.Uses, kind.Opening, kind.Reserve, kind.Full }) Amounts($"Class '{id}'", list);
+            WorksOf(id, kind.WorksPerDay);
+        }
+
+        var works = plan.Works;
+        Known(works.Input, "The works use");
+        Known(works.Output, "The works make");
+        if (works.Input == works.Output) throw Fault("WORKS", $"The works turn '{works.Input}' into itself.");
+        Positive(Math.Min(works.InputAmount, works.OutputAmount), "A batch of the works");
+        Positive(Math.Max(works.InputAmount, works.OutputAmount), "A batch of the works");
+
+        var hulls = Named("HULL", "hull class", plan.Hulls, x => x.Id);
+        foreach (var (id, hull) in hulls)
+        {
+            Known(hull.Material, $"Hull class '{id}' is built of");
+            foreach (var terms in new[] { hull.Terms, hull.AfterProject })
+            {
+                Positive(terms.Days, $"The days of hull class '{id}'");
+                Positive(terms.PerDay, $"The material a day of hull class '{id}'");
+            }
+        }
+        Known(plan.Project.Good, "The project gives");
+        Positive(plan.Project.Days, "The days of the project");
+        Positive(plan.Project.Amount, "The yield of the project");
+        Known(plan.Awakening.Good, "An awakening costs");
+        Positive(plan.Awakening.Amount, "The price of an awakening");
+
+        var figures = Named("STATION", "station", stations, x => x.Id).ToImmutableSortedDictionary(pair => new StationId(pair.Key), pair => Figures(pair.Value));
+        return new(goods, plan.ShipGood, plan.WorkGood, figures, works, hulls, plan.Project, plan.Awakening);
+
+        StationFigures Figures(EconomyStation station)
+        {
+            if (!classes.TryGetValue(station.Class, out var kind)) throw Fault("CLASS", $"Station '{station.Id}' has the unknown class '{station.Class}'.");
+            if (station.Makes is { } own) Amounts($"Station '{station.Id}'", own);
+            var worksPerDay = station.WorksPerDay ?? kind.WorksPerDay;
+            WorksOf(station.Id, worksPerDay);
+            var makes = Every(kind.Makes).SetItems(station.Makes ?? new Dictionary<string, long>()).Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal);
+            var full = Every(kind.Full);
+            // Such a station would make nothing for ever, and nobody would be told.
+            foreach (var good in worksPerDay > 0 ? makes.Keys.Append(works.Output) : makes.Keys)
+                if (full[good] == 0) throw Fault("AMOUNT", $"Station '{station.Id}' makes '{good}' but has no full mark for it.");
+            return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening), Every(kind.Reserve), full, kind.HasYard, worksPerDay);
+        }
+
+        ImmutableSortedDictionary<string, long> Every(IReadOnlyDictionary<string, long> amounts) =>
+            goods.ToImmutableSortedDictionary(good => good, good => amounts.GetValueOrDefault(good), StringComparer.Ordinal);
+
+        void Known(string good, string what)
+        {
+            if (!goods.Contains(good)) throw Fault("GOOD", $"{what} the unknown good '{good}'.");
+        }
+
+        void Amounts(string what, IReadOnlyDictionary<string, long> amounts)
+        {
+            foreach (var (good, amount) in amounts)
+            {
+                Known(good, $"{what} names");
+                if (amount is < 0 or > Most) throw Fault("AMOUNT", $"{what} has {amount} of '{good}'. An amount lies between 0 and {Most}.");
+            }
+        }
+    }
+
+    private static void WorksOf(string id, long perDay)
+    {
+        if (perDay is < 0 or > Most) throw Fault("AMOUNT", $"The works of '{id}' put out {perDay}. An amount lies between 0 and {Most}.");
+    }
+
+    private static void Positive(long amount, string what)
+    {
+        if (amount is < 1 or > Most) throw Fault("AMOUNT", $"{what} is {amount}. It must be between 1 and {Most}.");
+    }
+
+    private static ImmutableSortedDictionary<string, T> Named<T>(string code, string what, IEnumerable<T> items, Func<T, string> read)
+    {
+        var named = ImmutableSortedDictionary.CreateBuilder<string, T>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (item is null) throw Fault(code, $"A {what} is empty.");
+            var id = read(item);
+            if (string.IsNullOrEmpty(id) || id != id.Trim() || id.Any(char.IsControl)) throw Fault(code, $"A {what} has a blank or padded identifier.");
+            if (named.ContainsKey(id)) throw Fault(code, $"The {what} '{id}' is there twice.");
+            named.Add(id, item);
+        }
+        return named.ToImmutable();
+    }
+
+    private static InvalidDataException Fault(string code, string text) => new($"ECONOMY_{code} {text}");
+}
