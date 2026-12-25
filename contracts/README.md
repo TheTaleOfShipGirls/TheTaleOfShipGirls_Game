@@ -31,7 +31,7 @@ JSON rules and number ranges are those of v1. Every field is required except `es
 
 Identifiers are permanent, unique across the whole file and 1 to 64 characters of `a-z`, `0-9` and `-`. A prefix has no meaning.
 
-**Version 3** is version 2 with these additions. The sample has it. Version 2 is still read, and refuses all of them. See the [decision](../docs/adr/0011-abilities-and-delegation.md).
+**Version 3** is version 2 with these additions. The sample has it. Version 2 is still read, and refuses all of them, though not a field that is null. See the [decision](../docs/adr/0011-abilities-and-delegation.md).
 
 | Field | Rules |
 | --- | --- |

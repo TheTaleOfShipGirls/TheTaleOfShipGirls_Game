@@ -184,6 +184,18 @@ public class CommandTests
         }
     }
 
+    [Theory]
+    [InlineData("fl-a", false)]
+    [InlineData("fl-d", true)]
+    public void A_delegation_is_for_one_fleet(string delegated, bool isLeadersFault)
+    {
+        var campaign = Start(VoyageTests.TwoFleets());
+        Give(campaign, 100, Leader, new SetFleetDelegation(new(delegated), true));
+        Give(campaign, 14399, FleetPost, Both, asked: Leader);
+        campaign.AdvanceTo(new(30000));
+        Assert.Equal((isLeadersFault, isLeadersFault ? 44 : 50), (Meeting(campaign).IsMakersFault, Trust(campaign)));
+    }
+
     [Fact]
     public void An_instruction_stays_the_leaders_even_to_a_delegated_fleet()
     {
@@ -231,6 +243,7 @@ public class CommandTests
             campaign.AdvanceTo(new(101));
             Assert.Equal(isDelegated ? 0 : 1, campaign.Reports(Leader).Count(x => x.Kind == EventKind.Replaced));
             Assert.Single(campaign.Reports(FleetPost), x => x.Kind == EventKind.Replaced);
+            Assert.Equal(isDelegated ? null : Leader, Assert.Single(campaign.View().Log.OfType<OrderReplaced>()).Order.AskedLeader);
         }
     }
 
@@ -280,10 +293,25 @@ public class CommandTests
         { "she overtook herself", s => Overtaken(s)["facts"]!["person"] = Commander },
         { "another post", s => Overtaken(s)["facts"]!["subject"] = "po-a2" },
         { "nothing was overtaken", s => Overtaken(s)["cause"] = 1 },
+        { "the order that she was appointed by", s => Overtaken(s)["order"] = "leader:gov-a/1" },
         { "no cause", s => Overtaken(s).AsObject().Remove("cause") }
     };
 
     private static JsonNode Overtaken(JsonNode state) => state["events"]!.AsArray().Single(x => (int)x!["kind"]! == (int)EventKind.Overtaken)!;
+
+    /// <summary>She waited for another post first, but that is not the wait that ended.</summary>
+    [Fact]
+    public void An_overtaken_appointment_names_the_one_to_the_same_post()
+    {
+        var campaign = Start();
+        Give(campaign, 14399, FleetPost, Both);
+        foreach (var (at, officer, post) in new[] { (14500, Officer, FleetPost), (14600, Officer, "po-a1"), (14700, Commander, "po-a1") }) Give(campaign, at, Leader, new AppointOfficer(officer, post));
+        campaign.AdvanceTo(new(14701));
+        var numbers = campaign.State.Events.Where(x => x.Kind == EventKind.Appointed && x.Facts.Person == Officer).Select(x => x.Id).ToList();
+        Assert.Equal(numbers[1], campaign.State.Events.Single(x => x.Kind == EventKind.Overtaken).Cause);
+        Load(campaign, _ => { });
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, s => Overtaken(s)["cause"] = numbers[0])).Message);
+    }
 
     [Theory]
     [MemberData(nameof(Forgeries))]
@@ -293,16 +321,16 @@ public class CommandTests
         Give(campaign, 15000, Leader, new SetFleetDelegation(new("fl-a"), true));
         Give(campaign, 15000, Leader, new AppointOfficer(Commander, "po-a1"));
         campaign.AdvanceTo(new(15001));
-        Load(_ => { });
-        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(edit)).Message);
+        Load(campaign, _ => { });
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, edit)).Message);
         Assert.NotEmpty(label);
+    }
 
-        void Load(Action<JsonNode> change)
-        {
-            var save = JsonNode.Parse(campaign.Save())!;
-            change(save["state"]!);
-            save["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(save["state"]!.ToJsonString()));
-            Campaign.Load(Scenario.From(Sample()), Encoding.UTF8.GetBytes(save.ToJsonString()));
-        }
+    private static void Load(Campaign campaign, Action<JsonNode> change)
+    {
+        var save = JsonNode.Parse(campaign.Save())!;
+        change(save["state"]!);
+        save["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(save["state"]!.ToJsonString()));
+        Campaign.Load(Scenario.From(Sample()), Encoding.UTF8.GetBytes(save.ToJsonString()));
     }
 }
