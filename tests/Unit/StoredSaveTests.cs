@@ -197,9 +197,9 @@ public class StoredSaveTests
     public void Loading_gives_back_every_value_in_memory()
     {
         // Never changes in play, so it comes from the scenario or the seed.
-        string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Stores.Stations[].key", "Random.Seed"];
-        // No order loads cargo or begins a project yet. A save has no place for them, so whoever writes that order adds one.
-        string[] later = ["Stores.Cargo", "Stores.Projects"];
+        string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Stores.Rules", "Stores.Stations[].key", "Random.Seed"];
+        // No order loads cargo, begins a project or lays down a hull yet. A save has no place for them, so whoever writes that order adds one.
+        string[] later = ["Stores.Cargo", "Stores.Projects", "Stores.Stations[].value.Job"];
         // Used only within a minute, so nothing of it is there between two.
         string[] passing = ["Schedule.Current", "Society.Deeds", .. later];
         const string kind = " is ";
@@ -216,7 +216,10 @@ public class StoredSaveTests
         Give(silent, Fleet, new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")]), asked: Leader);
         silent.AdvanceTo(new(16000));
         // A passage repeats what the departure says, without the fuel. These are not in it. Who holds an office is asked when news arrive.
-        string[] never = ["Knowledge.OnTheWay[].value.Readers[].Holder", .. new[] { "Fuel", "FuelLeft", "Outcome", "Station", "Subject" }.Select(x => $"Passages.Ships[].value.Facts.{x}")];
+        // A shortage is held after a cut only if its news arrive a day later. HistoryTests has that, and held facts are saved like kept ones.
+        string[] shortage = ["Days", "Good", "Missing"];
+        string[] never = [.. shortage.Select(x => $"Events.Held[].value.Facts.{x}"), "Knowledge.OnTheWay[].value.Readers[].Holder",
+            .. shortage.Concat(["Fuel", "FuelLeft", "Outcome", "Station", "Subject"]).Order(StringComparer.Ordinal).Select(x => $"Passages.Ships[].value.Facts.{x}")];
         // Nor such an order that was replaced or refused: sh-a4 is at st-a2 already.
         var turned = Campaign.Start(World, 7);
         Give(turned, Fleet, new DispatchEscort(new("sh-a4"), new("st-a1")), asked: Leader);

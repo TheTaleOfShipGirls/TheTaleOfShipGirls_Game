@@ -1268,6 +1268,7 @@ public class PeopleTests
             Assert.DoesNotContain(plain.View().People.Letters, x => x.Answer is null);
             kinds.UnionWith(plain.State.Events.Kept.Select(x => x.Kind));
         }
-        Assert.Equal([], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));
+        // Shortages need an economy. HistoryTests plays such campaigns.
+        Assert.Equal([EventKind.ShortageBegan, EventKind.ShortageEnded], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));
     }
 }

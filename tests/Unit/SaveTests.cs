@@ -74,11 +74,11 @@ public class SaveTests
     [InlineData("[]", SaveCodes.Unreadable)]
     [InlineData("{}", SaveCodes.Unreadable)]
     [InlineData("""{"format":"1"}""", SaveCodes.Unreadable)]
-    [InlineData("""{"format":5}""", SaveCodes.Unreadable)]
-    [InlineData("""{"format":6,"anything":true}""", SaveCodes.Format)]
-    [InlineData("""{"format":5,"rules":5}""", SaveCodes.Rules)]
-    [InlineData("""{"format":5,"rules":6,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
-    [InlineData("""{"format":5,"rules":6,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
+    [InlineData("""{"format":6}""", SaveCodes.Unreadable)]
+    [InlineData("""{"format":7,"anything":true}""", SaveCodes.Format)]
+    [InlineData("""{"format":6,"rules":6}""", SaveCodes.Rules)]
+    [InlineData("""{"format":6,"rules":7,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
+    [InlineData("""{"format":6,"rules":7,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
     public void A_file_that_is_not_a_usable_save_is_refused(string text, string code) =>
         Assert.Equal(code, Refusal(Encoding.UTF8.GetBytes(text)));
 

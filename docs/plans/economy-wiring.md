@@ -1,6 +1,6 @@
 # The economy joins the game
 
-Status: planned, 2026-12-26. It builds on the [Economy module](economy.md), which nothing calls yet, and on the [cut of old days](bounded-history.md).
+Status: part 1 is done, 2026-12-26. Parts 2 and 3 are planned. It builds on the [Economy module](economy.md), which nothing calls yet, and on the [cut of old days](bounded-history.md).
 
 **Goal.** The clock runs, stations use and make goods each day, and a player can read what each station has. Then she can keep goods back, lay down a hull and begin the project.
 
