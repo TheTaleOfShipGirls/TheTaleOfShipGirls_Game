@@ -18,6 +18,10 @@ public static class Describe
         _ => throw new NotSupportedException(entry.GetType().Name)
     };
 
+    /// <summary>Which days are kept, or null if nothing was cut.</summary>
+    public static string? History(CampaignView view) => view.History is { FromDay: { } from } kept
+        ? $"Kept from Day {from}: {Math.Max(0, view.Now.Minutes / SimTime.MinutesPerDay + 1 - from)} of {kept.Period} days before today{(kept.IsShorter ? ", because of the number of records" : "")}." : null;
+
     private static string Mark(Order order) => order.InstructedBy is not null ? " on instruction" : order.AskedLeader is not null ? " by default" : "";
 
     internal static string Command(Command command) => command switch

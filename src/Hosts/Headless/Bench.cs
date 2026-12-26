@@ -31,7 +31,7 @@ internal static class Bench
             campaign.AdvanceTo(campaign.Now.Plus(60));
         }
         watch.Stop();
-        var events = campaign.View().Log.Count;
+        var events = 2 * (campaign.NextNumber("bench") - 1);
         var live = GC.GetTotalMemory(true) / 1048576.0;
         Console.WriteLine($"escorts={escorts} days={days} events={events} seconds={watch.Elapsed.TotalSeconds:F2} "
             + $"events/s={events / watch.Elapsed.TotalSeconds:F0} days/s={days / watch.Elapsed.TotalSeconds:F1} "

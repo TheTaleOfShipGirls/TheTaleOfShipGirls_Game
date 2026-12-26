@@ -13,8 +13,8 @@ namespace Maritime.Simulation;
 
 internal static partial class StateCodec
 {
-    private const int FormatVersion = 4;
-    private const int RulesVersion = 5;
+    private const int FormatVersion = 5;
+    private const int RulesVersion = 6;
 
     /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
     private const long LargestCounter = long.MaxValue / 2;
@@ -79,11 +79,23 @@ internal static partial class StateCodec
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
             || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
-            || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
+            || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Held) || HasGap(saved.Refused) || HasGap(saved.ConvoyOrders) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
             || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)
             || (saved.News ?? []).Any(x => HasGap(x.Readers) || HasGap(x.Reasons) || x.Reasons.Length != x.Readers.Length)) throw Invalid();
 
         var now = new SimTime(saved.Now);
+        var events = new History
+        {
+            First = saved.FirstEvent ?? 1,
+            Kept = [.. saved.Events ?? []],
+            Held = (saved.Held ?? []).ToImmutableSortedDictionary(x => x.Id, x => x),
+            Since = saved.Since ?? 0,
+            Part = saved.Part,
+            EffectsPart = saved.EffectsPart,
+            Refused = (saved.Refused ?? []).ToImmutableSortedDictionary(x => x.Office, x => x.Count, StringComparer.Ordinal),
+            ConvoyOrders = (saved.ConvoyOrders ?? []).Select(Entry).ToImmutableSortedDictionary(x => HistoryRules.KeyOf(x) ?? throw Invalid(), x => x, StringComparer.Ordinal)
+        };
+        if (events.First is < 1 or > LargestCounter) throw Invalid();
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(
             escort => KeyValuePair.Create(new EscortId(escort.Id), Location(escort))));
         var schedule = Schedule<CampaignEvent>.Restore(now, saved.LastSequence, saved.Pending.Select(item => KeyValuePair.Create(
@@ -146,7 +158,7 @@ internal static partial class StateCodec
         var log = saved.Log.Select(Entry).ToImmutableList();
         // An order in the log has been handled and cannot wait again.
         var firstWaiting = waiting.GroupBy(order => order.Issuer).ToDictionary(group => group.Key, group => group.First().Number);
-        if (log.Any(entry => entry switch
+        if (log.Concat(events.ConvoyOrders.Values).Any(entry => entry switch
         {
             OrderCarriedOut done => done.Order,
             OrderRefused refused => refused.Order,
@@ -171,26 +183,26 @@ internal static partial class StateCodec
                 Letters = Society.Sorted(saved.Letters ?? [], x => x.Id),
                 Promises = Society.Sorted(saved.Promises ?? [], x => x.Id),
                 Trusts = Society.Sorted(saved.Trusts ?? [], Society.Key)
-            }, [.. saved.Events ?? []], new Passages
+            }, events, new Passages
             {
                 Ships = Society.Sorted(saved.Passages ?? [], x => x.Ship),
                 Convoys = Society.Sorted(saved.ConvoyPassages ?? [], x => x.Convoy)
             }, new Knowledge
             {
-                Readers = Society.Sorted((saved.Readers ?? []).Select(x => new Reader(x.Id,
-                    [.. x.Events.Select((number, index) => Known(number, x.Reasons[index], x.As[index]))],
+                Readers = Society.Sorted((saved.Readers ?? []).Select(x => new Reader(x.Id, x.Count ?? x.Events.Length,
+                    [.. x.Events.Select((number, index) => Known(x.Numbers is { } numbers && index < numbers.Length ? numbers[index] : (x.Count ?? x.Events.Length) - x.Events.Length + index + 1,
+                        number, x.Reasons[index], x.As[index]))],
                     (x.Silences ?? []).ToImmutableSortedSet(StringComparer.Ordinal))), x => x.Id),
                 OnTheWay = (saved.News ?? []).ToImmutableSortedDictionary(x => x.Event, x => new News(x.Event, x.Order,
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
             });
-        return new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now) ? state : throw Invalid();
+        return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now) ? state : throw Invalid();
 
         // When she learned of it follows from the event.
-        Known Known(long number, string reason, int flags)
+        Known Known(long report, long number, string reason, int flags)
         {
-            if (number < 1 || number > (saved.Events?.Length ?? 0)) throw Invalid();
-            var (time, isLate) = (saved.Events![number - 1].Time, (flags & 4) != 0);
-            return new(number, isLate ? time.Plus(news.Delay) : time, isLate, reason, (flags & 1) != 0, (flags & 2) != 0);
+            var (time, isLate) = ((events.Find(number) ?? throw Invalid()).Time, (flags & 4) != 0);
+            return new(report, number, isLate ? time.Plus(news.Delay) : time, isLate, reason, (flags & 1) != 0, (flags & 2) != 0);
         }
     }
 
