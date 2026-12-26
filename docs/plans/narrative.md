@@ -27,14 +27,14 @@ Whole numbers only. Day 1 closes at minute 1,440, like in the Economy. What happ
 | Rule | What happens |
 | --- | --- |
 | An event | Has an office that is asked, a first and a last day, requirements, a number of days to answer, two or more choices, and a default |
-| Requirement | A fact is at least, at most or exactly a number. Yes is 1 and no is 0. All of an event's requirements must hold when the same day closes |
+| Requirement | A fact is at least, at most or exactly a number. Yes is 1 and no is 0. All of an event's requirements must hold when the same day closes. Requirements that can never hold together are refused with `CONTRADICTION` |
 | Opens | After the first day from its first to its last on which the requirements hold. Once, ever |
 | Lapses | After its last day, if it has not opened. It never opens later |
 | Deadline | The day after which it opened plus its days to answer. An answer counts until that day closes |
 | Default | Due when that day closes. It must be closed before the next day or anything else. **Silence never accepts:** a choice marked as accepting what somebody offers cannot be a default |
 | Refused by another module | The caller first tries the commands of a choice and passes on the first code. An answer is then refused and the event stays open. A default closes the event with that code and asks for nothing |
 | Code of a refused answer | The first that applies: no such event, no such choice, what became of the event, and then the code of another module |
-| Effects | All effects of a choice are requested together, in the order written. The caller carries out all or none |
+| Effects | A choice may have none, and so may all choices of an event that only brings news. All effects of a choice are requested together, in the order written. The caller carries out all or none |
 | Order | Openings, lapses and defaults of one day go by the first day of the event, then by its identifier. Defaults come after openings, so an event that opens does not see what a default of that day changes |
 | Once | A day can only follow the day before it, and an event has at most one record. So nothing happens twice, not even after a save is loaded |
 
@@ -61,7 +61,10 @@ A lighthouse keeper asks for oil. The event may open after days 10 to 14, if the
 
 ## For the wiring
 
-- `Step` and `Close` throw if they are called with what `Problems` would name, a day out of turn, a missing fact, or a default that is not due. These are mistakes of the caller, not of a player.
+- **`Problems` is asked once, when a scenario or a save is loaded. `Step` and `Close` trust that.** With faulty events or a faulty state, what they do is not defined. Checking everything again in each call took most of their time.
+- **Compare `FactsNeeded` with the facts the campaign can supply, when a scenario is loaded.** `Problems` does not know them, so a fact that nobody supplies has no code. `Step` throws on the first day it needs one.
+- `Step` and `Close` still throw for a day out of turn, a missing fact, or a default that is not due. These are mistakes of the caller, not of a player.
+- A name follows the rule for all names of the game, `PlainText.IsName`: one line, not padded, and it survives being saved. Anything else is `UNREADABLE_NAME`.
 - `Step`, an answer and a default out of its order also throw while a default is still due. So `Step` and its defaults belong into one change of the campaign.
 - Facts are what is true, not what an office was told. An event tells something by opening, so a scenario must not use a secret fact.
 - If the events change between versions, an old save may not fit them any more. `Problems` then says `UNKNOWN_EVENT` or `STATE_BROKEN`. A new event whose last day is already over does that too, and so can a changed window, deadline or choice of an event that is long over.
