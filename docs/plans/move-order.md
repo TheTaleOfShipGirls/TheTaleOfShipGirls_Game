@@ -39,7 +39,7 @@ All ships of the fleet that are in the port sail together at the speed of the sl
 This is the draft of the game's core for step 4. Its own plan and review can still change it.
 
 - **The command** is `MoveFleet(FleetId Fleet, StationId From, StationId To)`. `From` says which part of a fleet moves if it lies in two ports.
-- **All stations in one question:** `Campaign.Moves(office, fleet, from)` gives a `MoveOffer(To, Miles, Minutes, Fuel, FuelLeft, Refusal)` for each station, by the function that also carries the order out. The window works nothing out itself.
+- **All stations in one question:** `Campaign.Moves(office, fleet, from)` gives `FleetMoves(Ships, Offers)`: the ships that would sail, and a `MoveOffer(To, Miles, Minutes, Fuel, FuelLeft, Refusal)` for each station, by the function that also carries the order out. The window works nothing out itself.
 - **It answers as the office has heard,** from the stocks and ships it was told of. So a refusal tells no news.
 - **Broken promises** come from `Forecast`, for the station she has chosen.
 
@@ -49,8 +49,6 @@ This is the draft of the game's core for step 4. Its own plan and review can sti
 | Ships at sea or in another port? | They stay where they are and do not follow. If none is in `From` when it acts, the order is refused then, and she reads that in a report |
 | Is a direct route needed? | No. It takes the shortest way along the routes, in one voyage without a stop, to a station of her own government |
 | Can it be called back at sea? | No |
-
-**Still to settle:** the window names the ships that would sail. It needs them from the same answer, or it could name others than the fuel was counted for.
 
 ## How it will be proven
 
