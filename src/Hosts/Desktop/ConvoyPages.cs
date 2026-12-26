@@ -10,7 +10,7 @@ public partial class Convoy
     private Control StartPage() => new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
         // The first focus. Enter pressed once too often on the way here must not start a run.
         Say("World and convoy", "Title", wraps: false).Focusable("title").Narrow(),
-        Row(Press("world-open", "World map", ShowWorld, isOff: globe is null), Say(worldProblem is null ? "Look around. Nothing can be ordered there yet." : $"The world file cannot be used. {worldProblem}")),
+        Row(Press("world-open", "World map", ShowWorld, isOff: globe is null), Say(worldProblem is null ? $"Look around. Nothing can be ordered there yet. {worldNote}" : $"The world file cannot be used. {worldProblem}")),
         Say("The convoy", "Heading"),
         Say(introduction),
         Say($"Start from {startClock}, paused", "Heading"),

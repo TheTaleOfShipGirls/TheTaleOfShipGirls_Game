@@ -20,6 +20,12 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · A world of your own
+
+- A player with a world file of their own had to name it at every start. The program now also looks for `world.json` beside the saves, outside of any checkout.
+- **A damaged file there does not stop the map:** the sample opens, and the first page names the file and says what is wrong. A file named by the option or the variable is still never replaced.
+- The checks never read the developer's own world. The review found two starts that did.
+
 ## 2026-12-26 · The world map comes first
 
 - A player could not find the world map, because the program opens on the convoy sample. The map is the first button now.
