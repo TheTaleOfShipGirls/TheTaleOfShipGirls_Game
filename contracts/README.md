@@ -29,7 +29,7 @@ JSON rules and number ranges are those of v1. Every field is required except `es
 | `characters` | `id`, `government`, `factions`, and either `escort` or `station` | With `escort` she is that ship, and her location is the ship's. A ship is at most one character, of its own government. Without `escort` she must be the leader of her government: no rule gives anyone else without a ship a meaning yet. Factions are of the same government |
 | `posts` | `id`, `kind`, `of`, `holder` | Exactly one post per station (`station`) and per fleet (`fleet`). The holder is a character of the same government who is a ship, or null. An officer holds at most one post |
 
-Identifiers are permanent, unique across the whole file and 1 to 64 characters of `a-z`, `0-9` and `-`. A prefix has no meaning.
+Identifiers are permanent, unique across the whole file and 1 to 64 characters of `a-z`, `0-9` and `-`. Dots may join parts, as in `station.001`, but not stand at an end or beside each other. A prefix has no meaning.
 
 **Version 3** is version 2 with these additions. The sample has it. Version 2 is still read, and refuses all of them, though not a field that is null. See the [decision](../docs/adr/0011-abilities-and-delegation.md).
 
@@ -39,7 +39,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `abilities` of a character | `tactics`, `logistics` and `administration`, each from 1 to 20. Required with `escort`, and not allowed without |
 | `historyDays` | Optional. Whole days of the record kept before today, 1 to 3650, and 30 without it. Older days are cut, and sooner if there are more than 30,000 records. See the [decision](../docs/adr/0010-how-history-stays-bounded.md) |
 | `newsDelay` | Required. Minutes from 0 to 1440 until an event is known to those who were not there. See the [decision](../docs/adr/0012-news-takes-time.md) |
-| `picture` of a character | Optional. The name of a picture, in the form of an identifier. It never affects a result, and nothing checks that the picture exists |
+| `picture` of a character | Optional. The name of a picture: 1 to 64 characters of `a-z`, `0-9` and `-`, without a dot. It never affects a result, and nothing checks that the picture exists |
 
 `fixture` holds scripted test data. **Published files never contain it.** The reader reports `FIXTURE` if a well-formed file has the field at all, even as null, unless the host allows it, for example `Headless --fixture <scenario.json>`. `--fixture` also comes first for `replay` and `resume`. Minutes count from the campaign start, and every number is above 0.
 
