@@ -231,8 +231,14 @@ public class SaveTests
     public void A_scenario_with_malformed_names_is_refused()
     {
         var harbor = Harbor;
-        var broken = harbor with { Stations = [.. harbor.Stations, "Dock\ud800"] };
-        Assert.Equal("STATION_ID", Assert.Throws<InvalidDataException>(() => ScenarioCheck.Inspect(broken)).Message);
+        foreach (var name in new[] { "Dock\ud800", "Dock\nTwo", "Dock\u2028Two", "Dock\u2029Two", "Dock\tTwo", " Dock" })
+        {
+            var broken = harbor with { Stations = [.. harbor.Stations, name] };
+            Assert.Equal("STATION_ID", Assert.Throws<InvalidDataException>(() => ScenarioCheck.Inspect(broken)).Message);
+            var renamed = ComparisonTests.Sample().Details!;
+            renamed = renamed with { Names = new Dictionary<string, string>(renamed.Names) { ["sh-a1"] = name } };
+            Assert.Equal("NAME", Assert.Throws<InvalidDataException>(() => ScenarioCheck.Inspect(Scenario.From(renamed))).Message);
+        }
     }
 
     [Fact]

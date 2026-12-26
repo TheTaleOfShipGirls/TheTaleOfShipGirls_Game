@@ -16,8 +16,7 @@ internal static class ScenarioV2Check
                 .Concat(script.Promises.Select(x => x?.Id)).Concat(script.Meetings.Select(x => x?.Id))
                 .Concat(script.Disruptions.Select(x => x?.Id))))
             Require(id is not null && IsIdentifier(id) && ids.Add(id), "ID");
-        Require(file.Names.All(name => ids.Contains(name.Key) && !string.IsNullOrWhiteSpace(name.Value)
-            && name.Value == name.Value.Trim() && !name.Value.Any(char.IsControl) && PlainText.CanBeSaved(name.Value)), "NAME");
+        Require(file.Names.All(name => ids.Contains(name.Key) && PlainText.IsName(name.Value)), "NAME");
     }
 
     public static string Inspect(ScenarioV2 file)
