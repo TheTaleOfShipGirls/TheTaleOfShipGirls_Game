@@ -49,14 +49,14 @@ public static class WorldCheck
         {
             if (item is null) throw Fault(code, $"A {what} is empty.");
             var (id, name) = read(item);
-            if (!IsText(id)) throw Fault(code, $"A {what} has a blank or padded identifier.");
+            if (!IsText(id)) throw Fault(code, $"A {what} has a blank, padded or unreadable identifier.");
             if (!ids.Add(id)) throw Fault(code, $"The {what} '{id}' is there twice.");
-            if (!IsText(name)) throw Fault(code, $"The {what} '{id}' has a blank or padded name.");
+            if (!IsText(name)) throw Fault(code, $"The {what} '{id}' has a blank, padded or unreadable name.");
         }
         return ids;
     }
 
-    private static bool IsText(string text) => text.Length > 0 && text == text.Trim() && !text.Any(char.IsControl);
+    private static bool IsText(string text) => PlainText.IsName(text);
 
     private static void Outline(string code, string what, GeoPoint[] points)
     {

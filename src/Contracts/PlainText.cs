@@ -1,10 +1,17 @@
 using System.Buffers;
 using System.Text;
 
-namespace Maritime.Simulation;
+namespace Maritime;
 
-internal static class PlainText
+public static class PlainText
 {
+    /// <summary>
+    /// Whether text can stand as a name or an identifier: on one line, not blank or padded, and without characters that
+    /// break a line or cannot be seen. Two of those do not count as control characters in Unicode.
+    /// </summary>
+    public static bool IsName(string? text) => !string.IsNullOrWhiteSpace(text) && text == text.Trim() && CanBeSaved(text)
+        && !text.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029');
+
     /// <summary>
     /// Whether text survives being saved. Half of a character pair would silently become another
     /// character, so two different names could turn into one.

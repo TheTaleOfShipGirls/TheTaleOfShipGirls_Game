@@ -119,7 +119,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         {
             if (item is null) throw Fault(code, $"A {what} is empty.");
             var id = read(item);
-            if (string.IsNullOrEmpty(id) || id != id.Trim() || id.Any(char.IsControl)) throw Fault(code, $"A {what} has a blank or padded identifier.");
+            if (!PlainText.IsName(id)) throw Fault(code, $"A {what} has a blank, padded or unreadable identifier.");
             if (named.ContainsKey(id)) throw Fault(code, $"The {what} '{id}' is there twice.");
             named.Add(id, item);
         }

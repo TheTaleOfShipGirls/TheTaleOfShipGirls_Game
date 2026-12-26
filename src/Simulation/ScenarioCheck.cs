@@ -36,5 +36,5 @@ public static class ScenarioCheck
         return $"Stations={stations.Count} Routes={edges.Count} Escorts={ids.Count}";
     }
 
-    private static bool IsIdentifier(string? id) => !string.IsNullOrWhiteSpace(id) && id == id.Trim() && Simulation.PlainText.CanBeSaved(id);
+    private static bool IsIdentifier(string? id) => PlainText.IsName(id);
 }
