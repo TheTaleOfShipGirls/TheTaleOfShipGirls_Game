@@ -18,6 +18,12 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast can run ahead of the news, and the standing and the holders of posts are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · Stores on a station's page are planned
+
+- What a station has, what will run short and on which day, and from which day the figures are: a [plan](plans/economy-panel.md) for part 2 of the economy's wiring. Nothing is built.
+- **The core has to give the day of a shortage.** A sum on the screen was right for the sample, and the review showed two cases where it is wrong: a full mark below the stock, and a sailing already taken off.
+- **The query lacks five more things,** first of all what the works take. Iron runs out on day 7 while its use reads 0.
+
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
