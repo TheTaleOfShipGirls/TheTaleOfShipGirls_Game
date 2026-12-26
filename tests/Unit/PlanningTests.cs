@@ -76,6 +76,10 @@ public class PlanningTests
     public void A_station_needs_fuel_only_below_its_low_mark(long fuel, int? sent) =>
         Assert.Equal(sent, Decide(Known([Station("base", fuel, 400), Station("port", 5000, 300)])).OfType<ProposeConvoy>().SingleOrDefault()?.Fuel is { } x ? (int)x : null);
 
+    /// <summary>150 percent of 333 is 499.5.</summary>
+    [Fact]
+    public void Marks_are_rounded_up() => Assert.Single(Decide(Known([Station("base", 499, 333), Station("port", 5000, 300)])));
+
     [Theory]
     [InlineData(550, "port")] // 450 is its low mark, so it can give 100, the least cargo.
     [InlineData(549, "far")]
@@ -189,6 +193,13 @@ public class PlanningTests
     }
 
     [Fact]
+    public void Of_equally_weak_stations_the_nearer_comes_before_the_first_by_name()
+    {
+        var sea = new Sea(["port", "cape", "isle"], [("port", "cape", 200), ("port", "isle", 199)]);
+        Assert.Equal("isle", Assert.IsType<ProposeAttack>(Assert.Single(Planner.Decide(Rules, Known(fleets: Strong, foreign: [Enemy("cape", 100), Enemy("isle", 100)]), sea).Proposals)).Station);
+    }
+
+    [Fact]
     public void A_fleet_goes_whole_or_not_at_all()
     {
         ForeignStation[] cape = [Enemy("cape", 500)];
@@ -197,6 +208,7 @@ public class PlanningTests
         Assert.Null(Target([Fleet("first", Ship("a", 700), Ship("b", 300, station: "near"))], cape));
         Assert.Null(Target([Fleet("first", Ship("a", 700), Ship("b", 300, station: null))], cape));
         Assert.Null(Target([Fleet("first", Ship("a", 700), Ship("b", 300, reach: 199))], cape));
+        Assert.Null(Target([Fleet("first", Ship("a", 700, station: null))], cape));
         Assert.Null(Target([Fleet("first")], [Enemy("cape", 0)]));
         Assert.Null(Target([Fleet("first", Ship("a", 0))], [Enemy("cape", 0)]));
         Assert.Null(Target([Fleet("first", Ship("a", 700) with { AttackReach = 0 })], cape));
