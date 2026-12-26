@@ -96,7 +96,7 @@ A point is `[latitude, longitude]` in degrees with at most three decimals, north
 | `nations` | `id`, `name` |
 | `stations` | `id`, `name`, `position`, `zone` (as written: whether the station lies in it is not checked), and `nation`: who holds it when the campaign starts |
 | `routes` | `from`, `to` and `waypoints` between them, which can be empty. One entry serves both directions. A leg goes the short way round the Earth |
-| `holdings` | Optional. Which station the land belongs to, in cells of one degree. One row for each `lat`, the southern edge of the row in whole degrees, with `runs` of `[west, east, station]` in whole degrees between -180 and 180. Land across the date line needs two runs. The land follows whoever holds the station. Land without a run belongs to nobody |
+| `holdings` | Optional. Which station the land belongs to, in cells of one degree. At most one row for each `lat`, the southern edge of the row in whole degrees, with `runs` of `[west, east, station]` in whole degrees between -180 and 180. Rows and runs may come in any order. Runs of a row may touch but not overlap. Land across the date line needs two runs. The land follows whoever holds the station. Land without a run belongs to nobody. A game from before this field refuses a file that has it |
 
 - An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces, line breaks or control characters.
 - The map is for looking at. It gives no distance to a rule, and a scenario still has its own stations and routes. The convoy of a run is shown if the world has stations with the same `id` as its two ports.

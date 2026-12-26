@@ -57,6 +57,8 @@ public class WorldTests
     [InlineData("view/west", "181", "WORLD_VIEW The view must lie between 85 south and 85 north, with its left edge between -180 and 180.")]
     [InlineData("holdings/0", "null", "WORLD_HOLDING A row of holdings is empty.")]
     [InlineData("holdings/0/lat", "90", "WORLD_HOLDING The row of holdings at latitude 90 lies outside the Earth.")]
+    [InlineData("holdings/0/lat", "-91", "WORLD_HOLDING The row of holdings at latitude -91 lies outside the Earth.")]
+    [InlineData("holdings/0/runs", """[[-181, 2, "st-a1"]]""", "WORLD_HOLDING The row of holdings at latitude 56 has a run from -181 to 2. A run goes from west to east, between -180 and 180.")]
     [InlineData("holdings/1", """{"lat":56,"runs":[]}""", "WORLD_HOLDING The row of holdings at latitude 56 is there twice.")]
     [InlineData("holdings/0/runs", "[null]", "WORLD_HOLDING The row of holdings at latitude 56 has an empty run.")]
     [InlineData("holdings/0/runs", """[[5, 5, "st-a1"]]""", "WORLD_HOLDING The row of holdings at latitude 56 has a run from 5 to 5. A run goes from west to east, between -180 and 180.")]
