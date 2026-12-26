@@ -30,6 +30,16 @@ Pull request 43. The [plan](plans/bounded-history.md) has the examples, and [ADR
 - **The review found a save that could not be loaded:** a version 1 world has no offices, and a refused order that was cut asked for one.
 - `stateVersion` of the printed state is 2: its dated lists hold the kept days, and `history` says from which day on.
 
+## 2026-12-26 · The inside of written events
+
+- The Narrative module exists as pure functions. After each day it opens and lapses written events by fixed rules, and an answer or a default closes one and asks other modules for the effects. [Plan](plans/narrative.md).
+- **An event happens once because of what is kept, not because of care by the caller.** Each event has at most one record, a day can only follow the day before it, and a record that the rules could not have left is refused when it is loaded.
+- **One call a day became two.** The first form took all answers at the end of a day. The owner of the campaign's core found that an answer then took effect a day late, and that two choices competing for the same thing could both be recorded as done.
+- An effect is plain text: a module, a command and its values. Most of those commands do not exist yet, and the module does not need to know.
+- **A name could have made a save that nobody can load.** The module had its own test for names, and half of a character pair passed it. It uses the shared rule now, and so does Planning.
+- Events and what was kept are checked once, when they are loaded. With 500 events over ten years, checking them in every call took nearly all of the 1.5 ms and 1.9 MB a day. Now it is 0.03 ms and 13 KB, all in a debug build.
+- Nothing calls it yet.
+
 ## 2026-12-26 · A world of your own
 
 - A player with a world file of their own had to name it at every start. The program now also looks for `world.json` beside the saves, outside of any checkout.

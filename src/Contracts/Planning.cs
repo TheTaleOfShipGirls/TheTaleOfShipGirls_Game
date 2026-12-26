@@ -89,7 +89,7 @@ public static class PlanningCodes
     public const string EmptyFleet = "EMPTY_FLEET";
     /// <summary>A convoy from a station to itself.</summary>
     public const string SameStation = "SAME_STATION";
-    /// <summary>A line break or another control character, which would break the one line of a reason.</summary>
+    /// <summary>One that breaks the rule for all names, <see cref="PlainText.IsName"/>.</summary>
     public const string UnreadableName = "UNREADABLE_NAME";
     public const string LearnedLater = "LEARNED_LATER";
     public const string FigureRange = "FIGURE_RANGE";
