@@ -8,7 +8,20 @@ public readonly record struct ChartPoint(double X, double Y)
     public ChartPoint Turned(int turns) => new(X + turns * WorldChart.Turn, Y);
 }
 
-public sealed record ChartLand(bool IsLand, IReadOnlyList<ChartPoint> Outline);
+public sealed record ChartLand(bool IsLand, IReadOnlyList<ChartPoint> Outline)
+{
+    private readonly (double West, double East, double Top, double Bottom) box = (Outline.Min(x => x.X), Outline.Max(x => x.X), Outline.Min(x => x.Y), Outline.Max(x => x.Y));
+
+    /// <summary>Whether the place lies in it, at any turn. Most outlines are far away, so their points are not looked at.</summary>
+    internal bool Holds(ChartPoint at)
+    {
+        if (at.Y < box.Top || at.Y > box.Bottom) return false;
+        for (var turn = (int)Math.Ceiling((box.West - at.X) / WorldChart.Turn); at.X + turn * WorldChart.Turn <= box.East; turn++)
+            if (WorldChart.HoldsHere(Outline, at.Turned(turn))) return true;
+        return false;
+    }
+}
+
 public sealed record ChartZone(string Id, string Name, ChartPoint Anchor, IReadOnlyList<ChartPoint> Outline);
 
 /// <param name="Nation">Its place in the list of nations.</param>
@@ -62,7 +75,7 @@ public sealed class WorldChart
     public ChartZone? ZoneAt(ChartPoint at) =>
         IsLand(at) ? null : Zones.FirstOrDefault(x => Holds(x.Outline, at));
 
-    public bool IsLand(ChartPoint at) => Land.LastOrDefault(x => Holds(x.Outline, at))?.IsLand == true;
+    public bool IsLand(ChartPoint at) => Land.LastOrDefault(x => x.Holds(at))?.IsLand == true;
 
     /// <summary>In degrees, north positive.</summary>
     public double LatitudeOf(ChartPoint at) => Degrees(2.5 * (Math.Atan(Math.Exp(0.8 * Radians(top - at.Y))) - Math.PI / 4));
@@ -133,7 +146,7 @@ public sealed class WorldChart
     private static bool Holds(IReadOnlyList<ChartPoint> outline, ChartPoint at) =>
         Enumerable.Range(-MostTurns, 2 * MostTurns + 1).Any(turn => HoldsHere(outline, at.Turned(turn)));
 
-    private static bool HoldsHere(IReadOnlyList<ChartPoint> outline, ChartPoint at)
+    internal static bool HoldsHere(IReadOnlyList<ChartPoint> outline, ChartPoint at)
     {
         var isInside = false;
         for (var (index, before) = (0, outline.Count - 1); index < outline.Count; before = index++)

@@ -122,6 +122,7 @@ public partial class Convoy
         else if (globe.Zone is { } zone) info.With(Say(zone.Name, "Heading"), Say(globe.Chart.Holders.HomeOf(zone.Id) is { } home
             ? $"Home waters of {globe.Chart.Nations[home]}. No other nation has stations here." : "A sea zone. Home waters of nobody."), Say("Nobody has reported who controls it.", "Quiet"));
         else if (globe.Owner is { } owner) info.With(Say($"Land of {globe.Chart.Nations[owner.Nation]}", "Heading"), Say($"It goes with {owner.Name}."));
+        else if (globe.IsLand) info.With(Say(globe.Chart.Holders.HasLand ? "Land of nobody" : "Land", "Heading"), Say(globe.Chart.Holders.HasLand ? "It goes with no station." : "This file does not say whose it is."));
         else info.AddChild(Say("Press a station, land or a sea zone. Drag the map to move it, and use the wheel or + and − to zoom."));
         if (Desk is not null && pin is null) info.AddChild(Say("This world does not have the convoy's stations.", "Quiet"));
         var nations = new VBoxContainer().Wide();

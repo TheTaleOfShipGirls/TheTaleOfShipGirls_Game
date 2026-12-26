@@ -1114,6 +1114,19 @@ public class DeskScreenTests
         // The coast lies up to a cell beyond what the file gives away.
         Assert.Equal("st-w1", Owner(36.6, 51.8));
 
+        // Cell (0, 0) goes to one station and (1, 2) to another. Between them (1, 1) shares a corner with the first and a side with the second.
+        WorldChart Two(string outline) => World(x =>
+        {
+            x["land"] = new JsonArray(JsonNode.Parse(outline));
+            x["holdings"] = JsonNode.Parse("""[{"lat":0,"runs":[[0,1,"st-w1"]]},{"lat":1,"runs":[[2,3,"st-b2"]]}]""");
+        });
+        var coast = Two("""{"kind":"land","outline":[[0,0],[0,3],[2,3],[1.3,1.8],[1.2,1.1],[1,0]]}""");
+        Assert.Equal("st-b2", coast.Holders.LandAt(coast.PlaceOf(1.1, 1.5))?.Id);
+        // The same cell full of land was left to nobody on purpose.
+        var full = Two("""{"kind":"land","outline":[[0,0],[0,3],[2,3],[2,0]]}""");
+        Assert.True(full.IsLand(full.PlaceOf(1.1, 1.5)));
+        Assert.Null(full.Holders.LandAt(full.PlaceOf(1.1, 1.5)));
+
         var fallen = World(x => x["stations"]!.AsArray().Single(one => (string)one!["id"]! == "st-w1")!["nation"] = "gov-c");
         Assert.Equal("Cinder Union", fallen.Nations[fallen.Holders.LandAt(fallen.PlaceOf(52.5, 60))!.Nation]);
         Assert.False(World(x => x.AsObject().Remove("holdings")).Holders.HasLand);

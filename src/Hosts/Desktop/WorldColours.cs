@@ -6,12 +6,16 @@ namespace Maritime.Desktop;
 /// <summary>
 /// The colours of land and sea, made once when a world is loaded. The land is painted from a small picture of its
 /// holders that lies over the whole map, so its coast stays sharp and a redraw costs the same as without colours.
+/// Each shape is there at every turn of the globe that a view can show, so what lies over what is settled here.
 /// </summary>
 internal sealed class WorldColours
 {
     /// <summary>Points of the picture for one degree. East and west a border is exact, north and south within an eighth of a degree.</summary>
     private const int Fine = 4;
-    private static readonly Color Ground = new("5b6b52");
+    private const int MostTurns = 3;
+    /// <summary>A view shows at most one turn, and its middle lies between 0 and 360 degrees.</summary>
+    private const int FromX = -WorldChart.Turn / 2, ToX = WorldChart.Turn * 3 / 2;
+    public static readonly Color Ground = new("5b6b52");
     private static readonly Vector2[] Nothing = [];
     private readonly WorldChart chart;
     private readonly int rows;
@@ -45,7 +49,7 @@ internal sealed class WorldColours
             land.Add(corners, Look.Water, White);
             // Inland water covers land, so the zones that reach into it are painted once more.
             foreach (var (zone, color) in zones)
-                for (var turn = -2; turn <= 2; turn++)
+                for (var turn = -MostTurns; turn <= MostTurns; turn++)
                     foreach (var part in Geometry2D.IntersectPolygons(outline, zone.Select(x => x + new Vector2(turn * WorldChart.Turn, 0)).ToArray())) land.Add(Triangles(part), color, White);
         }
         (Land, Sea) = (land.Mesh(), sea.Mesh());
@@ -66,7 +70,8 @@ internal sealed class WorldColours
         return image;
     }
 
-    private Vector2 OnPicture(Vector2 place) => new(place.X / WorldChart.Turn, Math.Clamp(place.Y * Fine, 0.01f, rows - 0.01f) / (rows + 1));
+    /// <summary>Land may run past the edges of the view. There it is out of the picture, and also out of sight.</summary>
+    private Vector2 OnPicture(Vector2 place) => new(place.X / WorldChart.Turn, place.Y * Fine / (rows + 1));
     private Vector2 White(Vector2 place) => new(0.5f, (rows + 0.5f) / (rows + 1));
 
     private static Vector2[] Points(IEnumerable<ChartPoint> outline) => [.. outline.Select(x => new Vector2((float)x.X, (float)x.Y))];
@@ -85,9 +90,15 @@ internal sealed class WorldColours
 
         public void Add(List<Vector2> corners, Color color, Func<Vector2, Vector2> place)
         {
-            points.AddRange(corners);
-            places.AddRange(corners.Select(place));
-            colors.AddRange(corners.Select(_ => color));
+            if (corners.Count == 0) return;
+            var (west, east) = (corners.Min(x => x.X), corners.Max(x => x.X));
+            for (var turn = Mathf.CeilToInt((FromX - east) / WorldChart.Turn); west + turn * WorldChart.Turn <= ToX; turn++)
+            {
+                var shift = new Vector2(turn * WorldChart.Turn, 0);
+                points.AddRange(corners.Select(x => x + shift));
+                places.AddRange(corners.Select(place));
+                colors.AddRange(corners.Select(_ => color));
+            }
         }
 
         public ArrayMesh Mesh()

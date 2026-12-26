@@ -16,7 +16,9 @@ internal sealed class Globe
     public Vector2 Size { get; private set; }
     public ChartStation? Station { get; private set; }
     public ChartZone? Zone { get; private set; }
-    /// <summary>The station whose land is selected.</summary>
+    /// <summary>Whether land is selected.</summary>
+    public bool IsLand { get; private set; }
+    /// <summary>The station whose land is selected. Null for land of nobody.</summary>
     public ChartStation? Owner { get; private set; }
 
     public Globe(WorldChart chart)
@@ -66,7 +68,7 @@ internal sealed class Globe
 
     public Vector2 Pixel(ChartPoint place) => new((float)((place.X - Center.X) * Scale) + Size.X / 2, (float)((place.Y - Center.Y) * Scale) + Size.Y / 2);
 
-    public void Select(ChartStation? station, ChartZone? zone, ChartStation? owner = null) => (Station, Zone, Owner) = (station, zone, owner);
+    public void Select(ChartStation? station, ChartZone? zone, bool isLand = false, ChartStation? owner = null) => (Station, Zone, IsLand, Owner) = (station, zone, isLand, owner);
 
     /// <summary>The station after the selected one, in the order of the file.</summary>
     public void Next()
@@ -205,7 +207,7 @@ public partial class WorldMap : Control
             OpenConvoy();
             return;
         }
-        Globe.Select(station, station is null ? Globe.Chart.ZoneAt(place) : null, station is null ? Globe.Chart.Holders.LandAt(place) : null);
+        Globe.Select(station, station is null ? Globe.Chart.ZoneAt(place) : null, station is null && Globe.Chart.IsLand(place), station is null ? Globe.Chart.Holders.LandAt(place) : null);
         Changed();
     }
 
@@ -215,14 +217,14 @@ public partial class WorldMap : Control
         var chart = Globe.Chart;
         Drawn = new(Drawn.Number + 1);
         DrawRect(new(Vector2.Zero, Size), Look.Water);
+        DrawSetTransform(Globe.Pixel(new(0, 0)), 0, new Vector2(Globe.Scale, Globe.Scale));
+        foreach (var shapes in new[] { Globe.Colours.Sea, Globe.Colours.Land }) if (shapes.GetSurfaceCount() > 0) DrawMesh(shapes, Globe.Colours.Holders);
+        if (Globe.Colours.Land.GetSurfaceCount() > 0) Drawn.LandCorners = Globe.Colours.Land.SurfaceGetArrayLen(0);
+        DrawSetTransform(Vector2.Zero);
         var middle = (int)Math.Floor(Globe.Center.X / WorldChart.Turn);
         // Outlines may lie more than a turn away from where they are seen.
         for (var turn = middle - 2; turn <= middle + 2; turn++)
         {
-            DrawSetTransform(Globe.Pixel(new(turn * WorldChart.Turn, 0)), 0, new Vector2(Globe.Scale, Globe.Scale));
-            Paint(Globe.Colours.Sea, turn);
-            if (Paint(Globe.Colours.Land, turn)) Drawn.LandCorners = Globe.Colours.Land.SurfaceGetArrayLen(0);
-            DrawSetTransform(Vector2.Zero);
             foreach (var zone in chart.Zones) if (Line([.. zone.Outline, zone.Outline[0]], turn, new(Look.Haze, 0.3f), 1)) Drawn.Zones.Add(zone.Id);
             foreach (var route in chart.Routes) if (Line(route, turn, new(Look.Haze, 0.6f), 1.5f)) Drawn.Routes.Add(route);
             if (Globe.Zone is { } chosen && Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Light, 3)) Drawn.ChosenZones++;
@@ -272,17 +274,6 @@ public partial class WorldMap : Control
         var area = line.Aggregate(new Rect2(line[0], Vector2.Zero), (all, point) => all.Expand(point));
         if (color.A <= 0.1f || !area.Grow(width).Intersects(new(Vector2.Zero, Size), includeBorders: true)) return false;
         DrawPolyline(line, color, width, true);
-        return true;
-    }
-
-    /// <returns>Whether any of it is in sight.</returns>
-    private bool Paint(ArrayMesh shapes, int turn)
-    {
-        if (shapes.GetSurfaceCount() == 0) return false;
-        var area = shapes.GetAabb();
-        var (left, right) = (Globe.Pixel(new(area.Position.X + turn * WorldChart.Turn, 0)).X, Globe.Pixel(new(area.End.X + turn * WorldChart.Turn, 0)).X);
-        if (right < 0 || left > Size.X) return false;
-        DrawMesh(shapes, Globe.Colours.Holders);
         return true;
     }
 

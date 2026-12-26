@@ -9,6 +9,7 @@ public sealed class WorldHolders
     /// <summary>A lone station colours no sea.</summary>
     private const int LeastAtHome = 2;
     private const int Half = WorldChart.Turn / 2;
+    private static readonly (int, int)[] Sides = [(0, 1), (0, -1), (1, 0), (-1, 0)], Corners = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
     private readonly Dictionary<(int Latitude, int Longitude), ChartStation> cells = [];
     private readonly Dictionary<string, int> homes = [];
     private readonly WorldChart chart;
@@ -27,9 +28,13 @@ public sealed class WorldHolders
         }
         Names = [.. cells.GroupBy(x => x.Value.Nation).OrderBy(x => x.Key).Select(x => (x.Key, At: Middle(Largest([.. x.Select(cell => cell.Key)]))))
             .Where(x => x.At is not null).Select(x => (x.Key, x.At!.Value))];
-        // A file gives a cell to nobody if little of it is land. So that no coast is left bare, a holder reaches one cell farther.
-        foreach (var (cell, holder) in cells.OrderBy(x => x.Key).ToList())
-            foreach (var next in Around(cell)) cells.TryAdd(next, holder);
+        // A file gives a cell to nobody if little of it is land. So that no coast is left bare, a holder reaches one cell
+        // farther, first over the sides and then over the corners. A cell with land in its middle was left out on purpose.
+        var given = cells.OrderBy(x => x.Key).ToList();
+        foreach (var reach in new[] { Sides, Corners })
+            foreach (var (cell, holder) in given)
+                foreach (var next in Around(cell, reach).Where(x => !cells.ContainsKey(x)))
+                    if (!chart.IsLand(chart.PlaceOf(next.Latitude + 0.5, next.Longitude + 0.5))) cells.Add(next, holder);
     }
 
     public bool HasLand => cells.Count > 0;
@@ -51,9 +56,7 @@ public sealed class WorldHolders
 
     private static int Within(int longitude) => ((longitude + Half) % WorldChart.Turn + WorldChart.Turn) % WorldChart.Turn - Half;
 
-    /// <summary>Those that share a side come first.</summary>
-    private static IEnumerable<(int Latitude, int Longitude)> Around((int Latitude, int Longitude) cell) =>
-        new[] { (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1) }.Select(x => (cell.Latitude + x.Item1, Within(cell.Longitude + x.Item2)));
+    private static IEnumerable<(int Latitude, int Longitude)> Around((int Latitude, int Longitude) cell, (int, int)[] reach) => reach.Select(x => (cell.Latitude + x.Item1, Within(cell.Longitude + x.Item2)));
 
     private static List<(int Latitude, int Longitude)> Largest(HashSet<(int Latitude, int Longitude)> left)
     {
@@ -62,7 +65,7 @@ public sealed class WorldHolders
         {
             List<(int Latitude, int Longitude)> land = [left.Min()];
             left.Remove(land[0]);
-            for (var index = 0; index < land.Count; index++) land.AddRange(Around(land[index]).Where(left.Remove));
+            for (var index = 0; index < land.Count; index++) land.AddRange(Around(land[index], [.. Sides, .. Corners]).Where(left.Remove));
             if (land.Count > largest.Count) largest = land;
         }
         return largest;

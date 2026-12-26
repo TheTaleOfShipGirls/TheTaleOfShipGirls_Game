@@ -55,7 +55,7 @@ Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/
 
 Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-`. Press a station for its name and holder, or the sea for its zone. **Next station** goes through them all without a mouse. Nothing can be ordered there yet.
 
-Land has the colour of the nation whose station it goes with, and a pale sea is home waters: one nation has at least two stations there and no other has any. A plain sea is nobody's. Press land or sea to read whose it is. Each colour is in the list at the lower right.
+Land has the colour of the nation whose station it goes with, and a tinted sea is home waters: one nation has at least two stations there and no other has any. A plain sea is nobody's. Press land or sea to read whose it is. Each colour is in the list at the lower right.
 
 **To always play with a world of your own,** put its file, named `world.json`, into the folder that holds the `saves` folder. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/world.json`. The first page says which world is loaded and where the program looked. If your file cannot be used, the page names it, says why and opens the sample.
 

@@ -41,6 +41,7 @@ internal sealed partial class ConvoyCheck
             await FollowConvoy("calm");
             await FollowConvoy("interrupted");
         }
+        await EveryPixel();
         await Refusals();
     }
 
@@ -111,6 +112,9 @@ internal sealed partial class ConvoyCheck
         await Tap(OnScreen(new(land.Average(x => x.X), land.Average(x => x.Y))));
         Expect(Globe.Station is null && Globe.Zone is null && Says("Land of Amber League") && Says("It goes with Amber Quay."), "a press on land shows whose it is");
         await Look("world-4-land");
+        Globe.GoTo(Globe.Chart.PlaceOf(40, -90));
+        await Tap(OnScreen(Globe.Chart.PlaceOf(40, -90)));
+        Expect(Globe.Station is null && Globe.Zone is null && Says("Land of nobody"), "a press on land that no station has says so");
         for (var index = 0; index <= Globe.Chart.Stations.Count; index++)
         {
             await Use("world-next");
@@ -248,7 +252,7 @@ internal sealed partial class ConvoyCheck
         File.WriteAllText(file, bare.Replace("LAND", """{"kind":"land","outline":[[0,0],[10,10],[10,0],[0,10]]}"""));
         scene.LoadWorld(file);
         scene.GoToStart();
-        Expect(Globe.Colours.Land.GetFaces().Length == 6, "both halves of a coast that crosses itself are drawn");
+        Expect(Globe.Colours.Land.GetFaces().Length == 12, "both halves of a coast that crosses itself are drawn, at both turns that can be seen");
         await Use("calm");
         await Press(Key.M);
         Expect(Has("world") && !Has("world-convoy") && Says("does not have the convoy's stations"), "says why there is no convoy");
