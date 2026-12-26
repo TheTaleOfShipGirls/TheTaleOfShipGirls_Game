@@ -80,6 +80,11 @@ public class DeskScreenTests
         Assert.Contains(brief, x => x.Label == "Older days" && x.Text.Contains("are not kept", StringComparison.Ordinal));
         Assert.EndsWith("The convoy never sailed.", brief.First(x => x.Label == "Missed" && x.Text.Contains("escorts by", StringComparison.Ordinal)).Text, StringComparison.Ordinal);
         Assert.DoesNotContain(brief, x => x.Label is "You also" or "The other choice");
+
+        // A promise that was kept needs no such excuse.
+        var kept = Open(change: sample => sample["historyDays"] = 1);
+        Sails(kept, Both);
+        Assert.EndsWith("it is missing here.", End(kept).Single(x => x.StartsWith("Older days", StringComparison.Ordinal)), StringComparison.Ordinal);
     }
 
     /// <summary>Another convoy of hers sails after the first. What the screens say of her convoy must not turn to it.</summary>
@@ -101,6 +106,20 @@ public class DeskScreenTests
         Assert.Contains("to send Teal and Plover with", desk.Ending![0].Text, StringComparison.Ordinal);
     }
 
+    /// <summary>Teal stays when the first convoy leaves and sails with the second.</summary>
+    [Fact]
+    public void The_journal_names_the_convoy_she_sailed_with()
+    {
+        var desk = Open(change: sample => sample["fixture"]!["convoys"]!.AsArray().Add(new JsonObject
+        { ["id"] = "cv-2", ["fleet"] = "fl-a", ["from"] = "st-a1", ["to"] = "st-a2", ["escorts"] = new JsonArray("sh-a1") }));
+        Sails(desk, WithoutHer);
+        To(desk, 14450);
+        Assert.True(desk.Campaign.Submit(new("po-af", desk.Campaign.NextNumber("po-af"), new SailConvoy(new("cv-2"), [new("sh-a1")])) { InstructedBy = "leader:gov-a" }).IsQueued);
+        To(desk, 14460);
+        Assert.Contains("for Saltmere with Convoy CV-2,", Flat(desk.Journal.Body), StringComparison.Ordinal);
+        Assert.Contains("left out of Convoy CV-1,", Flat(desk.Journal.Body), StringComparison.Ordinal);
+    }
+
     /// <summary>Every command there is, so that a new one cannot break the list again.</summary>
     [Fact]
     public void The_orders_list_can_show_every_command()
@@ -116,6 +135,9 @@ public class DeskScreenTests
         Assert.All(desk.Orders, x => Assert.Equal("Your office", x.Through));
         desk.Advance(1);
         Assert.Equal(4, desk.Orders.Count);
+        // An answer to a letter that has not come. The window never gives one.
+        Assert.True(desk.Campaign.Submit(new("ch-a0", desk.Campaign.NextNumber("ch-a0"), new AnswerLetter(Letter, LetterAnswer.Explain))).IsQueued);
+        Assert.Equal("Answer a letter you do not have: explain", desk.Orders[0].What);
         // Those above, and the three that other tests show.
         Assert.Equal(commands.Length + 3, typeof(Command).Assembly.GetTypes().Count(x => x.IsSubclassOf(typeof(Command))));
     }

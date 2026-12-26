@@ -17,7 +17,8 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
     {
         var (acted, entry) = settled.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Order.Command is SailConvoy);
         var lines = new List<Line> { new("Who decided", Decision(acted)) };
-        if (facts.Kept.FromDay is { } from) lines.Add(new("Older days", $"Days before Day {from} are not kept. Ships you sent away then are missing here, so this page does not say what broke the promise of escorts."));
+        if (facts.Kept.FromDay is { } from) lines.Add(new("Older days", $"Days before Day {from} are not kept. If you sent a ship away alone then, it is missing here"
+            + (story.Judged is { Facts.Outcome: not "KEPT" } ? ", so this page does not say what broke the promise of escorts." : ".")));
         lines.AddRange(settled.Where(x => x.Entry is OrderCarriedOut && x.Order.Command is DispatchEscort).Select(x => (x.Entry.Time, One: (DispatchEscort)x.Order.Command))
             .Select(x => new Line("You also", $"{At(x.Time)}: sent {story.NameOf(x.One.Escort.Value)} alone to {story.NameOf(x.One.Destination.Value)}.")));
         foreach (var judged in story.Told.Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged))

@@ -488,7 +488,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     {
         SailConvoy sail => $"Sail {Story.ConvoyName(sail.Convoy.Value)} with {story.NamesOf(ShipsOf(sail))}",
         DispatchEscort one => $"Send {story.NameOf(one.Escort.Value)} to {story.NameOf(one.Destination.Value)}",
-        AnswerLetter answer => $"Answer {story.NameOf(facts.Letters.Single(x => x.Id == answer.Letter).From)}'s letter: {(answer.Answer == LetterAnswer.Explain ? "explain" : "promise")}",
+        AnswerLetter answer => $"Answer {(facts.Letters.FirstOrDefault(x => x.Id == answer.Letter) is { } letter ? $"{story.NameOf(letter.From)}'s letter" : "a letter you do not have")}: {(answer.Answer == LetterAnswer.Explain ? "explain" : "promise")}",
         AppointOfficer appoint => $"Appoint {story.NameOf(appoint.Officer)} to command {(facts.World.Posts.FirstOrDefault(x => x.Id == appoint.Post) is { } post ? story.NameOf(post.Of) : appoint.Post)}",
         SetFuelReserve reserve => $"Keep {reserve.Tonnes} t of fuel back at {story.NameOf(reserve.Station.Value)}",
         SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",
