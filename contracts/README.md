@@ -9,7 +9,7 @@ One UTF-8 JSON object per file. See [the fixture](../samples/harbor.json). All f
 | routes | One or more directed edges with distinct existing station IDs `from` and `to`, and positive integer `distanceNm` in nautical miles. Each ordered pair occurs once. |
 | escorts | One or more entries with unique string `id`, existing `station` and positive integer `speedKnots` in knots |
 
-Numbers fit signed 32-bit integers. IDs are nonblank, have no leading or trailing whitespace, line breaks or control characters, and compare ordinally within each collection. A file with another schema version reports `VERSION` even if it has unfamiliar fields. Disconnected stations are permitted. Exit 0 reports counts. Exit 1 reports a validation code and exit 2 indicates usage or unreadable input. The [test cases](../tests/check.py) specify the diagnostics. Increment the schema version for incompatible changes. Keep prior fixtures for migration tests.
+Numbers fit signed 32-bit integers. IDs are nonblank, have no leading or trailing whitespace, line breaks or control characters, and compare ordinally within each collection. **In every file here** the two Unicode separators for lines and paragraphs (U+2028 and U+2029) count as line breaks, and half of a character pair is refused like a control character. A file with another schema version reports `VERSION` even if it has unfamiliar fields. Disconnected stations are permitted. Exit 0 reports counts. Exit 1 reports a validation code and exit 2 indicates usage or unreadable input. The [test cases](../tests/check.py) specify the diagnostics. Increment the schema version for incompatible changes. Keep prior fixtures for migration tests.
 
 # Scenario v2
 
@@ -97,7 +97,7 @@ A point is `[latitude, longitude]` in degrees with at most three decimals, north
 | `stations` | `id`, `name`, `position`, `zone` (as written: whether the station lies in it is not checked), and `nation`: who holds it when the campaign starts |
 | `routes` | `from`, `to` and `waypoints` between them, which can be empty. One entry serves both directions. A leg goes the short way round the Earth |
 
-- An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces, line breaks or control characters. The two Unicode separators for lines and paragraphs count as line breaks.
+- An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces, line breaks or control characters.
 - The map is for looking at. It gives no distance to a rule, and a scenario still has its own stations and routes. The convoy of a run is shown if the world has stations with the same `id` as its two ports.
 - Drawn in the Miller projection. Land shows as flat shapes, and east and west join.
 
