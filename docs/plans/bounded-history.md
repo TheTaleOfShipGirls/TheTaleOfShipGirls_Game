@@ -1,0 +1,53 @@
+# Bounded history
+
+Status: a plan, 2026-12-26. It builds [ADR-0010](../adr/0010-how-history-stays-bounded.md), which is accepted and gives the reasons. This page only says in which parts, and what each is tested by.
+
+**Goal.** A campaign can run for years. The state and a save keep the present, what people remember, and the last days of the record. Older days go into closed parts, and nothing that a rule, a load or a screen needs is lost with them.
+
+**What is done already.** Since step 2 no rule searches the past, and each reader has a list of what they were told. Only the check at loading, the desk and the printed output still go through everything.
+
+## Parts
+
+Each is a pull request of its own and leaves a game that runs.
+
+| # | What | Done when |
+| --- | --- | --- |
+| 1 | The record is read by number and not by its place in a list. The present holds what loading and the desk still look back for: the last word a leader has of each ship and convoy, the last order for a convoy, how many orders of an office were refused, how many reports a reader has had, and a copy of each event whose news are on the way | Nothing is cut yet. All results, reports and forecasts are as before. Only the form of a save changes |
+| 2 | The cut at midnight, with its two limits. Whole days leave the state as closed parts, each with its two names. Loading checks the days that are kept | The tests below. The convoy sample cuts nothing, and its 32 comparison runs give the same |
+| 3 | The archive on disk beside the saves, and the lines on screen for what is older: "The newest 100 of 412" | A stop between the two writes loses nothing. A missing or damaged part is named with its day, and the campaign goes on |
+
+After part 2 the parts that were cut only wait in memory. A save made then holds the kept days, and the older ones are gone when the program ends. **That is a loss of the journal and never of the game.** So no scenario that is played for more than its period may be released between part 2 and part 3.
+
+## Worked examples for the cut
+
+A scenario with a period of 2 days. **Every number is invented.** Day 1 begins at minute 0, and the cut comes at the end of the first minute of a day.
+
+| Example | Input | Result |
+| --- | --- | --- |
+| C1 The period cuts | Records on days 1 to 4, and day 5 begins | Days 1 and 2 are closed as two parts. Days 3 and 4 are kept |
+| C2 A quiet day | The same, without records on day 2 | One part, for day 1 |
+| C3 The number cuts | A limit of 100 records. Days 3 and 4 have 60 each, and day 5 begins | Day 3 goes as well. The journal says that 1 of 2 days is kept, because of the number of records |
+| C4 One day alone is too much | A limit of 100, and day 4 has 130 | Day 4 goes as well, and none is kept. The limit always holds after a cut |
+| C5 Numbers go on | The last event was 57, and everything was cut | The next event is 58 |
+| C6 A late arrival | A ship sails on day 1 and arrives on day 5 | She arrives as if nothing had been cut. Her voyage holds who ordered it |
+| C7 News on the way | An event at 23:59 of day 1, a news delay of a day and a period of 1 day | The news arrive and are read, although the event was cut |
+| C8 Who decided | The same orders by a player and by an AI | The names of the parts differ, and so do the full checksums. The effects checksums are equal |
+
+## Tests besides
+
+- **Cutting changes nothing.** Random campaigns, each played with a short period and with one that never cuts. Positions, promises, meetings, letters, trust, forecasts, refusals and every report still kept are the same. This is the main test.
+- **Any division of time gives the same parts,** by name.
+- **A save and a load at every midnight** goes on to the same end.
+- **Two years with short voyages** stay below 30,000 records after a cut and below 10 MB for a save.
+- **The desk** shows the same ships and convoys before and after a cut, and no arrival that the leader has not heard of.
+- The other tests that ADR-0010 lists for the archive belong to part 3.
+
+## Choices
+
+- **Two breaks of the save,** with parts 1 and 2. Older saves are refused with a sentence, as before.
+- **The period is an optional field of a scenario.** The convoy sample names one that is longer than its run.
+- **The number of records is counted over the events and the log together,** because both make up a save.
+
+## Not here
+
+Daily and monthly sums of goods come with the economy. When a part may be deleted is for the time when a player can delete saves.
