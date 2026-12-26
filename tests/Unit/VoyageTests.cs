@@ -57,7 +57,7 @@ public class VoyageTests
         return campaign;
     }
 
-    private static int Fuel(Campaign campaign) => campaign.View().Stations.Single(station => station.Id == Home).Fuel;
+    private static long Fuel(Campaign campaign) => campaign.View().Stations.Single(station => station.Id == Home).Fuel;
     private static ConvoyView Convoy(Campaign campaign) => campaign.View().Convoys.Single(convoy => convoy.Id == First);
     private static string[] AtStation(Campaign campaign, StationId station) => [.. campaign.View().Escorts
         .Where(ship => ship.Station == station && ship.Id.Value.StartsWith("sh-a")).Select(ship => ship.Id.Value)];
@@ -620,8 +620,8 @@ public class VoyageTests
             }
         },
         { "arrival under another name", s => Pending(s, "convoy")["source"] = "cv-9" },
-        { "arrival in another phase", s => Pending(s, "convoy")["phase"] = 2 },
-        { "orders in another phase", s => s["pending"]![0]!["phase"] = 2 },
+        { "arrival in another phase", s => Pending(s, "convoy")["phase"] = 20 },
+        { "orders in another phase", s => s["pending"]![0]!["phase"] = 20 },
         { "waiting order number zero", s => s["waiting"]![0]!["number"] = 0 },
         { "waiting orders out of sequence", s =>
             {
@@ -650,11 +650,11 @@ public class VoyageTests
                 s["pending"]![1]!["escort"] = "cv-1";
             }
         },
-        { "fuel missing", s => s.AsObject().Remove("fuel") },
-        { "one stock missing", s => s["fuel"]!.AsArray().RemoveAt(0) },
-        { "negative fuel", s => s["fuel"]![0]!["tonnes"] = -1 },
-        { "more fuel than at the start", s => s["fuel"]![0]!["tonnes"] = 201 },
-        { "negative reserve", s => s["fuel"]![0]!["reserve"] = -1 },
+        { "fuel missing", s => s.AsObject().Remove("stocks") },
+        { "one stock missing", s => s["stocks"]!.AsArray().RemoveAt(0) },
+        { "negative fuel", s => s["stocks"]![0]!["stock"]![0] = -1 },
+        { "more fuel than at the start", s => s["stocks"]![0]!["stock"]![0] = 201 },
+        { "negative reserve", s => s["stocks"]![0]!["reserve"]![0] = -1 },
         { "priority of no fleet", s => s["priorities"]![0]!["fleet"] = "fl-x" },
         { "priority zero", s => s["priorities"]![0]!["priority"] = 0 },
         { "waiting order of two kinds", s => s["waiting"]![0]!["station"] = "st-a1" },
@@ -677,7 +677,7 @@ public class VoyageTests
     {
         var campaign = AtSea();
         campaign.Disrupt("di-1");
-        foreach (var edit in new Action<JsonNode>[] { s => s.AsObject().Remove("disruptions"), s => s["pending"]![0]!["time"] = 3, s => s["pending"]![0]!["phase"] = 3,
+        foreach (var edit in new Action<JsonNode>[] { s => s.AsObject().Remove("disruptions"), s => s["pending"]![0]!["time"] = 3, s => s["pending"]![0]!["phase"] = 40,
             s => s["pending"]![0]!["source"] = "di-2",
             s =>
             {

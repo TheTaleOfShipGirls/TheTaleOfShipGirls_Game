@@ -155,7 +155,7 @@ public sealed record VoyageView(StationId From, StationId To, SimTime Departed, 
 /// <summary>Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voyage);
 
-public sealed record StationView(StationId Id, int Fuel, int Reserve);
+public sealed record StationView(StationId Id, long Fuel, long Reserve);
 
 /// <summary>Plan is the fleet's own plan. Escorts are the ships that sailed, or the plan before. Departed and later values are null until the convoy sails. The planned arrival never changes.</summary>
 public sealed record ConvoyView(ConvoyId Id, StationId From, StationId To, IReadOnlyList<EscortId> Escorts,

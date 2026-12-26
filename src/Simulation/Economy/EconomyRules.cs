@@ -17,6 +17,17 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
     /// <summary>Keeps every sum of a long campaign far from overflow.</summary>
     private const long Most = 1_000_000;
 
+    /// <summary>Stocks of one good that nothing refills, as large as a scenario likes. No day ever closes.</summary>
+    public static EconomyRules FuelOnly(IEnumerable<Station> stations)
+    {
+        const string fuel = "fuel";
+        var none = ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal);
+        return new([fuel], fuel, fuel, stations.ToImmutableSortedDictionary(x => new StationId(x.Id), x => new StationFigures(none, none,
+            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null) { ClosesDays = false };
+    }
+
+    public bool ClosesDays { get; init; } = true;
+
     public static EconomyRules From(EconomyPlan plan, IEnumerable<EconomyStation> stations)
     {
         foreach (var (part, what) in new (object?, string)[] { (plan.Goods, "goods"), (plan.Classes, "classes"), (plan.Hulls, "hull classes"), (stations, "stations") }) Present(part, "The plan", what);

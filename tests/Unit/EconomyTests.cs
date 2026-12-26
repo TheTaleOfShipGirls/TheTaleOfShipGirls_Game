@@ -454,7 +454,7 @@ public class EconomyTests
     public void An_economy_of_fuel_alone_changes_only_by_what_is_taken()
     {
         var none = new Dictionary<string, long>();
-        var plan = new EconomyPlan(["fuel"], "fuel", "fuel", [new("port", none, none, new Dictionary<string, long> { ["fuel"] = 200 }, new Dictionary<string, long> { ["fuel"] = 60 }, none, false, 0)], null, [], null, null);
+        var plan = new EconomyPlan(["fuel"], "fuel", "fuel", [new("port", none, none, new Dictionary<string, long> { ["fuel"] = 200 }, new Dictionary<string, long> { ["fuel"] = 60 }, none, false, 0)], []);
         EconomyStation[] stations = [new("st-a1", "port")];
         var port = new StationId("st-a1");
         var stores = Stores.Open(plan, stations);

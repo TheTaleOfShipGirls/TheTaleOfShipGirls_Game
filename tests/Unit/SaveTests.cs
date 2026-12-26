@@ -118,7 +118,7 @@ public class SaveTests
         { "clock past an arrival", s => s["now"] = 5000 },
         { "arrival missing", s => s["pending"]!.AsArray().RemoveAt(1) },
         { "arrival at the wrong time", s => s["pending"]![1]!["time"] = 362 },
-        { "arrival in another phase", s => s["pending"]![1]!["phase"] = 2 },
+        { "arrival in another phase", s => s["pending"]![1]!["phase"] = 20 },
         { "unknown phase", s => s["pending"]![1]!["phase"] = 9 },
         { "sequence not yet issued", s => s["pending"]![1]!["sequence"] = 99 },
         { "waiting order from a stranger", s => s["pending"]![0]!["source"] = "stranger" },

@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.People;
-using Maritime.Simulation.Supply;
 using Maritime.Simulation.World;
 
 namespace Maritime.Simulation;
@@ -20,6 +20,7 @@ public sealed class Campaign
     private readonly PeopleRules people;
     private readonly NewsRules news;
     private readonly HistoryRules history;
+    private readonly SupplyRules supply;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -32,6 +33,7 @@ public sealed class Campaign
         news = new(scenario, offices);
         history = new(scenario, offices);
         people = new(scenario, offices, news);
+        supply = new(scenario, offices, people, news);
         rules = new(map, offices, people);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
@@ -50,7 +52,8 @@ public sealed class Campaign
             [],
             [],
             Convoys.From(scenario),
-            FuelStores.From(scenario),
+            Stores.From(scenario),
+            new(),
             ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
@@ -59,7 +62,7 @@ public sealed class Campaign
             new(),
             new(),
             new()));
-        campaign.state = campaign.people.Begin(campaign.state);
+        campaign.state = campaign.supply.Begin(campaign.people.Begin(campaign.state));
         return campaign;
     }
 
@@ -197,7 +200,7 @@ public sealed class Campaign
             pair.Value.Voyage is { } v ? new(v.From, v.To, v.Departed, v.Arrives) : null))],
         state.Waiting,
         state.Log,
-        [.. state.Fuel.Stations.Select(pair => new StationView(pair.Key, pair.Value.Tonnes, pair.Value.Reserve))],
+        [.. state.Stores.Stations.Select(pair => new StationView(pair.Key, pair.Value.Stock[state.Stores.ShipGood], pair.Value.Reserve[state.Stores.ShipGood]))],
         [.. state.Convoys.Plans.Select(pair => View(pair.Key, pair.Value, state.Convoys.Voyages.GetValueOrDefault(pair.Key)))],
         ViewPeople(),
         [.. state.Delegated.Select(id => new FleetId(id))],
@@ -223,6 +226,12 @@ public sealed class Campaign
         state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order) : null!)];
 
     /// <summary>
+    /// What a leader's office or a station's own has heard of the stocks of a station of its government. The figures are those of
+    /// the last closed day whose news have arrived. Null for anyone else.
+    /// </summary>
+    public StationReading? Read(string office, StationId station) => supply.Read(state, office, station);
+
+    /// <summary>
     /// The officers who could take a post, the best first. Only a leader's office reads abilities, and only of its own officers.
     /// Empty for anyone else, for a post of another government, and in a world without abilities.
     /// </summary>
@@ -245,7 +254,7 @@ public sealed class Campaign
     public IReadOnlyList<Forecast> Forecast(Order order, params IReadOnlyList<Order> others)
     {
         var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
-        var known = news.AsKnownTo(state, decider);
+        var known = supply.AsKnownTo(news.AsKnownTo(state, decider), decider);
         var (trial, number) = Trial(known, order, others);
         if (number == 0) return [];
         var (commitments, promises) = people.Foreseeable(known, decider);
@@ -311,6 +320,8 @@ public sealed class Campaign
                 return people.LetterDue(before, now, due.Letter);
             case PeopleDue:
                 return people.EndMinute(before, now);
+            case DayDue:
+                return supply.Close(before, now);
             case NewsDue due:
                 return news.Deliver(before, due.Event);
             default:

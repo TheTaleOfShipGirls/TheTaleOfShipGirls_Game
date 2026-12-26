@@ -7,8 +7,12 @@ namespace Maritime;
 /// <param name="ShipGood">What ships burn.</param>
 /// <param name="WorkGood">A station short of this good does no work that day.</param>
 /// <param name="Works">Null if no station turns one good into another. The project and the awakening can be absent as well.</param>
-public sealed record EconomyPlan(string[] Goods, string ShipGood, string WorkGood, StationClass[] Classes, WorksRecipe? Works,
-    HullClass[] Hulls, ProjectTerms? Project, GoodPrice? Awakening);
+public sealed record EconomyPlan(string[] Goods, string ShipGood, string WorkGood, StationClass[] Classes, HullClass[] Hulls,
+    WorksRecipe? Works = null, ProjectTerms? Project = null, GoodPrice? Awakening = null);
+
+/// <summary>The part of a scenario that makes stocks change each day.</summary>
+/// <param name="Stations">One entry for every station of the scenario.</param>
+public sealed record EconomyBlock(EconomyPlan Plan, EconomyStation[] Stations);
 
 /// <param name="Makes">A day, up to the full mark.</param>
 /// <param name="Uses">A day, down to nothing.</param>
@@ -39,6 +43,22 @@ public sealed record EconomyStation(string Id, string Class, IReadOnlyDictionary
 /// <param name="Hull">The class of a finished hull.</param>
 /// <param name="Ship">The cargo ship that was lost, if the rest of her convoy sails on or went before her.</param>
 public sealed record EconomyEntry(long Day, string Code, string Of, string? Good = null, long Amount = 0, string? Hull = null, string? Ship = null);
+
+/// <summary>What an office may read of a station of its government. News take time, so it can be older than what is there now.</summary>
+/// <param name="Day">The day whose close the figures are from, 0 for the start. Null if the scenario has no economy.</param>
+/// <param name="IsPresent">The figures are those of this minute. Otherwise ships that left since and were heard of are counted, and nothing else.</param>
+public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles);
+
+/// <param name="Reserve">What it keeps back now.</param>
+/// <param name="Full">Up to here the station makes more. Null without an economy.</param>
+/// <param name="Makes">A day, as long as there is room. What the works put out is not in it.</param>
+/// <param name="Uses">A day.</param>
+public sealed record GoodReading(string Good, long Stock, long Reserve, long? Full, long Makes, long Uses);
+
+/// <param name="Code">SHORT, WORKS_WAITING or YARD_WAITING.</param>
+/// <param name="Good">What is missing.</param>
+/// <param name="Since">The first day that closed with it.</param>
+public sealed record TroubleReading(string Code, string Good, long Since);
 
 /// <summary>Reasons of a refusal and codes of entries. Those that exist for other orders are in <see cref="OrderCodes"/>.</summary>
 public static class EconomyCodes

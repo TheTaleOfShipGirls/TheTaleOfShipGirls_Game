@@ -473,7 +473,7 @@ public class NewsTests
         {
             ("no arrival", s => s["pending"]!.AsArray().Remove(Pending(s))),
             ("another arrival", s => Pending(s)["time"] = 15361),
-            ("another phase", s => Pending(s)["phase"] = 5),
+            ("another phase", s => Pending(s)["phase"] = 60),
             ("an unknown event", s => Pending(s)["news"] = 999),
             ("nothing on the way", s => s["news"]!.AsArray().RemoveAt(0)),
             ("nobody hears", s => (s["news"]![0]!["readers"], s["news"]![0]!["reasons"]) = (new JsonArray(), new JsonArray())),
@@ -539,7 +539,7 @@ public class NewsTests
         var before = file.Stations.Single(x => x.Id == "st-a1").Fuel;
         var after = Sailed(false, file).View().Stations.Single(x => x.Id.Value == "st-a1").Fuel;
         Assert.True(after < before);
-        Assert.Equal((port, hasPaid ? after : before), (facts.PortOf(file.Escorts.Single(x => x.Id == "sh-a1")), facts.Stock("st-a1")!.Fuel));
+        Assert.Equal((port, hasPaid ? after : before!.Value), (facts.PortOf(file.Escorts.Single(x => x.Id == "sh-a1")), facts.Stock("st-a1")!.Fuel));
     }
 
     [Fact]

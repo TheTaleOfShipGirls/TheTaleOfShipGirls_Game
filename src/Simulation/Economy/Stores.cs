@@ -33,7 +33,7 @@ public sealed record Stores
 
     private const long MostOfOneGood = 1_000_000_000_000_000_000;
 
-    private EconomyRules Rules { get; init; }
+    internal EconomyRules Rules { get; private init; }
 
     /// <summary>The last day that was closed.</summary>
     public long Day { get; private init; }
@@ -43,18 +43,42 @@ public sealed record Stores
     /// <summary>One for each government that ever began one.</summary>
     public ImmutableSortedDictionary<string, Project> Projects { get; private init; } = ImmutableSortedDictionary.Create<string, Project>(StringComparer.Ordinal);
 
+    /// <summary>Those of a scenario at its start. Empty for a v1 world.</summary>
+    /// <exception cref="InvalidDataException">The economy does not fit together.</exception>
+    public static Stores From(Scenario scenario) => Open(RulesOf(scenario));
+
+    private static EconomyRules RulesOf(Scenario scenario) => scenario.Details is { Economy: { } economy } ? EconomyRules.From(economy.Plan, economy.Stations)
+        : EconomyRules.FuelOnly(scenario.Details?.Stations ?? []);
+
     /// <exception cref="InvalidDataException">The plan or the stations do not fit together.</exception>
     public static Stores Open(EconomyPlan plan, IEnumerable<EconomyStation> stations)
     {
-        var rules = EconomyRules.From(plan, stations);
+        return Open(EconomyRules.From(plan, stations));
+    }
+
+    private static Stores Open(EconomyRules rules)
+    {
         return new(rules) { Stations = rules.Stations.ToImmutableSortedDictionary(pair => pair.Key, pair => new StationStores(pair.Value.Opening, pair.Value.Reserve, null)) };
     }
 
     /// <exception cref="InvalidDataException">The plan does not fit together, or the saved parts contradict it or each other.</exception>
     public static Stores Restore(EconomyPlan plan, IEnumerable<EconomyStation> stations, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores,
+        IEnumerable<KeyValuePair<ConvoyId, Cargo>> cargo, IEnumerable<KeyValuePair<string, Project>> projects) =>
+        Restore(EconomyRules.From(plan, stations), day, stores, cargo, projects);
+
+    /// <summary>No order loads cargo, lays down a hull or begins a project yet, so a save has none of them.</summary>
+    /// <exception cref="InvalidDataException">The saved stocks do not fit the scenario.</exception>
+    public static Stores Restore(Scenario scenario, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores)
+    {
+        var restored = Restore(RulesOf(scenario), day, stores, [], []);
+        // Nothing refills a station without an economy.
+        return restored.Rules.ClosesDays || restored.Stations.All(x => x.Value.Stock.All(stock => stock.Value <= restored.Rules.Stations[x.Key].Opening[stock.Key]))
+            ? restored : throw new InvalidDataException(SaveCodes.Invalid);
+    }
+
+    private static Stores Restore(EconomyRules rules, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores,
         IEnumerable<KeyValuePair<ConvoyId, Cargo>> cargo, IEnumerable<KeyValuePair<string, Project>> projects)
     {
-        var rules = EconomyRules.From(plan, stations);
         (stores, cargo, projects) = ([.. stores], [.. cargo], [.. projects]);
         if (stores.Any(x => x.Value is not { Stock: not null, Reserve: not null }) || cargo.Any(x => x.Value is not { Ships: not null } || x.Value.Ships.Values.Any(share => share is null)) || projects.Any(x => x.Value is null))
             throw new InvalidDataException(SaveCodes.Invalid);
@@ -192,6 +216,15 @@ public sealed record Stores
     public string? ReleaseRefusal(StationId station, long amount) => !Stations.TryGetValue(station, out var stores) ? OrderCodes.UnknownStation
         : amount < 0 ? OrderCodes.Amount
         : amount > stores.Free(Rules.ShipGood) ? OrderCodes.FuelReserve : null;
+
+    public bool CanRelease(StationId station, long amount) => ReleaseRefusal(station, amount) is null;
+
+    /// <summary>What ships burn.</summary>
+    public string ShipGood => Rules.ShipGood;
+
+    /// <summary>For a look-ahead of someone who has not heard of everything.</summary>
+    internal Stores WithStock(StationId station, ImmutableSortedDictionary<string, long> stock) =>
+        this with { Stations = Stations.SetItem(station, Stations[station] with { Stock = stock }) };
 
     /// <summary>Fuel for ships that sail without cargo. How much they burn is for the caller to say.</summary>
     public Stores Release(StationId station, long amount)
