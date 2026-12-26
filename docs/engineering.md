@@ -20,6 +20,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · The inside of written events
+
+- The Narrative module exists as pure functions. After each day it opens and lapses written events by fixed rules, and an answer or a default closes one and asks other modules for the effects. [Plan](plans/narrative.md).
+- **An event happens once because of what is kept, not because of care by the caller.** Each event has at most one record, a day can only follow the day before it, and a record that the rules could not have left is refused.
+- **One call a day became two.** The first form took all answers at the end of a day. The owner of the campaign's core found that an answer then took effect a day late, and that two choices competing for the same thing could both be recorded as done.
+- An effect is plain text: a module, a command and its values. Most of those commands do not exist yet, and the module does not need to know.
+- Nothing calls it yet.
+
 ## 2026-12-26 · A world of your own
 
 - A player with a world file of their own had to name it at every start. The program now also looks for `world.json` beside the saves, outside of any checkout.
