@@ -29,7 +29,7 @@ JSON rules and number ranges are those of v1. Every field is required except `es
 | `characters` | `id`, `government`, `factions`, and either `escort` or `station` | With `escort` she is that ship, and her location is the ship's. A ship is at most one character, of its own government. Without `escort` she must be the leader of her government: no rule gives anyone else without a ship a meaning yet. Factions are of the same government |
 | `posts` | `id`, `kind`, `of`, `holder` | Exactly one post per station (`station`) and per fleet (`fleet`). The holder is a character of the same government who is a ship, or null. An officer holds at most one post |
 
-Identifiers are permanent, unique across the whole file and 1 to 64 characters of `a-z`, `0-9` and `-`. A prefix has no meaning.
+Identifiers are permanent, unique across the whole file and 1 to 64 characters of `a-z`, `0-9` and `-`. A dot may join two parts, as in `station.001`, but not stand at an end or beside another dot. A prefix has no meaning.
 
 **Version 3** is version 2 with these additions. The sample has it. Version 2 is still read, and refuses all of them, though not a field that is null. See the [decision](../docs/adr/0011-abilities-and-delegation.md).
 

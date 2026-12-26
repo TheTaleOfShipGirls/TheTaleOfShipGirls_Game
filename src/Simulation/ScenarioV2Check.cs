@@ -64,7 +64,7 @@ internal static class ScenarioV2Check
         // Whoever has no ship can hold no post.
         Require(file.Characters.All(x => (x.Abilities is not null) == (hasAbilities && x.Escort is not null)
             && (x.Abilities is not { } can || new[] { can.Tactics, can.Logistics, can.Administration }.All(value => value is >= 1 and <= 20))), "ABILITY");
-        Require(file.Characters.All(x => x.Picture is null || hasAbilities && IsIdentifier(x.Picture)), "PICTURE");
+        Require(file.Characters.All(x => x.Picture is null || hasAbilities && IsPictureName(x.Picture)), "PICTURE");
 
         // One post for every station and fleet, and none for anything else.
         Require(file.Posts.Select(x => (x.Kind, x.Of)).ToHashSet().SetEquals(
@@ -103,7 +103,11 @@ internal static class ScenarioV2Check
 
     private static bool AreDistinct(string[] ids) => ids.Distinct(StringComparer.Ordinal).Count() == ids.Length;
 
-    private static bool IsIdentifier(string id) => id is { Length: > 0 and <= 64 } && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
+    /// <summary>The world file numbers its stations with a dot, like station.001. It only joins two parts, so no identifier is a folder or hidden.</summary>
+    private static bool IsIdentifier(string id) => id.Length <= 64 && id.Split('.').All(IsPlain);
+    /// <summary>It becomes the name of a file.</summary>
+    private static bool IsPictureName(string name) => name.Length <= 64 && IsPlain(name);
+    private static bool IsPlain(string part) => part.Length > 0 && part.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
     private static bool AreTenths(int one, int other) => one >= 0 && other >= 0 && one <= 10 && one + other == 10;
 
     private static void Require(bool holds, string code)
