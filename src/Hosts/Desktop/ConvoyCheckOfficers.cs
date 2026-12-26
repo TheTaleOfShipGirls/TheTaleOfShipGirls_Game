@@ -14,7 +14,7 @@ internal sealed partial class ConvoyCheck
         // Wide and tall, with green edges that must be cut off. A stretched picture would show them.
         Paint(Path.Combine(inner, "officer-a2.png"), new(600, 250), new(200, 0, 200, 250));
         Paint(Path.Combine(inner, "officer-a4.png"), new(80, 300), new(0, 100, 80, 100));
-        File.WriteAllText(Path.Combine(inner, "officer-a1.png"), "This is no picture.");
+        File.WriteAllBytes(Path.Combine(inner, "officer-a1.png"), new byte[100]);
         Paint(Path.Combine(folder, "outside.png"), new(120, 150), new(0, 0, 120, 150));
         // The sample names no pictures. A name changes no result, so the run is the same.
         var named = 0;
