@@ -3,11 +3,11 @@ using System.Collections.Immutable;
 namespace Maritime;
 
 /// <summary>The figures of the planning rules. They are data. The marks are percentages of a station's reserve.</summary>
-/// <param name="LowPercent">Below this mark a station needs fuel, and none is taken from it below this mark. Above 100, because the fuel of an escort comes out of the same stock.</param>
-/// <param name="FillPercent">A convoy fills a station up to this mark.</param>
+/// <param name="LowPercent">Below this mark a station needs fuel. Above 100.</param>
+/// <param name="FillPercent">A convoy fills a station up to this mark, and only what lies above it is taken from another. Above the low mark, or two stations would send each other the same fuel.</param>
 /// <param name="BeatPercent">A fleet attacks only with at least this percentage of the known defence.</param>
 /// <param name="SightingDays">An older sighting does not count.</param>
-/// <param name="StayDays">For an attacking fleet. More than a landing takes.</param>
+/// <param name="StayDays">For an attacking fleet. At least two more than a landing takes, because a fleet arrives between two decisions.</param>
 /// <param name="LandingDays">How long a landing takes.</param>
 public sealed record PlanningRules(int LowPercent, int FillPercent, long LeastCargo, long MostCargo, int BeatPercent, int SightingDays, int StayDays,
     int LandingDays);
@@ -62,8 +62,11 @@ public sealed record PlanningResult(ImmutableArray<string> Codes, ImmutableArray
 /// <param name="Reason">One line of plain English for a log or a replay. It names only what is in the briefing, and days as the clock shows them.</param>
 public abstract record Proposal(string Office, string Reason);
 
-/// <param name="Escort">Null if none is free.</param>
+/// <param name="Escort">Null if none there is free to go that far.</param>
 public sealed record ProposeConvoy(string Office, string Reason, string From, string To, long Fuel, string? Escort) : Proposal(Office, Reason);
+
+/// <summary>Send one ship back to the others of her fleet.</summary>
+public sealed record ProposeReturn(string Office, string Reason, string Ship, string Station) : Proposal(Office, Reason);
 
 /// <summary>Send a whole fleet to the waters of an enemy station.</summary>
 /// <param name="Days">To stay there.</param>

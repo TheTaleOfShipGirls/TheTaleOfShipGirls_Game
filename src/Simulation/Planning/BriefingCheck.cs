@@ -12,10 +12,10 @@ internal static class BriefingCheck
     public static void Rules(PlanningRules rules)
     {
         if (rules is null) throw new ArgumentException("PLANNING_RULES There are no rules.");
-        if (rules.LowPercent <= 100 || rules.FillPercent < rules.LowPercent || rules.FillPercent > MostPercent) throw Fault("marks");
+        if (rules.LowPercent <= 100 || rules.FillPercent <= rules.LowPercent || rules.FillPercent > MostPercent) throw Fault("marks");
         if (rules.LeastCargo < 1 || rules.MostCargo < rules.LeastCargo || rules.MostCargo > Most) throw Fault("cargo");
         if (rules.BeatPercent is < 100 or > MostPercent) throw Fault("strength for an attack");
-        if (rules.SightingDays < 0 || rules.LandingDays < 1 || rules.StayDays <= rules.LandingDays) throw Fault("days");
+        if (rules.SightingDays < 0 || rules.LandingDays < 1 || rules.StayDays - 2 < rules.LandingDays) throw Fault("days");
 
         static ArgumentException Fault(string part) => new($"PLANNING_RULES The rules have impossible {part}.");
     }
@@ -38,7 +38,7 @@ internal static class BriefingCheck
             .Concat(x.Convoys.SelectMany(c => new[] { c.From, c.To })).Concat(x.Attacks.Select(a => a.Station)).Concat(x.Landings.Select(l => l.Station)).Any(id => !sea.Contains(new(id))), PlanningCodes.UnknownStation);
         var learned = x.Stations.Select(s => s.Learned).Concat(x.Foreign.Select(s => s.Learned)).Concat(x.Seen.Select(s => s.Learned)).ToImmutableArray();
         Refuse(learned.Any(day => day > x.Today), PlanningCodes.LearnedLater);
-        Refuse(x.Today < 0 || learned.Any(day => day < 0) || x.Stations.SelectMany(s => new[] { s.Fuel, s.Reserve }).Concat(ships.SelectMany(s => new[] { s.Strength, s.EscortReach, s.AttackReach }))
+        Refuse(x.Today is < 0 or > Most || learned.Any(day => day < 0) || x.Stations.SelectMany(s => new[] { s.Fuel, s.Reserve }).Concat(ships.SelectMany(s => new[] { s.Strength, s.EscortReach, s.AttackReach }))
             .Concat(x.Foreign.Select(s => s.Guns ?? 0)).Concat(x.Seen.Select(s => s.Strength)).Concat(x.Convoys.Select(c => c.Fuel)).Concat(x.Holding.Select(h => h.DaysLeft)).Any(figure => figure is < 0 or > Most), PlanningCodes.FigureRange);
         Refuse(x.AtWarWith.Concat(x.Foreign.Select(s => s.Government)).Concat(x.Seen.Select(s => s.Government)).Contains(x.Government, StringComparer.Ordinal), PlanningCodes.OwnGovernment);
         return [.. codes];

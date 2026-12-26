@@ -19,14 +19,15 @@ Whole numbers only. The figures in *italics* are data.
 | Rule | What happens |
 | --- | --- |
 | Needs fuel | A station whose stock and fuel on the way together are below the *low mark*, a percentage of its reserve |
-| Can give | What a station has above its own low mark, less what is already promised to convoys that have not sailed. The low mark is above the reserve, so that the escort's fuel usually fits in between |
+| Can give | What a station has above its own *full mark*, less what is already promised to convoys that have not sailed. If it could give down to its low mark, two stations would send each other the same fuel, day after day |
 | Convoy | At most one a day for each station in need, the emptiest first in proportion to its reserve. It comes from the nearest own station that can give the *least cargo*, and fills up to the *full mark*, but carries no more than the *most cargo* |
 | Escort | The weakest free ship at the source that may escort and can reach the destination. Her fleet's office orders the convoy. Without one it goes alone, the office of the source station orders it, and the reason says so |
+| Return | A free ship that is not where the most of her fleet's free strength lies goes there, if she can reach it. A voyage leaves an escort where it ends, and a scattered fleet could never attack |
 | Defence of a zone | The guns of every enemy station known there, and every enemy ship seen there in the last *few days*. Only governments at war with us count. If the guns of one enemy station there are unknown, the zone is not attacked |
 | Free fleet | All its ships are free, at one station, and none was just taken as an escort |
 | Attack | At war only, one a day. Fleets are tried from the strongest down. The target is the weakest zone in reach, if the fleet has a *percentage* of its defence, and if no fleet is already sent there or holds it. The fleet is ordered to stay for some *days* |
-| Landing | In a zone that our side holds, so its guns are beaten, one landing at a time, at the first enemy station by identifier. The fleet that stays there longest orders it, and only if its stay is longer than a *landing takes*. It stays meanwhile, and a zone lost ends the landing by the campaign's rules |
-| Order | Convoys, the neediest station first, then landings by the identifier of the zone, then the attack. A fleet does one thing only |
+| Landing | In a zone that our side holds, so its guns are beaten, one landing at a time, at the first enemy station by identifier. The fleet that stays there longest orders it, and only if its stay is longer than a *landing takes*. It stays meanwhile, and a zone lost ends the landing by the campaign's rules. A stay has to be at least two days longer than a landing, because a fleet arrives between two decisions |
+| Order | Convoys, the neediest station first, then returns by fleet and ship, then landings by the identifier of the zone, then the attack. A ship does one thing a day, and a fleet that attacks or holds a zone nothing else |
 | Marks | Rounded up to whole tonnes, and the strength needed for an attack likewise |
 | Ties | The nearer station, then the identifier by its characters |
 
@@ -36,7 +37,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 
 | Example | Input, on day 12 | Result |
 | --- | --- | --- |
-| P1 A base runs low | A base has 300 t on the clock's day 12 and a reserve of 400. One port 40 miles away has 500 t and a reserve of 300, another at 60 miles has 2,000 and 300. Two free ships of 40 and 70 lie at the second | The nearer port could give only 50 t. 900 t come from the other, with the ship of 40 |
+| P1 A base runs low | A base has 300 t on the clock's day 12 and a reserve of 400. One port 40 miles away has 950 t and a reserve of 300, another at 60 miles has 2,000 and 300. Two free ships of 40 and 70 lie at the second | The nearer port could give only 50 t. 900 t come from the other, with the ship of 40 |
 | P2 Help is on the way | The same, and 400 t are already at sea for the base | Nothing: 700 t is above its low mark of 600 |
 | P3 Two need the same source | Bases with 300 and 100 t, both with a reserve of 400. One port can give 1,000 t. No ship is free | First 900 t to the base with 100, then 100 t to the other. Both go alone |
 | P4 An attack | At war. A fleet of 500 reaches one enemy station, with guns of 200 and a ship of 150 seen on day 10 | It is sent there for 7 days: 455 are needed |
@@ -50,7 +51,8 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - **Blindness.** In a small invented world, an enemy ship that nobody has seen is moved or made stronger, and the choice stays the same. One that was seen does change it.
 - The same knowledge in another order, or under another language of the computer, gives the same proposals and the same text.
 - Every refusal of a briefing that makes no sense, and several at once. Impossible figures of the rule throw.
-- In random briefings no station gives below its low mark, no ship or fleet is used twice, and no proposal names something that is not in the briefing.
+- Sixty days in a row in a small world: two stations never send each other the same fuel, and a fleet that escorts comes together again and attacks.
+- In random briefings no station gives below its full mark, no ship or fleet is used twice, and no proposal names something that is not in the briefing.
 
 ## For the wiring
 

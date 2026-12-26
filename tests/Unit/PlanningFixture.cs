@@ -11,7 +11,7 @@ internal static class PlanningFixture
 
     /// <summary>From the harbour to the two enemy stations, and between the own ones.</summary>
     public static Sea Map { get; } = new(["base", "east", "near", "port", "cape", "isle"],
-        [("near", "base", 40), ("port", "base", 60), ("port", "east", 90), ("near", "east", 95), ("port", "cape", 200), ("port", "isle", 600), ("near", "cape", 210)]);
+        [("near", "base", 40), ("port", "base", 60), ("port", "east", 90), ("near", "east", 95), ("port", "cape", 200), ("port", "isle", 600), ("near", "cape", 210), ("near", "port", 30)]);
 
     /// <summary>Learned today. The clock shows day 12.</summary>
     public static OwnStation Station(string id, long fuel, long reserve) => new(id, $"post-{id}", fuel, reserve, 11);
@@ -39,6 +39,7 @@ internal static class PlanningFixture
     {
         ProposeConvoy x => $"convoy {x.From} > {x.To} {x.Fuel} t with {x.Escort ?? "nobody"}",
         ProposeAttack x => $"attack {x.Station} with {x.Fleet} for {x.Days} days",
+        ProposeReturn x => $"return of {x.Ship} to {x.Station}",
         ProposeLanding x => $"landing at {x.Station} by {x.Fleet}",
         _ => throw new InvalidOperationException(),
     })];

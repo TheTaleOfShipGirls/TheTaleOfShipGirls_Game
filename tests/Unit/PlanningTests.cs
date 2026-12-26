@@ -11,14 +11,14 @@ public class PlanningTests
 {
     // The examples of docs/plans/planning.md.
 
-    private static readonly OwnStation[] LowBase = [Station("base", 300, 400), Station("near", 500, 300), Station("port", 2000, 300)];
+    private static readonly OwnStation[] LowBase = [Station("base", 300, 400), Station("near", 950, 300), Station("port", 2000, 300)];
 
     [Fact]
     public void P1_a_base_runs_low()
     {
         var proposals = Decide(Known(LowBase, [Fleet("home", Ship("wren", 70), Ship("lark", 40))]));
         Assert.Equal(["post-home: convoy port > base 900 t with lark"], Lines(proposals));
-        Assert.Equal("base has 300 t and 0 t on the way for a reserve of 400 t, told on day 12. port, 60 miles away, is the nearest that can spare enough. lark is the weakest free escort there.",
+        Assert.Equal("base has 300 t, 0 t of it promised, and 0 t on the way for a reserve of 400 t, told on day 12. port, 60 miles away, is the nearest that can spare enough. lark is the weakest free escort there.",
             proposals[0].Reason);
     }
 
@@ -28,9 +28,9 @@ public class PlanningTests
     [Fact]
     public void P3_two_need_the_same_source()
     {
-        var proposals = Decide(Known([Station("base", 300, 400), Station("east", 100, 400), Station("port", 1450, 300)]));
+        var proposals = Decide(Known([Station("base", 300, 400), Station("east", 100, 400), Station("port", 1900, 300)]));
         Assert.Equal(["post-port: convoy port > east 900 t with nobody", "post-port: convoy port > base 100 t with nobody"], Lines(proposals));
-        Assert.EndsWith(" No escort is free there.", proposals[0].Reason);
+        Assert.EndsWith(" No escort there is free to go so far.", proposals[0].Reason);
     }
 
     [Fact]
@@ -76,13 +76,17 @@ public class PlanningTests
     public void A_station_needs_fuel_only_below_its_low_mark(long fuel, int? sent) =>
         Assert.Equal(sent, Decide(Known([Station("base", fuel, 400), Station("port", 5000, 300)])).OfType<ProposeConvoy>().SingleOrDefault()?.Fuel is { } x ? (int)x : null);
 
-    /// <summary>150 percent of 333 is 499.5.</summary>
+    /// <summary>150 percent of 333 is 499.5, and of 335 502.5. 130 percent of 101 is 131.3.</summary>
     [Fact]
-    public void Marks_are_rounded_up() => Assert.Single(Decide(Known([Station("base", 499, 333), Station("port", 5000, 300)])));
+    public void Marks_are_rounded_up()
+    {
+        Assert.Single(Decide(Known([Station("base", 499, 333), Station("port", 5000, 300)])));
+        Assert.Contains("so 132 is enough", Decide(Known(fleets: [Fleet("first", Ship("a", 500))], foreign: [Enemy("cape", 101)]))[0].Reason);
+    }
 
     [Theory]
-    [InlineData(550, "port")] // 450 is its low mark, so it can give 100, the least cargo.
-    [InlineData(549, "far")]
+    [InlineData(1000, "port")] // 900 is its full mark, so it can give 100, the least cargo.
+    [InlineData(999, "far")]
     public void The_nearest_station_that_can_spare_the_least_cargo_gives(long fuel, string from)
     {
         var sea = new Sea(["base", "port", "far"], [("port", "base", 60), ("far", "base", 61)]);
@@ -93,13 +97,15 @@ public class PlanningTests
     [Fact]
     public void Fuel_promised_to_a_convoy_that_has_not_sailed_is_gone_from_its_source()
     {
-        // 1,000 above the low mark. 950 are promised elsewhere, so 50 are left.
-        OwnStation[] stations = [Station("base", 300, 400), Station("port", 1450, 300)];
+        // 1,000 above the full mark. 950 are promised elsewhere, so 50 are left.
+        OwnStation[] stations = [Station("base", 300, 400), Station("port", 1900, 300)];
         Assert.Empty(Decide(Known(stations, convoys: [new("port", "east", 950, false)])));
         Assert.Single(Decide(Known(stations, convoys: [new("port", "east", 950, true)])));
         // What is promised can make the source itself needy.
         Assert.Equal(["post-near: convoy near > base 900 t with nobody"],
             Lines(Decide(Known([Station("base", 700, 400), Station("near", 5000, 300)], convoys: [new("base", "east", 400, false)]))));
+        Assert.StartsWith("base has 700 t, 400 t of it promised, and 50 t on the way for a reserve of 400 t, told on day 11. ",
+            Decide(Known([Station("base", 700, 400) with { Learned = 10 }, Station("near", 5000, 300)], convoys: [new("base", "east", 400, false), new("east", "base", 50, true)]))[0].Reason);
     }
 
     [Fact]
@@ -120,6 +126,26 @@ public class PlanningTests
         var sea = new Sea(["alone", "base", "port"], [("port", "base", 60)]);
         var result = Planner.Decide(Rules, Known([Station("alone", 0, 400), Station("base", 300, 400), Station("port", 5000, 300)]), sea);
         Assert.Equal(["post-port: convoy port > base 900 t with nobody"], Lines(result.Proposals));
+    }
+
+    [Fact]
+    public void Proportions_are_compared_exactly()
+    {
+        // The first is fuller by 9 tonnes in 100,000.
+        var needy = Decide(Known([Station("base", 10_009, 100_000), Station("east", 10_000, 100_000), Station("port", 1000, 300)]));
+        Assert.Equal("east", needy.OfType<ProposeConvoy>().Single().To);
+    }
+
+    [Fact]
+    public void What_is_on_the_way_is_not_sent_again() =>
+        Assert.Equal(700, Decide(Known(LowBase, convoys: [new("east", "base", 200, true)])).OfType<ProposeConvoy>().Single().Fuel);
+
+    [Fact]
+    public void Of_equally_near_stations_the_first_by_name_gives_and_is_attacked()
+    {
+        var sea = new Sea(["base", "a", "b", "x", "y"], [("a", "base", 60), ("b", "base", 60), ("a", "x", 9), ("a", "y", 9)]);
+        var briefing = Known([Station("base", 300, 400), Station("b", 5000, 300), Station("a", 5000, 300)], [Fleet("home", Ship("s", 9, "a", canEscort: false))], [Enemy("y", 0), Enemy("x", 0)]);
+        Assert.Equal(["post-a: convoy a > base 900 t with nobody", "post-home: attack x with home for 7 days"], Lines(Planner.Decide(Rules, briefing, sea).Proposals));
     }
 
     [Fact]
@@ -150,6 +176,88 @@ public class PlanningTests
         var briefing = Known(stations, [Fleet("home", Ship("a", 500), Ship("b", 900, canEscort: false))], [Enemy("cape", 0)]);
         Assert.Equal(["post-home: convoy port > east 900 t with a", "post-port: convoy port > base 900 t with nobody"], Lines(Decide(briefing)));
         Assert.Equal(["post-home: attack cape with home for 7 days"], Lines(Decide(briefing with { Stations = [] })));
+    }
+
+    // Returns.
+
+    [Fact]
+    public void A_free_ship_goes_back_to_where_most_of_her_fleet_lies()
+    {
+        string[] Of(params OwnShip[] ships) => Lines(Decide(Known(fleets: [Fleet("home", ships)])));
+        Assert.Equal(["post-home: return of c to port"], Of(Ship("a", 5), Ship("b", 5), Ship("c", 9, station: "near")));
+        // Strength counts, not the number of ships.
+        Assert.Equal(["post-home: return of a to near", "post-home: return of b to near"], Of(Ship("b", 5), Ship("a", 5), Ship("c", 11, station: "near")));
+        // Of two equal halves the first station by name.
+        Assert.Equal(["post-home: return of a to near"], Of(Ship("a", 5), Ship("c", 5, station: "near")));
+        Assert.Empty(Of(Ship("a", 5), Ship("c", 9, station: null)));
+        Assert.Empty(Of(Ship("a", 5), Ship("c", 9, station: "near", free: false)));
+        Assert.Empty(Of(Ship("a", 5), Ship("c", 4, station: "near", reach: 29)));
+        Assert.Single(Of(Ship("a", 5), Ship("c", 4, station: "near", reach: 30) with { AttackReach = 0 }));
+        Assert.Equal("No station has more of the free ships of home than port, by strength. c is free at near, 30 miles away.",
+            Decide(Known(fleets: [Fleet("home", Ship("a", 5), Ship("c", 4, station: "near"))]))[0].Reason);
+    }
+
+    [Fact]
+    public void An_escort_does_not_also_go_back_and_a_fleet_on_an_attack_or_a_stay_is_left_alone()
+    {
+        var split = Fleet("home", Ship("a", 5), Ship("c", 9, station: "near"));
+        Assert.Equal(["post-home: convoy port > base 900 t with a"], Lines(Decide(Known(LowBase, [split]))));
+        Assert.Empty(Decide(Known(fleets: [split], attacks: [new("home", "cape")])));
+        Assert.Empty(Decide(Known(fleets: [split], holding: [new("home", "cape-waters", 3)])));
+    }
+
+    // Many days in a row. A voyage takes two days, and its escort stays where she arrives.
+
+    private static List<(long Day, Proposal Order)> Days(int count, long use, long escortFuel, Dictionary<string, long> stock, OwnFleet fleet, params ForeignStation[] foreign)
+    {
+        var given = new List<(long, Proposal)>();
+        var at = fleet.Ships.ToDictionary(x => x.Id, x => (Station: x.Station!, From: 0L));
+        var cargo = new List<(long Arrives, ConvoyInFlight Convoy)>();
+        for (long day = 0; day < count; day++)
+        {
+            foreach (var x in cargo.Where(x => x.Arrives == day)) stock[x.Convoy.To] += x.Convoy.Fuel;
+            cargo.RemoveAll(x => x.Arrives == day);
+            stock["base"] = Math.Max(0, stock["base"] - use);
+            var briefing = Known([.. stock.Select(x => Station(x.Key, x.Value, 400) with { Learned = day })],
+                [fleet with { Ships = [.. fleet.Ships.Select(x => at[x.Id].From > day ? x with { Station = null, IsFree = false } : x with { Station = at[x.Id].Station })] }],
+                foreign, convoys: [.. cargo.Select(x => x.Convoy)]) with
+            { Today = day };
+            foreach (var order in Decide(briefing))
+            {
+                given.Add((day, order));
+                if (order is ProposeConvoy convoy)
+                {
+                    stock[convoy.From] -= convoy.Fuel + (convoy.Escort is null ? 0 : escortFuel);
+                    cargo.Add((day + 2, new(convoy.From, convoy.To, convoy.Fuel, true)));
+                    if (convoy.Escort is { } ship) at[ship] = (convoy.To, day + 2);
+                }
+                else if (order is ProposeReturn back) at[back.Ship] = (back.Station, day + 2);
+                else return given;
+            }
+        }
+        return given;
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(10, 0)]
+    [InlineData(0, 5)]
+    [InlineData(10, 30)]
+    public void Two_stations_never_send_each_other_the_same_fuel(long use, long escortFuel)
+    {
+        var orders = Days(60, use, escortFuel, new() { ["port"] = 1500, ["base"] = 100 }, Fleet("home", Ship("a", 5), Ship("b", 5)));
+        Assert.All(orders.Select(x => x.Order).OfType<ProposeConvoy>(), x => Assert.Equal("port", x.From));
+        Assert.InRange(orders.Count(x => x.Order is ProposeConvoy), 1, 3);
+    }
+
+    [Fact]
+    public void Escorting_does_not_keep_a_fleet_from_attacking_for_ever()
+    {
+        // Alone none of the three is strong enough.
+        var orders = Days(60, 60, 0, new() { ["port"] = 90_000, ["base"] = 100 }, Fleet("home", Ship("a", 500), Ship("b", 500), Ship("c", 500)), Enemy("cape", 1100) with { Learned = 0 });
+        Assert.Contains(orders, x => x.Order is ProposeConvoy { Escort: not null });
+        Assert.Contains(orders, x => x.Order is ProposeReturn);
+        Assert.IsType<ProposeAttack>(orders[^1].Order);
     }
 
     // Attacks.
@@ -369,7 +477,7 @@ public class PlanningTests
     [Fact]
     public void No_random_briefing_makes_it_take_too_much_or_use_a_ship_twice()
     {
-        int convoys = 0, escorted = 0, attacks = 0, landings = 0;
+        int convoys = 0, escorted = 0, attacks = 0, landings = 0, returns = 0;
         foreach (var seed in Enumerable.Range(1, 3000))
         {
             var briefing = AnyBriefing((ulong)seed);
@@ -381,7 +489,7 @@ public class PlanningTests
             {
                 var taken = sent.Where(x => x.From == station.Id).Sum(x => x.Fuel);
                 var promised = briefing.Convoys.Where(x => x.From == station.Id && !x.HasSailed).Sum(x => x.Fuel);
-                if (taken > 0) Assert.True(100 * (station.Fuel - promised - taken) >= 150 * station.Reserve);
+                if (taken > 0) Assert.True(100 * (station.Fuel - promised - taken) >= 300 * station.Reserve);
             }
             Assert.All(sent, x => Assert.InRange(x.Fuel, 100, 900));
             var ships = briefing.Fleets.SelectMany(fleet => fleet.Ships.Select(ship => (fleet, ship))).ToDictionary(x => x.ship.Id);
@@ -395,6 +503,13 @@ public class PlanningTests
                 Assert.Equal("red", briefing.Foreign.Single(x => x.Id == attack.Station).Government);
                 attacks++;
             }
+            foreach (var back in proposals.OfType<ProposeReturn>())
+            {
+                var (fleet, ship) = ships[back.Ship];
+                Assert.True(ship.IsFree && ship.Station != back.Station && escorts.All(x => x.Escort != back.Ship) && fleet.Ships.Any(x => x.Station == back.Station && x.IsFree));
+                Assert.DoesNotContain(proposals.OfType<ProposeAttack>(), x => x.Fleet == fleet.Id);
+                returns++;
+            }
             foreach (var landing in proposals.OfType<ProposeLanding>())
             {
                 var held = briefing.Holding.Single(x => x.Fleet == landing.Fleet);
@@ -405,7 +520,7 @@ public class PlanningTests
             (convoys, escorted) = (convoys + sent.Length, escorted + escorts.Length);
         }
         // Otherwise the checks above say nothing.
-        Assert.True(convoys > 500 && escorted > 50 && attacks > 60 && landings > 200, $"{convoys} {escorted} {attacks} {landings}");
+        Assert.True(convoys > 500 && escorted > 50 && attacks > 60 && landings > 200 && returns > 200, $"{convoys} {escorted} {attacks} {landings} {returns}");
     }
 
     // Refusals.
@@ -447,6 +562,7 @@ public class PlanningTests
         { "BRIEFING_INCOMPLETE", Whole with { Landings = [new(null!)] } },
         { "DUPLICATE_ID", Whole with { Holding = Whole.Holding.Add(new("other", "isle-waters", 1)) } },
         { "UNKNOWN_STATION", Whole with { Landings = [new("nowhere")] } },
+        { "FIGURE_RANGE", Whole with { Today = 1_000_000_001 } },
         { "FIGURE_RANGE", Whole with { Holding = [new("other", "cape-waters", -1)] } },
         { "DUPLICATE_ID", Whole with { Stations = Whole.Stations.Add(Whole.Stations[0]) } },
         { "DUPLICATE_ID", First((ForeignStation x) => x with { Id = "base" }) },
@@ -498,8 +614,8 @@ public class PlanningTests
     }
 
     public static TheoryData<PlanningRules> Impossible => [
-        null!, Rules with { LowPercent = 100 }, Rules with { FillPercent = 149 }, Rules with { FillPercent = 10_001 }, Rules with { LeastCargo = 0 }, Rules with { MostCargo = 99 },
-        Rules with { MostCargo = 1_000_000_001 }, Rules with { BeatPercent = 99 }, Rules with { BeatPercent = 10_001 }, Rules with { SightingDays = -1 }, Rules with { LandingDays = 0 }, Rules with { StayDays = 5 }];
+        null!, Rules with { LowPercent = 100 }, Rules with { FillPercent = 150 }, Rules with { FillPercent = 10_001 }, Rules with { LeastCargo = 0 }, Rules with { MostCargo = 99 },
+        Rules with { MostCargo = 1_000_000_001 }, Rules with { BeatPercent = 99 }, Rules with { BeatPercent = 10_001 }, Rules with { SightingDays = -1 }, Rules with { LandingDays = 0 }, Rules with { StayDays = 6 }];
 
     [Theory]
     [MemberData(nameof(Impossible), DisableDiscoveryEnumeration = true)]
@@ -510,7 +626,7 @@ public class PlanningTests
     public void The_largest_figures_do_not_overflow()
     {
         const long most = 1_000_000_000;
-        var rules = new PlanningRules(10_000, 10_000, most, most, 10_000, int.MaxValue, int.MaxValue, 1);
+        var rules = new PlanningRules(9_999, 10_000, most, most, 10_000, int.MaxValue, int.MaxValue, 1);
         var briefing = Known([Station("base", 0, most), Station("port", most, 0)], [Fleet("home", Ship("a", most))], [Enemy("cape", most / 100)],
             convoys: [.. Enumerable.Repeat(new ConvoyInFlight("near", "base", most, true), 50)]);
         Assert.Equal([$"post-home: convoy port > base {most} t with a"], Lines(Decide(briefing, rules)));
