@@ -31,13 +31,13 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         // Until something is cut, the state stays as it is. From then on the first day moves with the clock, through quiet days too.
         if (events + entries == 0 && history.Since == 0) return (state, []);
 
-        var needed = Needed(state, since);
+        var first = history.First + events;
+        var needed = Needed(state, since, first);
         // Each reader learned in the order of time, so only the front of a long list is looked at.
         var readers = state.Knowledge.Readers.Values.Select(reader => (Reader: reader, Old: reader.Known.Take(Before(reader.Known, x => x.Told, since)).ToList())).ToList();
         var left = readers.Select(x => (x.Reader, Known: x.Reader.Known.RemoveRange(0, x.Old.Count).InsertRange(0, x.Old.Where(known => needed.Contains(known.Event))))).ToList();
         // News can arrive on a day that is kept, of an event on a day that is not.
-        needed.UnionWith(left.SelectMany(x => x.Known).Select(x => x.Event));
-        var first = history.First + events;
+        needed.UnionWith(left.SelectMany(x => Early(x.Known, since)).Select(x => x.Event));
         var held = needed.Where(number => number < first).ToImmutableSortedDictionary(number => number, number => history[number]);
 
         var closed = ImmutableList<ClosedDay>.Empty;
@@ -60,7 +60,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
             if (ConvoyKey(entry) is { } key && convoyOrders.GetValueOrDefault(key) is not OrderCarriedOut) convoyOrders = convoyOrders.SetItem(key, entry);
         }
         history = history with { Refused = refused, ConvoyOrders = convoyOrders, First = first, Kept = history.Kept.RemoveRange(0, events), Held = held, Since = since, Part = part, EffectsPart = effectsPart };
-        var orders = Orders(state with { Events = history });
+        HashSet<string> orders = state.Knowledge.Readers.Values.All(x => x.Silences.IsEmpty) ? [] : Orders(state with { Events = history });
         return (state with
         {
             Events = history,
@@ -96,15 +96,18 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
     public static HashSet<string> Orders(CampaignState state) => [.. state.Events.All.Select(x => x.Order).Concat(state.Knowledge.OnTheWay.Values.Select(x => x.Order))
         .Concat(state.Society.Commitments.Values.Select(x => x.Cause?.Order)).OfType<string>()];
 
+    /// <summary>What was learned up to the end of the first kept day. News take a day at most, so nothing after that is about a day that was cut.</summary>
+    private static IEnumerable<Known> Early(ImmutableList<Known> known, long since) => known.TakeWhile(x => History.DayOf(x.Told) <= since);
+
     /// <summary>
-    /// The numbers of all events that the present refers to: what people remember, the last sailing and the delays of every ship and
+    /// The numbers of all events before the first kept one that the present refers to, and of some others: what people remember, the last sailing and the delays of every ship and
     /// convoy, an appointment that waits, what broke an open meeting, news on the way, all that a leader heard of a convoy, and what
     /// she had last heard of each ship and of the fuel in each station when the kept days began. A report of a kept day looks back to that.
     /// A convoy sails once, so that is a few events for each.
     /// </summary>
-    public HashSet<long> Needed(CampaignState state, long since)
+    public HashSet<long> Needed(CampaignState state, long since, long first)
     {
-        var numbers = state.Events.All.Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged or EventKind.LetterSent or EventKind.LetterClosed or EventKind.TookPost).Select(x => x.Id).ToHashSet();
+        var numbers = state.Events.All.TakeWhile(x => x.Id < first).Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged or EventKind.LetterSent or EventKind.LetterClosed or EventKind.TookPost).Select(x => x.Id).ToHashSet();
         numbers.UnionWith(state.Passages.Ships.Values.SelectMany(x => new[] { x.Departure, x.Delay?.Event }).OfType<long>());
         numbers.UnionWith(state.Passages.Convoys.Values.SelectMany(x => x.Delays.Select(delay => delay.Event).Append(x.Departure)));
         numbers.UnionWith(state.Posts.Appointed.Values.Select(x => x.Event));
@@ -112,7 +115,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
         foreach (var leader in state.Knowledge.Readers.Values.Where(x => offices.Find(x.Id) is { } office && (office.Kind == OfficeKind.Leader || offices.LeaderIn(office.Government) == x.Id)))
         {
-            var heard = leader.Known.Select(x => (Item: state.Events[x.Event], IsOlder: History.DayOf(x.Told) < since))
+            var heard = Early(leader.Known, since).Select(x => (Item: state.Events[x.Event], IsOlder: History.DayOf(x.Told) < since))
                 .Where(x => x.Item.Kind is EventKind.Departed or EventKind.Arrived or EventKind.Delayed or EventKind.Assigned).OrderBy(x => x.Item.Id).ToList();
             numbers.UnionWith(heard.Where(x => x.Item.Facts.Convoy is not null).Select(x => x.Item.Id));
             var moves = heard.Where(x => x.IsOlder && x.Item.Kind is EventKind.Departed or EventKind.Arrived && x.IsOlder).Select(x => x.Item).ToList();
@@ -140,7 +143,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
             && times.Concat(state.Log.Select(x => x.Time)).All(time => History.DayOf(time) >= Math.Max(history.Since, today - Days))
             && history.Held.Values.All(x => x.Id >= 1 && x.Id < history.First && History.DayOf(x.Time) < history.Since)
             && history.Held.Values.Zip(history.Held.Values.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time)
-            && Needed(state, history.Since).All(number => history.Find(number) is not null);
+            && Needed(state, history.Since, history.First).All(number => history.Find(number) is not null);
 
         static bool IsName(string? name) => name is { Length: 64 } && name.All(char.IsAsciiHexDigitLower);
     }

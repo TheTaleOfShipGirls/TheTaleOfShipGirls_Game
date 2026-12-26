@@ -200,36 +200,14 @@ public class HistoryTests
         var (reloads, afterCut) = (0, 0);
         for (var trial = 0; trial < 12; trial++)
         {
-            var script = World(null, delay);
-            script = script with
-            {
-                Fixture = script.Fixture! with
-                {
-                    Meetings = [new("me-1", "st-a1", 2500, Chief, "ch-a1"), new("me-2", "st-a1", 9000, Chief, "ch-a2")],
-                    Promises = [script.Fixture.Promises[0] with { Deadline = 6000 }]
-                }
-            };
-            var (cut, whole) = (Scenario.From(script with { HistoryDays = days }), Scenario.From(script with { HistoryDays = 3650 }));
+            var (cut, whole) = (Scenario.From(Promising(days, delay)), Scenario.From(Promising(3650, delay)));
             Campaign[] both = [Campaign.Start(cut, 5), Campaign.Start(whole, 5)];
             if (most is { } number) both[0].MostRecords = number;
             for (var round = 0; round < 45; round++)
             {
                 for (var count = random.Next(3); count > 0; count--)
                 {
-                    var ship = $"sh-a{random.Next(1, 6)}";
-                    var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
-                    var (office, command) = random.Next(10) switch
-                    {
-                        0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
-                        1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
-                        8 => ("leader:gov-b", Sail("cv-1", "sh-a1")),
-                        2 or 9 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", Fleet, Other], 1)[0])),
-                        3 => (Chief, new AnswerLetter($"letter:me-{random.Next(1, 3)}", (LetterAnswer)random.Next(1, 3))),
-                        4 => (Leader, new SetFleetDelegation(new("fl-d"), random.Next(2) == 0)),
-                        _ => ((string, Command))(fleet, Send(ship, random.Next(2) == 0 ? "st-a1" : "st-a2"))
-                    };
-                    var way = office is Fleet or Other ? random.Next(3) : 0;
-                    var by = random.Next(2) == 0 ? Decider.Player : Decider.Ai;
+                    var (office, command, way, by) = Draw(random);
                     Assert.Equal(both[1].Preview(command, office), both[0].Preview(command, office));
                     foreach (var campaign in both) Give(campaign, office, command, way == 1 ? Leader : null, way == 2 ? Leader : null, by);
                 }
@@ -257,6 +235,85 @@ public class HistoryTests
         Assert.InRange(afterCut, 50, reloads);
 
         static Demonstration Demo(Scenario scenario) => new(scenario, default, "gov-a", 14400, "di-1", 14999, 43200);
+    }
+
+    /// <param name="Way">1 if her leader told the office to give it, 2 if the leader was asked and silent.</param>
+    private static (string Office, Command Command, int Way, Decider By) Draw(Random random)
+    {
+        var ship = $"sh-a{random.Next(1, 6)}";
+        var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
+        var (office, command) = random.Next(10) switch
+        {
+            0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
+            1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
+            8 => ("leader:gov-b", Sail("cv-1", "sh-a1")),
+            2 or 9 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", Fleet, Other], 1)[0])),
+            3 => (Chief, new AnswerLetter($"letter:me-{random.Next(1, 3)}", (LetterAnswer)random.Next(1, 3))),
+            4 => (Leader, new SetFleetDelegation(new("fl-d"), random.Next(2) == 0)),
+            _ => ((string, Command))(fleet, Send(ship, random.Next(2) == 0 ? "st-a1" : "st-a2"))
+        };
+        var way = office is Fleet or Other ? random.Next(3) : 0;
+        return (office, command, way, random.Next(2) == 0 ? Decider.Player : Decider.Ai);
+    }
+
+    private static ScenarioV2 Promising(int days, int delay)
+    {
+        var file = World(days, delay);
+        return file with
+        {
+            Fixture = file.Fixture! with
+            {
+                Meetings = [new("me-1", "st-a1", 2500, Chief, "ch-a1"), new("me-2", "st-a1", 9000, Chief, "ch-a2")],
+                Promises = [file.Fixture.Promises[0] with { Deadline = 6000 }]
+            }
+        };
+    }
+
+    /// <summary>The same random campaigns, each played with another step of the clock and one with reloads. After every order all are the same, to the byte.</summary>
+    [Theory]
+    [InlineData(1, null, 0)]
+    [InlineData(1, null, 1440)]
+    [InlineData(30, 12, 360)]
+    public void The_steps_of_the_clock_change_nothing_in_random_campaigns(int days, int? most, int delay)
+    {
+        long[] steps = [100_000, 1, 7, 311, 1440];
+        const int reloaded = 3;
+        var random = new Random(days * 17 + delay);
+        var cuts = 0;
+        for (var trial = 0; trial < 8; trial++)
+        {
+            var scenario = Scenario.From(Promising(days, delay));
+            Campaign Limited(Campaign campaign)
+            {
+                if (most is { } number) campaign.MostRecords = number;
+                return Kept(campaign);
+            }
+            var all = steps.Select(_ => Limited(Campaign.Start(scenario, 5))).ToArray();
+            var parts = steps.Select(_ => new List<string>()).ToArray();
+            for (var round = 0; round < 30; round++)
+            {
+                for (var count = random.Next(3); count > 0; count--)
+                {
+                    var (office, command, way, by) = Draw(random);
+                    foreach (var campaign in all) Give(campaign, office, command, way == 1 ? Leader : null, way == 2 ? Leader : null, by);
+                }
+                if (random.Next(6) == 0) Assert.Single(all.Select(x => x.Disrupt("di-1")).Distinct().ToList());
+                // Often to the first minute of a day, where the cut is.
+                var end = random.Next(4) == 0 ? (all[0].Now.Minutes / Day + 1) * Day : all[0].Now.Minutes + random.Next(1500);
+                for (var i = 0; i < all.Length; i++)
+                {
+                    while (all[i].Now.Minutes < end) At(all[i], Math.Min(end, all[i].Now.Minutes + steps[i]));
+                    if (i != reloaded) continue;
+                    parts[i].AddRange(all[i].Closed.Select(x => x.Name));
+                    all[i] = Limited(Campaign.Load(scenario, all[i].Save()));
+                }
+                Assert.Single(all.Select(x => (x.Checksum(), x.EffectsChecksum())).Distinct());
+            }
+            for (var i = 0; i < all.Length; i++) parts[i].AddRange(all[i].Closed.Select(x => x.Name));
+            Assert.All(parts, x => Assert.Equal(parts[0], x));
+            cuts += parts[0].Count;
+        }
+        Assert.InRange(cuts, 80, int.MaxValue);
     }
 
     private static void Same(Campaign cut, Campaign whole, Demonstration cutDemo, Demonstration wholeDemo)
@@ -472,7 +529,9 @@ public class HistoryTests
             most = Math.Max(most, campaign.State.Events.Kept.Count + campaign.State.Log.Count);
             if (day % 365 is 59 or 200) largest = Math.Max(largest, campaign.Save().Length);
         }
-        Assert.InRange(most, 25_000, HistoryRules.MostRecords);
+        // The limit is a rule: another one gives other checksums, so it needs a new number of the rules.
+        Assert.Equal(30_000, HistoryRules.MostRecords);
+        Assert.InRange(most, 25_000, 30_000);
         Assert.InRange(largest, 5_000_000, 10_000_000);
         Assert.Equal(campaign.Checksum(), Campaign.Load(scenario, campaign.Save()).Checksum());
     }

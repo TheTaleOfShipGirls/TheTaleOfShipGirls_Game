@@ -169,24 +169,30 @@ internal static class Figures
             for (var i = 0; i < SimTime.MinutesPerDay; i++) idle.AdvanceTo(idle.Now.Plus(1));
         });
         Line($"an empty day, minute by minute: {empty.TotalMilliseconds:F2} ms");
-        foreach (var busy in new[] { ships / 10, ships })
+        foreach (var (busy, distance) in new[] { (ships / 10, 600), (ships, 600), (ships, 150) })
         {
+            scenario = WholeWorld(nations, stations, ships, distance);
+            Line($"-- {busy} ships at sea, a voyage takes {distance / 15} hours");
             var campaign = Campaign.Start(scenario, 7);
-            var traffic = Shuttle(campaign, stations, busy);
+            var midnights = new List<double>();
+            var traffic = Shuttle(campaign, stations, busy, distance, midnights);
             // The first day compiles the code, and by the third every ship is at sea.
             traffic(3);
-            if (campaign.View().Escorts.Count(x => x.Voyage is not null) != busy) throw new InvalidOperationException("Not every ship sailed.");
+            // One can be in port for a minute between two voyages.
+            if (campaign.View().Escorts.Count(x => x.Voyage is not null) < busy - 2) throw new InvalidOperationException("Not every ship sailed.");
             Line($"{busy} ships at sea, day 4: {Time(() => traffic(4)).TotalMilliseconds:F1} ms");
             traffic(30);
             Report(scenario, campaign, "leader:n-0");
             Line($"{busy} ships at sea, day 31: {Time(() => traffic(31)).TotalMilliseconds:F1} ms");
-            Line($"{busy} ships at sea, from there to the end of the year: {Time(() => traffic(year)).TotalSeconds:F1} s");
+            Line($"{busy} ships at sea, from there to the end of the year: {Time(() => { for (var day = 32; day <= year; day++) traffic(day); }).TotalSeconds:F1} s");
             Report(scenario, campaign, "leader:n-0");
+            var kept = midnights.TakeLast(year - 31).Order().ToList();
+            Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {kept[kept.Count * 95 / 100]:F1} ms, longest {kept[^1]:F1} ms");
         }
     }
 
     /// <summary>Each nation's stations form a chain, and each station has a fleet that shuttles to its neighbour.</summary>
-    private static Scenario WholeWorld(int nations, int stations, int ships)
+    private static Scenario WholeWorld(int nations, int stations, int ships, int distance = 600)
     {
         string NationOf(int station) => $"n-{station % nations}";
         string Neighbour(int station) => $"st-{NeighbourOf(station, stations):D2}";
@@ -194,7 +200,7 @@ internal static class Figures
         return Scenario.From(new(ScenarioV2.Version, new Dictionary<string, string>(),
             [.. Enumerable.Range(0, nations).Select(x => new Government($"n-{x}", $"ch-{x:D3}"))], [],
             [.. places.Select(x => new Station($"st-{x:D2}", NationOf(x), 2_000_000_000, 0))],
-            [.. places.SelectMany(x => new[] { new Route($"st-{x:D2}", Neighbour(x), 600), new Route(Neighbour(x), $"st-{x:D2}", 600) }).Distinct()],
+            [.. places.SelectMany(x => new[] { new Route($"st-{x:D2}", Neighbour(x), distance), new Route(Neighbour(x), $"st-{x:D2}", distance) }).Distinct()],
             [.. places.Select(x => new FleetEntry($"fl-{x:D2}", NationOf(x)))],
             [.. hulls.Select(x => new Ship($"sh-{x:D3}", $"fl-{x % stations:D2}", $"st-{x % stations:D2}", 15, 50))],
             [.. hulls.Select(x => new Character($"ch-{x:D3}", NationOf(x % stations), [], $"sh-{x:D3}"))],
@@ -206,9 +212,9 @@ internal static class Figures
     private static int NeighbourOf(int station, int stations) => station + 7 < stations ? station + 7 : station - 7;
 
     /// <returns>Plays to the end of a day. The ships sail one after another and not all at once.</returns>
-    private static Action<int> Shuttle(Campaign campaign, int stations, int busy)
+    private static Action<int> Shuttle(Campaign campaign, int stations, int busy, int distance, List<double> midnights)
     {
-        const int voyage = 600 * 60 / 15;
+        var voyage = distance * 60 / 15;
         var next = new PriorityQueue<(int Ship, bool IsAway), (long Minute, int Ship)>();
         for (var ship = 0; ship < busy; ship++) next.Enqueue((ship, false), (1 + (long)ship * voyage / busy, ship));
         return day =>
@@ -224,7 +230,10 @@ internal static class Figures
                 // The order acts a minute later, and she sails again the minute after she is in.
                 next.Enqueue((item.Ship, !item.IsAway), (due.Minute + voyage + 1, item.Ship));
             }
-            campaign.AdvanceTo(new((long)day * SimTime.MinutesPerDay));
+            // To the last minute of the day first, so that the cut is measured alone. A call can play several days.
+            var midnight = (long)day * SimTime.MinutesPerDay;
+            campaign.AdvanceTo(new(Math.Max(campaign.Now.Minutes, midnight - 1)));
+            midnights.Add(Time(() => campaign.AdvanceTo(new(midnight))).TotalMilliseconds);
         };
     }
 
