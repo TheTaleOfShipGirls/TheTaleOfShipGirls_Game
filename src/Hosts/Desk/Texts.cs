@@ -133,8 +133,11 @@ internal sealed class Texts(LeaderFacts facts)
                     break;
             }
         }
-        if (service.Count == 0) service.Add("Nothing yet.");
-        return Head($"JOURNAL · {name}", asOf) + Block("Service", [.. service]) + Block("With you", [.. history])
+        if (service.Count == 0) service.Add(facts.IsCut ? "Nothing on the days that are kept." : "Nothing yet.");
+        // Until the archive exists, what was cut is gone. The player must read that and not guess it.
+        var older = facts.Kept is { FromDay: { } from } kept
+            ? Block("Older days", $"Days before Day {from} are not kept yet{(kept.IsShorter ? ", because there were too many records" : "")}. Only what still matters of them is here.") : "";
+        return Head($"JOURNAL · {name}", asOf) + older + Block("Service", [.. service]) + Block("With you", [.. history])
             + Block("Standing", $"{name} is {Of(facts.StandingOf(story.Officer)).Replace("unchanged", "as before")} with you.")
             + Block("Open", [.. Open(story)]);
     }
@@ -163,7 +166,7 @@ internal sealed class Texts(LeaderFacts facts)
 
     public string DecisionLine(Story story)
     {
-        var acted = facts.Orders.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Entry.Time <= story.AsOf && x.Order.Command is SailConvoy);
+        var acted = facts.Sailings.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Entry.Time <= story.AsOf);
         if (acted.Order is not { Command: SailConvoy sail } order) return "No order for the convoy was carried out.";
         var ships = story.NamesOf(sail.Escorts.Select(x => x.Value));
         var isPlan = sail.Escorts.Select(x => x.Value).ToHashSet().SetEquals(story.Plan.Escorts);

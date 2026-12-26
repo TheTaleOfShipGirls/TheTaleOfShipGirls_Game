@@ -4,6 +4,15 @@ How long things take, how much memory they need and how large a save gets. Nothi
 
 **In short.** The convoy sample is far from any limit. A campaign is comfortable for some thousands of dated records. **Somewhere between 10,000 and 20,000 the window would use a whole frame before it draws anything**, depending on how busy the machine is. So the history needs summarizing, or the screens must stop rereading it, before then. A hundred ships that are always busy write 10,000 in 17 days of campaign time and 20,000 in 33.
 
+**Since 2026-12-26 old days are cut**, so a campaign never holds more than 30,000 records after a midnight. The tables below are from before that, except this one:
+
+| Campaign, measured once on 2026-12-26 | Records kept | Save | Load time | Playing days 32 to 365 |
+| --- | ---: | ---: | ---: | ---: |
+| 30 ships, a year | 2,700 | 0.5 MB | 14 ms | 1.2 s |
+| 300 ships, a year | 26,990 | 5.5 MB | 116 ms | 7.1 s |
+
+Each midnight of the 300 ships costs about 12 ms more than before. An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
+
 ## Method
 
 ```bash
@@ -95,7 +104,7 @@ The last table is reckoned from 6 records for each ship and day, not measured. B
 
 ## What is checked by machine
 
-A unit test fails if a save grows by more than 250 bytes for each record. No time is checked in CI: the same step took up to three times as long from one run to the next here, and a hosted machine varies more.
+A unit test fails if a save grows by more than 250 bytes for each record. Another plays two years with dense traffic and fails above 30,000 records after a midnight or 10 MB for a save. No time is checked in CI: the same step took up to three times as long from one run to the next here, and a hosted machine varies more.
 
 ## Not measured
 

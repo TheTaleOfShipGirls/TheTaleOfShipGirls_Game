@@ -66,7 +66,8 @@ internal static class Figures
                 for (var i = 0L; i < minutes; i++) campaign.AdvanceTo(campaign.Now.Plus(1));
             });
             var leap = Time(() => campaign.AdvanceTo(campaign.Now.Plus(minutes)));
-            if (CountOf(campaign.Save()) != records) throw new InvalidOperationException("Something happened.");
+            // Old days may be cut, but nothing may be added.
+            if (CountOf(campaign.Save()) > records) throw new InvalidOperationException("Something happened.");
             Line($"an empty {name}, minute by minute: {steps.TotalMilliseconds:F2} ms, in one step: {leap.TotalMilliseconds:F3} ms");
         }
     }
@@ -77,7 +78,7 @@ internal static class Figures
     /// </summary>
     private static void Records(string root)
     {
-        foreach (var wanted in new[] { 1, 100, 10_000, 100_000 })
+        foreach (var wanted in new[] { 1, 100, 10_000, 25_000 })
         {
             var (scenario, campaign) = Traffic(root);
             // Six of ten records of this traffic are entries of the log. The line says how many there really are.
@@ -98,13 +99,15 @@ internal static class Figures
         }
     }
 
+    /// <summary>With the longest period, so that only the number of records could cut.</summary>
     private static (Scenario, Campaign) Traffic(string root)
     {
         var sample = Sample(root).Details!;
         var scenario = Scenario.From(sample with
         {
             Stations = [.. sample.Stations.Select(x => x with { Fuel = 2_000_000_000 })],
-            Fixture = null
+            Fixture = null,
+            HistoryDays = 3650
         });
         return (scenario, Campaign.Start(scenario, 7));
     }
@@ -132,7 +135,8 @@ internal static class Figures
         var copy = Campaign.Load(scenario, save);
         var held = GC.GetTotalMemory(forceFullCollection: true) - before;
         GC.KeepAlive(copy);
-        Line($"{records:N0} records after {campaign.Now.Minutes / 1440.0:F1} days: {save.Length:N0} bytes, {held / 1024.0:N0} KiB in memory, "
+        var kept = campaign.View().History;
+        Line($"{records:N0} records, {(kept.FromDay is null ? "nothing cut" : $"kept from day {kept.FromDay}, cut by the {(kept.IsShorter ? "number" : "period")}")}, after {campaign.Now.Minutes / 1440.0:F1} days: {save.Length:N0} bytes, {held / 1024.0:N0} KiB in memory, "
             + $"save {Several(() => campaign.Save())}, load {Several(() => Campaign.Load(scenario, save))}, "
             + $"the leader's reports {Several(() => campaign.Reports(leader))}");
     }

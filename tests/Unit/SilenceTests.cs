@@ -40,7 +40,7 @@ public class SilenceTests
     }
 
     private static CommitmentView Meeting(Campaign campaign) => campaign.View().People.Commitments.Single(x => x.Id == "me-1");
-    private static EventRecord Judgement(Campaign campaign) => campaign.State.Events.Single(x => x.Kind == EventKind.CommitmentJudged);
+    private static EventRecord Judgement(Campaign campaign) => campaign.State.Events.Kept.Single(x => x.Kind == EventKind.CommitmentJudged);
     private static int Trust(Campaign campaign, string from) => campaign.State.Society.TrustOf(from, Chief).Value;
     private static string[] Seen(Campaign campaign, string observer) =>
         [.. campaign.Reports(observer).Select(x => $"{x.Kind}:{x.Facts.Ship ?? x.Facts.Subject}:{x.Reason}")];

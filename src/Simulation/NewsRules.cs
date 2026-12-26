@@ -56,7 +56,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     public CampaignState Deliver(CampaignState state, long number)
     {
         var news = state.Knowledge.OnTheWay[number];
-        var item = state.Events[(int)number - 1];
+        var item = state.Events[number];
         state = state with { Knowledge = state.Knowledge with { OnTheWay = state.Knowledge.OnTheWay.Remove(number) } };
         return Learn(state, item, news.Order, news.Readers.Select(x => offices.Find(x.Id) is { Kind: OfficeKind.Person }
             ? x : x with { Holder = state.Posts.HolderOf(offices, x.Id) }), item.Time.Plus(Delay));
@@ -125,7 +125,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
 
     public bool Knows(CampaignState state, string reader, long item, SimTime time) => state.Knowledge.Find(reader, item, time, Delay) is not null;
 
-    public bool Knows(CampaignState state, string reader, long item) => Knows(state, reader, item, state.Events[(int)item - 1].Time);
+    public bool Knows(CampaignState state, string reader, long item) => Knows(state, reader, item, state.Events[item].Time);
 
     /// <summary>
     /// Whether a sailing is still news to come for this person: neither she nor an office of hers has read of it, and none of
@@ -134,7 +134,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// <param name="now">The minute that is played. The clock of the state stands still until the whole step is done.</param>
     public bool IsUnheard(CampaignState state, SimTime now, string person, long departure)
     {
-        if (Delay == 0 || state.Events[(int)departure - 1] is not { } sailed || sailed.Time.Plus(Delay) < now || Knows(state, person, departure)) return false;
+        if (Delay == 0 || state.Events[departure] is not { } sailed || sailed.Time.Plus(Delay) < now || Knows(state, person, departure)) return false;
         return !state.Posts.Holders.Any(x => x.Value == person && Knows(state, x.Key, departure))
             && (StationOf(state, person) is not { } here || here == sailed.Facts.From || state.Fleet.Escorts[new(sailed.Facts.Ship!)].Station?.Value != here);
     }
