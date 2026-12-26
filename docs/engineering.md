@@ -38,6 +38,15 @@ The first half of the third pull request of step 2. News that takes time are the
 - 3,000 random campaigns gave the same results in the program before and after, apart from the new notice, which 2,128 of them contain. In the 32 comparison runs no expected value changed, only checksums.
 - One example in the plan was impossible: with weights of 6 and 4, fitness is an even number of tenths, so 9.9 cannot occur. It says 10.0 now.
 
+## 2026-12-26 · The inside of planning
+
+Pull request 41. The [plan](plans/planning.md) has the rules, what the wiring needs and what is left out.
+
+- A government that no player runs orders fuel, escorts, one attack a day and landings by fixed rules. It keeps nothing: each decision follows from one briefing.
+- The briefing holds only what the government was told, so the module cannot know more. Unknown guns are said to be unknown, because a zone that nobody has looked at would otherwise seem the weakest.
+- It proposes, and the campaign may refuse. Each proposal has a line that says why, for a replay.
+- Nothing calls it yet.
+
 ## 2026-12-25 · The inside of a battle
 
 Pull request 36. The [plan](plans/battle.md) has the rule, what the wiring needs and what is left out.
