@@ -18,7 +18,7 @@ Whole numbers only. The figures in *italics* are data.
 
 | Rule | What happens |
 | --- | --- |
-| Needs fuel | A station whose stock and fuel on the way together are below the *low mark*, a percentage of its reserve |
+| Needs fuel | A station whose stock and fuel on the way together, less what it has promised to convoys that have not sailed, are below the *low mark*, a percentage of its reserve |
 | Can give | What a station has above its own *full mark*, less what is already promised to convoys that have not sailed. If it could give down to its low mark, two stations would send each other the same fuel, day after day |
 | Convoy | At most one a day for each station in need, the emptiest first in proportion to its reserve. It fills up to the *full mark*, but carries no more than the *most cargo* and no less than the *least cargo* |
 | Source | The nearest own station that can give all of that cargo. If none can, the one that can give most, if it is the least cargo. Otherwise a near station with a small income would send a little every day and keep a full depot away |
@@ -53,7 +53,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - **Blindness.** In a small invented world, an enemy ship that nobody has seen is moved or made stronger, and the choice stays the same. One that was seen does change it.
 - The same knowledge in another order, or under another language of the computer, gives the same proposals and the same text.
 - Every refusal of a briefing that makes no sense, and several at once. Impossible figures of the rule throw.
-- Sixty days in a row in a small world: two stations never send each other the same fuel, a base does not stay below its reserve while another can give the least cargo and keep its low mark, not even if a nearer station has a small income, and a fleet that escorts comes together again and attacks.
+- Sixty days in a row in a small world: two stations never send each other the same fuel, a base with voyages of two days does not run dry beside a full depot, not even if a nearer station has a small income, a station below its reserve gets what others can give above their low mark, and a fleet that escorts comes together again and attacks.
 - In random briefings no station gives below its full mark, or below its low mark to one under its reserve, no ship or fleet is used twice, and no proposal names something that is not in the briefing.
 
 ## For the wiring
@@ -63,7 +63,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - To play one office, fill the briefing with what that office was told, and keep only the proposals that carry its name. The others still take their share, so what the office does then depends on the same knowledge alone.
 - Leave out what is not known: a station without a known stock, or a ship nobody has told of. Only unknown guns are written down, as null.
 - A station in an order that is on the map and not in the briefing is not counted. One that is not on the map is `UNKNOWN_STATION`.
-- A fleet that attacks or holds a zone has to be among the fleets, and one that holds has to have a ship. One that lost all of its ships is left out of `Holding`. No name may have a line break.
+- A fleet that attacks or holds a zone has to be among the fleets, and one that holds has to have a ship. One that lost all of its ships is left out of `Holding`. No name may have a line break, a tab or another control character. A second attack by one fleet and a convoy from a station to itself are refused too.
 - `EscortReach` is for one voyage, `AttackReach` for the way out, the stay and the way back. The campaign works out both, with the fuel a ship can get.
 - A pair of stations without a distance counts as out of reach.
 - A proposal can still be refused when it is given, for example because two take fuel from one station. Nothing has to be told to the module: the next day's briefing shows it.
@@ -75,6 +75,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - **A small fleet can settle where it last escorted.** The place with the most of her fleet's free strength counts as its home. With two equal ships, the second can follow the first. Then most convoys go alone. They can still attack from there. A home for each fleet, given by the campaign, would end this.
 - **Steady escort duty can keep a fleet from attacking.** If a base needs a convoy nearly every day, there is always a ship of the fleet away, and only a whole fleet attacks. A fleet that never escorts, because its ships may not, does not have this problem.
 - A station whose use is higher than one *most cargo* a day still runs dry, because it gets one convoy a day.
+- **Long voyages.** The rules know miles, not days. A station runs dry if its low mark is less than it uses during one voyage, even beside a full depot, so reserves have to be set with the voyage in mind. And a far source that can give all goes before a near one that can give almost all. With voyages of one or two days neither matters much. With ten days it means about ten dry days for a station that starts empty.
 - A ship without a direct route to her fleet does not go back, and a convoy never goes over a third station.
 
 ## Left out
