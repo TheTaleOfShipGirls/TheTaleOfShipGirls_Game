@@ -39,9 +39,9 @@ internal static class BriefingCheck
         Refuse(x.Fleets.Any(f => f.Ships.IsEmpty && x.Holding.Any(h => h.Fleet == f.Id)), PlanningCodes.EmptyFleet);
         Refuse(x.Convoys.Any(c => c.From == c.To), PlanningCodes.SameStation);
         // Every other name has to be one of the map or of these.
-        Refuse(x.AtWarWith.Append(x.Government).Concat(x.Stations.SelectMany(s => new[] { s.Id, s.Office })).Concat(x.Fleets.SelectMany(f => new[] { f.Id, f.Office })).Concat(ships.Select(s => s.Id))
+        Refuse(!x.AtWarWith.Append(x.Government).Concat(x.Stations.SelectMany(s => new[] { s.Id, s.Office })).Concat(x.Fleets.SelectMany(f => new[] { f.Id, f.Office })).Concat(ships.Select(s => s.Id))
             .Concat(x.Foreign.SelectMany(s => new[] { s.Id, s.Government, s.Zone })).Concat(x.Seen.SelectMany(s => new[] { s.Id, s.Government, s.Zone })).Concat(x.Holding.Select(h => h.Zone))
-            .Any(name => name.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029')), PlanningCodes.UnreadableName);
+            .All(PlainText.IsName), PlanningCodes.UnreadableName);
         Refuse(x.Stations.Select(s => s.Id).Concat(x.Foreign.Select(s => s.Id)).Concat(ships.Select(s => s.Station).OfType<string>())
             .Concat(x.Convoys.SelectMany(c => new[] { c.From, c.To })).Concat(x.Attacks.Select(a => a.Station)).Concat(x.Landings.Select(l => l.Station)).Any(id => !sea.Contains(new(id))), PlanningCodes.UnknownStation);
         var learned = x.Stations.Select(s => s.Learned).Concat(x.Foreign.Select(s => s.Learned)).Concat(x.Seen.Select(s => s.Learned)).ToImmutableArray();

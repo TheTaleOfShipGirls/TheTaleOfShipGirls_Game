@@ -70,11 +70,14 @@ public static class NarrativeCodes
     /// <summary>A part or a name is missing. Nothing else was checked.</summary>
     public const string Incomplete = "NARRATIVE_INCOMPLETE";
     public const string DuplicateId = "DUPLICATE_ID";
+    /// <summary>One that breaks the rule for all names, <see cref="PlainText.IsName"/>.</summary>
     public const string UnreadableName = "UNREADABLE_NAME";
     public const string FigureRange = "FIGURE_RANGE";
     /// <summary>The last day comes before the first.</summary>
     public const string WindowReversed = "WINDOW_REVERSED";
     public const string TooFewChoices = "TOO_FEW_CHOICES";
+    /// <summary>Requirements for one fact that can never hold together.</summary>
+    public const string Contradiction = "CONTRADICTION";
     public const string DefaultAccepts = "DEFAULT_ACCEPTS";
     /// <summary>What was kept does not fit the events. For example, an event is over and was never recorded.</summary>
     public const string StateBroken = "STATE_BROKEN";

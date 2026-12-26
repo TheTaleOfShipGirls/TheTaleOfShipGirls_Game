@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text.Json;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Narrative;
 using Xunit;
@@ -363,7 +364,7 @@ public class NarrativeTests
         foreach (var day in new[] { 10, 14 }) Fails("Nothing was said about barrels, which oil needs.", () => Narrator.Step([Oil], Before(day), day, []));
         Fails("The facts are incomplete or say something twice.", () => Narrator.Step([Oil], Before(9), 9, [new("storm", 1), new("storm", 1)]));
         Fails("The facts are incomplete or say something twice.", () => Narrator.Step([Oil], Before(9), 9, [null!]));
-        Fails("The facts are incomplete or say something twice.", () => Narrator.Step([Oil], Before(9), 9, [new(" ", 1)]));
+        foreach (var name in new[] { " ", "storm ", "storm\ud800" }) Fails("The facts are incomplete or say something twice.", () => Narrator.Step([Oil], Before(9), 9, [new(name, 1)]));
         Fails("The facts are incomplete or say something twice.", () => Narrator.Step([Oil], Before(9), 9, default));
     }
 
@@ -377,19 +378,12 @@ public class NarrativeTests
         Fails("The default of oil is still due.", () => Narrator.Close([Oil], due, "nothing", "refuse", true, null));
         Fails("No default refuse of oil is due.", () => Narrator.Close([Oil], Narrator.Close([Oil], due, "oil", "refuse", true, null).State, "oil", "refuse", true, null));
         Fails("No default refuse of oil is due.", () => Narrator.Close([Oil], Before(10), "oil", "refuse", true, null));
-        foreach (var code in new[] { "", " ", "A\nB" }) Fails("The code of a refusal is blank or has a line break.", () => Narrator.Close([Oil], due, "oil", "refuse", true, code));
+        Fails("No default  of oil is due.", () => Narrator.Close([Oil], Open(10), "oil", null!, true, "DEPOT_EMPTY"));
+        foreach (var code in new[] { "", " ", "A\nB", "A ", "A\ud800" }) Fails("The code of a refusal is no name.", () => Narrator.Close([Oil], due, "oil", "refuse", true, code));
     }
 
     [Fact]
-    public void Faulty_events_or_a_faulty_state_are_named_when_playing()
-    {
-        ImmutableArray<EventDefinition> faulty = [Oil with { DaysToAnswer = 0 }];
-        Fails("FIGURE_RANGE oil", () => Step(faulty, Before(1), 1));
-        Fails("FIGURE_RANGE oil", () => Narrator.Close(faulty, Before(1), "oil", "send", false, null));
-        Fails("FIGURE_RANGE oil", () => Narrator.FactsNeeded(faulty));
-        Fails("STATE_BROKEN oil", () => Step([Oil], Before(20), 20));
-        Fails("STATE_BROKEN oil", () => Narrator.Close([Oil], Before(20), "oil", "send", false, null));
-    }
+    public void Facts_are_asked_only_of_events_without_problems() => Fails("FIGURE_RANGE oil", () => Narrator.FactsNeeded([Oil with { DaysToAnswer = 0 }]));
 
     // Refusals.
 
@@ -432,6 +426,19 @@ public class NarrativeTests
         { "UNREADABLE_NAME oil", With(Ask("Eco\nnomy", "SendOil")) },
         { "UNREADABLE_NAME oil", With(Ask("Economy", "Send\nOil")) },
         { "UNREADABLE_NAME oil", With(Ask("Economy", "SendOil", ("t\no", "a"))) },
+        { "UNREADABLE_NAME oil ", Oil with { Id = "oil " } },
+        { "UNREADABLE_NAME oil\ud800", Oil with { Id = "oil\ud800" } },
+        { "UNREADABLE_NAME oil", Oil with { Office = " keeper" } },
+        { "UNREADABLE_NAME oil", Oil with { Title = "Oil\udc00" } },
+        { "UNREADABLE_NAME oil", Oil with { Requirements = [new("barrels ", RequirementKind.Is, 1)] } },
+        { "UNREADABLE_NAME oil", With(Choice("send ")) },
+        { "UNREADABLE_NAME oil", With(Ask("Economy ", "SendOil")) },
+        { "UNREADABLE_NAME oil", With(Ask("Economy", "SendOil", ("to ", "a"))) },
+        { "CONTRADICTION oil", Needs((RequirementKind.AtLeast, 5), (RequirementKind.AtMost, 4)) },
+        { "CONTRADICTION oil", Needs((RequirementKind.Is, 5), (RequirementKind.Is, 6)) },
+        { "CONTRADICTION oil", Needs((RequirementKind.Is, 5), (RequirementKind.AtLeast, 6)) },
+        { "CONTRADICTION oil", Needs((RequirementKind.AtMost, 4), (RequirementKind.Is, 5)) },
+        { "CONTRADICTION oil", Needs((RequirementKind.AtLeast, 1), (RequirementKind.AtMost, 9), (RequirementKind.AtLeast, 10)) },
         { "FIGURE_RANGE oil", Oil with { FirstDay = 0 } },
         { "FIGURE_RANGE oil", Oil with { LastDay = 1_000_000_001 } },
         { "FIGURE_RANGE oil", Oil with { DaysToAnswer = 0 } },
@@ -444,7 +451,39 @@ public class NarrativeTests
         { "DEFAULT_ACCEPTS oil; FIGURE_RANGE oil; TOO_FEW_CHOICES oil; WINDOW_REVERSED oil", Oil with { FirstDay = 15, DaysToAnswer = 0, Choices = [Choice("refuse") with { Accepts = true }] } },
     };
 
-    private static string Text(ImmutableArray<NarrativeProblem> problems) => string.Join("; ", problems.Select(x => $"{x.Code} {x.Event}".TrimEnd()));
+    private static EventDefinition Needs(params (RequirementKind Kind, long Value)[] needs) => Oil with { Requirements = [.. needs.Select(x => new Requirement("barrels", x.Kind, x.Value))] };
+
+    [Fact]
+    public void Requirements_that_can_hold_together_are_no_contradiction()
+    {
+        Assert.Empty(Narrator.Problems([Needs((RequirementKind.AtLeast, 5), (RequirementKind.AtMost, 5), (RequirementKind.Is, 5), (RequirementKind.AtLeast, long.MinValue), (RequirementKind.AtMost, long.MaxValue))]));
+        foreach (var value in new[] { long.MinValue, -5, 0, 5, long.MaxValue })
+            foreach (var kind in Enum.GetValues<RequirementKind>()) Assert.Empty(Narrator.Problems([Needs((kind, value))]));
+        // Two facts have nothing to do with each other.
+        Assert.Empty(Narrator.Problems([Oil with { Requirements = [new("barrels", RequirementKind.Is, 5), new("storm", RequirementKind.Is, 6)] }]));
+    }
+
+    [Fact]
+    public void An_event_that_only_brings_news_needs_no_effects()
+    {
+        ImmutableArray<EventDefinition> news = [Oil with { Choices = [Choice("good"), Choice("bad")], DefaultChoice = "bad" }];
+        Assert.Empty(Narrator.Problems(news));
+        Assert.Equal(["oil closed good"], Lines(Narrator.Close(news, Open(10), "oil", "good", false, null)));
+    }
+
+    /// <summary>Half of a character pair does not survive a file, so an event with it in its name must never be played.</summary>
+    [Fact]
+    public void Every_accepted_state_can_be_written_to_a_file_and_read_again()
+    {
+        ImmutableArray<EventDefinition> events = [Oil, Oil with { Id = "\u00d6l \ud83d\udee2" }];
+        Assert.Empty(Narrator.Problems(events));
+        var state = Step(events, Before(10), 10).State;
+        var again = JsonSerializer.Deserialize<NarrativeState>(JsonSerializer.Serialize(state))!;
+        Assert.Equal(state.Occurrences, again.Occurrences);
+        Assert.Empty(Narrator.Problems(events, again));
+    }
+
+    private static string Text(ImmutableArray<NarrativeProblem> problems) => string.Join("; ", problems.Select(x => x.Event is null ? x.Code : $"{x.Code} {x.Event}"));
 
     [Theory]
     [MemberData(nameof(Nonsense), DisableDiscoveryEnumeration = true)]

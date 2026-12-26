@@ -22,13 +22,12 @@ public static class Narrator
         return [.. events.SelectMany(x => x.Requirements).Select(x => x.Fact).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>Asked once after each day has closed. It throws if a problem was not found when loading, or if it is called out of turn.</summary>
+    /// <summary>Asked once after each day has closed. It trusts that there are no problems, and throws if it is called out of turn.</summary>
     /// <param name="events">All events of the world, the same on every day.</param>
     /// <param name="today">The day that has just closed.</param>
     /// <param name="facts">As they are now. Those of an event are needed as long as it can open.</param>
     public static DayResult Step(ImmutableArray<EventDefinition> events, NarrativeState state, long today, ImmutableArray<Fact> facts)
     {
-        Require(Problems(events, state));
         if (today != state.LastDay + 1) throw Mistake($"The next day is {state.LastDay + 1}, not {today}.");
         if (NarrativeCheck.Unclear(facts)) throw Mistake($"The facts are incomplete or say something twice.");
         var kept = state.Occurrences.ToDictionary(x => x.Event, StringComparer.Ordinal);
@@ -38,7 +37,7 @@ public static class Narrator
         var opened = ImmutableArray.CreateBuilder<EventOpened>();
         var lapsed = ImmutableArray.CreateBuilder<EventLapsed>();
         var begun = new List<Occurrence>();
-        foreach (var x in InOrder(events).Where(x => !kept.ContainsKey(x.Id) && x.FirstDay <= today))
+        foreach (var x in InOrder(events.Where(x => x.FirstDay <= today && !kept.ContainsKey(x.Id))))
         {
             if (x.Requirements.FirstOrDefault(need => !known.ContainsKey(need.Fact)) is { } untold) throw Mistake($"Nothing was said about {untold.Fact}, which {x.Id} needs.");
             if (x.Requirements.FirstOrDefault(need => !Holds(need, known[need.Fact])) is { } missing)
@@ -60,18 +59,17 @@ public static class Narrator
 
     /// <summary>
     /// Takes one answer in the minute it is given, or one default that is due. A choice of a player is refused with a code.
-    /// It throws for a default that is not due, for anything else while one is due, and if a problem was not found when loading.
+    /// It throws for a default that is not due, and for anything else while one is due. It trusts that there are no problems.
     /// </summary>
     /// <param name="refusal">The first code with which the commands of the choice would be refused now, or null.</param>
     public static CloseResult Close(ImmutableArray<EventDefinition> events, NarrativeState state, string id, string choice, bool byDefault, string? refusal)
     {
-        Require(Problems(events, state));
-        if (refusal is not null && !NarrativeCheck.IsCode(refusal)) throw Mistake($"The code of a refusal is blank or has a line break.");
+        if (refusal is not null && !PlainText.IsName(refusal)) throw Mistake($"The code of a refusal is no name.");
         var written = events.FirstOrDefault(x => x.Id == id);
         var kept = state.Occurrences.FirstOrDefault(x => x.Event == id);
         var due = Due(events, state).FirstOrDefault();
         if (due is not null && (!byDefault || due.Event != id)) throw Mistake($"The default of {due.Event} is still due.");
-        if (byDefault && due?.Choice != choice) throw Mistake($"No default {choice} of {id} is due.");
+        if (byDefault && (due is null || due.Choice != choice)) throw Mistake($"No default {choice} of {id} is due.");
         if (!byDefault)
         {
             var code = written is null ? NarrativeCodes.UnknownEvent
@@ -93,13 +91,13 @@ public static class Narrator
             refusal is null ? [.. written!.Choices.Single(x => x.Id == choice).Effects.Select(x => new EffectRequest(id, choice, written.Office, x, reason))] : []);
     }
 
-    private static IOrderedEnumerable<EventDefinition> InOrder(ImmutableArray<EventDefinition> events) => events.OrderBy(x => x.FirstDay).ThenBy(x => x.Id, StringComparer.Ordinal);
+    private static IOrderedEnumerable<EventDefinition> InOrder(IEnumerable<EventDefinition> events) => events.OrderBy(x => x.FirstDay).ThenBy(x => x.Id, StringComparer.Ordinal);
 
     /// <summary>The defaults that are due after the last day, in their order.</summary>
     private static IEnumerable<DefaultDue> Due(ImmutableArray<EventDefinition> events, NarrativeState state)
     {
         var open = state.Occurrences.Where(x => x.Status == OccurrenceStatus.Open).ToDictionary(x => x.Event, x => x.Opened!.Value, StringComparer.Ordinal);
-        return InOrder(events).Where(x => open.TryGetValue(x.Id, out var since) && since + x.DaysToAnswer == state.LastDay).Select(x => new DefaultDue(x.Id, x.DefaultChoice));
+        return InOrder(events.Where(x => open.TryGetValue(x.Id, out var since) && since + x.DaysToAnswer == state.LastDay)).Select(x => new DefaultDue(x.Id, x.DefaultChoice));
     }
 
     private static bool Holds(Requirement need, long value) => need.Kind switch

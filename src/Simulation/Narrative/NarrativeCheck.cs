@@ -31,9 +31,8 @@ internal static class NarrativeCheck
         return Sorted(problems);
     }
 
-    /// <summary>Whether a fact is missing a name or was told twice.</summary>
-    public static bool Unclear(ImmutableArray<Fact> facts) => !All(facts, x => Named(x.Name)) || Twice(facts.Select(x => x.Name)).Any();
-    public static bool IsCode(string text) => Named(text) && Readable(text);
+    /// <summary>Whether a fact has no proper name or was told twice.</summary>
+    public static bool Unclear(ImmutableArray<Fact> facts) => !All(facts, x => PlainText.IsName(x.Name)) || Twice(facts.Select(x => x.Name)).Any();
 
     private static ImmutableArray<NarrativeProblem> Sorted(IEnumerable<NarrativeProblem> problems) =>
         [.. problems.OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Event, StringComparer.Ordinal)];
@@ -56,14 +55,19 @@ internal static class NarrativeCheck
     {
         var effects = x.Choices.SelectMany(c => c.Effects).ToImmutableArray();
         refuse(Twice(x.Choices.Select(c => c.Id)).Any() || effects.Any(e => Twice(e.Values.Select(v => v.Name)).Any()), NarrativeCodes.DuplicateId);
-        refuse(!Readable([x.Id, x.Office, x.Title, .. x.Requirements.Select(r => r.Fact), .. x.Choices.Select(c => c.Id), .. effects.SelectMany(e => e.Values.Select(v => v.Name).Append(e.Module).Append(e.Command))]),
+        refuse(!((string[])[x.Id, x.Office, x.Title, .. x.Requirements.Select(r => r.Fact), .. x.Choices.Select(c => c.Id), .. effects.SelectMany(e => e.Values.Select(v => v.Name).Append(e.Module).Append(e.Command))]).All(PlainText.IsName),
             NarrativeCodes.UnreadableName);
         refuse(x.FirstDay < 1 || x.LastDay > Most || x.DaysToAnswer < 1 || x.DaysToAnswer > Most || x.Requirements.Any(r => !Enum.IsDefined(r.Kind)), NarrativeCodes.FigureRange);
+        refuse(x.Requirements.GroupBy(r => r.Fact, StringComparer.Ordinal).Any(NeverHold), NarrativeCodes.Contradiction);
         refuse(x.LastDay < x.FirstDay, NarrativeCodes.WindowReversed);
         refuse(x.Choices.Length < 2, NarrativeCodes.TooFewChoices);
         refuse(x.Choices.All(c => c.Id != x.DefaultChoice), NarrativeCodes.UnknownChoice);
         refuse(x.Choices.Any(c => c.Id == x.DefaultChoice && c.Accepts), NarrativeCodes.DefaultAccepts);
     }
+
+    /// <summary>Whether the least value that is allowed is above the greatest.</summary>
+    private static bool NeverHold(IEnumerable<Requirement> ofOneFact) =>
+        ofOneFact.Max(r => r.Kind == RequirementKind.AtMost ? long.MinValue : r.Value) > ofOneFact.Min(r => r.Kind == RequirementKind.AtLeast ? long.MaxValue : r.Value);
 
     /// <summary>Whether playing the event by its rules can have left this after a day.</summary>
     private static bool Fits(Occurrence kept, EventDefinition x, long day)
@@ -76,7 +80,7 @@ internal static class NarrativeCheck
             // On the last of its days its default is due.
             OccurrenceStatus.Open => kept is { Closed: null, Choice: null, Refusal: null } && day <= last,
             OccurrenceStatus.Answered => kept.Closed >= opened && kept.Closed < last && kept.Closed <= day && kept.Refusal is null && x.Choices.Any(c => c.Id == kept.Choice),
-            OccurrenceStatus.Defaulted => kept.Closed == last && last <= day && kept.Choice == x.DefaultChoice && (kept.Refusal is null || IsCode(kept.Refusal)),
+            OccurrenceStatus.Defaulted => kept.Closed == last && last <= day && kept.Choice == x.DefaultChoice && (kept.Refusal is null || PlainText.IsName(kept.Refusal)),
             _ => false,
         };
     }
@@ -87,9 +91,6 @@ internal static class NarrativeCheck
 
     private static bool All<T>(ImmutableArray<T> list, Func<T, bool> complete) where T : class => !list.IsDefault && list.All(x => x is not null && complete(x));
     private static bool Named(params string?[] names) => names.All(name => !string.IsNullOrWhiteSpace(name));
-
-    /// <summary>Without a line break or another control character, which would break the one line of a reason.</summary>
-    private static bool Readable(params string[] names) => !names.Any(name => name.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029'));
 
     private static IEnumerable<string> Twice(IEnumerable<string> names) => names.GroupBy(x => x, StringComparer.Ordinal).Where(x => x.Count() > 1).Select(x => x.Key);
 }
