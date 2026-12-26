@@ -32,6 +32,8 @@ A busy year of 300 ships took four to five times as long with the first version 
 
 The second row shows how much the hour of the machine matters: in the first run, beside other programs, one midnight figure missed the target of 50 ms by 0.4, and the case with more work was the faster one.
 
+**Not measured since:** the review then changed what a midnight does if news take time. It looks for the last sailing from each station that anyone had read of. The figures above are from before that. Only runs on battery have been made after it, and they do not count as a measurement.
+
 An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
 
 ## Method

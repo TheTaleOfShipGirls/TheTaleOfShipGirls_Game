@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Maritime.Simulation;
 using Xunit;
 
@@ -99,6 +101,34 @@ public class VoyageTests
             (Convoy(campaign).Departed, Convoy(campaign).Planned, Convoy(campaign).Arrives));
         Assert.Equal(away - 1, campaign.View().Log.OfType<EscortDeparted>().Count());
         Assert.Equal(away - 1, campaign.View().Log.OfType<EscortArrived>().Count(entry => entry.Time == new SimTime(arrives)));
+    }
+
+    /// <summary>With a dot in every identifier the whole campaign is the same one, letters and orders of the leader included, and its save loads.</summary>
+    [Theory]
+    [InlineData("on-time")]
+    [InlineData("interrupted")]
+    public void A_dot_in_identifiers_changes_nothing_but_the_names(string name)
+    {
+        static string Dotted(string text) => Regex.Replace(text, @"\b(gov|fa|st|fl|sh|ch|po|cv|me|pr|di)-([a-z0-9]+)", "$1.$2");
+        var (plain, dotted) = (Play(x => x), Play(Dotted));
+        Assert.Contains("st.a1", dotted);
+        Assert.Contains("letter:me.1", dotted);
+        Assert.Equal(Dotted(plain), dotted);
+
+        string Play(Func<string, string> rename)
+        {
+            Stream Read(string file) => new MemoryStream(Encoding.UTF8.GetBytes(rename(File.ReadAllText(Repo.PathTo($"samples/{file}.json")))));
+            var scenario = new JsonScenarioSource(allowFixture: true).Load(Read("convoy"));
+            var script = JsonReplaySource.Load(Read($"convoy-{name}"));
+            var replay = new Replay(Campaign.Start(scenario, script.Seed), script);
+            replay.StepTo(script.UntilMinute);
+            var save = replay.Campaign.Save();
+            Assert.Equal(save, Campaign.Load(scenario, save).Save());
+            var state = JsonNode.Parse(save)!["state"]!.AsObject();
+            // The checksum of the scenario file, which has other names in it.
+            state.Remove("scenario");
+            return state.ToJsonString();
+        }
     }
 
     [Theory]
