@@ -19,6 +19,10 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · The move order's screen is planned
+
+- A fleet, a station, the cost and any broken promise, then Confirm. The [plan](plans/move-order.md) names what the core has to give first. Nothing is built.
+
 ## 2026-12-26 · Old days are cut
 
 Pull request 43. The [plan](plans/bounded-history.md) has the examples, and [ADR-0010](adr/0010-how-history-stays-bounded.md) the reasons.
