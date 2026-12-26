@@ -55,6 +55,17 @@ public class WorldTests
     [InlineData("land/0/outline", "[]", "WORLD_LAND Land 1 needs an outline of at least three points.")]
     [InlineData("view/north", "-70", "WORLD_VIEW The view must lie between 85 south and 85 north, with its left edge between -180 and 180.")]
     [InlineData("view/west", "181", "WORLD_VIEW The view must lie between 85 south and 85 north, with its left edge between -180 and 180.")]
+    [InlineData("holdings/0", "null", "WORLD_HOLDING A row of holdings is empty.")]
+    [InlineData("holdings/0/lat", "90", "WORLD_HOLDING The row of holdings at latitude 90 lies outside the Earth.")]
+    [InlineData("holdings/1", """{"lat":56,"runs":[]}""", "WORLD_HOLDING The row of holdings at latitude 56 is there twice.")]
+    [InlineData("holdings/0/runs", "[null]", "WORLD_HOLDING The row of holdings at latitude 56 has an empty run.")]
+    [InlineData("holdings/0/runs", """[[5, 5, "st-a1"]]""", "WORLD_HOLDING The row of holdings at latitude 56 has a run from 5 to 5. A run goes from west to east, between -180 and 180.")]
+    [InlineData("holdings/0/runs", """[[170, 190, "st-a1"]]""", "WORLD_HOLDING The row of holdings at latitude 56 has a run from 170 to 190. A run goes from west to east, between -180 and 180.")]
+    [InlineData("holdings/0/runs", """[[3, 9, "st-a1"], [-2, 4, "st-b1"]]""", "WORLD_HOLDING The row of holdings at latitude 56 has two runs over the degree that begins at 3.")]
+    [InlineData("holdings/0/runs", """[[3, 9, "st-x"]]""", "WORLD_STATION The row of holdings at latitude 56 names the missing station 'st-x'.")]
+    [InlineData("holdings/0/runs", """[[3.5, 9, "st-a1"]]""", "WORLD_JSON The file is damaged or has a field that is missing or unknown at $.holdings[0].runs[0].")]
+    [InlineData("holdings/0/runs", """[[3, 9, "st-a1", 1]]""", "WORLD_JSON The file is damaged or has a field that is missing or unknown at $.holdings[0].runs[0].")]
+    [InlineData("holdings/0/runs", "null", "WORLD_JSON The file is damaged or has a field that is missing or unknown at $.holdings[0].runs.")]
     [InlineData("schemaVersion", "2", "WORLD_VERSION The file has version 2. This game reads version 1.")]
     [InlineData("nations", "null", "WORLD_JSON The file is damaged or has a field that is missing or unknown at $.nations.")]
     [InlineData("stations/0/position", "[1]", "WORLD_JSON The file is damaged or has a field that is missing or unknown at $.stations[0].position.")]
@@ -70,6 +81,24 @@ public class WorldTests
         if (int.TryParse(steps[^1], out var index)) node[index] = JsonNode.Parse(value);
         else node[steps[^1]] = JsonNode.Parse(value);
         Assert.Equal(message, Assert.Throws<InvalidDataException>(() => Chart(file)).Message);
+    }
+
+    [Fact]
+    public void Land_can_say_which_station_it_belongs_to()
+    {
+        static WorldData Load(JsonNode file) => JsonWorldSource.Load(new MemoryStream(Encoding.UTF8.GetBytes(file.ToJsonString())));
+        var file = Sample();
+        // Two runs that touch, given from east to west, and land across the date line.
+        file["holdings"] = JsonNode.Parse("""[{"lat": -20, "runs": [[178, 180, "st-w2"], [-180, -176, "st-w2"]]}, {"lat": 41, "runs": [[-71, -66, "st-b1"], [-80, -71, "st-a1"]]}]""");
+        var world = Load(file);
+        Maritime.Simulation.World.WorldCheck.Inspect(world);
+        Assert.Equal([-20, 41], world.Holdings!.Select(x => x.Latitude));
+        Assert.Equal([new(-71, -66, "st-b1"), new(-80, -71, "st-a1")], world.Holdings![1].Runs);
+        // A file of before has none.
+        file.AsObject().Remove("holdings");
+        world = Load(file);
+        Maritime.Simulation.World.WorldCheck.Inspect(world);
+        Assert.Null(world.Holdings);
     }
 
     [Fact]
