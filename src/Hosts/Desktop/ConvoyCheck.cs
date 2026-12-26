@@ -97,6 +97,7 @@ internal sealed partial class ConvoyCheck
     {
         await Use(start);
         Expect(Desk.Now.Minutes == 14399 && scene.Pacer.Rate == 0, "starts at the save, paused");
+        Expect(TextOf("you") == "You lead the Amber League" && TextOf("here") == "You are at Amber Quay", "the bar says who the player is and where");
         await Look($"{name}-1-map");
         if (choice is null)
         {
@@ -790,6 +791,7 @@ internal sealed partial class ConvoyCheck
     // What the player sees
 
     private IEnumerable<Control> All() => Convoy.All(scene).Where(x => x.IsVisibleInTree());
+    private string TextOf(string button) => Convoy.Find<Act>(scene, button)!.Text;
     private bool Says(string text) => All().OfType<Label>().Any(x => x.Text.Contains(text, StringComparison.Ordinal));
     private string NewsText() => Convoy.All(Convoy.Find<Control>(scene, "news")!).OfType<Label>().First().Text;
     private string NewsKey(string button) => Convoy.All(Convoy.Find<Control>(scene, "news")!).Select(Patch.KeyOf).First(x => x?.StartsWith($"news-{button}", StringComparison.Ordinal) == true)!;
@@ -812,6 +814,7 @@ internal sealed partial class ConvoyCheck
     {
         await Frames(3);
         Expect(scene.Size == new Vector2(1280, 720), $"the check runs at 1280×720, not {scene.Size}");
+        if (Has("you")) Expect((TextOf("you"), TextOf("here")) == (Desk.Top.You, Desk.Top.Here), $"{name}: the bar says who the player is and where");
         foreach (var control in All())
         {
             measured++;

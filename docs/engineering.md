@@ -17,6 +17,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - History grows without end: 300 busy ships make a save of 75 MB in a year. [ADR-0010](adr/0010-how-history-stays-bounded.md) sets the bounds, agreed on 2026-12-25. It is to be built before the economy is wired in.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
+- **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
 ## 2026-12-26 · The world map comes first
