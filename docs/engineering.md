@@ -19,6 +19,13 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-25 · The end of a run says why
+
+The first person who played the convoy sample by hand could not say at its end who had decided what, or why the meeting was missed. The facts were there, spread over reports and a table of 14 rows.
+
+- The last page now begins with sentences: who decided, what that kept and broke, why one ship could not do both, and what the other choice was.
+- The other choice is the forecast that the leader could read when she decided. It is not a claim about what would really have happened.
+
 ## 2026-12-25 · Abilities and delegation
 
 The first half of the third pull request of step 2. News that takes time are the second half: together they were too much for one review.
