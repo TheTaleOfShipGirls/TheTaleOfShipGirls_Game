@@ -23,7 +23,8 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         const string fuel = "fuel";
         var none = ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal);
         return new([fuel], fuel, fuel, stations.ToImmutableSortedDictionary(x => new StationId(x.Id), x => new StationFigures(none, none,
-            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null) { ClosesDays = false };
+            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null)
+        { ClosesDays = false };
     }
 
     public bool ClosesDays { get; init; } = true;
