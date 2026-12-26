@@ -469,6 +469,15 @@ internal sealed partial class ConvoyCheck
         await Use("instruct");
         await Use("kind-ship");
         await Look("refused-2-ships");
+        // From here to one ship's own instruction and back again.
+        var ship = Desk.List(Maritime.Desk.ListKind.Ships).First(x => x.Actions.Any(action => action.Link is { Place: Maritime.Desk.Place.Decision, Id: not "" }));
+        await Press(Key.H);
+        await Use($"row-{ship.Id}");
+        await Use($"act-{ship.Id}-{ship.Actions.ToList().FindIndex(x => x.Link is { Place: Maritime.Desk.Place.Decision })}");
+        Expect(Has("confirm") && !Has("pick-convoy-0"), "one ship has an instruction of her own");
+        await Press(Key.Escape);
+        await Press(Key.Escape);
+        Expect(Has("confirm") && Has("pick-sh-a1:st-a2") && !Has("pick-convoy-0"), "Esc goes back to sending one ship, not to the convoy");
         await Use("pick-sh-a1:st-a2");
         await Look("refused-3-warning");
         Expect(Says("would be refused"), "warns of an order that would be refused");

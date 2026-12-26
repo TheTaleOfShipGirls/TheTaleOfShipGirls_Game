@@ -8,11 +8,17 @@ namespace Maritime.Desk;
 /// </summary>
 internal sealed class Texts(LeaderFacts facts)
 {
+    private const string ClosedLate = "closed late";
+
+    /// <summary>What a report on the promise is called, by what she knew then.</summary>
+    public static string ClosingOf(Story story) => story.Arrived is not { } arrived ? "deadline passed"
+        : story.Judged is { } judged && arrived.Time > judged.Time ? ClosedLate : "closed";
+
     public string National(SimTime asOf)
     {
         var story = new Story(facts, asOf);
-        var late = story.Judged is { } judged && story.Arrived is { } arrived && arrived.Time > judged.Time;
-        var state = late ? "closed late" : story.Arrived is null ? "deadline passed" : "closed";
+        var state = ClosingOf(story);
+        var late = state == ClosedLate;
         var text = Head($"NATIONAL REPORT · {story.Name} · {state}", asOf);
         text += Block("Decision", DecisionLine(story));
         if (story.Sailed is not { } sailed)
@@ -93,7 +99,7 @@ internal sealed class Texts(LeaderFacts facts)
                 ? "We were well out when the hour came round. I kept my watch and thought of the empty chair. I know why ships are sent. I should like to hear it from you all the same."
                 : "First the engines stopped, and then the hour came and went. It was a long night to think about an empty chair. I should like to hear from you why it had to be me.";
         return Head($"LETTER · from {story.NameOf(letter.From)}", letter.Sent) + string.Join('\n', Wrap($"\"{text}\"", 72)) + "\n\n"
-            + Block("About", $"Your meeting at {story.NameOf(about.Station!)}, {At(about.Due)}: {MeetingOutcome(story)}");
+            + Block("About", $"Your meeting at {story.NameOf(about.Station!)}, {At(about.Due)}: {MeetingOutcome(story, facts.WasDelayed(letter.From, story.OfficersShip.Id, about.Due))}");
     }
 
     public string Journal(SimTime asOf)
@@ -189,13 +195,13 @@ internal sealed class Texts(LeaderFacts facts)
         $"To {story.NameOf(story.Officer)}, a meeting at {story.NameOf(story.Meeting.Station!)} on {At(story.Meeting.Due)}: {MeetingOutcome(story)}";
 
     /// <summary>A sentence without its subject, for example "missed. She was at sea by your instruction."</summary>
-    private static string MeetingOutcome(Story story)
+    private static string MeetingOutcome(Story story, bool isDelayKnown = false)
     {
         if (story.MeetingJudged is not { } judged) return "open.";
         if (judged.Facts.Outcome == "KEPT") return "kept. Both were present.";
         return Reasons.IsLeaders(judged.Reason)
             ? $"missed, {Cause(judged.Reason)}. {story.NameOf(story.Officer)} was away. You are the cause."
-                + (!story.WasOfficerDelayed ? "" : " The delay is not: the hour fell inside the planned voyage too.")
+                + (!isDelayKnown && !story.WasOfficerDelayed ? "" : " The delay is not: the hour fell inside the planned voyage too.")
             : $"missed, {Cause(judged.Reason)}.";
     }
 

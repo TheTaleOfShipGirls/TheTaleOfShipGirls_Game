@@ -404,6 +404,69 @@ public class DeskScreenTests
         ashore.InstructConvoy(Both);
         To(ashore, 20000);
         Assert.Contains("First the engines stopped", Flat(Body(ashore, Letter)), StringComparison.Ordinal);
+        Assert.Contains("The delay is not", Flat(Body(ashore, Letter)), StringComparison.Ordinal);
+    }
+
+    /// <summary>The station writes when it happens, and its report travels as long as the news.</summary>
+    [Fact]
+    public void A_station_report_is_as_old_as_the_news()
+    {
+        var ashore = Open(RunKind.Interrupted, news: 360);
+        ashore.InstructConvoy(Both);
+        To(ashore, 16199);
+        Assert.DoesNotContain(ashore.Inbox.SelectMany(x => x.Items), x => x.Key.StartsWith("station", StringComparison.Ordinal));
+        To(ashore, 16200);
+        Assert.Contains("The berths are empty", Flat(Body(ashore, "station:16200")), StringComparison.Ordinal);
+        Assert.Equal("Happened Day 12 · 00:00 · Reached you Day 12 · 06:00", ashore.Inbox.SelectMany(x => x.Items).Single(x => x.Key == "station:16200").Times);
+
+        // Aboard, she is in port before she reads of the missed deadline. Then one report says it all.
+        var aboard = Open(RunKind.Interrupted, news: 1440, change: Aboard);
+        aboard.InstructConvoy(Both);
+        To(aboard, 17280);
+        var reports = aboard.Inbox.SelectMany(x => x.Items).Where(x => x.Key.StartsWith("station", StringComparison.Ordinal) || x.Key.StartsWith("national", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["National report · closed late", "Station report from Saltmere"], reports.Select(x => x.Subject).Order());
+        Assert.Contains("They are in, and late", Flat(Body(aboard, "station:17280")), StringComparison.Ordinal);
+    }
+
+    /// <summary>Every link opens something, and no station's report is ahead of the news.</summary>
+    [Fact]
+    public void Whatever_the_delay_every_link_opens_and_no_report_is_ahead()
+    {
+        var found = new SortedSet<string>();
+        foreach (var delay in new[] { 0, 360, 1440 })
+            foreach (var isAboard in new[] { false, true })
+                foreach (var kind in new[] { RunKind.Calm, RunKind.Interrupted })
+                {
+                    var desk = Open(kind, news: delay, change: isAboard ? Aboard : null);
+                    desk.InstructConvoy(Both);
+                    for (var minute = 14400; minute <= 18000; minute += 120)
+                    {
+                        To(desk, minute);
+                        var at = $"{delay} {(isAboard ? "aboard" : "ashore")} {kind}";
+                        try
+                        {
+                            foreach (var link in LinksOf(desk))
+                            {
+                                if (link.Place == Place.Reading && desk.Read(link.Id) is null) found.Add($"{at}: nothing under {link.Id.Split(':')[0]}");
+                                if (link.Place is Place.Station or Place.Person or Place.Fleet or Place.Convoy && desk.Panel(link.Place, link.Id) is null) found.Add($"{at}: no panel {link.Id}");
+                            }
+                            var isKnown = desk.Campaign.Reports("ch-a0").Any(x => x.Kind == EventKind.Arrived && x.Facts.Convoy == "cv-1" && x.Told <= desk.Now);
+                            foreach (var item in desk.Inbox.SelectMany(x => x.Items).Where(x => x.Key.StartsWith("station", StringComparison.Ordinal)))
+                                if (!isKnown && Body(desk, item.Key).Contains("arrived", StringComparison.OrdinalIgnoreCase)) found.Add($"{at}: the station is ahead");
+                        }
+                        catch (Exception error) when (error is NullReferenceException or InvalidOperationException) { found.Add($"{at}: {error.GetType().Name} {error.StackTrace!.Split('\n')[0].Trim()}"); }
+                    }
+                }
+        Assert.Empty(found);
+    }
+
+    /// <summary>What every screen offers to open.</summary>
+    private static List<Link> LinksOf(Desk.Desk desk)
+    {
+        List<Link> links = [.. desk.Promises.Select(x => x.Link), .. desk.Inbox.SelectMany(x => x.Items).Select(x => x.Target), .. desk.Journal.Links];
+        foreach (var (place, id) in new[] { (Place.Convoy, "cv-1"), (Place.Person, "ch-a1"), (Place.Person, "ch-a3"), (Place.Fleet, "fl-a"), (Place.Station, "st-a1"), (Place.Station, "st-a2") }) links.AddRange(desk.Panel(place, id)!.Links);
+        foreach (var item in desk.Inbox.SelectMany(x => x.Items).Where(x => x.Target.Place == Place.Reading)) links.AddRange(desk.Read(item.Key)!.Links);
+        return [.. links.Distinct()];
     }
 
     private static List<string> End(Desk.Desk desk)

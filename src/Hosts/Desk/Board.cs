@@ -81,16 +81,17 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
                     break;
                 case EventKind.Arrived:
                     list.Add(Item(key, $"{name} has arrived", fleet, report.Time, report.Told));
-                    if (isConvoy && story.Judged is { } before && before.Time < report.Time) AddReports(report.Told, "closed late");
-                    break;
-                case EventKind.PromiseJudged:
-                    AddReports(report.Told, story.Arrived is null || story.Arrived.Time > report.Time ? "deadline passed" : "closed");
                     break;
                 case EventKind.CommitmentJudged:
                     var what = report.Facts.Subject == story.Meeting.Id ? "Meeting" : facts.Commitments.Single(x => x.Id == report.Facts.Subject).Kind == CommitmentKind.Meeting ? "New meeting" : "Promised place";
                     officer.Add(Item(key, $"{what} {(report.Facts.Outcome != "KEPT" ? "missed" : what == "Promised place" ? "kept" : "held")}", "your staff", report.Time, report.Told));
                     break;
             }
+        }
+        foreach (var (reached, written) in story.Closings)
+        {
+            convoy.Add(Item($"national:{reached.Minutes}", $"National report · {Texts.ClosingOf(new Story(facts, reached))}", "your staff", reached, reached));
+            convoy.Add(Item($"station:{reached.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), written, reached));
         }
         foreach (var letter in facts.Letters)
         {
@@ -100,12 +101,6 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         }
         return [.. new InboxGroup[] { new("Needs your answer", waiting), new(story.Name, Newest(convoy)), new(story.NameOf(story.Officer), Newest(officer)), new("Single ships", Newest(ships)) }
             .Where(x => x.Items.Count > 0)];
-
-        void AddReports(SimTime time, string how)
-        {
-            convoy.Add(Item($"national:{time.Minutes}", $"National report · {how}", "your staff", time, time));
-            convoy.Add(Item($"station:{time.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), time, time));
-        }
 
         InboxItem Item(string key, string subject, string from, SimTime time, SimTime told) =>
             new(key, read.Contains(key) ? "read" : "NEW", subject, from, time, told, null, new(Place.Reading, key, subject));
@@ -125,7 +120,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var body = kind switch
         {
             "national" => texts.National(item.Reached),
-            "station" => texts.Station(item.Reached),
+            "station" => texts.Station(item.Happened),
             _ => Notice(key)
         };
         return reading with { Body = body, Note = kind == "national" ? texts.StandingNow(story) : null };
@@ -335,7 +330,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var rows = new List<PromiseRow>();
         if (facts.Promise is { } promise)
         {
-            var link = story.Judged is { } judged ? new Link(Place.Reading, $"national:{judged.Time.Minutes}", "Report") : new Link(Place.Convoy, story.Plan.Id, story.Name);
+            var link = story.Closings is [var first, ..] ? new Link(Place.Reading, $"national:{first.Reached.Minutes}", "Report") : new Link(Place.Convoy, story.Plan.Id, story.Name);
             rows.Add(new(promise.Id, story.HolderName(story.Receiver), $"{Count(promise.Asked, "escort")} with {story.Name} at {story.To}", At(promise.Deadline),
                 promise.Outcome == Outcome.Open ? Until(now, promise.Deadline) : "", Of(promise.Outcome), promise.Outcome == Outcome.Open ? Course() : Capital(Cause(story.Judged!.Reason)), link));
         }
@@ -409,7 +404,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         lines.Add(new("Promise", $"{Of(facts.Promise!.Outcome)}. {Promises()[0].Detail}. Due {At(story.Deadline)}"));
         lines.Add(new("Last word", story.LastWord is { } word ? $"{(word.Kind == EventKind.Departed ? "Sailed" : word.Kind == EventKind.Delayed ? "Delayed, the route was interrupted" : "Arrived")}, {At(word.Time)}" : "None"));
         var links = new List<Link> { PersonLink(story.Officer), FleetLink, new(Place.Promises, story.Promise.Id, "Promises") };
-        if (story.Judged is { } judged) links.Add(new(Place.Reading, $"national:{(story.Arrived is { } late && late.Time > judged.Time ? late : judged).Time.Minutes}", "National report"));
+        if (story.Closings is [.., var last]) links.Add(new(Place.Reading, $"national:{last.Reached.Minutes}", "National report"));
         return new(story.Name, lines, links);
     }
 

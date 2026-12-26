@@ -20,6 +20,11 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · Leftovers on the screens
+
+- `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
+- The four faults that [ADR-0012](adr/0012-news-takes-time.md) listed for a news delay above 0 are closed in the window. A delay is still not ready to be played: the standing, the holders of posts and the forecast read the present state.
+
 ## 2026-12-26 · The inside of written events
 
 - The Narrative module exists as pure functions. After each day it opens and lapses written events by fixed rules, and an answer or a default closes one and asks other modules for the effects. [Plan](plans/narrative.md).

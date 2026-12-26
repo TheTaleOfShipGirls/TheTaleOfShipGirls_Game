@@ -48,6 +48,21 @@ internal sealed class Story
         ? $"A place for {NameOf(x.To)} in the next convoy" : $"{(x.Id == Meeting.Id ? "Meeting" : "New meeting")} with {NameOf(x.To)} at {NameOf(x.Station!)}";
     public LetterView? Letter => facts.Letters.FirstOrDefault(x => x.Commitment == Meeting.Id && x.Sent <= AsOf);
 
+    /// <summary>
+    /// When the reports on the promise reach her, and the minute the station wrote its own. A late arrival has reports
+    /// too, but not before she knows of the missed deadline. If both reach her in one minute, the later one says it all.
+    /// </summary>
+    public IReadOnlyList<(SimTime Reached, SimTime Written)> Closings
+    {
+        get
+        {
+            if (Judged is not { } judged) return [];
+            if (Arrived is not { } arrived || arrived.Time <= judged.Time) return [(judged.Told, judged.Time)];
+            var late = (Reached: arrived.Told.CompareTo(judged.Told) > 0 ? arrived.Told : judged.Told, arrived.Time);
+            return late.Reached == judged.Told ? [late] : [(judged.Told, judged.Time), late];
+        }
+    }
+
     public string Status => Arrived is not null ? "Arrived" : Delayed is not null ? "Delayed" : Sailed is not null ? "Under way" : "In port";
 
     /// <summary>

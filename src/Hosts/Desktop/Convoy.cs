@@ -19,12 +19,14 @@ public partial class Convoy : Control
     private enum Dialog { None, Question, Leave }
 
     /// <summary>What is open beside the map.</summary>
+    /// <param name="Id">What the window is about. For an instruction: a ship, any one ship, or nothing for the convoy.</param>
     /// <param name="List">Opens where the inbox does, so only one of them is open.</param>
     private sealed record View(Link? Panel, bool HasInbox, Window? Window, string Id, ListKind? List = null)
     {
         public bool HasSide => HasInbox || List is not null;
     }
 
+    private const string AnyShip = "*";
     private static readonly View Nothing = new(null, false, null, "");
     private readonly Stack<(View View, string? Focus)> earlier = [];
     /// <summary>One line below the bar. The number tells two lines with the same text apart.</summary>
@@ -42,7 +44,7 @@ public partial class Convoy : Control
     private string? openRow;
     private string? choice, message, resumeText;
     private string introduction = "", startClock = "";
-    private bool isQuitting, isSingle, isStored, canResume, canResumePrevious;
+    private bool isQuitting, isStored, canResume, canResumePrevious;
     private IReadOnlyList<Column> finished = [];
     private News? news;
     private int told;
@@ -248,7 +250,7 @@ public partial class Convoy : Control
             Refresh();
             return;
         }
-        (screen, view, choice, isSingle, message, openRow) = (Screen.Run, Nothing, null, false, null, null);
+        (screen, view, choice, message, openRow) = (Screen.Run, Nothing, null, null, null);
         SetSpeed(0);
         if (Desk.IsFinished) Finish();
         else Focus("speed-0");
@@ -416,9 +418,10 @@ public partial class Convoy : Control
     /// <param name="ship">To send this one alone.</param>
     private void OpenDecision(string? ship)
     {
-        if (view.Window == Window.Decision && view.Id == (ship ?? "")) return;
-        (choice, isSingle) = (null, ship is not null || Desk!.Decision.Choices.Count == 0);
-        Go(view with { Window = Window.Decision, Id = ship ?? "" });
+        var id = ship ?? (Desk!.Decision.Choices.Count == 0 ? AnyShip : "");
+        if (view.Window == Window.Decision && view.Id == id) return;
+        choice = null;
+        Go(view with { Window = Window.Decision, Id = id });
         // A choice only marks what Confirm would order.
         if (ship is not null && All(this).Select(Patch.KeyOf).FirstOrDefault(x => x?.StartsWith("pick-", StringComparison.Ordinal) == true) is { } first) Focus(first);
     }
@@ -462,8 +465,7 @@ public partial class Convoy : Control
         }
         if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
         // What was chosen in an instruction window that is left does not follow into another one.
-        if (view.Window == Window.Decision && (before.View.Window, before.View.Id) != (view.Window, view.Id)) (choice, isSingle) = (null, Desk!.Decision.Choices.Count == 0);
-        if (before.View.Window == Window.Decision && before.View.Id != "") isSingle = true;
+        if (view.Window == Window.Decision && (before.View.Window, before.View.Id) != (view.Window, view.Id)) choice = null;
         view = before.View;
         if (view == Nothing) earlier.Clear();
         Refresh();
