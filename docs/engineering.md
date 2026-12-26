@@ -47,6 +47,13 @@ The second half of the third pull request of step 2.
 - **Saves have format 4 and rules 5, and older ones are refused.** The stored saves were made again, with one more in which news are on the way.
 - The window shows ports and fuel as the leader last heard of them. It still reads letters, standings and reserves from the present state, so it is not ready for a delay above 0.
 
+## 2026-12-25 · The end of a run says why
+
+The first person who played the convoy sample by hand could not say at its end who had decided what, or why the meeting was missed. The facts were there, spread over reports and a table of 14 rows.
+
+- The last page now begins with sentences: who decided, what that kept and broke, why one ship could not do both, and what the other choice was.
+- The other choice is the forecast that the leader could read when she decided. It is not a claim about what would really have happened.
+
 ## 2026-12-25 · Abilities and delegation
 
 The first half of the third pull request of step 2. News that takes time are the second half: together they were too much for one review.
