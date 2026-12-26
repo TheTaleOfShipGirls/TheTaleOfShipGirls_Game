@@ -1095,6 +1095,70 @@ public class DeskScreenTests
         Assert.True(answered > 0);
     }
 
+    private static WorldChart World(Action<JsonNode>? change = null)
+    {
+        var file = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/world.json")))!;
+        change?.Invoke(file);
+        return new(JsonWorldSource.Load(new MemoryStream(Encoding.UTF8.GetBytes(file.ToJsonString()))));
+    }
+
+    [Fact]
+    public void Land_goes_with_a_station_and_a_station_with_its_holder()
+    {
+        var chart = World();
+        string? Owner(double latitude, double longitude) => chart.Holders.LandAt(chart.PlaceOf(latitude, longitude))?.Id;
+        // Both sides of a border, both sides of the date line, and a turn of the globe farther.
+        Assert.Equal(["st-w1", "st-b2", "st-w2", "st-w2", "st-w2"], new[] { Owner(52.5, 89.9), Owner(52.5, 90.1), Owner(-22.5, 179), Owner(-22.5, -179), Owner(-22.5, 541) });
+        // Open sea, an inland sea, and land that the file gives to nobody.
+        Assert.Equal([null, null, null], new[] { Owner(-40, 60), Owner(45.5, 82.5), Owner(40, -90) });
+        // The coast lies up to a cell beyond what the file gives away.
+        Assert.Equal("st-w1", Owner(36.6, 51.8));
+
+        // Cell (0, 0) goes to one station and (1, 2) to another. Between them (1, 1) shares a corner with the first and a side with the second.
+        WorldChart Two(string outline) => World(x =>
+        {
+            x["land"] = new JsonArray(JsonNode.Parse(outline));
+            x["holdings"] = JsonNode.Parse("""[{"lat":0,"runs":[[0,1,"st-w1"]]},{"lat":1,"runs":[[2,3,"st-b2"]]}]""");
+        });
+        var coast = Two("""{"kind":"land","outline":[[0,0],[0,3],[2,3],[1.3,1.8],[1.2,1.1],[1,0]]}""");
+        Assert.Equal("st-b2", coast.Holders.LandAt(coast.PlaceOf(1.1, 1.5))?.Id);
+        // The same cell full of land was left to nobody on purpose.
+        var full = Two("""{"kind":"land","outline":[[0,0],[0,3],[2,3],[2,0]]}""");
+        Assert.True(full.IsLand(full.PlaceOf(1.1, 1.5)));
+        Assert.Null(full.Holders.LandAt(full.PlaceOf(1.1, 1.5)));
+
+        var fallen = World(x => x["stations"]!.AsArray().Single(one => (string)one!["id"]! == "st-w1")!["nation"] = "gov-c");
+        Assert.Equal("Cinder Union", fallen.Nations[fallen.Holders.LandAt(fallen.PlaceOf(52.5, 60))!.Nation]);
+        Assert.False(World(x => x.AsObject().Remove("holdings")).Holders.HasLand);
+    }
+
+    [Fact]
+    public void The_latitude_of_a_place_is_the_one_it_was_drawn_at()
+    {
+        var chart = World();
+        foreach (var latitude in new[] { -60, -22.5, 0, 0.5, 45, 65 }) Assert.Equal(latitude, chart.LatitudeOf(chart.PlaceOf(latitude, 10)), 1e-9);
+    }
+
+    [Fact]
+    public void Home_waters_have_two_stations_of_one_nation_and_none_of_another()
+    {
+        static string?[] Homes(WorldChart chart) => [.. chart.Zones.Select(x => chart.Holders.HomeOf(x.Id) is { } nation ? chart.Nations[nation] : null)];
+        Assert.Equal(["Amber League", "Birch Compact", "Cinder Union", null, null, null, null, null, null], Homes(World()));
+        // A second nation's station ends them, and a second station of one's own makes them.
+        Assert.Equal([null, "Birch Compact", "Cinder Union", null], Homes(World(x => x["stations"]![0]!["nation"] = "gov-b"))[..4]);
+        Assert.Equal([null, "Birch Compact", "Cinder Union", "Amber League"], Homes(World(x => x["stations"]![0]!["zone"] = "zo-4"))[..4]);
+    }
+
+    [Fact]
+    public void Each_name_stands_on_the_largest_land_of_its_nation()
+    {
+        var chart = World();
+        Assert.Equal([0, 1, 2], chart.Holders.Names.Select(x => x.Nation));
+        Assert.Equal(["st-w1", "st-b2", "st-c1"], chart.Holders.Names.Select(x => chart.Holders.LandAt(x.At)!.Id));
+        // Of two lands of one station that do not touch, the larger one.
+        Assert.InRange(chart.LatitudeOf(chart.Holders.Names[0].At), 40, 50);
+    }
+
     private static string[] On(Panel page) => [.. page.Lines.Select(x => $"{x.Label}: {x.Text}")];
 
     [Fact]
