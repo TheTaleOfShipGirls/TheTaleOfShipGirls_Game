@@ -9,30 +9,64 @@ public partial class Convoy
 {
     /// <summary>Another world, by its full path. The variable is for a program that is started without a command line.</summary>
     internal const string WorldOption = "--world", WorldVariable = "MARITIME_WORLD";
+    /// <summary>In the folder where the program keeps its saves, outside of any checkout.</summary>
+    internal const string OwnWorld = "user://world.json";
     private const float InfoWidth = 270;
     private Globe? globe;
     private string? worldProblem;
+    /// <summary>Which world is loaded, and from where.</summary>
+    private string worldNote = "";
     private bool showsWorld;
 
     internal Globe? World => globe;
 
-    /// <summary>A world that was asked for and cannot be used is never replaced by the sample without a word.</summary>
-    internal void LoadWorld(string? path)
+    /// <summary>
+    /// A world that was asked for and cannot be used is never replaced by the sample without a word.
+    /// </summary>
+    /// <param name="path">The world that was named at the start. Nothing takes its place.</param>
+    /// <param name="own">Where the player can keep a world. The sample takes its place, and the first page says so.</param>
+    internal void LoadWorld(string? path, string? own = null)
     {
-        (globe, worldProblem, showsWorld) = (null, null, false);
+        (globe, worldProblem, worldNote, showsWorld) = (null, null, "This is the invented sample.", false);
+        if (path is not null)
+        {
+            worldNote = "This is the world that was named at the start.";
+            // The engine changes the working folder, so a relative path would mean another file.
+            globe = Path.IsPathFullyQualified(path) ? Read(() => File.OpenRead(path)) : Refuse("WORLD_PATH The path must be a full one.");
+            return;
+        }
+        if (own is not null && Path.Exists(own))
+        {
+            worldNote = $"This is your own world, from {own}.";
+            globe = Read(() => File.OpenRead(own));
+            if (globe is not null) return;
+            worldNote = $"This is the invented sample, because your own world cannot be used: {own}. {worldProblem}";
+            worldProblem = null;
+        }
+        else if (own is not null) worldNote = $"This is the invented sample. Your own world would be read from {own}, and there is none.";
+        globe = Read(() => Resource("world.json"));
+    }
+
+    private Globe? Read(Func<Stream> open)
+    {
         try
         {
-            // The engine changes the working folder, so a relative path would mean another file.
-            if (path is not null && !Path.IsPathFullyQualified(path)) throw new InvalidDataException("WORLD_PATH The path must be a full one.");
-            using var file = path is null ? Resource("world.json") : File.OpenRead(path);
-            globe = new(new(JsonWorldSource.Load(file)));
-            GD.Print($"WORLD_OK {globe.Chart.Summary}");
+            using var file = open();
+            var read = new Globe(new(JsonWorldSource.Load(file)));
+            GD.Print($"WORLD_OK {read.Chart.Summary}");
+            return read;
         }
         catch (Exception error) when (IsFileProblem(error))
         {
-            worldProblem = error is InvalidDataException ? error.Message : "WORLD_MISSING The file could not be read.";
-            GD.Print($"WORLD_REFUSED {worldProblem}");
+            return Refuse(error is InvalidDataException ? error.Message : "WORLD_MISSING The file could not be read.");
         }
+    }
+
+    private Globe? Refuse(string problem)
+    {
+        worldProblem = problem;
+        GD.Print($"WORLD_REFUSED {problem}");
+        return null;
     }
 
     private void ShowWorld()
