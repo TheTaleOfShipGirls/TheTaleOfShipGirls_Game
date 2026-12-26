@@ -29,6 +29,12 @@ Pull request 43. The [plan](plans/bounded-history.md) has the examples, and [ADR
 - **Saves have format 5 and rules 6, and older ones are refused.** In the stored saves only these two numbers changed. One more holds days that were cut.
 - `stateVersion` of the printed state is 2: its dated lists hold the kept days, and `history` says from which day on.
 
+## 2026-12-26 · A world of your own
+
+- A player with a world file of their own had to name it at every start. The program now also looks for `world.json` beside the saves, outside of any checkout.
+- **A damaged file there does not stop the map:** the sample opens, and the first page names the file and says what is wrong. A file named by the option or the variable is still never replaced.
+- The checks never read the developer's own world. The review found two starts that did.
+
 ## 2026-12-26 · The world map comes first
 
 - A player could not find the world map, because the program opens on the convoy sample. The map is the first button now.
