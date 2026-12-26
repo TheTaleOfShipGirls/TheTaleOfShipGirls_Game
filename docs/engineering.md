@@ -20,8 +20,9 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-26 · Stores on a station's page are planned
 
-- What a station has, what will run short and on which day, and from which day the figures are. The [plan](plans/economy-panel.md) has the rule for that day, tried against the sample. Nothing is built.
-- **The query leaves out what the works take.** Iron would run out on day 7 without a word. The core has to give that figure.
+- What a station has, what will run short and on which day, and from which day the figures are: a [plan](plans/economy-panel.md) for part 2 of the economy's wiring. Nothing is built.
+- **The core has to give the day of a shortage.** A sum on the screen was right for the sample, and the review showed two cases where it is wrong: a full mark below the stock, and a sailing already taken off.
+- **The query lacks five more things,** first of all what the works take. Iron runs out on day 7 while its use reads 0.
 
 ## 2026-12-26 · Leftovers on the screens
 
