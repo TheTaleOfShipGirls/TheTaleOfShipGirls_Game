@@ -154,6 +154,9 @@ internal static class Figures
         return new JsonScenarioSource(allowFixture: true).Load(file);
     }
 
+    /// <summary>In milliseconds, on the machine of docs/figures.md. No check fails on it, because a time depends on what else runs.</summary>
+    private const double MidnightTarget = 50;
+
     /// <summary>
     /// The size of the whole world: 96 stations in 7 nations, and 300 ships with an officer each. Every ship sails to
     /// and fro without a pause, or a tenth of them do. Sea zones are not part of a campaign yet.
@@ -188,7 +191,9 @@ internal static class Figures
             Line($"{busy} ships at sea, from there to the end of the year: {Time(() => { for (var day = 32; day <= year; day++) traffic(day); }).TotalSeconds:F1} s");
             Report(scenario, campaign, "leader:n-0");
             var kept = midnights.TakeLast(year - 31).Order().ToList();
-            Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {kept[kept.Count * 95 / 100]:F1} ms, longest {kept[^1]:F1} ms");
+            var most = kept[kept.Count * 95 / 100];
+            Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {most:F1} ms, longest {kept[^1]:F1} ms. "
+                + $"Target of {MidnightTarget} ms for 95 of 100: {(most <= MidnightTarget ? "met" : "NOT MET")}");
         }
     }
 
