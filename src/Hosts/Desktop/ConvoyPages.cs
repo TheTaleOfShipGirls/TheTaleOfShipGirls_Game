@@ -9,7 +9,9 @@ public partial class Convoy
 {
     private Control StartPage() => new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
         // The first focus. Enter pressed once too often on the way here must not start a run.
-        Say("Convoy sample", "Title", wraps: false).Focusable("title").Narrow(),
+        Say("World and convoy", "Title", wraps: false).Focusable("title").Narrow(),
+        Row(Press("world-open", "World map", ShowWorld, isOff: globe is null), Say(worldProblem is null ? "Look around. Nothing can be ordered there yet." : $"The world file cannot be used. {worldProblem}")),
+        Say("The convoy", "Heading"),
         Say(introduction),
         Say($"Start from {startClock}, paused", "Heading"),
         Row(Press("calm", "Calm passage", () => Begin(() => Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm))),
@@ -19,8 +21,6 @@ public partial class Convoy
         canResumePrevious ? Press("resume-previous", "Resume the save before it", () => Begin(() => Maritime.Desk.Desk.Resume(demonstration, Store, previous: true))).Narrow() : null,
         Say("Finished runs", "Heading"),
         Row(Press("compare", "Compare finished runs", ShowComparison, isOff: finished.Count == 0), Say(finished.Count == 0 ? "None yet. Play a run to its end." : $"{finished.Count} of at most 3 are kept.")),
-        Say("World", "Heading"),
-        Row(Press("world-open", "World map", ShowWorld, isOff: globe is null), Say(worldProblem is null ? "Look around. Nothing can be ordered there yet." : $"The world file cannot be used. {worldProblem}")),
         message is null ? null : Say(message, "Warning")));
 
     private Control RunPage()
@@ -217,7 +217,9 @@ public partial class Convoy
 
     private List<Control> DecisionView(float height)
     {
-        var decision = Desk!.Decision;
+        if (Desk!.IsFinished) return [Say("The run is over. Nothing can be ordered any more.", "Heading")];
+        var decision = Desk.Decision;
+        var onlyShip = view.Id == "" ? null : view.Id;
         var singles = Desk.Ships.Where(x => onlyShip is null || x.Ship == onlyShip).SelectMany(ship => ship.Destinations.Select(to => (Key: $"{ship.Ship}:{to.Station}", ship.Ship, to.Station))).ToList();
         var sails = decision.Choices.Select((x, index) => (Key: $"convoy-{index}", Choice: x)).ToList();
         var kind = Row(Kind("Sail the convoy", false), Kind("Send one ship", true));
@@ -262,7 +264,7 @@ public partial class Convoy
 
         Act Kind(string text, bool single) => Press(single ? "kind-ship" : "kind-convoy", $"{(isSingle == single ? "●" : "○")} {text}", () =>
         {
-            (isSingle, choice, onlyShip) = (single, null, null);
+            (isSingle, choice, view) = (single, null, view with { Id = "" });
             Refresh();
         }, isSingle == single ? "Chosen" : "Button");
 

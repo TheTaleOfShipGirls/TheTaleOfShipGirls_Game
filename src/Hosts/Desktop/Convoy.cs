@@ -38,8 +38,6 @@ public partial class Convoy : Control
     private string? beforeDialog;
     private Question? question;
     private int speed, lastSpeed = 2;
-    /// <summary>The ship that the instruction window was opened for, or null for all of them.</summary>
-    private string? onlyShip;
     /// <summary>The row of a list that shows its actions.</summary>
     private string? openRow;
     private string? choice, message, resumeText;
@@ -417,9 +415,9 @@ public partial class Convoy : Control
     /// <param name="ship">To send this one alone.</param>
     private void OpenDecision(string? ship)
     {
-        if (view.Window == Window.Decision) return;
-        (choice, isSingle, onlyShip) = (null, ship is not null || Desk!.Decision.Choices.Count == 0, ship);
-        Go(view with { Window = Window.Decision, Id = "" });
+        if (view.Window == Window.Decision && view.Id == (ship ?? "")) return;
+        (choice, isSingle) = (null, ship is not null || Desk!.Decision.Choices.Count == 0);
+        Go(view with { Window = Window.Decision, Id = ship ?? "" });
         // A choice only marks what Confirm would order.
         if (ship is not null && All(this).Select(Patch.KeyOf).FirstOrDefault(x => x?.StartsWith("pick-", StringComparison.Ordinal) == true) is { } first) Focus(first);
     }
@@ -462,6 +460,9 @@ public partial class Convoy : Control
             return;
         }
         if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
+        // What was chosen in an instruction window that is left does not follow into another one.
+        if (view.Window == Window.Decision && (before.View.Window, before.View.Id) != (view.Window, view.Id)) (choice, isSingle) = (null, Desk!.Decision.Choices.Count == 0);
+        if (before.View.Window == Window.Decision && before.View.Id != "") isSingle = true;
         view = before.View;
         if (view == Nothing) earlier.Clear();
         Refresh();

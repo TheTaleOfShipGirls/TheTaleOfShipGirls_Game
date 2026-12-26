@@ -155,6 +155,9 @@ internal sealed partial class ConvoyCheck
         await Use("row-sh-a5");
         Expect(IsOff("act-sh-a5-0") && Says("The run is over"), "a finished run takes no order");
         await Press(Key.Escape);
+        scene.Follow(new(Maritime.Desk.Place.Decision, "", ""));
+        Expect(Has("window") && !Has("confirm") && Says("The run is over"), "the instruction window of a finished run says so and offers nothing");
+        await Press(Key.Escape);
         await Use("compare-now");
         Expect(Desk.Checksum == checksum, $"the branch {name} ends like its pinned run, not with {Desk.Checksum}");
         await Use("again");
@@ -258,6 +261,10 @@ internal sealed partial class ConvoyCheck
         await Press(Key.I);
         Expect(Has("inbox") && !Has("list"), "the inbox takes the place of the list");
         while (Has("inbox") || Has("list") || Has("panel")) await Press(Key.Escape);
+        scene.GetViewport().GuiReleaseFocus();
+        await Press(Key.N);
+        await Press(Key.Escape);
+        Expect(!Has("list") && scene.FocusKey() == "speed-0", "with nothing open and nothing to return to, the focus goes to Pause");
     }
 
     /// <summary>The plan stands only after its question was drawn, and digits choose nothing in a window.</summary>
@@ -293,6 +300,17 @@ internal sealed partial class ConvoyCheck
         await Press(Key.Key1);
         Expect(Has("question") && Desk.Orders.Count == 0, "a speed key gives no order");
         await Press(Key.Escape);
+        // The window for one ship, over the one for the convoy.
+        await Use("pick-convoy-1");
+        await Press(Key.H);
+        if (!Has("act-sh-a5-0")) await Use("row-sh-a5");
+        await Use("act-sh-a5-0");
+        Expect(scene.FocusKey()?.StartsWith("pick-sh-a5:", StringComparison.Ordinal) == true && !Has("pick-convoy-1"), "offers the ship over the convoy");
+        await Press(Key.Enter);
+        Expect(!IsOff("confirm"), "Enter chooses the ship");
+        await Press(Key.Escape);
+        await Press(Key.Escape);
+        Expect(Has("pick-convoy-1") && IsOff("confirm"), "Esc brings back the convoy, and the ship is not chosen there");
         // The question comes up while an instruction is chosen but not confirmed.
         foreach (var way in new[] { "decide", "wait", "let-stand" })
         {

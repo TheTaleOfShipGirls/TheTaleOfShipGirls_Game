@@ -45,6 +45,10 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>The fleet's plan is what will happen, accepted or not, because no instruction for the convoy waits or has acted.</summary>
     public bool IsPlanStanding => IsUndecided || Given.Any(x => x.Command is SailConvoy) && Given.All(x => x.Command is not SailConvoy || x.InstructedBy is null);
 
+    /// <summary>Whether this officer of hers was aboard the ship when it was delayed. She may write of it, also before others report it.</summary>
+    public bool WasDelayed(string officer, string ship, SimTime by) => world.Characters.Single(x => x.Id == officer).Government == Government
+        && campaign.Reports(officer).Any(x => x.Kind == EventKind.Delayed && x.Facts.Ship == ship && x.Time <= by);
+
     /// <summary>What an officer of hers writes to her about his or her own post: only what that post was told.</summary>
     public IReadOnlyList<Report> ToldTo(Post post) => IsOwn(post)
         ? campaign.Reports(post.Id) : throw new ArgumentException("Another government's post.", nameof(post));
@@ -70,7 +74,8 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     public StationView? Stock(string station) => !IsOwnStation(station) ? null
         : campaign.View().Stations.Single(x => x.Id.Value == station) with
         {
-            Fuel = Newest(x => x.Facts.FuelLeft is not null && x.Facts.From == station)?.Facts.FuelLeft ?? world.Stations.Single(x => x.Id == station).Fuel
+            // Nothing refills a station, so of two departures in one minute the later one left less.
+            Fuel = Reports.Where(x => x.Facts.FuelLeft is not null && x.Facts.From == station).OrderBy(x => x.Time).ThenByDescending(x => x.Facts.FuelLeft).LastOrDefault()?.Facts.FuelLeft ?? world.Stations.Single(x => x.Id == station).Fuel
         };
 
     /// <summary>The port her ship lies in, or null at sea, as she last heard of it. Where at sea, and until when, is not told.</summary>
@@ -84,8 +89,6 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>The last time a ship sailed or arrived, for all these reports say.</summary>
     public static Report? LastMove(Ship ship, IEnumerable<Report> told) =>
         Newest(told, x => x.Facts.Ship == ship.Id && x.Kind is EventKind.Departed or EventKind.Arrived);
-
-    private Report? Newest(Func<Report, bool> about) => Newest(Reports, about);
 
     /// <summary>By when it happened: news of a departure can come after the ship herself. A ship can arrive and leave in one minute, but not the other way round.</summary>
     private static Report? Newest(IEnumerable<Report> told, Func<Report, bool> about) => told.Where(about).OrderBy(x => (x.Time, x.Kind == EventKind.Departed)).LastOrDefault();

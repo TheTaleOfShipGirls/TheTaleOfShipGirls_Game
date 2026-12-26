@@ -513,6 +513,11 @@ public class NewsTests
         Assert.DoesNotContain("told", Describe.Report(campaign.Reports(Officer).First(x => x.Kind == EventKind.Delayed)), StringComparison.Ordinal);
     }
 
+    /// <summary>It gave no order, so the convoy did not sail. That is not the same as one that did not come.</summary>
+    [Fact]
+    public void The_office_of_a_fleet_knows_that_it_never_sent_the_convoy() =>
+        Assert.Equal(Reasons.NotSailed, At(Start(), 16200).Reports(FleetPost).Single(x => x.Kind == EventKind.PromiseJudged).Reason);
+
     // What the leader's screens say
 
     private static Desk.LeaderFacts Seen(Campaign campaign, ScenarioV2 file) => new(campaign, Desk.Demonstration.Convoy(Scenario.From(file), campaign.Save()));
@@ -535,6 +540,30 @@ public class NewsTests
         var after = Sailed(false, file).View().Stations.Single(x => x.Id.Value == "st-a1").Fuel;
         Assert.True(after < before);
         Assert.Equal((port, hasPaid ? after : before), (facts.PortOf(file.Escorts.Single(x => x.Id == "sh-a1")), facts.Stock("st-a1")!.Fuel));
+    }
+
+    [Fact]
+    public void A_ship_that_arrives_and_leaves_in_one_minute_is_at_sea()
+    {
+        var file = LeaderAt("st-a2");
+        var campaign = Sailed(false, file);
+        Give(campaign, 15600, FleetPost, new DispatchEscort(new("sh-a1"), new("st-a1")));
+        At(campaign, 15600);
+        Assert.Equal([15600, 15600], campaign.Reports(Leader).Where(x => x.Facts.Ship == "sh-a1" && x.Time.Minutes == 15600).Select(x => x.Told.Minutes));
+        Assert.Null(Seen(campaign, file).PortOf(file.Escorts.Single(x => x.Id == "sh-a1")));
+    }
+
+    /// <summary>Two ships leave in one minute, and the leader hears of the second one first.</summary>
+    [Fact]
+    public void The_desk_shows_the_fuel_after_the_last_of_two_departures()
+    {
+        var file = LeaderAt("st-a2");
+        var campaign = Start(file);
+        Give(campaign, 1000, FleetPost, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        Assert.Null(campaign.Submit(new(FleetPost, campaign.NextNumber(FleetPost), new DispatchEscort(new("sh-a5"), new("st-a2"))) { AskedLeader = Leader }).Rejection);
+        At(campaign, 1360);
+        Assert.Equal([1000, 1360], campaign.Reports(Leader).Where(x => x.Kind == EventKind.Departed).Select(x => x.Told.Minutes));
+        Assert.Equal(campaign.View().Stations.Single(x => x.Id.Value == "st-a1").Fuel, Seen(campaign, file).Stock("st-a1")!.Fuel);
     }
 
     [Fact]

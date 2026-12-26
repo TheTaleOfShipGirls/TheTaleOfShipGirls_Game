@@ -388,6 +388,20 @@ public class DeskScreenTests
             for (var minute = 17000; minute <= 43200; minute += 1310) { To(desk, minute); _ = Shown(desk); }
     }
 
+    /// <summary>With news that take a day: the leader aboard reads the station's report before she knows how the promise ended.</summary>
+    [Fact]
+    public void Each_writes_what_they_knew_and_not_what_the_leader_knew()
+    {
+        var aboard = Open(RunKind.Interrupted, news: 1440, change: Aboard);
+        aboard.InstructConvoy(Both);
+        for (var minute = 14400; minute <= 20000; minute += 480) { To(aboard, minute); _ = Shown(aboard); }
+
+        var ashore = Open(RunKind.Interrupted, news: 1440);
+        ashore.InstructConvoy(Both);
+        To(ashore, 20000);
+        Assert.Contains("First the engines stopped", Flat(Body(ashore, Letter)), StringComparison.Ordinal);
+    }
+
     // Runs that leave the four pinned paths
 
     [Fact]

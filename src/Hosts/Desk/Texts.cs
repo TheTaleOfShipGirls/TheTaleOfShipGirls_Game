@@ -69,7 +69,7 @@ internal sealed class Texts(LeaderFacts facts)
             var missing = story.Promise.Escorts - arrivals.Count;
             text += Block("Escort", $"Asked for {story.Promise.Escorts}. {arrivals.Count} arrived. {(missing > 0 ? $"{missing} short." : "None short.")}");
         }
-        var outcome = judged is null ? Outcome.Open : story.Judged!.Facts.Outcome switch { "KEPT" => Outcome.Kept, "PARTLY_KEPT" => Outcome.PartlyKept, _ => Outcome.Missed };
+        var outcome = judged is null ? Outcome.Open : judged.Facts.Outcome switch { "KEPT" => Outcome.Kept, "PARTLY_KEPT" => Outcome.PartlyKept, _ => Outcome.Missed };
         text += Block("Promise", $"{Of(outcome)[2..]}." + (judged is not null && Reasons.IsLeaders(judged.Reason) ? " Recorded against you, because the decision was yours." : ""));
         var isDelayed = arrivals.Count > 0 && arrivals[0].Reason == Reasons.DelayedAtSea;
         if (isDelayed) text += Block("Not known", "To me: what delayed them, and where.");
@@ -89,7 +89,7 @@ internal sealed class Texts(LeaderFacts facts)
         var about = facts.Commitments.Single(x => x.Id == letter.Commitment);
         var text = letter.Offer == CommitmentKind.Voyage
             ? "I was glad of the hour with you. Then I went down to the harbour and counted the ships that were out. There should have been one more. Tell me why, or tell me I sail with the next."
-            : !story.WasOfficerDelayed
+            : !facts.WasDelayed(letter.From, story.OfficersShip.Id, about.Due)
                 ? "We were well out when the hour came round. I kept my watch and thought of the empty chair. I know why ships are sent. I should like to hear it from you all the same."
                 : "First the engines stopped, and then the hour came and went. It was a long night to think about an empty chair. I should like to hear from you why it had to be me.";
         return Head($"LETTER · from {story.NameOf(letter.From)}", letter.Sent) + string.Join('\n', Wrap($"\"{text}\"", 72)) + "\n\n"

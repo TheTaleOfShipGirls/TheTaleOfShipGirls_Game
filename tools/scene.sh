@@ -20,7 +20,8 @@ case ${WINDOW:-0} in
 esac
 log=$(mktemp)
 home=
-trap 'rm -rf "$log" ${home:+"$home"}' EXIT
+data=
+trap 'rm -rf "$log" ${home:+"$home"} ${data:+"$data"}' EXIT
 if [[ -n ${APP:-} ]]; then
     # Start from an empty environment, so the app cannot borrow an installed .NET,
     # and in a new home folder, so it leaves nothing in the user's profile.
@@ -28,7 +29,9 @@ if [[ -n ${APP:-} ]]; then
     run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin ${DISPLAY:+"DISPLAY=$DISPLAY"} ${XAUTHORITY:+"XAUTHORITY=$XAUTHORITY"} "$APP" "${screen[@]}")
 else
     # A world that someone set for playing is not the sample that the checks expect.
-    run=(env -u MARITIME_WORLD "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
+    # Several scenes run at once. On Linux the engine keeps its shader cache here, and one scene read what another was writing.
+    data=$(mktemp -d)
+    run=(env -u MARITIME_WORLD "XDG_DATA_HOME=$data" "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
 fi
 limit=${LIMIT:-450}
 # An alarm of 0 would mean no limit.

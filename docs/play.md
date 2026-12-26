@@ -51,7 +51,7 @@ Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/
 
 ## Look at the world
 
-**World map** on the first page opens a small invented world. In a run, `M` shows the convoy on it, moving along its route as the clock runs. It goes by the plan the leader was told, so a delay stops it only when she hears of it.
+**World map**, the first button on the first page, opens a small invented world. In a run, `M` shows the convoy on it, moving along its route as the clock runs. It goes by the plan the leader was told, so a delay stops it only when she hears of it.
 
 Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-`. Press a station for its name and holder, or the sea for its zone. **Next station** goes through them all without a mouse. Nothing can be ordered there yet.
 

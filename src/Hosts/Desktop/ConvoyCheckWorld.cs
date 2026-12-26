@@ -13,6 +13,8 @@ internal sealed partial class ConvoyCheck
     private async Task LookAround()
     {
         await Look("world-1-start");
+        var starts = Convoy.All(scene).Select(Patch.KeyOf).Where(x => x is "world-open" or "calm" or "interrupted" or "resume").ToList();
+        Expect(starts[0] == "world-open", "the map is the first thing to open");
         await Use("world-open");
         Expect(Has("world") && scene.FocusKey() == "world" && Globe.Station is null && Globe.Zone is null, "opens with nothing chosen");
         Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "shows the whole world at first");

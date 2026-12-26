@@ -19,6 +19,12 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · The world map comes first
+
+- A player could not find the world map, because the program opens on the convoy sample. The map is the first button now.
+- The reviews of the two pull requests before this one left small faults, fixed here. The instruction window kept a ship chosen for another window, and a finished run still opened it. With a news delay above 0 a station's report crashed, a letter gave the wrong reason, and the desk could show the fuel before the last of two departures.
+- **A check in CI failed once on the engine's shader cache.** Several scenes run at once, and on Linux they shared one folder. Each run has its own now. That one scene read what another was writing is our reading of the error and not proven.
+
 ## 2026-12-25 · Who am I, and where
 
 The first part of the fourth pull request of step 2.

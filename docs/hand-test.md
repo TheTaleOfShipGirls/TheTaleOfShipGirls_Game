@@ -6,7 +6,7 @@ Tick a step if you saw what the right column says. Otherwise note the step, the 
 
 | | Do | You should see |
 | --- | --- | --- |
-| ☐ 1 | Start the program. Make the window larger, then small again | A page "Convoy sample" with two ways to start. No text is cut off or overlaps |
+| ☐ 1 | Start the program. Make the window larger, then small again | A page "World and convoy" with the world map first and two ways to start the convoy sample. No text is cut off or overlaps |
 | ☐ 2 | Press **Calm passage** and wait a few seconds | A map. The clock says "Day 10 · 23:59" and "PAUSED", and stands still |
 | ☐ 3 | Press **Next: Escort decision** in the top bar | "Instruct First Flotilla (Fulmar)" with two choices. **Confirm the instruction** is pale and does nothing yet |
 | ☐ 4 | Read both choices. Pick **Sail with Teal and Plover**, then confirm | "Instruction given." The clock still stands |
