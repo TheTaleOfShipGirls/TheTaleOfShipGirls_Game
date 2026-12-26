@@ -158,6 +158,7 @@ with tempfile.TemporaryDirectory() as directory:
         (["stations", 0, "id"], ".001", "ID"),
         (["stations", 0, "id"], "station.", "ID"),
         (["stations", 0, "id"], "station..001", "ID"),
+        (["stations", 0, "id"], "a" * 32 + "." + "b" * 32, "ID"),
         (["characters", 1, "picture"], "officer.a1", "PICTURE"),
         (["stations", 0, "id"], "a" * 65, "ID"),
         (["characters", 1, "id"], "sh-a1", "ID"),
@@ -252,6 +253,7 @@ with tempfile.TemporaryDirectory() as directory:
         (["stations", 0], dict(convoy["stations"][0], fuel=0, fuelReserve=0)),
         (["stations", 0, "fuel"], 60),
         (["fixture", "disruptions", 0, "id"], "a" * 64),
+        (["fixture", "disruptions", 0, "id"], "a.b." + "c" * 60),
         (["fixture", "promises", 0, "escorts"], 3),
         (["characters", 1, "station"], None),
     ]:

@@ -103,7 +103,7 @@ internal static class ScenarioV2Check
 
     private static bool AreDistinct(string[] ids) => ids.Distinct(StringComparer.Ordinal).Count() == ids.Length;
 
-    /// <summary>The world file numbers its stations with a dot, like station.001. It only joins two parts, so no identifier is a folder or hidden.</summary>
+    /// <summary>A world file may number its stations with a dot, like station.001. Dots only join parts, so no identifier is a folder or hidden.</summary>
     private static bool IsIdentifier(string id) => id.Length <= 64 && id.Split('.').All(IsPlain);
     /// <summary>It becomes the name of a file.</summary>
     private static bool IsPictureName(string name) => name.Length <= 64 && IsPlain(name);
