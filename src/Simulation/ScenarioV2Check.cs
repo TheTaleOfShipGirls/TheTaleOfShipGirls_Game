@@ -60,6 +60,7 @@ internal static class ScenarioV2Check
         Require(file.Fitness is not { } weights || AreTenths(weights.Fleet.Tactics, weights.Fleet.Logistics)
             && AreTenths(weights.Station.Logistics, weights.Station.Administration), "FITNESS");
         Require(hasAbilities ? file.NewsDelay is >= 0 and <= 1440 : file.NewsDelay is null, "NEWS");
+        Require(file.HistoryDays is null || hasAbilities && file.HistoryDays is >= 1 and <= 3650, "HISTORY");
         // Whoever has no ship can hold no post.
         Require(file.Characters.All(x => (x.Abilities is not null) == (hasAbilities && x.Escort is not null)
             && (x.Abilities is not { } can || new[] { can.Tactics, can.Logistics, can.Administration }.All(value => value is >= 1 and <= 20))), "ABILITY");

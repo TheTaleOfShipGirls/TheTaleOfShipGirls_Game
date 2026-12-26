@@ -37,6 +37,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | --- | --- |
 | `fitness` | Required. `fleet` has `tactics` and `logistics`, `station` has `logistics` and `administration`: how much each counts in such a post, in tenths. 0 to 10, and the two of one post add up to 10 |
 | `abilities` of a character | `tactics`, `logistics` and `administration`, each from 1 to 20. Required with `escort`, and not allowed without |
+| `historyDays` | Optional. Whole days of the record kept before today, 1 to 3650, and 30 without it. Older days are cut, and sooner if there are more than 30,000 records. See the [decision](../docs/adr/0010-how-history-stays-bounded.md) |
 | `newsDelay` | Required. Minutes from 0 to 1440 until an event is known to those who were not there. See the [decision](../docs/adr/0012-news-takes-time.md) |
 | `picture` of a character | Optional. The name of a picture, in the form of an identifier. It never affects a result, and nothing checks that the picture exists |
 
@@ -117,14 +118,17 @@ A refusal starts with a code and says what is wrong, for example `WORLD_NATION S
 
 `Headless replay <scenario> <script> --state` prints the state at the end of the script as one JSON object. It includes hidden facts, so it is for checks and never for a player. `observed` in the comparison results has the same form, with one addition for a run that stopped early, described there.
 
-**The contract is every row without "can change".** `stateVersion` is 1. It is raised when such a field is renamed, removed, or gets another type or meaning, and when a listed code is renamed, removed or gets another meaning. That holds for the reasons of a refusal too, although the script format has no version. New fields and new codes can come without a new version. A reader must ignore a field it does not know, and must report a code it does not know instead of taking it for a known one. Rows marked "can change" can change at any time. A test compares this table with real output.
+**The contract is every row without "can change".** `stateVersion` is 2. It is raised when such a field is renamed, removed, or gets another type or meaning, and when a listed code is renamed, removed or gets another meaning. That holds for the reasons of a refusal too, although the script format has no version. New fields and new codes can come without a new version. A reader must ignore a field it does not know, and must report a code it does not know instead of taking it for a known one. Rows marked "can change" can change at any time. A test compares this table with real output.
 
 Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are those of the scenario. Dated lists are in time order. The sequence within one minute can depend on identifiers and is not promised, so compare the entries of one minute without it. `[]` is a list and `{}` an object with one entry for each identifier.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `stateVersion` | number | 1 |
+| `stateVersion` | number | 2 |
 | `minute` | number | The minute the state was read |
+| `history.from` | number or null | The first day of the record that is kept, counted from 1. `null` if nothing was cut. **The dated lists `departures`, `arrivals`, `delays`, `journal`, `orders` and `reports` hold the kept days, and of older ones only what something still refers to** |
+| `history.period` | number | How many days before today the scenario keeps |
+| `history.limit` | text or null | What cut the days before that: `PERIOD`, or `RECORDS` if there were too many |
 | `places{}` | text | For every ship its station, or `from>to` at sea. Free names in a v1 world can contain `>` themselves |
 | `fuel{}` | number | For every station what it holds, the reserve included. Empty in a v1 world |
 | `departures[].ship` | text | One entry for each departure. Empty in a v1 world, which logs only arrivals |
@@ -135,7 +139,7 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `arrivals[].station` | text | |
 | `delays[].convoy` | text | One entry for each interruption that delayed a convoy at sea |
 | `delays[].minute` | number | When it began |
-| `delays[].minutes` | number | How much later the convoy arrives than planned before it |
+| `delays[].minutes` | number | How much later the convoy arrives than planned before it. If an earlier delay of hers was cut, its minutes are in the first one that is kept |
 | `commitments[].id` | text | Sorted by this. A meeting of the scenario, or `offer:` and its identifier for one that a letter promised |
 | `commitments[].kind` | text | `MEETING`, `VOYAGE` |
 | `commitments[].by` | text | The character who gave it |

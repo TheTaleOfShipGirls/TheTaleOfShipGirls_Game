@@ -458,8 +458,9 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var withHer = story.Departures.Any(x => x.Facts.Ship == story.OfficersShip.Id);
         // The three scripted branches. Refused and replaced orders changed nothing. Only an order that took
         // one of its ships can keep the convoy from sailing on time, so one sailing order alone was on time.
-        var onScript = acted is [{ Order.Command: SailConvoy }] && (withHer || kind == RunKind.Calm);
-        var heading = !onScript ? "Off the script" : withHer ? story.Delayed is null ? "All escorts" : "All escorts, interrupted" : $"Without {story.NameOf(story.Officer)}";
+        var onScript = !facts.IsCut && acted is [{ Order.Command: SailConvoy }] && (withHer || kind == RunKind.Calm);
+        // After a cut nobody can say whether another order acted.
+        var heading = facts.IsCut ? "" : !onScript ? "Off the script" : withHer ? story.Delayed is null ? "All escorts" : "All escorts, interrupted" : $"Without {story.NameOf(story.Officer)}";
         var officer = story.NameOf(story.Officer);
         var receiver = facts.HolderOf(story.Receiver);
         var meeting = facts.Commitments.Single(x => x.Id == story.Meeting.Id);
@@ -481,7 +482,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             new("New promises", made.Count == 0 ? "None" : string.Join(", ", made.Select(x => $"{story.Title(x)}: {Of(x.Outcome)}"))),
             new(officer, Capital(Of(facts.StandingOf(story.Officer)))),
             new(story.HolderName(story.Receiver), receiver is null ? "Vacant" : Capital(Of(facts.StandingOf(receiver)))),
-            new("Orders refused", $"{facts.Orders.Count(x => x.Entry is OrderRefused)}"),
+            new("Orders refused", $"{facts.Refused}"),
             new("Counted", Texts.Counted(story))
         ]);
     }

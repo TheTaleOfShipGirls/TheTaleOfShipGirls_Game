@@ -1,6 +1,6 @@
 # Bounded history
 
-Status: a plan, 2026-12-26. It builds [ADR-0010](../adr/0010-how-history-stays-bounded.md), which is accepted and gives the reasons. This page only says in which parts, and what each is tested by.
+Status: parts 1 and 2 are built, 2026-12-26, in one pull request (43). Part 3 is open. It builds [ADR-0010](../adr/0010-how-history-stays-bounded.md), which is accepted and gives the reasons. This page only says in which parts, and what each is tested by.
 
 **Goal.** A campaign can run for years. The state and a save keep the present, what people remember, and the last days of the record. Older days go into closed parts, and nothing that a rule, a load or a screen needs is lost with them.
 
@@ -8,7 +8,7 @@ Status: a plan, 2026-12-26. It builds [ADR-0010](../adr/0010-how-history-stays-b
 
 ## Parts
 
-Each is a pull request of its own and leaves a game that runs.
+Each leaves a game that runs. Parts 1 and 2 became one pull request: what the present must hold is known only from what the cut takes away, and together they break saves once and not twice.
 
 | # | What | Done when |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 | C4 One day alone is too much | A limit of 100, and day 4 has 130 | Day 4 goes as well, and none is kept. The limit always holds after a cut |
 | C5 Numbers go on | The last event was 57, and everything was cut | The next event is 58 |
 | C6 A late arrival | A ship sails on day 1 and arrives on day 5 | She arrives as if nothing had been cut. Her voyage holds who ordered it |
-| C7 News on the way | An event at 23:59 of day 1, a news delay of a day and a period of 1 day | The news arrive and are read, although the event was cut |
+| C7 News on the way | An event at 23:59 of day 1, a news delay of a day, and a limit of 0 records | The news arrive and are read, although the event was cut. A period alone cannot do this: it always keeps yesterday, and no delay is longer than a day |
 | C8 Who decided | The same orders by a player and by an AI | The names of the parts differ, and so do the full checksums. The effects checksums are equal |
 
 ## Tests besides
@@ -44,10 +44,19 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 
 ## Choices
 
-- **Two breaks of the save,** with parts 1 and 2. Older saves are refused with a sentence, as before.
-- **The period is an optional field of a scenario.** The convoy sample names one that is longer than its run.
+- **One break of the save:** format 5 and rules 6. Older saves are refused with a sentence, as before.
+- **An event that something still refers to is held beside the kept days, as a copy with its number.** That one rule stands in for the separate lists that part 1 names. `HistoryRules.Needed` says what is held: what people remember, the last sailing and the delays of each ship and convoy, news on the way, and what a leader last heard of each ship, each station's fuel and each convoy.
+- **Counts and convoy orders are added up only when a day is cut.** Until then the log has them, so the state and a save of a short campaign stay as they were.
+- **Once something was cut, the first kept day moves with the clock,** through quiet days too.
+- **The period is an optional field of a scenario.** The convoy sample names none: with 30 days nothing is cut in its run.
 - **The number of records is counted over the events and the log together,** because both make up a save.
+
+## What the first build got wrong
+
+- After a cut, a save could not be loaded if a ship had been delayed and had sailed again since: the check at loading still wanted the departure. Random campaigns found it.
+- The first version took 3.3 s for one midnight in dense traffic, because it went through every reader's whole list for each day. It looks only at the old end of each list now, and the longest midnight of the same two years took 0.06 s.
 
 ## Not here
 
+The lines on screen about what is not kept come with part 3. The command line and the printed state have them. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
 Daily and monthly sums of goods come with the economy. When a part may be deleted is for the time when a player can delete saves.

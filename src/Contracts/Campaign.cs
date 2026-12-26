@@ -170,4 +170,13 @@ public sealed record CampaignView(
     IReadOnlyList<StationView> Stations,
     IReadOnlyList<ConvoyView> Convoys,
     PeopleView People,
-    IReadOnlyList<FleetId> DelegatedFleets);
+    IReadOnlyList<FleetId> DelegatedFleets,
+    HistoryView History);
+
+/// <summary>How much of the record is kept, and what is remembered of the days that are not.</summary>
+/// <param name="FromDay">The first day that is kept, as the clock shows it. Null if nothing was cut.</param>
+/// <param name="Period">The days that a scenario keeps.</param>
+/// <param name="IsShorter">Fewer days than that are kept, because there were too many records.</param>
+/// <param name="Refused">Orders refused on days that were cut, by the office that decided them.</param>
+/// <param name="ConvoyOrders">For each convoy the order that sailed it before the days that are kept, or else the last one that was refused.</param>
+public sealed record HistoryView(long? FromDay, long Period, bool IsShorter, IReadOnlyDictionary<string, long> Refused, IReadOnlyList<CampaignEntry> ConvoyOrders);

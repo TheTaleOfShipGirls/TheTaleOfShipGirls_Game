@@ -46,7 +46,8 @@ One program, split into modules. Each module is the only writer of its state. Ot
 | Who is told of an event, and for what reason | `PeopleRules` | Intelligence |
 | Which reason counts, who may read of a silence, what a report shows | `Intelligence` | Intelligence |
 | What happened, stored once | `CampaignState.Log` and `Events` | Kernel |
-| Whether a save fits together | `StateReader`, `PeopleCheck` | Each module for its own state. The handler for references between them |
+| Which old days are cut, and which events are still needed | `HistoryRules`, which asks every module what it refers to | Kernel |
+| Whether a save fits together | `StateReader`, `PeopleCheck`, `HistoryRules` | Each module for its own state. The handler for references between them |
 
 A rule moves in the step that next changes it. Until then `PeopleRules.cs` may not grow.
 
@@ -72,5 +73,5 @@ Folders keep their names until a step works on them. `Supply` becomes `Economy` 
 - The world file and a scenario both name stations and their holders, and only a test keeps the samples alike. They have to become one source before control can change, because a capture must also move authority. Today each station's government is fixed when the campaign starts.
 - An event says what happened, and Intelligence keeps who knows of it. So a rule that needs the past has to carry it forward in the module that owns it. Only the check at loading searches the record.
 - `Campaign.Forecast` plays the whole hidden state forward. It is safe only for what one person answers for, so Planning may not use it for anything else.
-- The one record of what happened grows without end today. [ADR-0010](0010-how-history-stays-bounded.md) says what each module will keep.
+- The one record of what happened is cut each midnight. [ADR-0010](0010-how-history-stays-bounded.md) says what each module will keep.
 - Until the rules of `PeopleRules.cs` have moved, a change to who is told of an event still touches a file shared by three modules.

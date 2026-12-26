@@ -22,13 +22,22 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public IReadOnlyList<Report> Reports => campaign.Reports(Leader);
 
-    /// <summary>Orders she gave, or let stand, with their result. Oldest first. A waiting order has no entry.</summary>
+    /// <summary>Some of the run's days are no longer kept.</summary>
+    public bool IsCut => campaign.View().History.FromDay is not null;
+
+    /// <summary>How many of her orders were refused in the whole run.</summary>
+    public long Refused => campaign.View().History.Refused.Where(x => x.Key == LeadersOffice || x.Key == Leader).Sum(x => x.Value) + campaign.View().Log.Count(x => x is OrderRefused refused && IsHers(refused.Order));
+
+    /// <summary>
+    /// Orders she gave, or let stand, with their result. Oldest first. A waiting order has no entry. Of the days that are not kept
+    /// there is only the one that sailed a convoy.
+    /// </summary>
     public IReadOnlyList<(Order Order, CampaignEntry? Entry)> Orders
     {
         get
         {
             var view = campaign.View();
-            return [.. view.Log.Select(entry => (Order: entry switch
+            return [.. view.History.ConvoyOrders.Concat(view.Log).Select(entry => (Order: entry switch
             {
                 OrderCarriedOut x => x.Order,
                 OrderRefused x => x.Order,

@@ -84,7 +84,12 @@ void Play(string scenarioPath, string scriptPath, long? saveAt = null, string fo
     replay.StepTo(script.UntilMinute);
     if (showState) Console.WriteLine(Compare.Json(Observed.Of(replay.Campaign, scenario)));
     else if (observer is null) Print(replay.Campaign);
-    else foreach (var report in replay.Campaign.Reports(observer)) Console.WriteLine(Describe.Report(report));
+    else
+    {
+        // A reader must not take what is left for all there was.
+        if (Describe.History(replay.Campaign.View()) is { } kept) Console.WriteLine($"{kept} {replay.Campaign.ReportCount(observer)} reports in all.");
+        foreach (var report in replay.Campaign.Reports(observer)) Console.WriteLine(Describe.Report(report));
+    }
 }
 
 void Resume(string scenarioPath, string folder, long until, string? scriptPath = null, bool showState = false)
@@ -112,6 +117,7 @@ Scenario LoadScenario(string path)
 
 static void Print(Campaign campaign)
 {
+    if (Describe.History(campaign.View()) is { } kept) Console.WriteLine(kept);
     foreach (var entry in campaign.View().Log) Console.WriteLine(Describe.Entry(entry));
     Console.WriteLine($"CHECKSUM {campaign.Checksum()} at minute {campaign.Now.Minutes}");
 }

@@ -83,7 +83,7 @@ internal sealed class PeopleRules
         var (old, waiting) = (state.Posts.HeldBy(appoint.Officer), state.Posts.Appointed.GetValueOrDefault(appoint.Post));
         state = Record(state, now, EventKind.Appointed, order, null, new() { Person = appoint.Officer, Subject = appoint.Post },
             [.. Told(appoint.Officer, Reasons.ByLeader), .. new[] { appoint.Post, old, order.Issuer }.OfType<string>().Select(id => Desk(state, id, Reasons.ByLeader))]);
-        state = state with { Posts = state.Posts.Appoint(appoint.Officer, appoint.Post, state.Events[^1].Id) };
+        state = state with { Posts = state.Posts.Appoint(appoint.Officer, appoint.Post, state.Events.Newest.Id) };
         if (waiting is not null && waiting.Officer != appoint.Officer)
             state = Record(state, now, EventKind.Overtaken, order, waiting.Event, new() { Person = waiting.Officer, Subject = appoint.Post },
                 [.. Told(waiting.Officer, Reasons.NewerOrder), Desk(state, order.Issuer, Reasons.NewerOrder)]);
@@ -153,10 +153,10 @@ internal sealed class PeopleRules
             state = Record(state, now, EventKind.Departed, order, null, facts with { Ship = ship.Value, Person = PersonOf(ship.Value), Fuel = fuel, FuelLeft = left },
                 [.. Told(PersonOf(ship.Value), reason), .. Desks(state, reason, post, leader, offices.PostOf(voyage.From.Value)),
                     .. Desks(state, plan is null ? Reasons.ShipSailed : Reasons.ConvoySailed, offices.PostOf(voyage.To.Value))]);
-            var gone = state.Events[^1];
+            var gone = state.Events.Newest;
             state = state with { Passages = state.Passages.With(new Passage(ship.Value, gone.Id, reference, gone.DecidedBy, WithoutFuel(gone.Facts))) };
         }
-        if (plan is not null) state = state with { Passages = state.Passages.With(new ConvoyPassage(plan.Id, state.Events[^1].Id, reference, wasSilent, [])) };
+        if (plan is not null) state = state with { Passages = state.Passages.With(new ConvoyPassage(plan.Id, state.Events.Newest.Id, reference, wasSilent, [])) };
 
         var cause = new Cause(reference, Decider(state, order), wasSilent, first);
         var sailing = ships.Select(ship => PersonOf(ship.Value)).OfType<string>().ToHashSet();
@@ -198,12 +198,12 @@ internal sealed class PeopleRules
     public CampaignState Delayed(CampaignState state, SimTime now, ConvoyId convoy)
     {
         state = Record(state, now, EventKind.Interrupted, null, null, new() { Convoy = convoy.Value }, []);
-        var hidden = state.Events[^1].Id;
+        var hidden = state.Events.Newest.Id;
         foreach (var ship in state.Convoys.Voyages[convoy].Escorts)
         {
             state = Record(state, now, EventKind.Delayed, null, hidden, state.Passages.Ships[ship.Value].Facts with { Office = null, Given = null },
                 [.. Told(PersonOf(ship.Value), Reasons.RouteInterrupted), .. Movers(state, ship, Reasons.RouteInterrupted)]);
-            state = state with { Passages = state.Passages.Delayed(convoy.Value, ship.Value, state.Events[^1].Id, now) };
+            state = state with { Passages = state.Passages.Delayed(convoy.Value, ship.Value, state.Events.Newest.Id, now) };
         }
         return state;
     }
@@ -380,7 +380,7 @@ internal sealed class PeopleRules
         news.Tell(state with { Events = state.Events.Add(item) }, item, told, about, own);
 
     /// <summary>The number of the next event.</summary>
-    private static long Next(CampaignState state) => state.Events.Count + 1;
+    private static long Next(CampaignState state) => state.Events.Last + 1;
     public static EventFacts WithoutFuel(EventFacts facts) => facts with { Fuel = null, FuelLeft = null };
     private Passage? PassageOf(CampaignState state, string person) =>
         characters[person].Escort is { } ship ? state.Passages.Ships.GetValueOrDefault(ship) : null;

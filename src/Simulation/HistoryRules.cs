@@ -1,0 +1,146 @@
+using System.Collections.Immutable;
+using Maritime.Simulation.Government;
+using Maritime.Simulation.Intelligence;
+using Maritime.Simulation.Kernel;
+
+namespace Maritime.Simulation;
+
+/// <summary>One day that was cut, as it goes into the archive.</summary>
+internal sealed record ClosedDay(long Day, string Name, byte[] Content);
+
+/// <summary>
+/// Takes the oldest days out of the state at midnight. See docs/adr/0010-how-history-stays-bounded.md.
+/// It asks every module which events it still refers to, so it stands above them.
+/// </summary>
+internal sealed class HistoryRules(Scenario scenario, Offices offices)
+{
+    /// <summary>Events and entries of the log together. Part of the rules: whoever changes it raises their number.</summary>
+    public const int MostRecords = 30_000;
+    private const int DefaultDays = 30;
+
+    public long Days { get; } = scenario.Details?.HistoryDays ?? DefaultDays;
+
+    /// <param name="midnight">The first minute of a day, played to its end. That day always stays.</param>
+    public (CampaignState State, ImmutableList<ClosedDay> Closed) Cut(CampaignState state, SimTime midnight, int most)
+    {
+        var (today, history) = (History.DayOf(midnight), state.Events);
+        var since = Math.Max(history.Since, today - Days);
+        while (since < today && Records(since) > most) since++;
+        var events = Before(history.Kept, x => x.Time, since);
+        var entries = Before(state.Log, x => x.Time, since);
+        // Until something is cut, the state stays as it is. From then on the first day moves with the clock, through quiet days too.
+        if (events + entries == 0 && history.Since == 0) return (state, []);
+
+        var needed = Needed(state);
+        // Each reader learned in the order of time, so only the front of a long list is looked at.
+        var readers = state.Knowledge.Readers.Values.Select(reader => (Reader: reader, Old: reader.Known.Take(Before(reader.Known, x => x.Told, since)).ToList())).ToList();
+        var left = readers.Select(x => (x.Reader, Known: x.Reader.Known.RemoveRange(0, x.Old.Count).InsertRange(0, x.Old.Where(known => needed.Contains(known.Event))))).ToList();
+        // News can arrive on a day that is kept, of an event on a day that is not.
+        needed.UnionWith(left.SelectMany(x => x.Known).Select(x => x.Event));
+        var first = history.First + events;
+        var held = needed.Where(number => number < first).ToImmutableSortedDictionary(number => number, number => history[number]);
+
+        var closed = ImmutableList<ClosedDay>.Empty;
+        var (part, effectsPart) = (history.Part, history.EffectsPart);
+        for (var day = history.Since; day < since; day++)
+        {
+            var happened = history.Kept.Take(events).Where(x => History.DayOf(x.Time) == day).ToList();
+            var written = state.Log.Take(entries).Where(x => History.DayOf(x.Time) == day).ToList();
+            var learned = readers.Select(x => x.Reader with { Known = [.. x.Old.Where(known => History.DayOf(known.Told) == day)] }).Where(x => !x.Known.IsEmpty).ToList();
+            if (happened.Count + written.Count + learned.Count == 0) continue;
+            var content = StateCodec.Close(day, part, happened, written, learned, withDeciders: true);
+            effectsPart = StateCodec.Checksum(StateCodec.Close(day, effectsPart, happened, written, learned, withDeciders: false));
+            part = StateCodec.Checksum(content);
+            closed = closed.Add(new(day, part, content));
+        }
+        var (refused, convoyOrders) = (history.Refused, history.ConvoyOrders);
+        foreach (var entry in state.Log.Take(entries))
+        {
+            if (entry is OrderRefused { Order: var turned }) refused = refused.SetItem(turned.DecidingOffice, refused.GetValueOrDefault(turned.DecidingOffice) + 1);
+            if (ConvoyOf(entry) is { } convoy && convoyOrders.GetValueOrDefault(convoy) is not OrderCarriedOut) convoyOrders = convoyOrders.SetItem(convoy, entry);
+        }
+        history = history with { Refused = refused, ConvoyOrders = convoyOrders, First = first, Kept = history.Kept.RemoveRange(0, events), Held = held, Since = since, Part = part, EffectsPart = effectsPart };
+        var orders = Orders(state with { Events = history });
+        return (state with
+        {
+            Events = history,
+            Log = state.Log.RemoveRange(0, entries),
+            Knowledge = state.Knowledge with
+            {
+                Readers = state.Knowledge.Readers.SetItems(left.Select(x => KeyValuePair.Create(x.Reader.Id, x.Reader with { Known = x.Known, Silences = x.Reader.Silences.Intersect(orders) })))
+            }
+        }, closed);
+
+        int Records(long day) => history.Kept.Count + state.Log.Count - Before(history.Kept, x => x.Time, day) - Before(state.Log, x => x.Time, day);
+    }
+
+    /// <summary>The convoy that this entry sailed or could not sail.</summary>
+    public static string? ConvoyOf(CampaignEntry entry) => entry switch
+    {
+        OrderCarriedOut { Order.Command: SailConvoy sail } => sail.Convoy.Value,
+        OrderRefused { Order.Command: SailConvoy sail } => sail.Convoy.Value,
+        _ => null
+    };
+
+    /// <summary>What is kept, for whoever shows it.</summary>
+    public HistoryView View(CampaignState state) => state.Events is var history && history.Since == 0 ? new(null, Days, false, history.Refused, [])
+        : new(history.Since + 1, Days, History.DayOf(state.Schedule.Now) - history.Since < Days, history.Refused, [.. history.ConvoyOrders.Values]);
+
+    /// <summary>The orders that something in the state still carries. A silence about any other is never asked for again.</summary>
+    public static HashSet<string> Orders(CampaignState state) => [.. state.Events.All.Select(x => x.Order).Concat(state.Knowledge.OnTheWay.Values.Select(x => x.Order))
+        .Concat(state.Society.Commitments.Values.Select(x => x.Cause?.Order)).OfType<string>()];
+
+    /// <summary>
+    /// The numbers of all events that the present refers to: what people remember, the last sailing and the delays of every ship and
+    /// convoy, an appointment that waits, what broke an open meeting, news on the way, and what a leader last heard of each ship, of the
+    /// fuel in each station and of every convoy. A convoy sails once, so that is a few events for each.
+    /// </summary>
+    public HashSet<long> Needed(CampaignState state)
+    {
+        var numbers = state.Events.All.Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged or EventKind.LetterSent or EventKind.LetterClosed or EventKind.TookPost).Select(x => x.Id).ToHashSet();
+        numbers.UnionWith(state.Passages.Ships.Values.SelectMany(x => new[] { x.Departure, x.Delay?.Event }).OfType<long>());
+        numbers.UnionWith(state.Passages.Convoys.Values.SelectMany(x => x.Delays.Select(delay => delay.Event).Append(x.Departure)));
+        numbers.UnionWith(state.Posts.Appointed.Values.Select(x => x.Event));
+        numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open).Select(x => x.Cause?.Departure).OfType<long>());
+        numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
+        foreach (var leader in state.Knowledge.Readers.Values.Where(x => offices.Find(x.Id) is { } office && (office.Kind == OfficeKind.Leader || offices.LeaderIn(office.Government) == x.Id)))
+        {
+            var heard = leader.Known.Select(x => state.Events[x.Event]).Where(x => x.Kind is EventKind.Departed or EventKind.Arrived or EventKind.Delayed).OrderBy(x => x.Id).ToList();
+            numbers.UnionWith(heard.Where(x => x.Facts.Convoy is not null).Select(x => x.Id));
+            numbers.UnionWith(heard.Where(x => x.Kind != EventKind.Delayed).GroupBy(x => x.Facts.Ship).Select(x => x.Last().Id));
+            numbers.UnionWith(heard.Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.Last().Id));
+        }
+        return numbers;
+    }
+
+    /// <summary>Whether a loaded record is one that play could have left: without a gap, not older than the period, and with all that is needed.</summary>
+    public bool Fits(CampaignState state, SimTime now)
+    {
+        var (history, today) = (state.Events, History.DayOf(now));
+        var times = history.Kept.Select(x => x.Time).ToList();
+        return history.Since >= 0 && history.Since <= today && (history.Since > 0 ? IsName(history.Part) && IsName(history.EffectsPart)
+                : history is { First: 1, Held.IsEmpty: true, Part: null, EffectsPart: null, Refused.IsEmpty: true, ConvoyOrders.IsEmpty: true })
+            && history.Refused.All(x => offices.Find(x.Key) is not null && x.Value >= 1)
+            && history.ConvoyOrders.All(x => ConvoyOf(x.Value) == x.Key && History.DayOf(x.Value.Time) < history.Since)
+            && history.Kept.Select((item, index) => item.Id == history.First + index).All(fits => fits)
+            && times.Zip(times.Skip(1)).All(pair => pair.First <= pair.Second)
+            && times.Concat(state.Log.Select(x => x.Time)).All(time => History.DayOf(time) >= Math.Max(history.Since, today - Days))
+            && history.Held.Values.All(x => x.Id >= 1 && x.Id < history.First && History.DayOf(x.Time) < history.Since)
+            && history.Held.Values.Zip(history.Held.Values.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time)
+            && Needed(state).All(number => history.Find(number) is not null);
+
+        static bool IsName(string? name) => name is { Length: 64 } && name.All(char.IsAsciiHexDigitLower);
+    }
+
+    /// <summary>How many of these, which are in the order of time, lie before a day.</summary>
+    private static int Before<T>(ImmutableList<T> items, Func<T, SimTime> time, long day)
+    {
+        var (low, high) = (0, items.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (History.DayOf(time(items[middle])) < day) low = middle + 1; else high = middle;
+        }
+        return low;
+    }
+}

@@ -485,7 +485,7 @@ public class PeopleTests
         Assert.Equal((new PostView(Harbor, Commander, null), new PostView(Receiver, null, null)), (Held(campaign, Harbor), Held(campaign, Receiver)));
 
         // The order of that minute was still the old holder's. She no longer holds a post, and her old post is empty.
-        var set = campaign.State.Events.Single(x => x.Kind == EventKind.TookPost);
+        var set = campaign.State.Events.Kept.Single(x => x.Kind == EventKind.TookPost);
         Assert.Equal(["ch-a0", "ch-a2", Commander, Leader, Harbor, Receiver], Knowing(campaign, set));
         Assert.Equal(OrderCodes.Vacant, campaign.Preview(new SetFuelReserve(new("st-a2"), 5), Receiver));
         Assert.Equal(OrderCodes.Vacant, Refused(Do(campaign, 1500, Receiver, new SetFuelReserve(new("st-a2"), 5))));
@@ -599,7 +599,7 @@ public class PeopleTests
         // The leader knows what the office was told, and the meeting. Nobody else hears of the meeting or the letter.
         Assert.Equal(movers.Length + 3, campaign.Reports(Chief).Count);
         foreach (var outsider in new[] { "leader:gov-b", "po-b1", "ch-b2", "nobody" }) Assert.Empty(campaign.Reports(outsider));
-        Assert.Empty(campaign.State.Events.Where(x => x.Kind == EventKind.Interrupted).SelectMany(x => Knowing(campaign, x)));
+        Assert.Empty(campaign.State.Events.Kept.Where(x => x.Kind == EventKind.Interrupted).SelectMany(x => Knowing(campaign, x)));
     }
 
     /// <summary>Two interruptions that differ only in what caused them read alike, to everyone.</summary>
@@ -676,8 +676,8 @@ public class PeopleTests
 
     private static string Why(Campaign campaign, EventKind kind, string? subject = null)
     {
-        var item = campaign.State.Events.Last(x => x.Kind == kind && (subject is null || x.Facts.Subject == subject));
-        return item.Cause is not { } id ? "none" : campaign.State.Events[(int)id - 1] is var cause
+        var item = campaign.State.Events.Kept.Last(x => x.Kind == kind && (subject is null || x.Facts.Subject == subject));
+        return item.Cause is not { } id ? "none" : campaign.State.Events[id] is var cause
             ? $"{cause.Kind} {cause.Facts.Subject ?? cause.Facts.Ship ?? cause.Facts.Convoy}@{cause.Time.Minutes}" : "";
     }
 
@@ -1261,10 +1261,12 @@ public class PeopleTests
                 At(reloaded, reloaded.Now.Minutes + minutes);
                 Assert.Equal(plain.Checksum(), reloaded.Checksum());
             }
+            // Before the cut takes them away.
+            kinds.UnionWith(plain.State.Events.Kept.Select(x => x.Kind));
             Campaign.Load(scenario, At(plain, 60000).Save());
             Assert.DoesNotContain(plain.View().People.Commitments, x => x.Outcome == Outcome.Open);
             Assert.DoesNotContain(plain.View().People.Letters, x => x.Answer is null);
-            kinds.UnionWith(plain.State.Events.Select(x => x.Kind));
+            kinds.UnionWith(plain.State.Events.Kept.Select(x => x.Kind));
         }
         Assert.Equal([], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));
     }
