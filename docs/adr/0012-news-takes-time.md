@@ -31,7 +31,7 @@ A station's office hears of its own port at once even while its holder is away, 
 
 **A letter that has not arrived does not exist** for its reader: an answer is refused as for a letter to someone else.
 
-**A forecast shows nothing that is still news.** If the person who decides has not heard of a delay, the convoy counts with its planned arrival, and once that has passed, as due any minute. Whoever stands in the port sees that it is not there, and it is left out. Whoever has heard of the delay does not see it again until its arrival has been told too.
+**A forecast is meant to show nothing that is still news.** One case is open, see the consequences. If the person who decides has not heard of a delay, the convoy counts with its planned arrival, and once that has passed, as due any minute. Whoever stands in the port sees that it is not there, and it is left out. Whoever has heard of the delay does not see it again until its arrival has been told too.
 
 A sailing that is still news is not shown either: whatever depends on it is left out until the news come, or until the person sees the ship in the port where she is. What an office of hers has read counts as read. That something is left out can be noticed. To show the forecast as before the sailing, the campaign would have to be taken back.
 
@@ -52,4 +52,10 @@ A sailing that is still news is not shown either: whatever depends on it is left
 - Two ships that arrive in the same minute are docked one after the other, so the first does not see the second arrive and hears of it later.
 - A promised place in the next convoy can still tell a little. If none sailed, the leader reads at the deadline that no order was given. If one sailed without her unseen, only that nobody came.
 - **A refusal still tells the present state.** Whoever tries to send a ship that is late learns that she is at sea. So does the check before an order is given.
-- **The window is not ready for a delay above 0.** A ship's port, a station's fuel, letters, and the outcomes of promises and commitments are shown as the leader last heard of them. Standings, the holders of posts, orders and a station's reserve are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.
+- **A forecast still gives an unheard sailing away through its fuel.** Whatever depends on the ships of such a sailing is left out, but the fuel they took is not put back. With a leader in the other port and a delay of six hours, a promise turns from kept to missed before any report, because the sailing has used the fuel. Only possible with a delay above 0. To be closed before a scenario with one is played.
+- **The window is not ready for a delay above 0.** These have to be closed first, and the convoy sample cannot meet them:
+  - A station's report reaches the leader at once, so it can tell of an arrival before the news of it.
+  - A station's report crashes if the leader is aboard the late convoy and hears of its arrival before the missed promise.
+  - Some links from the promises and the inbox open "Nothing to read", because they look for a report by the time of the event and not by the time it was told.
+  - An officer's letter can leave out a sentence about the delay.
+- **Where the window looks.** A ship's port, a station's fuel, letters, and the outcomes of promises and commitments are shown as the leader last heard of them. Standings, the holders of posts, orders and a station's reserve are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.

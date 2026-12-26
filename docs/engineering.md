@@ -17,6 +17,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - History grows without end: 300 busy ships make a save of 75 MB in a year. [ADR-0010](adr/0010-how-history-stays-bounded.md) sets the bounds, agreed on 2026-12-25. It is to be built before the economy is wired in.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
+- **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
 ## 2026-12-26 · A world of your own
@@ -70,6 +71,16 @@ The first half of the third pull request of step 2. News that takes time are the
 - **Saves have format 3 and rules 4, and older ones are refused**, as planned. The stored saves were made again.
 - 3,000 random campaigns gave the same results in the program before and after, apart from the new notice, which 2,128 of them contain. In the 32 comparison runs no expected value changed, only checksums.
 - One example in the plan was impossible: with weights of 6 and 4, fitness is an even number of tenths, so 9.9 cannot occur. It says 10.0 now.
+
+## 2026-12-25 · The inside of a battle
+
+Pull request 36. The [plan](plans/battle.md) has the rule, what the wiring needs and what is left out.
+
+- Two sides meet, and one result comes after a set time. The request already carries what a battle played out minute by minute will need, so that it can replace this one behind the same calls.
+- The truth and what each side learns come back apart. Only the campaign may read the first.
+- Every figure of the rule is data. Random numbers come in through an interface in Contracts, because a module may not name another.
+- Guns ashore, which the owner chose for waters crowded with major stations, are a unit that cannot move. They can be silenced, not sunk, and the request did not change for them.
+- Nothing calls it yet.
 
 ## 2026-12-25 · The inside of the economy
 
