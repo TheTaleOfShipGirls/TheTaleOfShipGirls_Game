@@ -12,6 +12,8 @@ public class PortMapTests
     private static WorldChart World(string stations, string routes = "") => new(JsonWorldSource.Load(new MemoryStream(Encoding.UTF8.GetBytes(
         $$"""{"schemaVersion":1,"view":{"north":70,"south":-60,"west":0},"land":[],"zones":[{"id":"z","name":"Sea","anchor":[0,10],"outline":[[60,0],[60,90],[-50,90]]}],"nations":[{"id":"n","name":"Nation"}],"stations":[{{stations}}],"routes":[{{routes}}]}"""))));
 
+    private static WorldChart PairFrom(double west) => World($"{Port("a", 0, Math.Round(west, 3))},{Port("b", 5, Math.Round(west + 5, 3))}");
+
     private static string Port(string id, double latitude, double longitude) =>
         FormattableString.Invariant($$"""{"id":"{{id}}","name":"{{id}}","position":[{{latitude}},{{longitude}}],"zone":"z","nation":"n"}""");
 
@@ -59,13 +61,47 @@ public class PortMapTests
     {
         // Ports all around the world. Somewhere it has to be cut, here between a and d.
         var world = World($"{Port("a", 0, 0)},{Port("b", 0, 90)},{Port("c", 0, 180)},{Port("d", 0, -91)}");
-        foreach (var share in new[] { 0.01, 0.3, 0.7, 0.99 })
+        foreach (var share in Enumerable.Range(0, 101).Select(x => x / 100.0))
         {
             var map = Of(Run(["a", "b", "c", "d"], null, share, ("a", "d")), world);
             var ways = map.Way("a", "d");
             Assert.Equal(2, ways.Count);
             Assert.All(ways, way => Assert.True(Math.Abs(way[0].X - way[^1].X) < 0.5, "neither piece crosses the map"));
-            Assert.InRange(map.Convoy!.Value.X, 0, 1);
+            var (x, y) = Pixels(map.Convoy!.Value);
+            Assert.True(x is >= 109 and <= Wide - 109 && y is >= 109 and <= High - 99, $"at {share} the convoy keeps clear of the edges, not {x}, {y}");
+            Assert.True(ways.Any(way => way.Zip(way.Skip(1)).Any(leg => IsBetween(map.Convoy.Value, leg.First, leg.Second))), $"at {share} it is on the way");
+        }
+
+        static bool IsBetween(ChartPoint at, ChartPoint a, ChartPoint b)
+        {
+            static double Far(ChartPoint a, ChartPoint b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+            return Far(a, at) + Far(at, b) - Far(a, b) < 1e-6;
+        }
+    }
+
+    [Fact]
+    public void The_westernmost_port_stays_there_whatever_its_longitude()
+    {
+        // Some longitudes are not whole after a turn, and one of them once lay at the far end of the map.
+        foreach (var west in Enumerable.Range(0, 20000).Select(x => 152 + x / 1000.0))
+        {
+            var map = Of(Run(["a", "b"], "a", 0, ("a", "b")), PairFrom(west));
+            Assert.True(map.Ports["a"].X < map.Ports["b"].X && map.Way("a", "b").Count == 1, $"{west} is west of its neighbour");
+        }
+    }
+
+    [Fact]
+    public void Ports_anywhere_keep_the_convoy_and_every_port_on_the_drawing()
+    {
+        var random = new Random(5);
+        for (var run = 0; run < 2000; run++)
+        {
+            var ids = Enumerable.Range(0, random.Next(1, 7)).Select(x => $"p{x}").ToArray();
+            var world = World(string.Join(',', ids.Select(x => Port(x, random.Next(-50000, 60000) / 1000.0, random.Next(-180000, 180000) / 1000.0))),
+                ids.Length < 2 || random.Next(2) == 0 ? "" : FormattableString.Invariant($$"""{"from":"{{ids[0]}}","to":"{{ids[^1]}}","waypoints":[[{{random.Next(-59, 69)}},{{random.Next(-180, 180)}}]]}"""));
+            var map = Of(Run(ids, null, random.NextDouble(), (ids[0], ids[^1])), world);
+            foreach (var (x, y) in map.Ports.Values.Append(map.Convoy!.Value).Select(Pixels))
+                Assert.True(x is >= 109 and <= Wide - 109 && y is >= 109 and <= High - 99, $"run {run}: {x}, {y} is on the drawing");
         }
     }
 

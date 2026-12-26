@@ -24,7 +24,7 @@ public sealed class PortMap
 
     private readonly WorldChart? world;
     private readonly Dictionary<string, ChartPoint> laid = [], raw = [];
-    private readonly double left, top, scaleX = 1, scaleY = 1;
+    private readonly double edge, left, top, scaleX = 1, scaleY = 1;
 
     /// <param name="own">The world that the player loaded. Null for the program's own sample.</param>
     /// <param name="width">Of the drawing, in pixels, like the height.</param>
@@ -35,10 +35,16 @@ public sealed class PortMap
         if (raw.Count > 0)
         {
             world = own;
-            // The world is cut where it is widest between two ports.
-            var start = Cut([.. raw.Values.Select(x => Turned(x.X, 0)).Order()]);
+            // The world is cut in the middle of the widest gap between two ports.
+            (var start, edge) = Cut([.. raw.Values.Select(x => Turned(x.X, 0)).Order()]);
             foreach (var (id, point) in raw) laid[id] = point with { X = Turned(point.X, start) };
-            var seen = laid.Values.Concat(map.Routes.SelectMany(x => Ways(x.From, x.To) is [var way] ? way : [])).ToList();
+            var seen = laid.Values.ToList();
+            foreach (var ways in map.Routes.Select(x => (x.From, x.To)).Append((map.Convoy.From, map.Convoy.To)).Select(x => Ways(x.From, x.To)))
+            {
+                if (ways is [var whole]) seen.AddRange(whole);
+                // Whoever sails over the edge needs the whole turn on the map, or she would leave it.
+                else if (ways.Count > 0) seen.AddRange([.. ways[0].Select(x => x with { X = Turned(x.X, edge) }), new(edge, ways[0][0].Y), new(edge + WorldChart.Turn, ways[0][0].Y)]);
+            }
             var (west, east, north, south) = (seen.Min(x => x.X), seen.Max(x => x.X), seen.Min(x => x.Y), seen.Max(x => x.Y));
             var scale = Math.Min(Closest, Math.Min(Fit(width - 2 * Side, east - west), Fit(height - Above - Below, south - north)));
             (scaleX, scaleY) = (scale / width, scale / height);
@@ -88,10 +94,9 @@ public sealed class PortMap
     {
         if (!laid.TryGetValue(convoy.From, out var from) || !laid.TryGetValue(convoy.To, out var to)) return null;
         if (world?.Along(convoy.From, convoy.To, convoy.Share) is not { } on) return Share(new((from.X + to.X) / 2, (from.Y + to.Y) / 2));
-        var at = Share(on with { X = on.X + from.X - raw[convoy.From].X });
+        var x = on.X + from.X - raw[convoy.From].X;
         // Beyond one edge it is at the other.
-        var turn = WorldChart.Turn * scaleX;
-        return at.X is >= 0 and <= 1 ? at : new[] { at with { X = at.X - turn }, at with { X = at.X + turn } }.Where(x => x.X is >= 0 and <= 1).Append(at).First();
+        return Share(on with { X = Ways(convoy.From, convoy.To).Count == 1 ? x : Turned(x, edge) });
     }
 
     private ChartPoint Share(ChartPoint at) => world is null ? at : new((at.X - left) * scaleX, (at.Y - top) * scaleY);
@@ -99,15 +104,20 @@ public sealed class PortMap
     private static double Fit(double room, double size) => size <= 0 ? Closest : Math.Max(room, 1) / size;
 
     /// <summary>The same place, between a start and one turn after it.</summary>
-    private static double Turned(double x, double start) => start + ((x - start) % WorldChart.Turn + WorldChart.Turn) % WorldChart.Turn;
+    private static double Turned(double x, double start)
+    {
+        var after = ((x - start) % WorldChart.Turn + WorldChart.Turn) % WorldChart.Turn;
+        // A place at the start itself may miss it by a rounding error, and must not lie a whole turn away.
+        return WorldChart.Turn - after < 1e-6 ? start : start + after;
+    }
 
-    /// <summary>The first port after the widest gap.</summary>
-    private static double Cut(double[] sorted)
+    /// <summary>The first port after the widest gap, and the middle of that gap.</summary>
+    private static (double Start, double Edge) Cut(double[] sorted)
     {
         var (start, widest) = (sorted[0], sorted[0] + WorldChart.Turn - sorted[^1]);
         for (var index = 1; index < sorted.Length; index++)
             if (sorted[index] - sorted[index - 1] > widest) (start, widest) = (sorted[index], sorted[index] - sorted[index - 1]);
-        return start;
+        return (start, start - widest / 2);
     }
 }
 
@@ -115,6 +125,14 @@ public sealed class PortMap
 public sealed class NameRoom(double width, double top, double bottom)
 {
     private readonly List<(double X, double Y, double Width, double Height)> taken = [];
+
+    /// <summary>The same room, to be filled in another way.</summary>
+    public NameRoom Copy()
+    {
+        var copy = new NameRoom(width, top, bottom);
+        copy.taken.AddRange(taken);
+        return copy;
+    }
 
     /// <summary>Something that is there in any case.</summary>
     public void Hold(double x, double y, double wide, double high) => taken.Add((x, y, wide, high));

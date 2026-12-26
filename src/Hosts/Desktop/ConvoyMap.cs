@@ -23,7 +23,7 @@ public partial class Convoy
         else NameOnSample(sea, map, ports);
         var notes = new List<string>();
         if (ports.Missing.Count > 0) notes.Add($"Not on this map, because no loaded world names {(ports.Missing.Count == 1 ? "it" : "them")}: {string.Join(", ", ports.Missing.Take(3))}{(ports.Missing.Count > 3 ? $" and {ports.Missing.Count - 3} more" : "")}. Stations (T) has all ports.");
-        if (unnamed > 0) notes.Add($"{unnamed} {(unnamed == 1 ? "port has" : "ports have")} no name here for want of room. Press the sign, or use Stations (T).");
+        if (unnamed > 0) notes.Add($"{unnamed} {(unnamed == 1 ? "port has" : "ports have")} no name here for want of room. Press a sign, or use Stations (T).");
         if (notes.Count > 0)
         {
             var note = Say(string.Join("\n", notes), "OnDark").Sized(Small).Keyed("map-note").At(0, 1, 1, 1, 12, -34, -12, -34);
@@ -111,23 +111,30 @@ public partial class Convoy
             (button.Text, button.AccessibilityName, button.Flat) = ("", station.Name, true);
             button.At((float)place.X, (float)place.Y, (float)place.X, (float)place.Y, -HalfSign, -HalfSign, HalfSign, HalfSign);
         }
+        // The convoy passes over the miles. They would come and go if they made way for it.
+        var free = room.Copy();
+        var miles = new List<(Vector2, string)>();
+        foreach (var route in map.Routes)
+        {
+            var text = $"{route.Miles} nmi";
+            foreach (var way in ports.Way(route.From, route.To))
+            {
+                var leg = way.Count / 2;
+                var middle = new Vector2((float)(way[leg - 1].X + way[leg].X) / 2, (float)(way[leg - 1].Y + way[leg].Y) / 2);
+                var (corner, wide) = (middle * size + new Vector2(8, -22), font.GetStringSize(text, fontSize: Small).X);
+                if (!room.Take(corner.X, corner.Y, wide, 20)) continue;
+                miles.Add((middle + new Vector2(8, -8) / size, text));
+                break;
+            }
+        }
+        room = free;
         if (ports.Convoy is not { } at) marker.At(0, 0, 0, 0, 12, 48, 12, 48);
         else if (!Put(marker, at, map.Convoy.IsAtSea))
         {
             // It has to be somewhere, so it may cover a name.
             var wanted = Wanted(marker.Text);
             var corner = new Vector2(Math.Clamp((float)at.X * size.X - wanted.X / 2, 0, Math.Max(0, size.X - wanted.X)), Math.Clamp((float)at.Y * size.Y + Off, NewsHeight + 6, Math.Max(NewsHeight + 6, size.Y - 82 - wanted.Y)));
-            room.Hold(corner.X, corner.Y, wanted.X, wanted.Y);
             marker.At(0, 0, 0, 0, corner.X, corner.Y, corner.X + wanted.X, corner.Y + wanted.Y);
-        }
-        var miles = new List<(Vector2, string)>();
-        foreach (var route in map.Routes)
-        {
-            if (ports.Way(route.From, route.To) is not [var way]) continue;
-            var (leg, text) = (way.Count / 2, $"{route.Miles} nmi");
-            var middle = new Vector2((float)(way[leg - 1].X + way[leg].X) / 2, (float)(way[leg - 1].Y + way[leg].Y) / 2);
-            var (corner, wide) = (middle * size + new Vector2(8, -22), font.GetStringSize(text, fontSize: Small).X);
-            if (room.Take(corner.X, corner.Y, wide, 20)) miles.Add((middle + new Vector2(8, -8) / size, text));
         }
         sea.Show(map, ports, miles);
         // In the order of the list, so that Tab does not jump when a name finds room.
