@@ -20,11 +20,12 @@ Whole numbers only. The figures in *italics* are data.
 | --- | --- |
 | Needs fuel | A station whose stock and fuel on the way together are below the *low mark*, a percentage of its reserve |
 | Can give | What a station has above its own *full mark*, less what is already promised to convoys that have not sailed. If it could give down to its low mark, two stations would send each other the same fuel, day after day |
-| Convoy | At most one a day for each station in need, the emptiest first in proportion to its reserve. It comes from the nearest own station that can give the *least cargo*, and fills up to the *full mark*, but carries no more than the *most cargo* |
+| Convoy | At most one a day for each station in need, the emptiest first in proportion to its reserve. It fills up to the *full mark*, but carries no more than the *most cargo* and no less than the *least cargo* |
+| Source | The nearest own station that can give all of that cargo. If none can, the one that can give most, if it is the least cargo. Otherwise a near station with a small income would send a little every day and keep a full depot away |
 | Escort | The weakest free ship at the source that may escort and can reach the destination. Her fleet's office orders the convoy. Without one it goes alone, the office of the source station orders it, and the reason says so |
-| Below the reserve | If nobody can give, a station below its reserve is still helped: the giver keeps only its low mark, and the convoy fills the other up to its low mark |
+| Below the reserve | A station below its reserve may also be helped in another way, if that brings it more: the giver keeps only its low mark, and the convoy fills the other up to its low mark |
 | Return | A free ship that is not where the most of her fleet's free strength lies goes there, if she can reach it. A voyage leaves an escort where it ends, and a scattered fleet could never attack |
-| Defence of a zone | The guns of every enemy station known there, and every enemy ship seen there in the last *few days*. Only governments at war with us count. If the guns of one enemy station there are unknown, the zone is not attacked |
+| Defence of a zone | The guns of every enemy station known there, and every enemy ship seen there in the last *few days*. Only governments at war with us count. Guns count however old the news of them is, because guns ashore stay where they are, and the reason names the day of the oldest news. If the guns of one enemy station there are unknown, the zone is not attacked |
 | Free fleet | All its ships are free, at one station, and none was just taken as an escort |
 | Attack | At war only, one a day. Fleets are tried from the strongest down. The target is the weakest zone in reach, if the fleet has a *percentage* of its defence, and if no fleet is already sent there or holds it. The fleet is ordered to stay for some *days* |
 | Landing | In a zone that our side holds, so its guns are beaten, one landing at a time, at the first enemy station by identifier. The fleet that stays there longest orders it, and only if its stay is longer than a *landing takes*. It stays meanwhile, and a zone lost ends the landing by the campaign's rules. A stay has to be at least two days longer than a landing, because a fleet arrives between two decisions |
@@ -40,7 +41,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 | --- | --- | --- |
 | P1 A base runs low | A base has 300 t on the clock's day 12 and a reserve of 400. One port 40 miles away has 950 t and a reserve of 300, another at 60 miles has 2,000 and 300. Two free ships of 40 and 70 lie at the second | The nearer port could give only 50 t. 900 t come from the other, with the ship of 40 |
 | P2 Help is on the way | The same, and 400 t are already at sea for the base | Nothing: 700 t is above its low mark of 600 |
-| P3 Two need the same source | Bases with 300 and 100 t, both with a reserve of 400. One port can give 1,000 t. No ship is free | First 900 t to the base with 100, then 100 t to the other. Both go alone |
+| P3 Two need the same source | Bases with 300 and 100 t, both with a reserve of 400. One port can give 1,000 t. No ship is free | First 900 t to the base with 100, then 300 t to the other, up to its low mark of 600, because it is below its reserve. Both go alone |
 | P4 An attack | At war. A fleet of 500 reaches one enemy station, with guns of 200 and a ship of 150 seen on day 10 | It is sent there for 7 days: 455 are needed |
 | P5 Too strong | The ship seen has 250. A second fleet of 300 reaches another station, with guns of 100 | The first zone needs 585. The second fleet goes to the other station, which needs 130 |
 | P6 An old sighting | As P5, but the ship was seen on day 7 | It no longer counts. The first fleet goes to the first station |
@@ -52,7 +53,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - **Blindness.** In a small invented world, an enemy ship that nobody has seen is moved or made stronger, and the choice stays the same. One that was seen does change it.
 - The same knowledge in another order, or under another language of the computer, gives the same proposals and the same text.
 - Every refusal of a briefing that makes no sense, and several at once. Impossible figures of the rule throw.
-- Sixty days in a row in a small world: two stations never send each other the same fuel, none stays dry while another has more than its low mark, and a fleet that escorts comes together again and attacks.
+- Sixty days in a row in a small world: two stations never send each other the same fuel, a base does not stay below its reserve while another can give the least cargo and keep its low mark, not even if a nearer station has a small income, and a fleet that escorts comes together again and attacks.
 - In random briefings no station gives below its full mark, or below its low mark to one under its reserve, no ship or fleet is used twice, and no proposal names something that is not in the briefing.
 
 ## For the wiring
@@ -62,6 +63,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - To play one office, fill the briefing with what that office was told, and keep only the proposals that carry its name. The others still take their share, so what the office does then depends on the same knowledge alone.
 - Leave out what is not known: a station without a known stock, or a ship nobody has told of. Only unknown guns are written down, as null.
 - A station in an order that is on the map and not in the briefing is not counted. One that is not on the map is `UNKNOWN_STATION`.
+- A fleet that attacks or holds a zone has to be among the fleets, and one that holds has to have a ship. One that lost all of its ships is left out of `Holding`. No name may have a line break.
 - `EscortReach` is for one voyage, `AttackReach` for the way out, the stay and the way back. The campaign works out both, with the fuel a ship can get.
 - A pair of stations without a distance counts as out of reach.
 - A proposal can still be refused when it is given, for example because two take fuel from one station. Nothing has to be told to the module: the next day's briefing shows it.
@@ -71,6 +73,8 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 ## Known limits
 
 - **A small fleet can settle where it last escorted.** The place with the most of her fleet's free strength counts as its home. With two equal ships, the second can follow the first. Then most convoys go alone. They can still attack from there. A home for each fleet, given by the campaign, would end this.
+- **Steady escort duty can keep a fleet from attacking.** If a base needs a convoy nearly every day, there is always a ship of the fleet away, and only a whole fleet attacks. A fleet that never escorts, because its ships may not, does not have this problem.
+- A station whose use is higher than one *most cargo* a day still runs dry, because it gets one convoy a day.
 - A ship without a direct route to her fleet does not go back, and a convoy never goes over a third station.
 
 ## Left out

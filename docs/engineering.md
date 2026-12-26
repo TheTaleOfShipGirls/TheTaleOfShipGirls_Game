@@ -46,6 +46,7 @@ Pull request 41. The [plan](plans/planning.md) has the rules, what the wiring ne
 - The briefing holds only what the government was told, so the module cannot know more. Unknown guns are said to be unknown, because a zone that nobody has looked at would otherwise seem the weakest.
 - It proposes, and the campaign may refuse. Each proposal has a line that says why, for a replay.
 - The review played many days in a row, where two rules went wrong that were right on each single day: fuel went back and forth between two stations, and escorts never came back to their fleet. A station now gives only what lies above its full mark, and a ship that is alone goes back.
+- A second review gave the stations an income. A near one that gained a little each day then sent that little, and a full depot behind it sent nothing. The source is now chosen by what it can give before its distance.
 - Nothing calls it yet.
 
 ## 2026-12-25 · The inside of a battle

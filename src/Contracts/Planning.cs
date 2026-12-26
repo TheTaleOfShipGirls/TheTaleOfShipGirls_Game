@@ -4,7 +4,7 @@ namespace Maritime;
 
 /// <summary>The figures of the planning rules. They are data. The marks are percentages of a station's reserve.</summary>
 /// <param name="LowPercent">Below this mark a station needs fuel. Above 100.</param>
-/// <param name="FillPercent">A convoy fills a station up to this mark, and only what lies above it is taken from another. Below its reserve it is helped even by one that is only above its low mark, up to its own low mark.</param>
+/// <param name="FillPercent">A convoy fills a station up to this mark with what lies above it in another. One below its reserve is filled up to its low mark with what lies above the low mark of another, if that is more.</param>
 /// <param name="BeatPercent">A fleet attacks only with at least this percentage of the known defence.</param>
 /// <param name="SightingDays">An older sighting does not count.</param>
 /// <param name="StayDays">For an attacking fleet. At least two more than a landing takes, because a fleet arrives between two decisions.</param>
@@ -38,7 +38,7 @@ public sealed record OwnFleet(string Id, string Office, ImmutableArray<OwnShip> 
 /// <param name="IsFree">She has no order and is not in a battle.</param>
 public sealed record OwnShip(string Id, string? Station, long Strength, int EscortReach, int AttackReach, bool CanEscort, bool IsFree);
 
-/// <param name="Guns">The strength of the guns ashore. Null if it is not known.</param>
+/// <param name="Guns">The strength of the guns ashore. Null if it is not known. Old news counts like new.</param>
 public sealed record ForeignStation(string Id, string Government, string Zone, long? Guns, long Learned);
 
 /// <summary>A foreign ship where she was last seen.</summary>
@@ -83,6 +83,14 @@ public static class PlanningCodes
     public const string DuplicateId = "DUPLICATE_ID";
     /// <summary>Not on the map. One that is on the map and not in the briefing is only not counted.</summary>
     public const string UnknownStation = "UNKNOWN_STATION";
+    /// <summary>One that attacks or holds a zone and is not among the fleets.</summary>
+    public const string UnknownFleet = "UNKNOWN_FLEET";
+    /// <summary>One without ships holds a zone.</summary>
+    public const string EmptyFleet = "EMPTY_FLEET";
+    /// <summary>A convoy from a station to itself.</summary>
+    public const string SameStation = "SAME_STATION";
+    /// <summary>A line break or another control character, which would break the one line of a reason.</summary>
+    public const string UnreadableName = "UNREADABLE_NAME";
     public const string LearnedLater = "LEARNED_LATER";
     public const string FigureRange = "FIGURE_RANGE";
     /// <summary>At war with itself, or its own station or ship among the foreign ones.</summary>
