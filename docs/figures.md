@@ -11,7 +11,19 @@ How long things take, how much memory they need and how large a save gets. Nothi
 | 30 ships, a year | 2,700 | 0.5 MB | 14 ms | 1.2 s |
 | 300 ships, a year | 26,990 | 5.5 MB | 116 ms | 7.1 s |
 
-Each midnight of the 300 ships costs about 12 ms more than before. An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
+**What the cut costs.** Three versions played the same year in turns on a busy machine on 2026-12-26, so only the times within this table can be compared:
+
+| Three rounds, days 32 to 365 | Nothing cut | First version of the cut | Now | Middle midnight now | 95 of 100 below | Longest in each round |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 ships, voyages of 40 hours | 0.9 to 1.0 s | 2.4 to 3.2 s | 1.5 to 2.2 s | 2 ms | 4 to 6 ms | 7, 10, 23 ms |
+| 300 ships, voyages of 40 hours | 4.4 to 5.8 s | 21.4 to 27.4 s | 7.4 to 10.7 s | 7 to 10 ms | 15 to 25 ms | 24, 25, 138 ms |
+| 300 ships, voyages of 10 hours | not measured | not measured | 26.0 to 29.3 s | 20 to 22 ms | 34 to 37 ms | 50, 56, 61 ms |
+
+A busy year of 300 ships took four to five times as long with the first version as without a cut, and takes one and a half to two times as long now. An earlier sentence here gave 12 ms for the first version, as if it were always so. An independent review measured medians from 19 to 72 ms and a longest of 107 ms.
+
+**How long may a midnight take?** At most 50 ms on this machine for 95 of 100. That is three pictures of a window with 60 a second, once in a day of the campaign. 300 ships that never rest are within it, also on voyages of 10 hours. Single ones are longer, when other programs or the collection of memory come between. So the work is not spread over several minutes: that would add rules about what a half-cut day is. Whatever adds work at midnight measures this again. The number of records holds after a midnight only. During the next day it can grow past 30,000, and the review saw 33,900.
+
+An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
 
 ## Method
 
