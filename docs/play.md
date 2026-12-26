@@ -77,7 +77,7 @@ The program has none of its own and shows initials. It can show yours, for a sce
 bash tools/play.sh -- --pictures /full/path/to/pictures
 ```
 
-A missing or broken file shows the initials. After you change a file, start the program again.
+A missing or broken file, or one of more than 4096 pixels a side, shows the initials. After you change a file, start the program again.
 
 ## The three branches
 

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text.RegularExpressions;
 using Godot;
 using Maritime.Desk;
@@ -12,6 +13,7 @@ internal sealed partial class Pictures
 {
     /// <summary>The folder, by its full path. The variable is for a program that is started without a command line.</summary>
     internal const string Option = "--pictures", Variable = "MARITIME_PICTURES";
+    private const int Longest = 4096;
     private static readonly byte[] Png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     private readonly Dictionary<string, Texture2D?> known = [];
     private readonly string? folder;
@@ -39,8 +41,8 @@ internal sealed partial class Pictures
             if (!Path.Exists(path)) return null;
             var bytes = File.ReadAllBytes(path);
             using var image = new Image();
-            // The engine reports an error of its own for what is no PNG at all.
-            if (bytes.AsSpan().StartsWith(Png) && image.LoadPngFromBuffer(bytes) == Error.Ok && !image.IsEmpty())
+            // The engine reports an error of its own for what is no PNG at all, and a huge one would stop the game.
+            if (IsPngToShow(bytes) && image.LoadPngFromBuffer(bytes) == Error.Ok && !image.IsEmpty())
             {
                 image.GenerateMipmaps();
                 return ImageTexture.CreateFromImage(image);
@@ -52,6 +54,10 @@ internal sealed partial class Pictures
         GD.Print("PICTURE_UNREADABLE A picture could not be read. The initials take its place.");
         return null;
     }
+
+    /// <summary>A PNG begins with its mark, and its width and height stand at 16 and 20.</summary>
+    private static bool IsPngToShow(ReadOnlySpan<byte> bytes) => bytes.Length > 24 && bytes.StartsWith(Png)
+        && BinaryPrimitives.ReadUInt32BigEndian(bytes[16..]) <= Longest && BinaryPrimitives.ReadUInt32BigEndian(bytes[20..]) <= Longest;
 
     [GeneratedRegex(@"\A[A-Za-z0-9-]+\z")]
     private static partial Regex Name();

@@ -44,8 +44,9 @@ internal sealed class OfficerPage(LeaderFacts facts, Story story, Texts texts, F
         var told = new List<(SimTime Time, string Text)>();
         foreach (var (order, entry) in facts.Orders)
         {
-            if (entry is not (OrderCarriedOut or OrderRefused) || order.Command is AnswerLetter) continue;
-            if (order.InstructedBy is not null && facts.HolderOf(facts.FleetPost) == id)
+            // Without an instruction the fleet follows its own plan, and the office has sent nothing.
+            if (entry is not (OrderCarriedOut or OrderRefused) || order.Command is AnswerLetter || order.InstructedBy is null) continue;
+            if (facts.HolderOf(facts.FleetPost) == id)
                 told.Add((entry.Time, $"your instruction: {what(order.Command)}{(entry is OrderRefused ? ". It was refused" : "")}"));
             else if (entry is OrderCarriedOut && Moves(order.Command, ship))
                 told.Add((entry.Time, $"orders to sail: {what(order.Command)}"));
@@ -53,7 +54,7 @@ internal sealed class OfficerPage(LeaderFacts facts, Story story, Texts texts, F
         foreach (var letter in facts.Letters.Where(x => x.From == id && x.Answer is LetterAnswer.Explain or LetterAnswer.Promise))
             if (story.Told.FirstOrDefault(x => x.Kind == EventKind.LetterClosed && x.Facts.Subject == letter.Id) is { } closed)
                 told.Add((closed.Time, $"your answer to her letter: {(letter.Answer == LetterAnswer.Explain ? "you explained" : "you promised")}"));
-        // The later of two in one minute was added later.
+        // Of two orders in one minute the later one comes first.
         return told.AsEnumerable().Reverse().OrderByDescending(x => x.Time).Take(MostTold).Select(x => $"{At(x.Time)}, {x.Text}");
     }
 

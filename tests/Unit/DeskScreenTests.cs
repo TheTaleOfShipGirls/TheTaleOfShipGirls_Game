@@ -1119,6 +1119,29 @@ public class DeskScreenTests
         Assert.True(desk.Answer(Letter, LetterAnswer.Explain).IsQueued);
         To(desk, 17040);
         Assert.Equal(["Day 12 · 20:00, your answer to her letter: you explained", "Day 11 · 00:00, orders to sail: Sail Convoy CV-1 with Teal and Plover"], Told(desk, "ch-a1"));
+        Assert.Equal(["Nothing by your office yet"], Told(desk, "ch-a2"));
+
+        // A replaced instruction acted on nothing. Of two in one minute the later one stands first.
+        desk = Open();
+        Sails(desk, Both);
+        Sails(desk, WithoutHer);
+        Assert.StartsWith("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0], StringComparison.Ordinal);
+        Gives(desk, "sh-a3", "st-a2");
+        To(desk, 14400);
+        Assert.Equal(2, Told(desk, "ch-a4").Length);
+        Assert.Equal([.. desk.Campaign.View().Log.OfType<OrderCarriedOut>().Select(x => x.Order.Command is DispatchEscort).Reverse()],
+            Told(desk, "ch-a4").Select(x => x.Contains("Send Marrow", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void An_escort_is_one_until_she_arrives()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 14400);
+        Assert.Equal("Post: None. Escort to Convoy CV-1", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
+        To(desk, 15841);
+        Assert.Equal("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
     }
 
     [Fact]
@@ -1147,7 +1170,7 @@ public class DeskScreenTests
         To(desk, 20000);
         Assert.Contains(desk.Inbox.SelectMany(x => x.Items), x => x.Subject.EndsWith("no reply", StringComparison.Ordinal));
         Assert.Contains("Told: Nothing by your office yet", On(desk.Panel(Place.Person, "ch-a4")!));
-        Assert.Single(On(desk.Panel(Place.Person, "ch-a1")!), x => x.StartsWith("Told: ", StringComparison.Ordinal));
+        Assert.Contains("Told: Nothing by your office yet", On(desk.Panel(Place.Person, "ch-a1")!));
     }
 
     [Fact]

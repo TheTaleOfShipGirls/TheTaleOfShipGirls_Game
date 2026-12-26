@@ -532,12 +532,12 @@ public partial class Convoy : Control
         if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control))
         {
             control.GrabFocus();
-            // A list scrolls to what gets the focus, but by its old places. The new ones take up to two frames.
             unsettled = 2;
         }
         else FocusFirst();
     }
 
+    /// <summary>A sheet scrolls to what gets the focus, but by its old places. The new ones take up to two frames.</summary>
     private void ShowFocus()
     {
         if (GetViewport().GuiGetFocusOwner() is not { } focused) return;
@@ -559,6 +559,7 @@ public partial class Convoy : Control
         var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
         if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
         first?.GrabFocus();
+        unsettled = 2;
     }
 
     private static bool Decides(string? key) => key is "confirm" or "let-stand" || key?.StartsWith("answer-", StringComparison.Ordinal) == true;

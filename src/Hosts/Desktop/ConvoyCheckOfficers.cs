@@ -43,6 +43,15 @@ internal sealed partial class ConvoyCheck
             await Look("officer-2-picture");
             Expect(Frame.Picture is not null && Frame.GetGlobalRect() == place && Frame.AccessibilityName == "Picture of Marrow" && !Says("no picture"), "her picture takes the place of her initials, and nothing moves");
             await ExpectCut();
+            // Straight from one officer to the next, so that the same frame is used again.
+            scene.Follow(new(Maritime.Desk.Place.Person, "ch-a1", ""));
+            await Frames(2);
+            ExpectInitials("T", "Teal");
+            scene.Follow(new(Maritime.Desk.Place.Person, "ch-a4", ""));
+            await Frames(2);
+            Expect(Frame.Picture!.GetSize() == new Vector2(80, 300) && Frame.AccessibilityName == "Picture of Fulmar", "the next officer has a picture of her own");
+            scene.Follow(new(Maritime.Desk.Place.Person, "ch-a2", ""));
+            await Frames(2);
             // From one officer to another: the picture must not stay.
             await Use("panel-link-Station-st-a1");
             await Use("panel-link-Person-ch-a1");
@@ -60,12 +69,39 @@ internal sealed partial class ConvoyCheck
             while (Has("panel")) await CloseTop();
             await Leave();
         }
+        Paint(Path.Combine(inner, "officer-huge.png"), new(5000, 10), new(0, 0, 5000, 10));
+        Expect(new Pictures(inner).Of("officer-huge") is null, "a huge picture is refused");
+        await LongPage();
         Expect(new Pictures(inner).Of("officer-a2") is not null, "a picture is found by its name");
         foreach (var name in new[] { "../outside", "..", "", "officer-a2.png", "officer-a2\n", "inner/officer-a2" }) Expect(new Pictures(inner).Of(name) is null, $"'{name}' is no name of a picture");
         Expect(new Pictures("inner").Of("officer-a2") is null && new Pictures(Path.Combine(folder, "none")).Of("officer-a2") is null, "a folder that is not there has no pictures");
         scene.Pictures = new(null);
         scene.LoadSample();
         Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>The page with the most text does not fit under a notice. What has the focus must still be seen.</summary>
+    private async Task LongPage()
+    {
+        await Use("calm");
+        Desk.InstructConvoy(["sh-a1", "sh-a2"]);
+        await To(15841);
+        Desk.InstructShip("sh-a1", "st-a1");
+        await To(17300);
+        Desk.InstructShip("sh-a1", "st-a2");
+        await To(17301);
+        foreach (var link in new[] { new Maritime.Desk.Link(Maritime.Desk.Place.Fleet, "fl-a", ""), new(Maritime.Desk.Place.Person, "ch-a1", "") })
+        {
+            scene.Follow(link);
+            await Frames(5);
+        }
+        await Look("officer-5-long");
+        var focused = scene.GetViewport().GuiGetFocusOwner();
+        Control seen = focused;
+        while (seen is not Scroll) seen = seen.GetParent<Control>();
+        Expect(FocusIn("panel") && seen.GetGlobalRect().Encloses(focused.GetGlobalRect()), "what has the focus on a long page is seen");
+        while (Has("panel")) await CloseTop();
+        await Leave();
     }
 
     private void ExpectInitials(string initials, string name) => Expect(Frame.Picture is null && Frame.AccessibilityName == $"No picture of {name}"
