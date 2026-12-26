@@ -10,8 +10,8 @@ internal static class BattleFixture
 {
     public static ImmutableSortedDictionary<string, int> None { get; } = ImmutableSortedDictionary<string, int>.Empty;
 
-    public static BattleRules Rules { get; } = new(Version: 1, Minutes: 45, AircraftFire: 700, LuckLeast: 800, LuckMost: 1200, LossMost: 90, LossEven: 50,
-        Layers: Layers(("heavy", "surface"), ("cruiser", "surface"), ("escort", "surface"), ("carrier", "surface"), ("submarine", "submerged"), ("merchant", "surface")));
+    public static BattleRules Rules { get; } = new(Version: 1, Minutes: 45, AircraftFire: 700, AircraftLayers: ["surface"], LuckLeast: 800, LuckMost: 1200, LossMost: 90, LossEven: 50,
+        Layers: Layers(("heavy", "surface"), ("cruiser", "surface"), ("escort", "surface"), ("carrier", "surface"), ("submarine", "submerged"), ("merchant", "surface"), ("battery", "surface")));
 
     private static ImmutableSortedDictionary<string, ImmutableArray<string>> Layers(params (string Kind, string Layer)[] list) =>
         list.ToImmutableSortedDictionary(x => x.Kind, x => ImmutableArray.Create(x.Layer));
@@ -26,6 +26,7 @@ internal static class BattleFixture
         "escort" => (150, 55, [Weapon("light_gun", "gun", "surface", 1, 240, 18, 1), Weapon("depth_charge", "depth_charge", "submerged", 5, 300, 90, 2)], [110, 20]),
         "carrier" => (600, 260, [Weapon("light_gun", "gun", "surface", 1, 240, 18, 1)], [100]),
         "submarine" => (90, 20, [Weapon("sub_torpedo", "torpedo", "surface", 10, 260, 280, 1)], [10]),
+        "battery" => (200, 0, [Weapon("coast_gun", "gun", "surface", 2, 280, 60, 1)], [150]),
         _ => (120, 25, [], []),
     };
 
@@ -35,7 +36,7 @@ internal static class BattleFixture
         var (full, burn, weapons, salvos) = Class(kind);
         var north = id[0] == 'n';
         return new(id, north ? "north" : "south", north ? "force-n" : "force-s", kind, kind, kind == "submarine" ? "submerged" : "surface", north ? 18000 : 43000, 21000,
-            new(full, new(400, 700), new(5, burn, burn * 3), [], None, [.. weapons], new(0, 0, 0), 0, 10, 0, 0),
+            new(full, kind == "battery" ? new(0, 0) : new(400, 700), new(5, burn, burn * 3), [], None, [.. weapons], new(0, 0, 0), 0, 10, 0, 0),
             new(hull ?? full, 170_000, salvos.Select((count, n) => (n + 1, count)).ToImmutableSortedDictionary(x => x.Item1, x => x.count),
                 aircraft == 0 ? None : None.Add("bomber", aircraft), 0, 0, 0),
             stores is { } tonnes ? new(ImmutableSortedDictionary<string, long>.Empty.Add("stores", tonnes)) : null, new(role, 0, 0, null));

@@ -9,16 +9,17 @@ public interface IBattleDraws
     (int Value, IBattleDraws Next) Draw(string stream, int bound);
 }
 
-/// <summary>The figures of the outcome rule. They are data, and no rule names a kind of ship. Only the spread of one ship's loss is fixed: from nothing to twice the average.</summary>
+/// <summary>The figures of the outcome rule. They are data, and no rule names a kind of ship or a layer. Only the spread of one ship's loss is fixed: from nothing to twice the average.</summary>
 /// <param name="Minutes">From the start to the result.</param>
 /// <param name="AircraftFire">What one aircraft aboard adds to the fire of her ship.</param>
+/// <param name="AircraftLayers">The layers aircraft can reach. Aboard a ship they count only if the enemy has something there.</param>
 /// <param name="LuckLeast">Permille of a side's strength.</param>
 /// <param name="LuckMost">Permille of a side's strength. Just out of reach.</param>
 /// <param name="LossMost">Percent of full hull points that the ships of a hopeless side lose on average.</param>
 /// <param name="LossEven">The same for both sides of an even fight.</param>
 /// <param name="Layers">The layers each kind of ship may be in.</param>
-public sealed record BattleRules(int Version, int Minutes, int AircraftFire, int LuckLeast, int LuckMost, int LossMost, int LossEven,
-    ImmutableSortedDictionary<string, ImmutableArray<string>> Layers);
+public sealed record BattleRules(int Version, int Minutes, int AircraftFire, ImmutableArray<string> AircraftLayers, int LuckLeast, int LuckMost,
+    int LossMost, int LossEven, ImmutableSortedDictionary<string, ImmutableArray<string>> Layers);
 
 /// <summary>
 /// Everything a battle is told. The simple battle checks or ignores much of it. A battle that plays out minute by minute needs
@@ -45,7 +46,7 @@ public sealed record BattleDoctrine(ImmutableSortedDictionary<string, int> Class
 public sealed record BattleOrder(string Posture, ImmutableSortedDictionary<string, int> ClassWeights, int Withdraw, ImmutableArray<BattlePoint> Waypoints);
 public sealed record BattlePoint(int X, int Y);
 
-/// <summary>One hull. Capabilities are resolved before: hull, fittings, training and character.</summary>
+/// <summary>One hull, or guns ashore. Capabilities are resolved before: hull, fittings, training and character.</summary>
 /// <param name="Class">What the enemy sees her as.</param>
 public sealed record BattleUnit(string Id, string Side, string Force, string Kind, string Class, string Layer, int X, int Y,
     BattleCapabilities Capabilities, BattleCondition Condition, BattleCargo? Cargo, BattleBehaviour Behaviour);
@@ -53,7 +54,7 @@ public sealed record BattleUnit(string Id, string Side, string Force, string Kin
 public sealed record BattleCapabilities(long HullPoints, BattleSpeeds Speed, BattleBurn Burn, ImmutableArray<BattleSensor> Sensors,
     ImmutableSortedDictionary<string, int> Signature, ImmutableArray<BattleWeapon> Weapons, BattleArmour Armour, int TorpedoProtection, int Evasion,
     int FireBonus, int ClassifyBonus);
-/// <summary>Metres a minute.</summary>
+/// <summary>Metres a minute. Both 0 means that it cannot move, such as guns ashore: it is never driven off or sunk, only silenced.</summary>
 public sealed record BattleSpeeds(int Cruise, int Flank);
 /// <summary>Kilograms of fuel a minute.</summary>
 public sealed record BattleBurn(int Stop, int Cruise, int Flank);
@@ -100,7 +101,7 @@ public abstract record BattleRecord(string Battle, int Seq, SimTime Time);
 public sealed record UnitSunk(string Battle, int Seq, SimTime Time, string Unit, int X, int Y, string Cause, string Credited, SimTime LastWithdrawal,
     BattleCondition Lost, BattleCargo? Cargo) : BattleRecord(Battle, Seq, Time);
 /// <param name="Exit">Null for a ship that did not leave the water.</param>
-/// <param name="Remaining">Replaces the ship's condition. Nothing is to be subtracted.</param>
+/// <param name="Remaining">Replaces the ship's condition. Nothing is to be subtracted. 0 hull points: it cannot move and was silenced.</param>
 public sealed record UnitReleased(string Battle, int Seq, SimTime Time, string Unit, string? Exit, int X, int Y, string Reason,
     BattleCondition Remaining, BattleCargo? Cargo) : BattleRecord(Battle, Seq, Time);
 public sealed record BattleEnded(string Battle, int Seq, SimTime Time, string Reason, long Minutes, ImmutableSortedDictionary<string, UnitTotals> Totals)
@@ -162,6 +163,7 @@ public static class BattleCodes
     /// <summary>Two sides, exits or ships of one name, or a battle that is still running.</summary>
     public const string DuplicateId = "DUPLICATE_ID";
     public const string UnitOutsideArea = "UNIT_OUTSIDE_AREA";
+    public const string ExitOutsideArea = "EXIT_OUTSIDE_AREA";
     public const string HullNotPositive = "HP_NOT_POSITIVE";
     public const string NegativeStock = "NEGATIVE_STOCK";
     public const string LayerNotAllowed = "LAYER_NOT_ALLOWED";
@@ -171,6 +173,8 @@ public static class BattleCodes
     public const string ContactNotEarlier = "INITIAL_CONTACT_NOT_EARLIER";
     public const string SideCount = "SIDE_COUNT";
     public const string UnknownSide = "UNKNOWN_SIDE";
+    /// <summary>An earlier contact with a ship that is not in the battle.</summary>
+    public const string UnknownUnit = "UNKNOWN_UNIT";
     /// <summary>A part or a name is missing. Nothing else was checked.</summary>
     public const string Incomplete = "REQUEST_INCOMPLETE";
     /// <summary>A figure the outcome is made of is negative, too large or impossible.</summary>

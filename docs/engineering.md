@@ -26,6 +26,7 @@ Pull request 36. The [plan](plans/battle.md) has the rule, what the wiring needs
 - Two sides meet, and one result comes after a set time. The request already carries what a battle played out minute by minute will need, so that it can replace this one behind the same calls.
 - The truth and what each side learns come back apart. Only the campaign may read the first.
 - Every figure of the rule is data. Random numbers come in through an interface in Contracts, because a module may not name another.
+- Guns ashore, which the owner chose for waters crowded with major stations, are a unit that cannot move. They can be silenced, not sunk, and the request did not change for them.
 - Nothing calls it yet.
 
 ## 2026-12-25 · Abilities and delegation

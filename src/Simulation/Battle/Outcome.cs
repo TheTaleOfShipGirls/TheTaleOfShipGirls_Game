@@ -14,7 +14,12 @@ internal static class Outcome
     private sealed record Fighter(BattleUnit Unit, ImmutableArray<Attack> Attacks, long Strength);
 
     /// <param name="Exit">Null unless she is driven off.</param>
-    private sealed record Fate(BattleUnit Unit, BattleCondition After, BattleExit? Exit);
+    private sealed record Fate(BattleUnit Unit, BattleCondition After, BattleExit? Exit)
+    {
+        /// <summary>What cannot move is silenced instead: it is released with 0 hull points.</summary>
+        public bool Sunk => After.HullPoints == 0 && !Fixed(Unit);
+        public bool There => After.HullPoints > 0 && Exit is null;
+    }
 
     /// <summary>The minute of the result.</summary>
     public static SimTime Due(BattleRules rules, BattleRequest request) =>
@@ -52,17 +57,21 @@ internal static class Outcome
         {
             var (own, enemy) = (totals[side], totals[Other(sides, side)]);
             var percent = LossPercent(rules, own, enemy);
-            var exit = own < enemy ? request.Exits.Where(x => x.Side == side).MinBy(x => x.Id, StringComparer.Ordinal) : null;
+            var beaten = own < enemy;
+            var exit = beaten ? request.Exits.Where(x => x.Side == side).MinBy(x => x.Id, StringComparer.Ordinal) : null;
             foreach (var x in fighters[side])
             {
                 // From nothing to twice the average.
                 var damage = x.Unit.Capabilities.HullPoints * percent * Draw() / (100 * DrawBound / 2);
-                fates.Add(new(x.Unit, After(x.Unit, minutes, damage, x.Attacks), exit));
+                var stays = Fixed(x.Unit);
+                // It cannot leave, so a lost battle silences it whatever was drawn.
+                if (stays && beaten) damage = x.Unit.Condition.HullPoints;
+                fates.Add(new(x.Unit, After(x.Unit, minutes, damage, x.Attacks), stays ? null : exit));
             }
         }
         fates.Sort((a, b) => string.CompareOrdinal(a.Unit.Id, b.Unit.Id));
 
-        var stayed = fates.Where(x => x.After.HullPoints > 0 && x.Exit is null).Select(x => x.Unit.Side).ToHashSet(StringComparer.Ordinal);
+        var stayed = fates.Where(x => x.There).Select(x => x.Unit.Side).ToHashSet(StringComparer.Ordinal);
         var reason = now >= request.LatestEnd ? BattleWords.MaxEnd : stayed.Count < sides.Length ? BattleWords.SideAbsent : BattleWords.Quiet;
         return (draws, Report(request, now, reason, fates.ToImmutable(), side => fighters[Other(sides, side)].MaxBy(x => x.Strength)));
     }
@@ -92,7 +101,7 @@ internal static class Outcome
         var attacks = unit.Capabilities.Weapons.Where(x => layers.Contains(x.TargetLayer) && unit.Condition.Salvos.GetValueOrDefault(x.Group) > 0)
             .Select(x => new Attack((long)x.Damage * x.Base / x.Reload, x.Kind, x.Type, x));
         var aircraft = unit.Condition.Aircraft.Values.Sum(x => (long)x);
-        if (aircraft > 0) attacks = attacks.Append(new(aircraft * rules.AircraftFire, BattleWords.Aircraft, BattleWords.Bomb, null));
+        if (aircraft > 0 && rules.AircraftLayers.Any(layers.Contains)) attacks = attacks.Append(new(aircraft * rules.AircraftFire, BattleWords.Aircraft, BattleWords.Bomb, null));
         // Weapons before aircraft, then by name, so that the order of the request does not matter.
         return [.. attacks.OrderByDescending(x => x.Fire).ThenBy(x => x.Weapon is null).ThenBy(x => x.Kind, StringComparer.Ordinal).ThenBy(x => x.Type, StringComparer.Ordinal)];
     }
@@ -120,7 +129,7 @@ internal static class Outcome
         var contacts = sides.SelectMany(side => Of(request, side).Select((unit, n) => (unit.Id, Number: n + 1))).ToDictionary(x => x.Id, x => x.Number, StringComparer.Ordinal);
         var records = ImmutableArray.CreateBuilder<BattleRecord>();
         var news = sides.ToDictionary(side => side, _ => new List<BattleNews>(), StringComparer.Ordinal);
-        foreach (var (unit, after, _) in fates.Where(x => x.After.HullPoints == 0))
+        foreach (var (unit, after, _) in fates.Where(x => x.Sunk))
         {
             var (side, other) = (unit.Side, Other(sides, unit.Side));
             var by = strongestEnemy(side)!;
@@ -128,7 +137,7 @@ internal static class Outcome
             news[side].Add(new OwnUnitSunk(side, now, unit.Id, unit.X, unit.Y, by.Attacks[0].Type));
             news[other].Add(new EnemySunkObserved(other, now, contacts[unit.Id]));
         }
-        foreach (var (unit, after, exit) in fates.Where(x => x.After.HullPoints > 0))
+        foreach (var (unit, after, exit) in fates.Where(x => !x.Sunk))
         {
             var (x, y) = exit is null ? (unit.X, unit.Y) : (exit.X, exit.Y);
             records.Add(new UnitReleased(id, records.Count + 1, now, unit.Id, exit?.Id, x, y, exit is null ? BattleWords.StillThere : BattleWords.Withdrew, after, unit.Cargo));
@@ -139,7 +148,7 @@ internal static class Outcome
             x => new UnitTotals(x.Unit.Condition.Salvos.Values.Sum() - x.After.Salvos.Values.Sum(), 0, 0, x.Unit.Condition.HullPoints - x.After.HullPoints), StringComparer.Ordinal)));
         foreach (var side in sides)
         {
-            ImmutableArray<string> there = [.. fates.Where(x => x.Unit.Side == side && x.After.HullPoints > 0 && x.Exit is null).Select(x => x.Unit.Id)];
+            ImmutableArray<string> there = [.. fates.Where(x => x.Unit.Side == side && x.There).Select(x => x.Unit.Id)];
             // A side may not be told that the enemy left. It only learns that its own view of the end is not the whole one.
             var known = there.IsEmpty ? BattleWords.OwnForceGone : reason switch
             {
@@ -152,6 +161,7 @@ internal static class Outcome
         return new([], reason, now, null, records.ToImmutable(), [.. sides.SelectMany(side => news[side])]);
     }
 
+    private static bool Fixed(BattleUnit unit) => unit.Capabilities.Speed is { Cruise: 0, Flank: 0 };
     private static string[] Sides(BattleRequest request) => [.. request.Sides.Select(x => x.Id).Order(StringComparer.Ordinal)];
     private static string Other(string[] sides, string side) => sides[0] == side ? sides[1] : sides[0];
     private static IEnumerable<BattleUnit> Units(BattleRequest request) => request.Units.OrderBy(x => x.Id, StringComparer.Ordinal);

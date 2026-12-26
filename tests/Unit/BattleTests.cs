@@ -17,6 +17,7 @@ public class BattleTests
     private static BattleRequest Able(Func<BattleCapabilities, BattleCapabilities> change) => With(x => x with { Capabilities = change(x.Capabilities) });
     private static BattleRequest Gun(Func<BattleWeapon, BattleWeapon> change) => Able(x => x with { Weapons = [change(x.Weapons[0])] });
     private static BattleRequest Policy(Func<BattlePolicy, BattlePolicy> change) => Duel with { Sides = [Duel.Sides[0] with { Policy = change(Duel.Sides[0].Policy) }, Duel.Sides[1]] };
+    private static BattleRequest Exit(Func<BattleExit, BattleExit> change) => Duel with { Exits = [change(Duel.Exits[0]), Duel.Exits[1]] };
     private static BattleRequest Seen(string side, long minute) => Duel with { EarlierContacts = [new(side, "s-1", 0, 0, new(minute), "detected")] };
     private static BattleChange Force(long number, long minute) => new(number, BattleWords.ForceEnd, new(minute));
 
@@ -35,6 +36,15 @@ public class BattleTests
         { "UNIT_OUTSIDE_AREA", With(x => x with { X = -1 }) },
         { "UNIT_OUTSIDE_AREA", With(x => x with { Y = 40001 }) },
         { "UNIT_OUTSIDE_AREA", With(x => x with { Y = -1 }) },
+        { "EXIT_OUTSIDE_AREA", Exit(x => x with { X = -1 }) },
+        { "EXIT_OUTSIDE_AREA", Exit(x => x with { X = 60001 }) },
+        { "EXIT_OUTSIDE_AREA", Exit(x => x with { Y = -1 }) },
+        { "EXIT_OUTSIDE_AREA", Exit(x => x with { Y = 40001 }) },
+        { "UNKNOWN_UNIT", Duel with { EarlierContacts = [new("north", "s-1", 0, 0, new(1999), "detected"), new("north", "s-9", 0, 0, new(1999), "detected")] } },
+        { "EXIT_OUTSIDE_AREA FIGURE_RANGE", Duel with { Units = [], Area = new(-1, 40000) } },
+        { "EXIT_OUTSIDE_AREA FIGURE_RANGE", Duel with { Units = [], Area = new(60000, -1) } },
+        { "FIGURE_RANGE", Able(x => x with { Speed = new(-1, 700) }) },
+        { "FIGURE_RANGE", Able(x => x with { Speed = new(400, -1) }) },
         { "HP_NOT_POSITIVE", Condition(x => x with { HullPoints = 0 }) },
         { "NEGATIVE_STOCK", Condition(x => x with { Fuel = -1 }) },
         { "NEGATIVE_STOCK", Condition(x => x with { Salvos = x.Salvos.SetItem(2, -1) }) },
@@ -110,7 +120,7 @@ public class BattleTests
     [Fact]
     public void A_battle_may_start_at_the_edges()
     {
-        var edge = Seen("north", 1999) with { Units = [Duel.Units[0] with { X = 60000, Y = 40000 }, Duel.Units[1] with { X = 0, Y = 0 }], LatestEnd = new(2001) };
+        var edge = Seen("north", 1999) with { Units = [Duel.Units[0] with { X = 60000, Y = 40000 }, Duel.Units[1] with { X = 0, Y = 0 }], LatestEnd = new(2001), Exits = [Duel.Exits[0] with { X = 60000, Y = 40000 }, Duel.Exits[1] with { X = 0, Y = 0 }] };
         Assert.Equal(new SimTime(2001), Engagements.Open(Rules).Start(edge).Result.NextWake);
         var commanded = Policy(x => x with { Commander = "n-1" });
         Assert.Equal([], Engagements.Open(Rules).Start(commanded).Result.Codes);
@@ -235,7 +245,7 @@ public class BattleTests
 
     public static TheoryData<BattleRules> BrokenRules => [
         null!,
-        Rules with { Minutes = 0 }, Rules with { AircraftFire = -1 }, Rules with { AircraftFire = 100_001 }, Rules with { LuckLeast = -1 }, Rules with { LuckMost = 799 },
+        Rules with { Minutes = 0 }, Rules with { AircraftFire = -1 }, Rules with { AircraftFire = 100_001 }, Rules with { AircraftLayers = default }, Rules with { AircraftLayers = [null!] }, Rules with { LuckLeast = -1 }, Rules with { LuckMost = 799 },
         Rules with { LuckMost = 100_001 }, Rules with { LossMost = 101 }, Rules with { LossEven = 91 }, Rules with { LossEven = -1 }, Rules with { Layers = null! },
         Rules with { Layers = Rules.Layers.SetItem("heavy", default) }, Rules with { Minutes = 100_001 }];
 
@@ -525,5 +535,67 @@ public class BattleTests
                 if (enemyLeft && !over.OwnUnits.IsEmpty && ended.EndReason == "SIDE_ABSENT") Assert.Equal("NOT_KNOWN", over.AsKnown);
             }
         }
+    }
+
+    [Fact]
+    public void Aircraft_count_only_against_a_layer_they_can_reach()
+    {
+        var request = Request(Ship("n-1", "carrier", aircraft: 24), Ship("s-1", "submarine"));
+        // Neither her gun nor her aircraft reach the submarine, so only the carrier can be hurt.
+        var ended = Begin(request).Advance("b1", Latest, [], new ListedDraws([500, 500, 100, 999])).Result;
+        Assert.Equal(["n-1"], ended.Records.OfType<UnitReleased>().Where(x => x.Exit is not null).Select(x => x.Unit));
+        Assert.Contains("RELEASED s-1 at 43000,21000 exit - BATTLE_ENDED: hull 90 ", Lines(ended.Records)[1]);
+        // With other rules they do.
+        var reached = Begin(request, Rules with { AircraftLayers = ["surface", "submerged"] }).Advance("b1", Latest, [], new ListedDraws([500, 500, 100, 999])).Result;
+        Assert.Equal(("s-1", "aircraft"), reached.Records.OfType<UnitSunk>().Select(x => (x.Unit, x.Cause)).Single());
+    }
+
+    [Fact]
+    public void Guns_ashore_of_the_weaker_side_are_silenced_whatever_the_draw_and_nobody_is_told_that_they_sank()
+    {
+        // No loss is drawn for them at all, or the greatest.
+        foreach (var draw in new[] { 0, 999 })
+        {
+            var (_, left, ended) = Begin(Request(Ship("n-1", "heavy"), Ship("s-1", "battery"))).Advance("b1", Latest, [], new ListedDraws([500, 500, 0, draw]));
+            Assert.Empty(((ListedDraws)left).Left);
+            Assert.Empty(ended.Records.OfType<UnitSunk>());
+            Assert.Equal("2 2045 RELEASED s-1 at 43000,21000 exit - BATTLE_ENDED: hull 0 fuel 170000 salvos 1:128 aircraft - cargo -", Lines(ended.Records)[1]);
+            Assert.Equal(200, ended.Records.OfType<BattleEnded>().Single().Totals["s-1"].DamageTaken);
+            Assert.Equal("SIDE_ABSENT", ended.EndReason);
+            Assert.Equal(["north 2045 REPORT n-1 BATTLE_OVER: hull 840 fuel 159200 salvos 1:75", "north 2045 OVER NOT_KNOWN n-1",
+                "south 2045 REPORT s-1 BATTLE_OVER: hull 0 fuel 170000 salvos 1:128", "south 2045 OVER OWN_FORCE_GONE -"], Lines(ended.News));
+        }
+    }
+
+    [Fact]
+    public void Guns_ashore_of_the_stronger_side_can_be_silenced_and_the_battle_still_won()
+    {
+        // 2,490 against 2,378: ratio 95, so the winners lose 47 percent of 200 on average, and at most 187.
+        var weak = Ship("s-1", "battery") with { Condition = Ship("s-1", "battery").Condition with { HullPoints = 170 } };
+        var ended = Begin(Request(Ship("n-1", "cruiser"), weak, Ship("s-2", "battery"))).Advance("b1", Latest, [], new ListedDraws([500, 500, 0, 999, 0])).Result;
+        Assert.Equal([("n-1", "x-north", 420L), ("s-1", null, 0), ("s-2", null, 200)], ended.Records.OfType<UnitReleased>().Select(x => (x.Unit, x.Exit, x.Remaining.HullPoints)));
+        Assert.Contains("south 2045 OVER NOT_KNOWN s-2", Lines(ended.News));
+    }
+
+    [Fact]
+    public void Guns_ashore_stay_as_they_are_after_a_tie_or_a_forced_end()
+    {
+        var request = Request(Ship("n-1", "battery"), Ship("s-1", "battery"));
+        var tie = Begin(request).Advance("b1", Latest, [], new ListedDraws([500, 500, 100, 200])).Result;
+        Assert.Equal(("QUIET", "180 160"), (tie.EndReason, string.Join(' ', tie.Records.OfType<UnitReleased>().Select(x => x.Remaining.HullPoints))));
+        var forced = Begin(request).Advance("b1", Latest, [Force(1, 2010)], NoDraws).Result;
+        Assert.All(forced.Records.OfType<UnitReleased>(), x => Assert.Equal((200L, null), (x.Remaining.HullPoints, x.Exit)));
+    }
+
+    /// <summary>What counts is that it cannot move, not its kind.</summary>
+    [Theory]
+    [InlineData(0, 0, "RELEASED s-1 at 43000,21000 exit - BATTLE_ENDED: hull 0 ")]
+    [InlineData(0, 1, "SUNK s-1 ")]
+    [InlineData(1, 0, "SUNK s-1 ")]
+    public void Only_what_cannot_move_at_all_cannot_sink(int cruise, int flank, string expected)
+    {
+        var target = Ship("s-1", "escort") with { Capabilities = Ship("s-1", "escort").Capabilities with { Speed = new(cruise, flank) } };
+        var ended = Begin(Request(Ship("n-1", "heavy"), target)).Advance("b1", Latest, [], new ListedDraws([500, 500, 0, 999])).Result;
+        Assert.Contains(Lines(ended.Records), x => x.Contains(expected, StringComparison.Ordinal));
     }
 }

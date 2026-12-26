@@ -170,6 +170,68 @@ public class BattleExampleTests
             south 2045 OVER NOT_KNOWN s-1
             """);
 
+    [Fact]
+    public void Guns_ashore_drive_off_a_force_though_no_ship_defends() => Fight(
+        [Ship("n-1", "cruiser"), Ship("n-2", "escort"), Ship("s-1", "battery"), Ship("s-2", "battery"), Ship("s-3", "battery")],
+        [480, 510, 350, 420, 260, 610, 130],
+        """
+            north 2000 BEGUN n-1 n-2
+            north 2000 CONTACT 1 surface 43000,21000 battery
+            north 2000 CONTACT 2 surface 43000,21000 battery
+            north 2000 CONTACT 3 surface 43000,21000 battery
+            south 2000 BEGUN s-1 s-2 s-3
+            south 2000 CONTACT 1 surface 18000,21000 cruiser
+            south 2000 CONTACT 2 surface 18000,21000 escort
+            """,
+        """
+            1 2045 RELEASED n-1 at 0,17000 exit x-north WITHDREW: hull 250 fuel 164150 salvos 1:95,2:3 aircraft - cargo -
+            2 2045 RELEASED n-2 at 0,17000 exit x-north WITHDREW: hull 77 fuel 167525 salvos 1:65,2:20 aircraft - cargo -
+            3 2045 RELEASED s-1 at 43000,21000 exit - BATTLE_ENDED: hull 159 fuel 170000 salvos 1:128 aircraft - cargo -
+            4 2045 RELEASED s-2 at 43000,21000 exit - BATTLE_ENDED: hull 103 fuel 170000 salvos 1:128 aircraft - cargo -
+            5 2045 RELEASED s-3 at 43000,21000 exit - BATTLE_ENDED: hull 180 fuel 170000 salvos 1:128 aircraft - cargo -
+            6 2045 ENDED SIDE_ABSENT after 45: n-1=48/0/0/170 n-2=45/0/0/73 s-1=22/0/0/41 s-2=22/0/0/97 s-3=22/0/0/20
+            """,
+        """
+            north 2045 LEFT n-1 at 0,17000
+            north 2045 REPORT n-1 LEFT: hull 250 fuel 164150 salvos 1:95,2:3
+            north 2045 LEFT n-2 at 0,17000
+            north 2045 REPORT n-2 LEFT: hull 77 fuel 167525 salvos 1:65,2:20
+            north 2045 OVER OWN_FORCE_GONE -
+            south 2045 REPORT s-1 BATTLE_OVER: hull 159 fuel 170000 salvos 1:128
+            south 2045 REPORT s-2 BATTLE_OVER: hull 103 fuel 170000 salvos 1:128
+            south 2045 REPORT s-3 BATTLE_OVER: hull 180 fuel 170000 salvos 1:128
+            south 2045 OVER NOT_KNOWN s-1 s-2 s-3
+            """);
+
+    [Fact]
+    public void Guns_ashore_are_silenced_and_the_ship_beside_them_leaves() => Fight(
+        [Ship("n-1", "heavy"), Ship("n-2", "cruiser"), Ship("s-1", "battery"), Ship("s-2", "escort")],
+        [530, 470, 410, 290, 150, 380],
+        """
+            north 2000 BEGUN n-1 n-2
+            north 2000 CONTACT 1 surface 43000,21000 battery
+            north 2000 CONTACT 2 surface 43000,21000 escort
+            south 2000 BEGUN s-1 s-2
+            south 2000 CONTACT 1 surface 18000,21000 heavy
+            south 2000 CONTACT 2 surface 18000,21000 cruiser
+            """,
+        """
+            1 2045 RELEASED n-1 at 18000,21000 exit - BATTLE_ENDED: hull 737 fuel 159200 salvos 1:75 aircraft - cargo -
+            2 2045 RELEASED n-2 at 18000,21000 exit - BATTLE_ENDED: hull 384 fuel 164150 salvos 1:95,2:3 aircraft - cargo -
+            3 2045 RELEASED s-1 at 43000,21000 exit - BATTLE_ENDED: hull 0 fuel 170000 salvos 1:128 aircraft - cargo -
+            4 2045 RELEASED s-2 at 60000,17000 exit x-south WITHDREW: hull 62 fuel 167525 salvos 1:65,2:20 aircraft - cargo -
+            5 2045 ENDED SIDE_ABSENT after 45: n-1=15/0/0/103 n-2=48/0/0/36 s-1=22/0/0/200 s-2=45/0/0/88
+            """,
+        """
+            north 2045 REPORT n-1 BATTLE_OVER: hull 737 fuel 159200 salvos 1:75
+            north 2045 REPORT n-2 BATTLE_OVER: hull 384 fuel 164150 salvos 1:95,2:3
+            north 2045 OVER NOT_KNOWN n-1 n-2
+            south 2045 REPORT s-1 BATTLE_OVER: hull 0 fuel 170000 salvos 1:128
+            south 2045 LEFT s-2 at 60000,17000
+            south 2045 REPORT s-2 LEFT: hull 62 fuel 167525 salvos 1:65,2:20
+            south 2045 OVER OWN_FORCE_GONE -
+            """);
+
     private static void Fight(BattleUnit[] ships, ImmutableArray<int> draws, string begun, string records, string news)
     {
         var (battles, started) = Simulation.Battle.Engagements.Open(Rules).Start(Request(ships));
