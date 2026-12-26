@@ -21,7 +21,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-26 · The move order's screen is planned
 
-- A fleet, a station, the cost and any broken promise, then Confirm. The [plan](plans/move-order.md) names what the core has to give first. Nothing is built.
+- A fleet, a station, the cost and any broken promise, then Confirm. The [plan](plans/move-order.md) has the draft of the command it needs. Nothing is built.
 
 ## 2026-12-26 · Midnight costs less
 
