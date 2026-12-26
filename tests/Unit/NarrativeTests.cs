@@ -457,6 +457,8 @@ public class NarrativeTests
     public void Requirements_that_can_hold_together_are_no_contradiction()
     {
         Assert.Empty(Narrator.Problems([Needs((RequirementKind.AtLeast, 5), (RequirementKind.AtMost, 5), (RequirementKind.Is, 5), (RequirementKind.AtLeast, long.MinValue), (RequirementKind.AtMost, long.MaxValue))]));
+        foreach (var value in new[] { long.MinValue, -5, 0, 5, long.MaxValue })
+            foreach (var kind in Enum.GetValues<RequirementKind>()) Assert.Empty(Narrator.Problems([Needs((kind, value))]));
         // Two facts have nothing to do with each other.
         Assert.Empty(Narrator.Problems([Oil with { Requirements = [new("barrels", RequirementKind.Is, 5), new("storm", RequirementKind.Is, 6)] }]));
     }
