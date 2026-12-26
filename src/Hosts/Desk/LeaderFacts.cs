@@ -22,8 +22,9 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public IReadOnlyList<Report> Reports => campaign.Reports(Leader);
 
-    /// <summary>Some of the run's days are no longer kept.</summary>
-    public bool IsCut => campaign.View().History.FromDay is not null;
+    /// <summary>What is kept of the run's days. FromDay is null if that is everything.</summary>
+    public HistoryView Kept => campaign.View().History;
+    public bool IsCut => Kept.FromDay is not null;
 
     /// <summary>How many of her orders were refused in the whole run.</summary>
     public long Refused => campaign.View().History.Refused.Where(x => x.Key == LeadersOffice || x.Key == Leader).Sum(x => x.Value) + campaign.View().Log.Count(x => x is OrderRefused refused && IsHers(refused.Order));

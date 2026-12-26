@@ -16,7 +16,7 @@ Each leaves a game that runs. Parts 1 and 2 became one pull request: what the pr
 | 2 | The cut at midnight, with its two limits. Whole days leave the state as closed parts, each with its two names. Loading checks the days that are kept | The tests below. The convoy sample cuts nothing, and its 32 comparison runs give the same |
 | 3 | The archive on disk beside the saves, and the lines on screen for what is older: "The newest 100 of 412" | A stop between the two writes loses nothing. A missing or damaged part is named with its day, and the campaign goes on |
 
-After part 2 the parts that were cut only wait in memory. A save made then holds the kept days, and the older ones are gone when the program ends. **That is a loss of the journal and never of the game.** So no scenario that is played for more than its period may be released between part 2 and part 3.
+After part 2 the parts that were cut only wait in memory. A save made then holds the kept days, and the older ones are gone when the program ends. **That is a loss of the journal and never of the game,** and the journal says so. The economy is wired in before part 3. **Part 3 must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
 
 ## Worked examples for the cut
 
@@ -58,5 +58,5 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 
 ## Not here
 
-The lines on screen about what is not kept come with part 3. The command line and the printed state have them. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
+The line "The newest 100 of 412" comes with part 3. That older days are not kept is said by the journal, the command line and the printed state. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
 Daily and monthly sums of goods come with the economy. When a part may be deleted is for the time when a player can delete saves.

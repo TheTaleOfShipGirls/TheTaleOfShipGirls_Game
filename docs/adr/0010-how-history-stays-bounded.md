@@ -3,6 +3,8 @@
 ## Status
 Accepted as proposed, 2026-12-25 03:00 UTC. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). The cut is built since 2026-12-26, and the archive is not: see the [plan](../plans/bounded-history.md), which also says where the build differs.
 
+**2026-12-26 03:04 UTC, a temporary departure from what was accepted.** The economy is built before the archive. Until the archive lands, records older than the period are dropped when the program ends. The results of the game lose nothing by it, which a test proves, and the journal on screen says that older days are not kept yet. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
+
 ## Context
 Every record of a campaign stays in memory and in every save. 300 ships that never rest, on voyages of 600 miles, write about 880 a day. A year leaves 327,765 records, a save of 75 MB that takes half a second, and 1.5 s to load it ([Figures](../figures.md)). Shorter voyages write more: with 240 miles, the convoy sample's distance, an independent review counted 66,832 records and 15.2 MB after 30 days, against 26,390 and 6 MB. Somewhere between 10,000 and 20,000 records the window needs a whole frame before it draws.
 

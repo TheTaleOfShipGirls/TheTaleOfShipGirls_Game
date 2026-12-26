@@ -14,7 +14,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
-- **Days that are cut are lost when the program ends,** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). Only the journal loses them, never the game. No scenario that is played for more than its period may be released before. The convoy sample ends before anything is cut.
+- **Days that are cut are lost when the program ends,** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). Only the journal loses them, never the game. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
