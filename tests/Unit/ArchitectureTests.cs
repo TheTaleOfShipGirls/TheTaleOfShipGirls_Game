@@ -115,7 +115,7 @@ public class ArchitectureTests
     /// </summary>
     [Fact]
     public void No_new_rules_gather_above_the_modules() => Assert.Equal(
-        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "NewsRules.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs",
+        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "HistoryRules.cs", "NewsRules.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs",
             "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
 

@@ -444,7 +444,7 @@ public class NewsTests
             foreach (var campaign in campaigns.Skip(1))
             {
                 Assert.Equal(campaigns[0].View().Log, campaign.View().Log);
-                Assert.Equal(campaigns[0].State.Events, campaign.State.Events);
+                Assert.Equal(campaigns[0].State.Events.Kept, campaign.State.Events.Kept);
                 Assert.Equal(campaigns[0].State.Society.Trusts, campaign.State.Society.Trusts);
                 Assert.Empty(campaign.State.Knowledge.OnTheWay);
                 // In the end each of them has heard the same.

@@ -170,7 +170,7 @@ public class CommandTests
         var campaign = Waiting();
         Give(campaign, 15000, Leader, new AppointOfficer(Officer, "po-a2"));
         campaign.AdvanceTo(new(30000));
-        Assert.DoesNotContain(campaign.State.Events, x => x.Kind == EventKind.Overtaken);
+        Assert.DoesNotContain(campaign.State.Events.Kept, x => x.Kind == EventKind.Overtaken);
         Assert.Equal(Officer, campaign.View().People.Posts.Single(x => x.Id == "po-a2").Holder);
     }
 
@@ -331,8 +331,8 @@ public class CommandTests
         Give(campaign, 14399, FleetPost, Both);
         foreach (var (at, officer, post) in new[] { (14500, Officer, FleetPost), (14600, Officer, "po-a1"), (14700, Commander, "po-a1") }) Give(campaign, at, Leader, new AppointOfficer(officer, post));
         campaign.AdvanceTo(new(14701));
-        var numbers = campaign.State.Events.Where(x => x.Kind == EventKind.Appointed && x.Facts.Person == Officer).Select(x => x.Id).ToList();
-        Assert.Equal(numbers[1], campaign.State.Events.Single(x => x.Kind == EventKind.Overtaken).Cause);
+        var numbers = campaign.State.Events.Kept.Where(x => x.Kind == EventKind.Appointed && x.Facts.Person == Officer).Select(x => x.Id).ToList();
+        Assert.Equal(numbers[1], campaign.State.Events.Kept.Single(x => x.Kind == EventKind.Overtaken).Cause);
         Load(campaign, _ => { });
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, s => Overtaken(s)["cause"] = numbers[0])).Message);
     }
@@ -344,13 +344,13 @@ public class CommandTests
         var campaign = Start();
         for (var minute = 0; minute < 3; minute++) Give(campaign, minute, Leader, new AppointOfficer(new[] { Officer, "ch-a2", "ch-a4" }[minute], "po-a2"));
         campaign.AdvanceTo(new(3));
-        var last = campaign.State.Events[^1];
-        Assert.Equal((EventKind.Overtaken, "ch-a2", 2), (last.Kind, last.Facts.Person, campaign.State.Events.Count(x => x.Kind == EventKind.Overtaken)));
+        var last = campaign.State.Events.Newest;
+        Assert.Equal((EventKind.Overtaken, "ch-a2", 2), (last.Kind, last.Facts.Person, campaign.State.Events.Kept.Count(x => x.Kind == EventKind.Overtaken)));
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, state =>
         {
             var events = state["events"]!.AsArray();
             var second = events[^1]!.DeepClone();
-            (second["id"], second["cause"], second["facts"]!["person"]) = (last.Id + 1, campaign.State.Events.First(x => x.Kind == EventKind.Overtaken).Cause, Officer);
+            (second["id"], second["cause"], second["facts"]!["person"]) = (last.Id + 1, campaign.State.Events.Kept.First(x => x.Kind == EventKind.Overtaken).Cause, Officer);
             events.Add(second);
             foreach (var id in new[] { Officer, Leader, Chief })
             {

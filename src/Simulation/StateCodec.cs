@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.People;
@@ -53,13 +54,35 @@ internal static partial class StateCodec
             List(state.Society.Letters.Values),
             List(state.Society.Promises.Values),
             List(state.Society.Trusts.Values),
-            List(state.Events),
+            List(state.Events.Kept),
             List(state.Passages.Ships.Values),
             List(state.Passages.Convoys.Values),
             // Side by side, because a name for each value would make up most of a long save.
-            List(state.Knowledge.Readers.Values.Select(x => new SavedReader(x.Id, [.. x.Known.Select(known => known.Event)], [.. x.Known.Select(known => known.Reason)],
-                [.. x.Known.Select(known => (known.IsIssuer ? 1 : 0) + (known.IsLeader ? 2 : 0) + (known.IsLate ? 4 : 0))], List(x.Silences)))),
-            List(state.Knowledge.OnTheWay.Values.Select(x => new SavedNews(x.Event, [.. x.Readers.Select(reader => reader.Id)], [.. x.Readers.Select(reader => reader.Reason)], x.Order)))), Options);
+            List(state.Knowledge.Readers.Values.Select(Save)),
+            List(state.Knowledge.OnTheWay.Values.Select(x => new SavedNews(x.Event, [.. x.Readers.Select(reader => reader.Id)], [.. x.Readers.Select(reader => reader.Reason)], x.Order))),
+            state.Events.First == 1 ? null : state.Events.First,
+            List(state.Events.Held.Values),
+            state.Events.Since == 0 ? null : state.Events.Since,
+            state.Events.Part,
+            state.Events.EffectsPart,
+            List(state.Events.Refused.Select(x => new SavedCount(x.Key, x.Value))),
+            List(state.Events.ConvoyOrders.Values.Select(Save))), Options);
+
+    /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
+    public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
+        JsonSerializer.SerializeToUtf8Bytes(new SavedDay(day, previous, List(events.Select(x => withDeciders ? x : Clear(x))),
+            List(log.Select(x => Save(withDeciders ? x : Clear(x)))),
+            List(learned.Select(x => Save(x) with { Count = null, Silences = null, Numbers = [.. x.Known.Select(known => known.Number)] }))), Options);
+
+    private static SavedReader Save(Reader reader)
+    {
+        // The last ones are numbered without a gap up to the count, so only those before the last gap need a number.
+        var (known, before) = (reader.Known, reader.Known.Count);
+        while (before > 0 && known[before - 1].Number == reader.Count - known.Count + before) before--;
+        return new(reader.Id, [.. known.Select(x => x.Event)], [.. known.Select(x => x.Reason)],
+            [.. known.Select(x => (x.IsIssuer ? 1 : 0) + (x.IsLeader ? 2 : 0) + (x.IsLate ? 4 : 0))], List(reader.Silences),
+            List(known.Take(before).Select(x => x.Number)), reader.Count == known.Count ? null : reader.Count);
+    }
 
     /// <summary>For comparisons only. A save always says who decided.</summary>
     public static CampaignState WithoutDeciders(CampaignState state)
@@ -68,19 +91,28 @@ internal static partial class StateCodec
         {
             LastOrders = state.LastOrders.SetItems(state.LastOrders.Select(pair => KeyValuePair.Create(pair.Key, Clear(pair.Value)))),
             Waiting = [.. state.Waiting.Select(Clear)],
-            Log = [.. state.Log.Select(entry => entry switch
+            Log = [.. state.Log.Select(Clear)],
+            // The second name covers what was cut, and leaves out who decided it.
+            Events = state.Events with
             {
-                OrderCarriedOut x => x with { Order = Clear(x.Order) },
-                OrderRefused x => x with { Order = Clear(x.Order) },
-                OrderReplaced x => x with { Order = Clear(x.Order) },
-                _ => entry
-            })],
-            Events = [.. state.Events.Select(x => x with { DecidedBy = default })],
+                Kept = [.. state.Events.Kept.Select(Clear)],
+                Held = state.Events.Held.SetItems(state.Events.Held.Select(x => KeyValuePair.Create(x.Key, Clear(x.Value)))),
+                ConvoyOrders = state.Events.ConvoyOrders.SetItems(state.Events.ConvoyOrders.Select(x => KeyValuePair.Create(x.Key, Clear(x.Value)))),
+                Part = null
+            },
             Passages = state.Passages with { Ships = state.Passages.Ships.SetItems(state.Passages.Ships.Select(x => KeyValuePair.Create(x.Key, x.Value with { DecidedBy = default }))) }
         };
-
-        static Order Clear(Order order) => order with { DecidedBy = default };
     }
+
+    private static Order Clear(Order order) => order with { DecidedBy = default };
+    private static EventRecord Clear(EventRecord item) => item with { DecidedBy = default };
+    private static CampaignEntry Clear(CampaignEntry entry) => entry switch
+    {
+        OrderCarriedOut x => x with { Order = Clear(x.Order) },
+        OrderRefused x => x with { Order = Clear(x.Order) },
+        OrderReplaced x => x with { Order = Clear(x.Order) },
+        _ => entry
+    };
 
     private sealed class Minutes : JsonConverter<SimTime>
     {
@@ -182,14 +214,19 @@ internal sealed record SavedState(
     SavedPriority[]? Priorities = null, string[]? Delegated = null, string[]? Disruptions = null,
     SavedPost[]? Posts = null, Commitment[]? Commitments = null, Letter[]? Letters = null,
     PromiseResult[]? Promises = null, Trust[]? Trusts = null, EventRecord[]? Events = null,
-    Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null, SavedNews[]? News = null);
+    Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null, SavedNews[]? News = null,
+    long? FirstEvent = null, EventRecord[]? Held = null, long? Since = null, string? Part = null, string? EffectsPart = null,
+    SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null);
+/// <summary>Orders of one office that were refused on days that were cut.</summary>
+internal sealed record SavedCount(string Office, long Count);
+internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);
 internal sealed record SavedStream(string Name, ulong Position);
 internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
 internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null);
 internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, long Arrives, long Delay, string By);
 internal sealed record SavedPost(string Id, string? Holder = null, string? Appointed = null, long? Appointment = null);
-/// <summary>One entry of the first three for each event. As adds 1 for the office that gave the order and 2 for a leader's office.</summary>
-internal sealed record SavedReader(string Id, long[] Events, string[] Reasons, int[] As, string[]? Silences = null);
+/// <summary>One entry of the first three for each event. Numbers are those of the first reports, up to the last gap. Count is of all reports, if some were cut. As adds 1 for the office that gave the order and 2 for a leader's office.</summary>
+internal sealed record SavedReader(string Id, long[] Events, string[] Reasons, int[] As, string[]? Silences = null, long[]? Numbers = null, long? Count = null);
 internal sealed record SavedNews(long Event, string[] Readers, string[] Reasons, string? Order = null);
 internal sealed record SavedStock(string Station, int Tonnes, int Reserve);
 internal sealed record SavedPriority(string Fleet, int Priority);

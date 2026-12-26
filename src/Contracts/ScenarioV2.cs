@@ -3,6 +3,7 @@ namespace Maritime;
 /// <summary>The second file shape, as written, and the third, which adds abilities. See contracts/README.md.</summary>
 /// <param name="Fitness">Exactly in version 3. So is NewsDelay.</param>
 /// <param name="NewsDelay">Minutes until news reach whoever was not there.</param>
+/// <param name="HistoryDays">Whole days of the record that a campaign keeps, 30 if there is none. Only in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
     IReadOnlyDictionary<string, string> Names,
@@ -16,7 +17,8 @@ public sealed record ScenarioV2(
     Post[] Posts,
     Fixture? Fixture = null,
     Fitness? Fitness = null,
-    int? NewsDelay = null)
+    int? NewsDelay = null,
+    int? HistoryDays = null)
 {
     public const int Version = 2, WithAbilities = 3;
 }

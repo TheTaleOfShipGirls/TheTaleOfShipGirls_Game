@@ -22,13 +22,23 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public IReadOnlyList<Report> Reports => campaign.Reports(Leader);
 
-    /// <summary>Orders she gave, or let stand, with their result. Oldest first. A waiting order has no entry.</summary>
+    /// <summary>What is kept of the run's days. FromDay is null if that is everything.</summary>
+    public HistoryView Kept => campaign.View().History;
+    public bool IsCut => Kept.FromDay is not null;
+
+    /// <summary>How many of her orders were refused in the whole run.</summary>
+    public long Refused => campaign.View().History.Refused.Where(x => x.Key == LeadersOffice || x.Key == Leader).Sum(x => x.Value) + campaign.View().Log.Count(x => x is OrderRefused refused && IsHers(refused.Order));
+
+    /// <summary>
+    /// Orders she gave, or let stand, with their result. Oldest first. A waiting order has no entry. Of the days that are not kept
+    /// there are only those that sailed a convoy or could not.
+    /// </summary>
     public IReadOnlyList<(Order Order, CampaignEntry? Entry)> Orders
     {
         get
         {
             var view = campaign.View();
-            return [.. view.Log.Select(entry => (Order: entry switch
+            return [.. view.History.ConvoyOrders.Concat(view.Log).Select(entry => (Order: entry switch
             {
                 OrderCarriedOut x => x.Order,
                 OrderRefused x => x.Order,
@@ -39,8 +49,11 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
         }
     }
 
+    /// <summary>Those for her convoy alone. Her fleets can have others.</summary>
+    public IEnumerable<(Order Order, CampaignEntry? Entry)> Sailings => Orders.Where(x => x.Order.Command is SailConvoy sail && sail.Convoy.Value == Convoy.Id);
+
     /// <summary>No order of hers for the convoy waits or has acted.</summary>
-    public bool IsUndecided => !Orders.Any(x => x.Order.Command is SailConvoy sail && sail.Convoy.Value == Convoy.Id && x.Entry is null or OrderCarriedOut);
+    public bool IsUndecided => !Sailings.Any(x => x.Entry is null or OrderCarriedOut);
 
     /// <summary>The fleet's plan is what will happen, accepted or not, because no instruction for the convoy waits or has acted.</summary>
     public bool IsPlanStanding => IsUndecided || Given.Any(x => x.Command is SailConvoy) && Given.All(x => x.Command is not SailConvoy || x.InstructedBy is null);

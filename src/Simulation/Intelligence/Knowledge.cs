@@ -6,11 +6,12 @@ namespace Maritime.Simulation.Intelligence;
 internal sealed record Observer(string Id, string Reason, string? Holder = null);
 
 /// <summary>One event that a reader learned of.</summary>
+/// <param name="Number">Of the report, for this reader.</param>
 /// <param name="Told">The minute in which the reader learned of it.</param>
 /// <param name="IsLate">Learned as news, not at once. Within a minute, news come last.</param>
 /// <param name="IsIssuer">Learned in the office that gave the order.</param>
 /// <param name="IsLeader">Learned in a leader's office. Only there the fuel accounts are read.</param>
-internal sealed record Known(long Event, SimTime Told, bool IsLate, string Reason, bool IsIssuer, bool IsLeader);
+internal sealed record Known(long Number, long Event, SimTime Told, bool IsLate, string Reason, bool IsIssuer, bool IsLeader);
 
 /// <summary>News of an event that have not arrived yet.</summary>
 /// <param name="Order">The order that the event belongs to or follows from.</param>
@@ -21,8 +22,9 @@ internal sealed record News(long Event, string? Order, ImmutableArray<Observer> 
 }
 
 /// <param name="Known">In the order of learning.</param>
+/// <param name="Count">Of all reports so far, those that were cut included.</param>
 /// <param name="Silences">Orders that this reader knows to stand because the leader did not answer.</param>
-internal sealed record Reader(string Id, ImmutableList<Known> Known, ImmutableSortedSet<string> Silences);
+internal sealed record Reader(string Id, long Count, ImmutableList<Known> Known, ImmutableSortedSet<string> Silences);
 
 /// <summary>
 /// Owner of who knows which event, and for what stated reason. A reader is a post, a leader's office or a person.
@@ -45,8 +47,8 @@ internal sealed record Knowledge
     public Known? Find(string reader, long item, SimTime time, long delay)
     {
         var known = Of(reader);
-        var index = known.BinarySearch(new(item, time, false, "", false, false), AsLearned);
-        if (index < 0) index = known.BinarySearch(new(item, time.Plus(delay), true, "", false, false), AsLearned);
+        var index = known.BinarySearch(new(0, item, time, false, "", false, false), AsLearned);
+        if (index < 0) index = known.BinarySearch(new(0, item, time.Plus(delay), true, "", false, false), AsLearned);
         return index < 0 ? null : known[index];
     }
 
@@ -71,10 +73,10 @@ internal sealed record Knowledge
             }
             var through = observers.Where(x => x.Id == id).Concat(observers.Where(x => x.Holder == id)).ToList();
             var reason = through.Select(x => x.Reason).MinBy(x => x switch { Reasons.LeaderSilent => 0, Reasons.NotArrived => 2, _ => 1 })!;
-            var (_, known, silences) = readers.GetValueOrDefault(id) ?? new(id, [], ImmutableSortedSet.Create<string>(StringComparer.Ordinal));
+            var (_, count, known, silences) = readers.GetValueOrDefault(id) ?? new(id, 0, [], ImmutableSortedSet.Create<string>(StringComparer.Ordinal));
             if (order is not null && reason == Reasons.LeaderSilent) silences = silences.Add(order);
             else if (order is not null && reason == Reasons.ByLeader && silences.Contains(order)) reason = Reasons.LeaderSilent;
-            readers = readers.SetItem(id, new(id, known.Add(new(item, late ?? time, late is not null, reason,
+            readers = readers.SetItem(id, new(id, count + 1, known.Add(new(count + 1, item, late ?? time, late is not null, reason,
                 issuer is not null && through.Exists(x => x.Id == issuer), through.Exists(x => isLeadersOffice(x.Id)))), silences));
         }
         return this with { Readers = readers };
@@ -85,19 +87,22 @@ internal sealed record Knowledge
         told.Select(x => x.Reason != Reasons.LeaderSilent || aware.Contains(x.Id) ? x : x with { Reason = Reasons.ByLeader });
 
     /// <summary>What a reader is shown of an event that she knows.</summary>
-    public static Report Show(long number, Known known, EventKind kind, SimTime time, EventFacts facts, string? order) => new(
-        number, kind, time, known.Told, known.Reason, known.IsLeader ? facts : facts with { Fuel = null, FuelLeft = null },
+    public static Report Show(Known known, EventKind kind, SimTime time, EventFacts facts, string? order) => new(
+        known.Number, kind, time, known.Told, known.Reason, known.IsLeader ? facts : facts with { Fuel = null, FuelLeft = null },
         known.IsIssuer ? long.Parse(order![(order!.LastIndexOf('/') + 1)..], System.Globalization.CultureInfo.InvariantCulture) : null);
 
     /// <summary>Whether loaded knowledge fits the record: numbers in sequence, no reader nobody knows, and every silence from an event.</summary>
+    /// <param name="isThere">Whether the event is kept or held.</param>
     /// <param name="orderOf">The order that an event belongs to or follows from.</param>
-    public bool Fits(long last, Predicate<string> isReader, Predicate<string> isPerson, Predicate<string> isLeader, Predicate<string> isLeadersOffice, Func<long, (string? Order, string? Issuer)> orderOf) =>
-        Readers.All(pair => isReader(pair.Key) && !pair.Value.Known.IsEmpty
-            && pair.Value.Known.All(x => x.Event >= 1 && x.Event <= last)
-            && pair.Value.Known.Zip(pair.Value.Known.Skip(1)).All(two => AsLearned.Compare(two.First, two.Second) < 0)
+    /// <param name="orders">Those that something in the state carries, if days were cut. Then what showed a silence may be gone.</param>
+    public bool Fits(Predicate<long> isThere, IReadOnlySet<string>? orders, Predicate<string> isReader, Predicate<string> isPerson, Predicate<string> isLeader, Predicate<string> isLeadersOffice, Func<long, (string? Order, string? Issuer)> orderOf) =>
+        Readers.All(pair => isReader(pair.Key) && pair.Value.Count >= 1 && (orders is not null || pair.Value.Known.Count == pair.Value.Count)
+            && pair.Value.Known.All(x => x.Number >= 1 && x.Number <= pair.Value.Count && isThere(x.Event))
+            && pair.Value.Known.Zip(pair.Value.Known.Skip(1)).All(two => AsLearned.Compare(two.First, two.Second) < 0 && two.First.Number < two.Second.Number)
             && pair.Value.Known.Select(x => x.Event).Distinct().Count() == pair.Value.Known.Count
             // A person learns through her offices of that time, which are not kept. But a leader never changes.
             && pair.Value.Known.All(x => isPerson(pair.Key) ? (!x.IsIssuer || orderOf(x.Event).Issuer is not null) && (!x.IsLeader || isLeader(pair.Key))
                 : x.IsIssuer == (orderOf(x.Event).Issuer == pair.Key) && x.IsLeader == isLeadersOffice(pair.Key))
-            && pair.Value.Silences.SetEquals(pair.Value.Known.Where(x => x.Reason == Reasons.LeaderSilent).Select(x => orderOf(x.Event).Order).OfType<string>()));
+            && pair.Value.Known.Where(x => x.Reason == Reasons.LeaderSilent).Select(x => orderOf(x.Event).Order).OfType<string>().ToHashSet() is var silent
+            && (orders is null ? pair.Value.Silences.SetEquals(silent) : pair.Value.Silences.IsSupersetOf(silent) && pair.Value.Silences.IsSubsetOf(orders)));
 }

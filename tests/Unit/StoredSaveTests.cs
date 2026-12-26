@@ -10,7 +10,7 @@ using Xunit;
 namespace Maritime.Tests;
 
 /// <summary>
-/// Saves stored on 2026-12-25 under rules 5 and format 4. They must keep loading. If a change makes that impossible, raise the
+/// Saves stored on 2026-12-25 under rules 6 and format 5. They must keep loading. If a change makes that impossible, raise the
 /// number of the rules or the format, say so in the pull request, and store new ones beside a decision about the old.
 /// </summary>
 public class StoredSaveTests
@@ -19,7 +19,9 @@ public class StoredSaveTests
     private static readonly Scenario World = Scenario.From(VoyageTests.TwoFleets());
     /// <summary>The same, but news take six hours.</summary>
     private static readonly Scenario Slow = Scenario.From(VoyageTests.TwoFleets() with { NewsDelay = 360 });
-    private static Scenario WorldOf(string name) => name == "save-news" ? Slow : World;
+    /// <summary>The same, and only one day is kept before today.</summary>
+    private static readonly Scenario Brief = Scenario.From(VoyageTests.TwoFleets() with { NewsDelay = 360, HistoryDays = 1 });
+    private static Scenario WorldOf(string name) => name switch { "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -91,20 +93,38 @@ public class StoredSaveTests
         Assert.Null(campaign.Disrupt("di-1").Rejection);
         campaign.AdvanceTo(new(15900));
         yield return ("save-news", campaign);
+        yield return ("save-cut", Cut());
+    }
+
+    /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
+    private static Campaign Cut()
+    {
+        var campaign = Campaign.Start(Brief, 7);
+        campaign.AdvanceTo(new(14399));
+        Give(campaign, Fleet, new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")]), asked: Leader);
+        campaign.AdvanceTo(new(14400));
+        Give(campaign, Fleet, new DispatchEscort(new("sh-a1"), new("st-a2")), Leader);
+        campaign.AdvanceTo(new(14999));
+        Assert.Null(campaign.Disrupt("di-1").Rejection);
+        campaign.AdvanceTo(new(17000));
+        Give(campaign, Other, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        campaign.AdvanceTo(new(20000));
+        return campaign;
     }
 
     private static void Give(Campaign campaign, string office, Command command, string? instructed = null, string? asked = null, Decider by = Decider.Player) =>
         Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = by }).Rejection);
 
     [Theory]
-    [InlineData("save-sailed", "3bd704e349faef2ddc9dfbf04fead6275a2770e84e260949379101b1de2eb1dc")]
-    [InlineData("save-late", "483a02a920b7025da2f1ea6d98c0d98fefc49e28454a08799dffb5cd3370dc76")]
-    [InlineData("save-letter", "48af3523f816bf41b52a8f3e20d04ef6ec5d4c283ca4110451f8b884b502cdb1")]
-    [InlineData("save-answered", "48af3523f816bf41b52a8f3e20d04ef6ec5d4c283ca4110451f8b884b502cdb1")]
-    [InlineData("save-home", "db9de750bdf925602f14bb0cfa7c33411929e8f8c4bc4802d3fe73a60a3d8735")]
-    [InlineData("save-explained", "08cc2884efa9067dc7606bc55a403bff6f70b256394508bfccabdd63e9fb2194")]
-    [InlineData("save-silent", "a79c8207c0769d387b7bf3637d7b07425989fe64367ff3b652753828d6b88a33")]
-    [InlineData("save-news", "9817efc71799167c5ec108096ccfb9981f487d42252cae9021087c5535b4fe1a")]
+    [InlineData("save-sailed", "264c8b73e04300aba0e2b1a3b5fa447cb1a7cc3332101d527d59b1853a830296")]
+    [InlineData("save-late", "7aca44466eb97122859aa4f97cd129ff67a9681e5e71bfb720129bd90a117111")]
+    [InlineData("save-letter", "d532a2493ae88bda4d685cb84233b9cc13d0f46952de82db4efd2b493e9eb0ce")]
+    [InlineData("save-answered", "d532a2493ae88bda4d685cb84233b9cc13d0f46952de82db4efd2b493e9eb0ce")]
+    [InlineData("save-home", "fcef3937f676c6070361fe066f63da6105a19e9db7b38e55dafe3765865eae94")]
+    [InlineData("save-explained", "1af97ab5156a4183e70efdc8380bb6cc5eaefcc4f32cdce11b525ae27ce43729")]
+    [InlineData("save-silent", "fe5199ddf60e73aa1bd5dbafdabebfeb883744f1dfde5d6ac456c0b346fd6d28")]
+    [InlineData("save-cut", "f2b97e00a03eab31a55903c3ef82a4ac55579ddf574025c0c62fbabaa32565a0")]
+    [InlineData("save-news", "3cbb12be9a807c8f7ec96a8e9df115006768fec72d8abc8ffbb89ca58e2045ec")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
         var campaign = Campaign.Load(WorldOf(name), Stored(name));
@@ -192,8 +212,12 @@ public class StoredSaveTests
         turned.AdvanceTo(new(1));
         Give(turned, Fleet, new DispatchEscort(new("sh-a4"), new("st-a2")), instructed: Leader);
         turned.AdvanceTo(new(2));
+        // Nor a convoy that sailed on her instruction and whose day was cut.
+        var ordered = Campaign.Start(Brief, 7);
+        Give(ordered, Fleet, new SailConvoy(new("cv-1"), [new("sh-a2")]), instructed: Leader);
+        ordered.AdvanceTo(new(5000));
         HashSet<string> all = [], changed = [], used = [];
-        foreach (var (name, campaign) in Play().Concat([("", waiting), ("", silent), ("", turned)]))
+        foreach (var (name, campaign) in Play().Concat([("", waiting), ("", silent), ("", turned), ("save-cut", ordered)]))
         {
             var values = Values(campaign.State);
             Assert.Equal(values, Values(Campaign.Load(WorldOf(name), campaign.Save()).State));
@@ -255,11 +279,11 @@ public class StoredSaveTests
     {
         var states = Play().Select(x => Campaign.Load(WorldOf(x.Name), Stored(x.Name)).State).ToList();
         var orders = states.SelectMany(x => x.Log).Select(x => x switch { OrderCarriedOut o => o.Order, OrderRefused o => o.Order, OrderReplaced o => o.Order, _ => null }).OfType<Order>().ToList();
-        Assert.Equal(Enum.GetValues<EventKind>(), states.SelectMany(x => x.Events).Select(x => x.Kind).Distinct().Order());
+        Assert.Equal(Enum.GetValues<EventKind>(), states.SelectMany(x => x.Events.All).Select(x => x.Kind).Distinct().Order());
         Assert.Equal(Enum.GetValues<LetterAnswer>(), states.SelectMany(x => x.Society.Letters.Values).Select(x => x.Answer).OfType<LetterAnswer>().Distinct().Order());
         Assert.Equal([LetterAnswer.Explain, LetterAnswer.Promise], orders.Select(x => x.Command).OfType<AnswerLetter>().Select(x => x.Answer).Distinct().Order());
         Assert.Equal([Decider.Player, Decider.Ai], orders.Select(x => x.DecidedBy).Distinct().Order());
-        Assert.Equal(Enum.GetValues<Decider>(), states.SelectMany(x => x.Events).Select(x => x.DecidedBy).Distinct().Order());
+        Assert.Equal(Enum.GetValues<Decider>(), states.SelectMany(x => x.Events.All).Select(x => x.DecidedBy).Distinct().Order());
         Assert.Equal(Enum.GetValues<Phase>().Except([Phase.Planning]), states.SelectMany(x => x.Schedule.Pending.Keys).Select(x => x.Phase).Distinct().Order());
         // A new kind of named value has to be added above or in the next test. Deeds are weighed within their minute and never saved.
         Assert.Equal(["CommitmentKind", "Decider", "Deed", "EventKind", "LetterAnswer", "Outcome", "Phase"], Named(typeof(CampaignState), []).Select(x => x.Name).Distinct().Order(StringComparer.Ordinal));
@@ -294,7 +318,7 @@ public class StoredSaveTests
     public void A_save_grows_by_no_more_than_250_bytes_for_each_record()
     {
         var file = VoyageTests.TwoFleets();
-        var campaign = Campaign.Start(Scenario.From(file with { Stations = [.. file.Stations.Select(x => x with { Fuel = 1_000_000 })] }), 7);
+        var campaign = Campaign.Start(Scenario.From(file with { HistoryDays = 3650, Stations = [.. file.Stations.Select(x => x with { Fuel = 1_000_000 })] }), 7);
         (int Records, int Bytes) Sail(int voyages)
         {
             for (var i = 0; i < voyages; i++)
@@ -303,7 +327,7 @@ public class StoredSaveTests
                 campaign.AdvanceTo(campaign.Now.Plus(2000));
             }
             Assert.Equal(voyages, campaign.View().Log.OfType<EscortArrived>().Count(x => x.Time > campaign.Now.Plus(-2000 * voyages)));
-            return (campaign.State.Log.Count + campaign.State.Events.Count, campaign.Save().Length);
+            return (campaign.State.Log.Count + campaign.State.Events.Kept.Count, campaign.Save().Length);
         }
         var (first, second) = (Sail(100), Sail(100));
         Assert.InRange((second.Bytes - first.Bytes) / (second.Records - first.Records), 150, 250);
@@ -354,10 +378,10 @@ public class StoredSaveTests
     }
 
     [Theory]
-    [InlineData("\"format\":4", "\"format\":5", SaveCodes.Format)]
-    [InlineData("\"rules\":5", "\"rules\":6", SaveCodes.Rules)]
-    [InlineData("\"rules\":5", "\"rules\":4", SaveCodes.Rules)]
-    [InlineData("\"format\":4", "\"format\":5,\"added\":[]", SaveCodes.Format)]
+    [InlineData("\"format\":5", "\"format\":6", SaveCodes.Format)]
+    [InlineData("\"rules\":6", "\"rules\":7", SaveCodes.Rules)]
+    [InlineData("\"rules\":6", "\"rules\":5", SaveCodes.Rules)]
+    [InlineData("\"format\":5", "\"format\":6,\"added\":[]", SaveCodes.Format)]
     public void A_player_reads_that_a_save_is_from_another_version(string from, string to, string code)
     {
         var demonstration = Demonstration.Convoy(ComparisonTests.Sample(), Stored("convoy-14399"));

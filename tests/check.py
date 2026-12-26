@@ -1,6 +1,7 @@
 """Run after dotnet build. Use only generated data and the public sample."""
 import copy
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -129,6 +130,9 @@ with tempfile.TemporaryDirectory() as directory:
         (["newsDelay"], -1, "NEWS"),
         (["newsDelay"], 1441, "NEWS"),
         (["newsDelay"], 0.5, "INVALID_JSON"),
+        (["historyDays"], 0, "HISTORY"),
+        (["historyDays"], 3651, "HISTORY"),
+        (["historyDays"], 1.5, "INVALID_JSON"),
         (["characters", 1, "abilities"], ..., "ABILITY"),
         (["characters", 0, "abilities"], {"tactics": 1, "logistics": 1, "administration": 1}, "ABILITY"),
         (["characters", 1, "abilities", "tactics"], 0, "ABILITY"),
@@ -386,7 +390,7 @@ CHECKSUM 40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb at min
     # The state output has the fields and types of the contract, no more and no less. Together these runs show each one.
     # Among them are the rare states: two delays of one convoy, a letter without an answer, and a kept offer.
     contract = state_contract()
-    top = {field.split("[")[0].split("{")[0] for field in contract}
+    top = {re.split(r"[.\[{]", field)[0] for field in contract}
     seen = {}
     twice = copy.deepcopy(convoy)
     twice["fixture"]["disruptions"].append({"id": "di-2", "convoy": "cv-1", "delay": 60})
@@ -406,15 +410,17 @@ CHECKSUM 40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb at min
     met = Path(directory) / "met.json"
     met.write_text(json.dumps({"seed": 7, "untilMinute": 15700, "orders": [sails]}))
     states = {}
+    brief = Path(directory) / "brief.json"
+    brief.write_text(json.dumps(json.loads(convoy_path.read_text()) | {"historyDays": 2}))
     open_letter = Path(directory) / "open-letter.json"
     script = json.loads((root / "samples/convoy-interrupted.json").read_text())
     open_letter.write_text(json.dumps(script | {"orders": script["orders"][:2], "untilMinute": 17500}))
     for scenario, orders in [(convoy_path, root / "samples/convoy-interrupted.json"), (convoy_path, root / "samples/convoy-default.json"),
-                             (convoy_path, open_letter), (two_delays, silent), (convoy_path, kept), (convoy_path, alone), (convoy_path, met), (mixed, path), (root / "samples/harbor.json", root / "samples/voyage.json")]:
+                             (convoy_path, open_letter), (two_delays, silent), (convoy_path, kept), (convoy_path, alone), (convoy_path, met), (brief, root / "samples/convoy-on-time.json"), (mixed, path), (root / "samples/harbor.json", root / "samples/voyage.json")]:
         ran = subprocess.run(["dotnet", host, "--fixture", "replay", scenario, orders, "--state"], capture_output=True, text=True, encoding="utf-8", timeout=15)
         assert ran.returncode == 0, ran
         state = json.loads(ran.stdout)
-        assert state["stateVersion"] == 1 and set(state) == top, (orders, set(state) ^ top)
+        assert state["stateVersion"] == 2 and set(state) == top, (orders, set(state) ^ top)
         states[orders] = state
         for field, kind in fields_of(state):
             assert kind in contract.get(field, ()), (orders, field, kind)
@@ -427,6 +433,13 @@ CHECKSUM 40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb at min
     assert [x["outcome"] for x in offer] == ["KEPT"], offer
     assert [(x["outcome"], x["supplied"]) for x in states[alone]["promises"]] == [("PARTLY_KEPT", 1)] and len(states[alone]["arrivals"]) == 2, states[alone]["promises"]
     assert [(x["outcome"], x["supplied"]) for x in states[met]["promises"]] == [("OPEN", 0)] and len(states[met]["arrivals"]) == 2, states[met]["promises"]
+    # The convoy sails on day 11 and arrives, and the run ends in the first minute of day 31.
+    cut = states[root / "samples/convoy-on-time.json"]
+    assert cut["history"] == {"from": 29, "period": 2, "limit": "PERIOD"} and cut["departures"] == [] == cut["arrivals"], cut["history"]
+    assert [x["outcome"] for x in cut["promises"]] == ["KEPT"] and any("cv-1" in x for x in cut["reports"]["leader:gov-a"]), cut["reports"]
+    assert states[silent]["history"] == {"from": None, "period": 30, "limit": None}, states[silent]["history"]
+    told = subprocess.run(["dotnet", host, "--fixture", "replay", brief, root / "samples/convoy-on-time.json", "--reports", "leader:gov-a"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    assert told.stdout.startswith("Kept from Day 29: 2 of 2 days before today. "), told
     print(f"PASS the state output has the {len(contract)} fields of its contract")
 
     # Names outside plain ASCII, and characters that JSON writers often escape, must not change the bytes.

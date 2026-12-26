@@ -25,6 +25,25 @@ public class DeskScreenTests
         return Desk.Desk.Open(Demonstration.Convoy(scenario, campaign.Save()), store ?? new(), kind);
     }
 
+    [Fact]
+    public void The_journal_says_when_older_days_are_not_kept()
+    {
+        var whole = Open();
+        var brief = Open(change: sample => sample["historyDays"] = 2);
+        foreach (var desk in new[] { whole, brief })
+        {
+            Assert.DoesNotContain("not kept yet", desk.Journal.Body, StringComparison.Ordinal);
+            Assert.True(desk.InstructConvoy(Both).IsQueued);
+            To(desk, 25000);
+        }
+        // Minute 25,000 is on day 18.
+        Assert.Contains("Days before Day 16 are not kept yet. Only what still matters", Flat(brief.Journal.Body), StringComparison.Ordinal);
+        Assert.DoesNotContain("not kept yet", whole.Journal.Body, StringComparison.Ordinal);
+        // She sailed on day 11, and the convoy's voyage still matters.
+        Assert.Contains("sailed from Amber Quay for Saltmere", Flat(brief.Journal.Body), StringComparison.Ordinal);
+        Assert.All(brief.Journal.Body.Split('\n'), line => Assert.InRange(line.Length, 0, 79));
+    }
+
     private static void To(Desk.Desk desk, long minute) => desk.Advance(minute - desk.Now.Minutes);
 
     /// <summary>Everything a scene can draw, as text.</summary>
