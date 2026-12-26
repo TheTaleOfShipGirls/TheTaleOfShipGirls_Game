@@ -44,6 +44,82 @@ public class DeskScreenTests
         Assert.All(brief.Journal.Body.Split('\n'), line => Assert.InRange(line.Length, 0, 79));
     }
 
+    /// <summary>Nine records are less than the sample leaves in two days, so the number cuts and not the period.</summary>
+    [Fact]
+    public void The_journal_says_when_the_number_of_records_cut_the_days()
+    {
+        var desk = Open(change: sample => sample["historyDays"] = 2);
+        desk.Campaign.MostRecords = 9;
+        Assert.True(desk.InstructConvoy(Both).IsQueued);
+        To(desk, 17000);
+        Assert.True(desk.Campaign.View().History.IsShorter);
+        Assert.Contains("are not kept yet, because there were too many records.", Flat(desk.Journal.Body), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The leader sends Plover away on day 10, and so the convoy cannot sail. With one day kept that order is gone, and
+    /// the page may neither clear her nor offer another choice.
+    /// </summary>
+    [Fact]
+    public void The_end_blames_nobody_when_older_days_are_not_kept()
+    {
+        Desk.Desk Play(Action<JsonNode>? change)
+        {
+            var desk = Open(change: change);
+            Assert.True(desk.InstructShip("sh-a2", "st-a2").IsQueued);
+            DeskTests.LetStand(desk);
+            desk.Advance(100_000);
+            Assert.True(desk.IsFinished);
+            return desk;
+        }
+        var whole = Play(null).Ending!;
+        Assert.Contains(whole, x => x.Label == "Missed" && x.Text.Contains("You had sent Plover away alone. That was your doing.", StringComparison.Ordinal));
+        Assert.DoesNotContain(whole, x => x.Label == "Older days");
+
+        var brief = Play(sample => sample["historyDays"] = 1).Ending!;
+        Assert.Contains(brief, x => x.Label == "Older days" && x.Text.Contains("are not kept", StringComparison.Ordinal));
+        Assert.EndsWith("The convoy never sailed.", brief.First(x => x.Label == "Missed" && x.Text.Contains("escorts by", StringComparison.Ordinal)).Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(brief, x => x.Label is "You also" or "The other choice");
+    }
+
+    /// <summary>Another convoy of hers sails after the first. What the screens say of her convoy must not turn to it.</summary>
+    [Fact]
+    public void Another_convoy_of_hers_is_not_taken_for_this_one()
+    {
+        var desk = Open(change: sample =>
+        {
+            sample["fixture"]!["convoys"]!.AsArray().Add(new JsonObject { ["id"] = "cv-2", ["fleet"] = "fl-a", ["from"] = "st-a1", ["to"] = "st-a2", ["escorts"] = new JsonArray("sh-a3") });
+        });
+        Assert.True(desk.InstructConvoy(Both).IsQueued);
+        To(desk, 14450);
+        Assert.True(desk.Campaign.Submit(new("po-af", desk.Campaign.NextNumber("po-af"), new SailConvoy(new("cv-2"), [new("sh-a3")])) { InstructedBy = "leader:gov-a" }).IsQueued);
+        To(desk, 14460);
+        Assert.Contains(desk.Orders, x => (x.What, x.State) == ("Sail Convoy CV-2 with Marrow", "✓ In force"));
+        desk.Advance(100_000);
+        Assert.Equal("Sail with Teal and Plover", desk.Column!.Rows.Single(x => x.Label == "Your instruction").Text);
+        Assert.False(desk.Column.IsOnScript);
+        Assert.Contains("to send Teal and Plover with", desk.Ending![0].Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Every command there is, so that a new one cannot break the list again.</summary>
+    [Fact]
+    public void The_orders_list_can_show_every_command()
+    {
+        var desk = Open();
+        Command[] commands =
+        [
+            new AppointOfficer("ch-a4", "po-a1"), new SetFuelReserve(new("st-a1"), 50), new SetFleetPriority(new("fl-a"), 2), new SetFleetDelegation(new("fl-a"), true)
+        ];
+        foreach (var command in commands) Assert.True(desk.Campaign.Submit(new("leader:gov-a", desk.Campaign.NextNumber("leader:gov-a"), command)).IsQueued, command.ToString());
+        Assert.Equal(["Appoint Fulmar to command Amber Quay", "Keep 50 t of fuel back at Amber Quay", "Give First Flotilla priority 2 for fuel", "Let First Flotilla decide on its convoys alone"],
+            desk.Orders.Reverse().Select(x => x.What));
+        Assert.All(desk.Orders, x => Assert.Equal("Your office", x.Through));
+        desk.Advance(1);
+        Assert.Equal(4, desk.Orders.Count);
+        // Those above, and the three that other tests show.
+        Assert.Equal(commands.Length + 3, typeof(Command).Assembly.GetTypes().Count(x => x.IsSubclassOf(typeof(Command))));
+    }
+
     private static void To(Desk.Desk desk, long minute) => desk.Advance(minute - desk.Now.Minutes);
 
     /// <summary>Everything a scene can draw, as text.</summary>

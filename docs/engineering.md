@@ -23,6 +23,8 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
 - The four faults that [ADR-0012](adr/0012-news-takes-time.md) listed for a news delay above 0 are closed in the window. A delay is still not ready to be played: the standing, the holders of posts and the forecast read the present state.
+- After old days are cut, the end of a run no longer says whose doing a broken promise was. The order that broke it may be gone. The harbour's log says that older days are not kept.
+- The orders list shows every command. Before, an appointment by the leader's office ended the window with an error. A second convoy of hers is no longer taken for the first.
 
 ## 2026-12-26 · Old days are cut
 

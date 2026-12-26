@@ -304,7 +304,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     public IReadOnlyList<OrderRow> Orders() => [.. facts.Orders.Reverse().Select(x =>
     {
         var (order, entry) = x;
-        var row = new OrderRow($"{order.Issuer}:{order.Number}", Given(order, entry), order.Issuer == facts.Leader ? "You, in person" : $"{story.NameOf(story.Plan.Fleet)} command",
+        var row = new OrderRow($"{order.Issuer}:{order.Number}", Given(order, entry), order.Issuer == facts.Leader ? "You, in person" : order.Issuer == facts.LeadersOffice ? "Your office"
+                : $"{story.NameOf(facts.World.Posts.Single(x => x.Id == order.Issuer).Of)} command",
             What(order.Command), "", entry is null ? $"takes effect {At(now.Plus(1))}" : At(entry.Time), order.AskedLeader is null ? "You" : "You, by letting the fleet's plan stand", null);
         return entry switch
         {
@@ -451,10 +452,11 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     public Column Column(RunKind kind)
     {
         var acted = facts.Orders.Where(x => x.Entry is OrderCarriedOut && x.Order.Command is not AnswerLetter).ToList();
+        var sail = facts.Sailings.LastOrDefault(x => x.Entry is OrderCarriedOut).Order;
         var withHer = story.Departures.Any(x => x.Facts.Ship == story.OfficersShip.Id);
         // The three scripted branches. Refused and replaced orders changed nothing. Only an order that took
         // one of its ships can keep the convoy from sailing on time, so one sailing order alone was on time.
-        var onScript = !facts.IsCut && acted is [{ Order.Command: SailConvoy }] && (withHer || kind == RunKind.Calm);
+        var onScript = !facts.IsCut && acted.Count == 1 && sail is not null && (withHer || kind == RunKind.Calm);
         // After a cut nobody can say whether another order acted.
         var heading = facts.IsCut ? "" : !onScript ? "Off the script" : withHer ? story.Delayed is null ? "All escorts" : "All escorts, interrupted" : $"Without {story.NameOf(story.Officer)}";
         var officer = story.NameOf(story.Officer);
@@ -463,7 +465,6 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var made = facts.Commitments.Where(x => x.Id != meeting.Id).ToList();
         var letter = story.Letter;
         var answered = letter is null ? null : story.Told.FirstOrDefault(x => x.Kind == EventKind.LetterClosed && x.Facts.Subject == letter.Id);
-        var sail = acted.LastOrDefault(x => x.Order.Command is SailConvoy).Order;
         return new(heading, onScript,
         [
             new("Your instruction", sail is null ? "No convoy order acted" : sail.AskedLeader is not null ? "None: the fleet's plan stood" : $"Sail with {story.NamesOf(ShipsOf(sail.Command))}"),
@@ -485,9 +486,13 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
 
     public string What(Command command) => command switch
     {
-        SailConvoy sail => $"Sail {story.Name} with {story.NamesOf(ShipsOf(sail))}",
+        SailConvoy sail => $"Sail {Story.ConvoyName(sail.Convoy.Value)} with {story.NamesOf(ShipsOf(sail))}",
         DispatchEscort one => $"Send {story.NameOf(one.Escort.Value)} to {story.NameOf(one.Destination.Value)}",
         AnswerLetter answer => $"Answer {story.NameOf(facts.Letters.Single(x => x.Id == answer.Letter).From)}'s letter: {(answer.Answer == LetterAnswer.Explain ? "explain" : "promise")}",
+        AppointOfficer appoint => $"Appoint {story.NameOf(appoint.Officer)} to command {(facts.World.Posts.FirstOrDefault(x => x.Id == appoint.Post) is { } post ? story.NameOf(post.Of) : appoint.Post)}",
+        SetFuelReserve reserve => $"Keep {reserve.Tonnes} t of fuel back at {story.NameOf(reserve.Station.Value)}",
+        SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",
+        SetFleetDelegation delegation => $"{(delegation.IsDelegated ? "Let" : "No longer let")} {story.NameOf(delegation.Fleet.Value)} decide on its convoys alone",
         _ => throw new NotSupportedException(command.GetType().Name)
     };
 

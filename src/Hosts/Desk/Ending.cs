@@ -17,6 +17,7 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
     {
         var (acted, entry) = settled.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Order.Command is SailConvoy);
         var lines = new List<Line> { new("Who decided", Decision(acted)) };
+        if (facts.Kept.FromDay is { } from) lines.Add(new("Older days", $"Days before Day {from} are not kept. Ships you sent away then are missing here, so this page does not say what broke the promise of escorts."));
         lines.AddRange(settled.Where(x => x.Entry is OrderCarriedOut && x.Order.Command is DispatchEscort).Select(x => (x.Entry.Time, One: (DispatchEscort)x.Order.Command))
             .Select(x => new Line("You also", $"{At(x.Time)}: sent {story.NameOf(x.One.Escort.Value)} alone to {story.NameOf(x.One.Destination.Value)}.")));
         foreach (var judged in story.Told.Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged))
@@ -61,6 +62,10 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
     {
         var what = $"Your promise to {story.HolderName(story.Receiver)}: {Count(story.Promise.Escorts, "escort")} by {At(story.Deadline)}.";
         if (judged.Facts.Outcome == "KEPT") return new("Kept", $"{what} They arrived {Against(story.Arrived!.Time, story.Deadline)}.");
+        var word = judged.Facts.Outcome == "PARTLY_KEPT" ? "Partly kept" : "Missed";
+        // An order that is no longer kept may be the cause, so nobody can be named.
+        if (facts.IsCut) return new(word, $"{what} " + (story.Sailed is null ? "The convoy never sailed."
+            : $"{Count(story.Departures.Count, "escort")} sailed with the convoy. It {(story.Arrived is { } came ? $"came {Against(came.Time, story.Deadline)}" : "had not come by the end")}."));
         var (yours, others) = (new List<string>(), new List<string>());
         if (story.Sailed is not { } sailed || sailed.Time > story.Deadline)
         {
@@ -88,7 +93,7 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
                     + (away.Count > 0 ? $"you had sent {story.NamesOf(away)} away alone." : $"{(isYours ? "you kept" : "the fleet kept")} {story.NamesOf(missing)} back."));
             }
         }
-        return new(judged.Facts.Outcome == "PARTLY_KEPT" ? "Partly kept" : "Missed", string.Join(' ', [what, .. others, .. yours, Blame(yours.Count, others.Count)]));
+        return new(word, string.Join(' ', [what, .. others, .. yours, Blame(yours.Count, others.Count)]));
     }
 
     /// <summary>Under a text that names the causes of others first.</summary>
@@ -155,11 +160,11 @@ internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, Sim
 
     /// <summary>
     /// The choice that was not taken, as the decision showed it. Nothing if the leader had already sent a ship alone,
-    /// or if the convoy sailed later than planned, because that forecast was made for another case.
+    /// or if the convoy sailed later than planned, because that forecast was made for another case. After a cut nobody can say.
     /// </summary>
     private string? Other(SailConvoy sail, SimTime since)
     {
-        if (since.Minutes > demonstration.DecideBefore || settled.Any(x => x.Entry is OrderCarriedOut && x.Entry.Time <= since && x.Order.Command is DispatchEscort)) return null;
+        if (facts.IsCut || since.Minutes > demonstration.DecideBefore || settled.Any(x => x.Entry is OrderCarriedOut && x.Entry.Time <= since && x.Order.Command is DispatchEscort)) return null;
         var start = new LeaderFacts(Campaign.Load(demonstration.Scenario, demonstration.Start), demonstration);
         var choices = new[] { story.Plan.Escorts, [.. story.Plan.Escorts.Where(x => x != story.OfficersShip.Id)] };
         var ships = sail.Escorts.Select(x => x.Value).ToHashSet();

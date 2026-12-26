@@ -19,7 +19,8 @@ internal sealed class Story
     public SimTime AsOf { get; }
     public IReadOnlyList<Report> Told { get; }
     public Convoy Plan => facts.Convoy;
-    public string Name => "Convoy " + Plan.Id.ToUpperInvariant();
+    public string Name => ConvoyName(Plan.Id);
+    public static string ConvoyName(string id) => $"Convoy {id.ToUpperInvariant()}";
     public string From => NameOf(Plan.From);
     public string To => NameOf(Plan.To);
     public int Miles => facts.World.Routes.Single(x => (x.From, x.To) == (Plan.From, Plan.To)).DistanceNm;
