@@ -117,7 +117,7 @@ internal sealed class Texts(LeaderFacts facts)
                     service.Add($"{when}: sailed from {story.NameOf(report.Facts.From!)} for {story.NameOf(report.Facts.To!)}{(report.Facts.Convoy is { } convoy ? " with " + Story.ConvoyName(convoy) : "")}, {Cause(report.Reason)}.");
                     break;
                 case EventKind.Assigned:
-                    service.Add($"{when}: left out of {(report.Facts.Convoy is { } from ? Story.ConvoyName(from) : story.Name)}, {Cause(report.Reason)}.");
+                    service.Add($"{when}: left out of {(report.Facts.Convoy is { } left ? Story.ConvoyName(left) : story.Name)}, {Cause(report.Reason)}.");
                     break;
                 case EventKind.Delayed:
                     service.Add($"{when}: delayed at sea. Reason given: the route was interrupted.");
