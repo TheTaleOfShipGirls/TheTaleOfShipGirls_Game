@@ -1,20 +1,20 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Maritime.Simulation.Economy;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.People;
-using Maritime.Simulation.Supply;
 using Maritime.Simulation.World;
 
 namespace Maritime.Simulation;
 
 internal static partial class StateCodec
 {
-    private const int FormatVersion = 5;
-    private const int RulesVersion = 6;
+    private const int FormatVersion = 6;
+    private const int RulesVersion = 7;
 
     /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
     private const long LargestCounter = long.MaxValue / 2;
@@ -77,7 +77,7 @@ internal static partial class StateCodec
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
-            || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
+            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles)) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
             || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Held) || HasGap(saved.Refused) || HasGap(saved.ConvoyOrders) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
             || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)
@@ -105,8 +105,15 @@ internal static partial class StateCodec
         var convoys = Convoys.Restore(scenario, map, fleet, now, (saved.Convoys ?? []).Select(item => KeyValuePair.Create(
             new ConvoyId(item.Id), new ConvoyVoyage([.. item.Escorts.Select(ship => new EscortId(ship))],
                 new(item.Departed), new(item.Arrives), item.Delay, item.By))));
-        var fuel = FuelStores.Restore(scenario, (saved.Fuel ?? []).Select(
-            item => KeyValuePair.Create(new StationId(item.Station), new FuelStock(item.Tonnes, item.Reserve))));
+        var goods = Stores.From(scenario).Rules.Goods;
+        var stores = Stores.Restore(scenario, scenario.Details?.Economy is null ? 0 : History.DayOf(now), (saved.Stocks ?? []).Select(
+            item => KeyValuePair.Create(new StationId(item.Station), new StationStores(Amounts(item.Stock), Amounts(item.Reserve), null))));
+        var daybook = new Daybook
+        {
+            Troubles = [.. saved.Troubles ?? []],
+            Closings = [.. (saved.Closings ?? []).Select(x => new Closing(x.Day, x.Stock.Length != stores.Stations.Count ? throw Invalid()
+                : stores.Stations.Keys.Zip(x.Stock).ToImmutableSortedDictionary(pair => pair.First, pair => Amounts(pair.Second)), [.. x.Troubles ?? []]))]
+        };
         var priorities = (saved.Priorities ?? []).ToImmutableSortedDictionary(item => item.Fleet, item => item.Priority, StringComparer.Ordinal);
         var delegated = (saved.Delegated ?? []).ToImmutableSortedSet(StringComparer.Ordinal);
         var disruptions = (saved.Disruptions ?? []).ToImmutableSortedSet(StringComparer.Ordinal);
@@ -149,6 +156,7 @@ internal static partial class StateCodec
                 DisruptionDue due => key.Phase == Phase.Loss && key.Source == due.Disruption && key.Time == now.Plus(1)
                     && disruptions.Contains(due.Disruption),
                 PromiseDue or CommitmentDue or LetterDue => key.Phase == Phase.Deadline,
+                DayDue => key.Phase == Phase.DayEnd && key.Source == "",
                 NewsDue => key.Phase == Phase.Report && key.Source == "",
                 OrdersDue => key.Phase == Phase.Command && key.Source == "" && key.Time == now.Plus(1) && orders-- == 1,
                 _ => false
@@ -171,7 +179,7 @@ internal static partial class StateCodec
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
         var state = new CampaignState(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
             stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log,
-            waiting, convoys, fuel, priorities, delegated, disruptions, new Posts
+            waiting, convoys, stores, daybook, priorities, delegated, disruptions, new Posts
             {
                 Holders = (saved.Posts ?? []).Where(post => post.Holder is not null)
                     .ToImmutableSortedDictionary(post => post.Id, post => post.Holder!, StringComparer.Ordinal),
@@ -196,7 +204,11 @@ internal static partial class StateCodec
                 OnTheWay = (saved.News ?? []).ToImmutableSortedDictionary(x => x.Event, x => new News(x.Event, x.Order,
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
             });
-        return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now) ? state : throw Invalid();
+        return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
+            && new SupplyRules(scenario, offices, people, news).Fits(state, now) ? state : throw Invalid();
+
+        ImmutableSortedDictionary<string, long> Amounts(long[] amounts) => amounts.Length != goods.Count ? throw Invalid()
+            : goods.Zip(amounts).ToImmutableSortedDictionary(x => x.First, x => x.Second, StringComparer.Ordinal);
 
         // When she learned of it follows from the event.
         Known Known(long report, long number, string reason, int flags)
@@ -225,6 +237,7 @@ internal static partial class StateCodec
         { Commitment: { } commitment } => new CommitmentDue(commitment),
         { Letter: { } letter } => new LetterDue(letter),
         { News: { } news } => new NewsDue(news),
+        { DayEnd: true } => new DayDue(),
         _ => new OrdersDue()
     };
 

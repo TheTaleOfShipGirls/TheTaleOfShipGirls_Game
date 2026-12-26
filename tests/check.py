@@ -24,7 +24,7 @@ Day 1 00:01  po-af could not send sh-a2 to st-b1: FOREIGN_DESTINATION
 Day 1 00:02  di-1 has no effect
 Day 1 00:02  leader:gov-a orders: fl-d has priority 2
 Day 1 00:02  leader:gov-a orders: fl-d is delegated
-CHECKSUM 7cb50d70ddc60f79594bfbea67f02387ba0538782fab65e7906404d24777800a at minute 5"""
+CHECKSUM bbb1529c1ad977c3e2e01b65b860065f35cbf67383ccfc96ed70b8c605a08536 at minute 5"""
 
 
 STATE_TYPES = {"number": int, "text": str, "true or false": bool, "null": type(None)}
@@ -292,15 +292,15 @@ CHECKSUM 70b98b6c849da9040826a116005da22b6c1d2a3c0b880a39b447024841e3346c at min
         "on-time": both + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 20:00  ch-a0 orders: letter:me-1 answered: EXPLAIN
-CHECKSUM 0b9b1af48b44d3c4df354c68e12bb35b8936660d6db40ae09275a6bc5827ae9c at minute 43200""",
+CHECKSUM 671fa3579e6093088907f8afe8e7f87542bc57dd63ed159165f7674980e95cda at minute 43200""",
         "at-home": sails.format("sh-a2") + leaves.format("sh-a2") + """Day 11 20:00  sh-a2 arrives at st-a2
 Day 12 12:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM f317e318d857dbb2e5b811740b0201895c66ff597acf86d4cbb36ef8f2152950 at minute 43200""",
+CHECKSUM 8a52eea6f611217ec7ab3cc5fe17500b8bacc669e39ab7947a61a404fc4e3981 at minute 43200""",
         "interrupted": both + """Day 11 10:00  cv-1 is delayed by di-1, now due Day 12 08:00
 Day 12 08:00  sh-a1 arrives at st-a2
 Day 12 08:00  sh-a2 arrives at st-a2
 Day 13 08:00  ch-a0 orders: letter:me-1 answered: PROMISE
-CHECKSUM 40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb at minute 43200""",
+CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at minute 43200""",
     }.items():
         script = root / f"samples/convoy-{name}.json"
         check(script, 0, run, "--fixture", "replay", convoy_path)
@@ -410,13 +410,15 @@ CHECKSUM 40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb at min
     met = Path(directory) / "met.json"
     met.write_text(json.dumps({"seed": 7, "untilMinute": 15700, "orders": [sails]}))
     states = {}
+    supplied = Path(directory) / "supplied.json"
+    supplied.write_text(json.dumps({"seed": 7, "orders": [], "untilMinute": 13 * 1440}))
     brief = Path(directory) / "brief.json"
     brief.write_text(json.dumps(json.loads(convoy_path.read_text()) | {"historyDays": 2}))
     open_letter = Path(directory) / "open-letter.json"
     script = json.loads((root / "samples/convoy-interrupted.json").read_text())
     open_letter.write_text(json.dumps(script | {"orders": script["orders"][:2], "untilMinute": 17500}))
     for scenario, orders in [(convoy_path, root / "samples/convoy-interrupted.json"), (convoy_path, root / "samples/convoy-default.json"),
-                             (convoy_path, open_letter), (two_delays, silent), (convoy_path, kept), (convoy_path, alone), (convoy_path, met), (brief, root / "samples/convoy-on-time.json"), (mixed, path), (root / "samples/harbor.json", root / "samples/voyage.json")]:
+                             (convoy_path, open_letter), (two_delays, silent), (convoy_path, kept), (convoy_path, alone), (convoy_path, met), (brief, root / "samples/convoy-on-time.json"), (mixed, path), (root / "samples/supply.json", supplied), (root / "samples/harbor.json", root / "samples/voyage.json")]:
         ran = subprocess.run(["dotnet", host, "--fixture", "replay", scenario, orders, "--state"], capture_output=True, text=True, encoding="utf-8", timeout=15)
         assert ran.returncode == 0, ran
         state = json.loads(ran.stdout)
@@ -433,6 +435,11 @@ CHECKSUM 40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb at min
     assert [x["outcome"] for x in offer] == ["KEPT"], offer
     assert [(x["outcome"], x["supplied"]) for x in states[alone]["promises"]] == [("PARTLY_KEPT", 1)] and len(states[alone]["arrivals"]) == 2, states[alone]["promises"]
     assert [(x["outcome"], x["supplied"]) for x in states[met]["promises"]] == [("OPEN", 0)] and len(states[met]["arrivals"]) == 2, states[met]["promises"]
+    # Two goods of the sample with an economy, counted by hand. The yard makes 16 supplies a day and uses 11, and the port uses 3 of its fuel.
+    stocks = {(x["station"], x["good"]): x["amount"] for x in states[supplied]["stocks"]}
+    assert (stocks["st-a1", "supplies"], stocks["st-a2", "fuel"], len(stocks)) == (120 + 13 * 5, 120 - 13 * 3, 30), stocks
+    assert {"station": "st-a2", "code": "SHORT", "good": "supplies", "since": 12} in states[supplied]["shortages"], states[supplied]["shortages"]
+    assert states[silent]["stocks"] == [] == states[silent]["shortages"]
     # The convoy sails on day 11 and arrives, and the run ends in the first minute of day 31.
     cut = states[root / "samples/convoy-on-time.json"]
     assert cut["history"] == {"from": 29, "period": 2, "limit": "PERIOD"} and cut["departures"] == [] == cut["arrivals"], cut["history"]
@@ -450,7 +457,7 @@ Day 1 00:31  港務 ⚓' could not send Möwe <1> to Île d'Été: ESCORT_UNDER_
 Day 1 03:01  Möwe <1> arrives at 灯台 <北>
 Day 1 03:01  カモメ 🐦 arrives at Dock 🚢 & "Co" + 1
 Day 1 03:21  Möwe <1> sails for Dock 🚢 & "Co" + 1, ordered by Zoë & "Li" <+>
-CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at minute 260"""
+CHECKSUM ee033a5a4656ff530970d793b09adf9ed6885bf08df62c92906f10cadd32057c at minute 260"""
     check(names[2], 0, unusual, *names[:2])
     check(Path(directory) / "names", 0, unusual, *names, "--via-save", "31")
     for change, error in [
@@ -485,7 +492,7 @@ CHECKSUM 2b846a568fa387b2a4d398aa6a4375d3e07a9486faa50fb1abbfc9ceb94b8667 at min
     check(root / "samples/convoy-default.json", 0, "Day 11 00:00  po-af by default orders: cv-1 with sh-a1, sh-a2\n" + leaves.format("sh-a1") + leaves.format("sh-a2")
           + """Day 11 20:00  sh-a1 arrives at st-a2
 Day 11 20:00  sh-a2 arrives at st-a2
-CHECKSUM 5fa4e3f23280889ce3c6efc04e334b7c8fcd205a3d5193cf50ec1394a4eb4302 at minute 43200""", "--fixture", "replay", convoy_path)
+CHECKSUM 0ca3c6e8d48c31994aeb302a5863a4ca5090b307cceddd557ae59471b24bc25d at minute 43200""", "--fixture", "replay", convoy_path)
     shown = subprocess.run(["dotnet", host, "--fixture", "replay", convoy_path, root / "samples/convoy-default.json", "--state"], capture_output=True, text=True, timeout=15)
     assert [order["askedLeader"] for order in json.loads(shown.stdout)["orders"]] == ["leader:gov-a"], shown
 
@@ -500,7 +507,7 @@ CHECKSUM 5fa4e3f23280889ce3c6efc04e334b7c8fcd205a3d5193cf50ec1394a4eb4302 at min
     # The stored save of the comparison is what the sample gives.
     path.write_text(json.dumps({"seed": 7, "orders": [], "untilMinute": 14399}))
     before = Path(directory) / "before"
-    check(path, 0, "CHECKSUM 32c43a05ef2c65c8dc3966b049e8b7b2a880b02648cd778030e16837cac772ea at minute 14399",
+    check(path, 0, "CHECKSUM e22784a5e286279ee1b61a25518b4b637a76a09f3a2a9206bded6c9054ba6552 at minute 14399",
           "--fixture", "replay", convoy_path, after=("--via-save", "14399", before))
     stored = root / "tests/fixtures/convoy-14399.json"
     assert (before / "replay.json").read_bytes() == stored.read_bytes()

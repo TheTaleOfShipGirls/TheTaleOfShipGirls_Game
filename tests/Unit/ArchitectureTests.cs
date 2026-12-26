@@ -73,7 +73,6 @@ public class ArchitectureTests
     [InlineData("Operations")]
     [InlineData("People")]
     [InlineData("Planning")]
-    [InlineData("Supply")]
     [InlineData("World")]
     public void Modules_do_not_mention_other_modules(string module)
     {
@@ -116,7 +115,9 @@ public class ArchitectureTests
     [Fact]
     public void No_new_rules_gather_above_the_modules() => Assert.Equal(
         ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "HistoryRules.cs", "NewsRules.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs",
-            "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs"],
+            "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs",
+            // The close of a day changes stocks, writes events and asks who holds an office.
+            "SupplyRules.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
 
     /// <summary>Its rules belong to three modules. It can only get shorter: lower the number with it.</summary>
@@ -127,7 +128,7 @@ public class ArchitectureTests
     [Fact]
     public void Hosts_do_not_reach_into_modules()
     {
-        const string module = @"\b(?:Kernel|World|Operations|Government|Supply|People|Economy|Battle|Intelligence|Narrative|Planning)\b";
+        const string module = @"\b(?:Kernel|World|Operations|Government|People|Economy|Battle|Intelligence|Narrative|Planning)\b";
         var reaches = Directory.GetFiles(Repo.PathTo("src"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !path.StartsWith(Repo.PathTo("src/Simulation") + Path.DirectorySeparatorChar))
             .SelectMany(path => File.ReadLines(path).Select(line => Regex.Match(line, $@"\bSimulation\.({module})")).Where(match => match.Success)
@@ -139,7 +140,7 @@ public class ArchitectureTests
 
     [Fact]
     public void Every_simulation_module_is_covered_by_the_module_rule() =>
-        Assert.Equal(["Battle", "Economy", "Government", "Intelligence", "Kernel", "Narrative", "Operations", "People", "Planning", "Supply", "World"], Modules);
+        Assert.Equal(["Battle", "Economy", "Government", "Intelligence", "Kernel", "Narrative", "Operations", "People", "Planning", "World"], Modules);
 
     private static bool HasFloat(Type type) =>
         type == typeof(float) || type == typeof(double) || type == typeof(Half) || type == typeof(decimal)

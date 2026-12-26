@@ -44,7 +44,7 @@ public static class Describe
         [
             ("subject", facts.Subject), ("outcome", facts.Outcome), ("person", facts.Person), ("ship", facts.Ship), ("from", facts.From), ("to", facts.To),
             ("station", facts.Station), ("convoy", facts.Convoy), ("asked", facts.Asked), ("supplied", facts.Supplied), ("planned", facts.Planned),
-            ("deadline", facts.Deadline), ("fuel", facts.Fuel), ("left", facts.FuelLeft), ("office", facts.Office), ("given", facts.Given), ("order", report.OrderNumber)
+            ("deadline", facts.Deadline), ("fuel", facts.Fuel), ("left", facts.FuelLeft), ("good", facts.Good), ("missing", facts.Missing), ("days", facts.Days), ("office", facts.Office), ("given", facts.Given), ("order", report.OrderNumber)
         ];
         return $"{report.Number}. {report.Time}  {PeopleRules.Code(report.Kind)} {report.Reason}"
             + (report.Told == report.Time ? "" : $" | told {report.Told}")

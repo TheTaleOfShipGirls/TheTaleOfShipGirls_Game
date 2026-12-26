@@ -1131,7 +1131,7 @@ public class PeopleTests
         { "event of order zero", s => s["events"]![0]!["order"] = "po-af/0" },
         { "appointed from another government", s => Find(s, "posts", Receiver)["appointed"] = "ch-b1" },
         { "appointed but unknown", s => Find(s, "posts", Receiver)["appointed"] = "ch-x" },
-        { "deadline in another phase", s => s["pending"]!.AsArray().Single(x => x!["commitment"] is not null)!["phase"] = 5 },
+        { "deadline in another phase", s => s["pending"]!.AsArray().Single(x => x!["commitment"] is not null)!["phase"] = 60 },
         { "letter to someone else", s => s["letters"]![0]!["to"] = "ch-a2" },
         { "letter reopened", s => s["letters"]![0]!.AsObject().Remove("answer") },
         { "letter answered in an unknown way", s => s["letters"]![0]!["answer"] = 3 },
@@ -1268,6 +1268,7 @@ public class PeopleTests
             Assert.DoesNotContain(plain.View().People.Letters, x => x.Answer is null);
             kinds.UnionWith(plain.State.Events.Kept.Select(x => x.Kind));
         }
-        Assert.Equal([], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));
+        // Shortages need an economy. HistoryTests plays such campaigns.
+        Assert.Equal([EventKind.ShortageBegan, EventKind.ShortageEnded], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));
     }
 }

@@ -12,15 +12,26 @@ internal sealed record StationFigures(ImmutableSortedDictionary<string, long> Ma
 /// a code and names the fault.
 /// </summary>
 internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string ShipGood, string WorkGood, ImmutableSortedDictionary<StationId, StationFigures> Stations,
-    WorksRecipe Works, ImmutableSortedDictionary<string, HullClass> Hulls, ProjectTerms Project, GoodPrice Awakening)
+    WorksRecipe? Works, ImmutableSortedDictionary<string, HullClass> Hulls, ProjectTerms? Project, GoodPrice? Awakening)
 {
     /// <summary>Keeps every sum of a long campaign far from overflow.</summary>
     private const long Most = 1_000_000;
 
+    /// <summary>Stocks of one good that nothing refills, as large as a scenario likes. No day ever closes.</summary>
+    public static EconomyRules FuelOnly(IEnumerable<Station> stations)
+    {
+        const string fuel = "fuel";
+        var none = ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal);
+        return new([fuel], fuel, fuel, stations.ToImmutableSortedDictionary(x => new StationId(x.Id), x => new StationFigures(none, none,
+            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null)
+        { ClosesDays = false };
+    }
+
+    public bool ClosesDays { get; init; } = true;
+
     public static EconomyRules From(EconomyPlan plan, IEnumerable<EconomyStation> stations)
     {
-        foreach (var (part, what) in new (object?, string)[] { (plan.Goods, "goods"), (plan.Classes, "classes"), (plan.Works, "works"), (plan.Hulls, "hull classes"),
-            (plan.Project, "project"), (plan.Awakening, "price of an awakening"), (stations, "stations") }) Present(part, "The plan", what);
+        foreach (var (part, what) in new (object?, string)[] { (plan.Goods, "goods"), (plan.Classes, "classes"), (plan.Hulls, "hull classes"), (stations, "stations") }) Present(part, "The plan", what);
         var goods = Named("GOOD", "good", plan.Goods, x => x).Keys.ToImmutableSortedSet(StringComparer.Ordinal);
         Known(plan.ShipGood, "Ships burn");
         Known(plan.WorkGood, "Work needs");
@@ -37,11 +48,14 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         }
 
         var works = plan.Works;
-        Known(works.Input, "The works use");
-        Known(works.Output, "The works make");
-        if (works.Input == works.Output) throw Fault("WORKS", $"The works turn '{works.Input}' into itself.");
-        Positive(Math.Min(works.InputAmount, works.OutputAmount), "A batch of the works");
-        Positive(Math.Max(works.InputAmount, works.OutputAmount), "A batch of the works");
+        if (works is not null)
+        {
+            Known(works.Input, "The works use");
+            Known(works.Output, "The works make");
+            if (works.Input == works.Output) throw Fault("WORKS", $"The works turn '{works.Input}' into itself.");
+            Positive(Math.Min(works.InputAmount, works.OutputAmount), "A batch of the works");
+            Positive(Math.Max(works.InputAmount, works.OutputAmount), "A batch of the works");
+        }
 
         var hulls = Named("HULL", "hull class", plan.Hulls, x => x.Id);
         foreach (var (id, hull) in hulls)
@@ -54,11 +68,17 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
                 Positive(terms.PerDay, $"The material a day of hull class '{id}'");
             }
         }
-        Known(plan.Project.Good, "The project gives");
-        Positive(plan.Project.Days, "The days of the project");
-        Positive(plan.Project.Amount, "The yield of the project");
-        Known(plan.Awakening.Good, "An awakening costs");
-        Positive(plan.Awakening.Amount, "The price of an awakening");
+        if (plan.Project is { } project)
+        {
+            Known(project.Good, "The project gives");
+            Positive(project.Days, "The days of the project");
+            Positive(project.Amount, "The yield of the project");
+        }
+        if (plan.Awakening is { } awakening)
+        {
+            Known(awakening.Good, "An awakening costs");
+            Positive(awakening.Amount, "The price of an awakening");
+        }
 
         var figures = Named("STATION", "station", stations, x => x.Id).ToImmutableSortedDictionary(pair => new StationId(pair.Key), pair => Figures(pair.Value));
         return new(goods, plan.ShipGood, plan.WorkGood, figures, works, hulls, plan.Project, plan.Awakening);
@@ -72,9 +92,10 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
             var makes = Every(kind.Makes).SetItems(station.Makes ?? new Dictionary<string, long>()).Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal);
             var full = Every(kind.Full);
             // Such a station would make nothing for ever, and nobody would be told.
-            foreach (var good in worksPerDay > 0 ? makes.Keys.Append(works.Output) : makes.Keys)
+            if (worksPerDay > 0 && works is null) throw Fault("WORKS", $"The works of '{station.Id}' have no recipe.");
+            foreach (var good in worksPerDay > 0 ? makes.Keys.Append(works!.Output) : makes.Keys)
                 if (full[good] == 0) throw Fault("AMOUNT", $"Station '{station.Id}' makes '{good}' but has no full mark for it.");
-            if (worksPerDay > 0 && Math.Min(worksPerDay, full[works.Output]) < works.OutputAmount)
+            if (worksPerDay > 0 && Math.Min(worksPerDay, full[works!.Output]) < works.OutputAmount)
                 throw Fault("AMOUNT", $"The works of '{station.Id}' can never put out a whole batch of {works.OutputAmount}.");
             return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening), Every(kind.Reserve), full, kind.HasYard, worksPerDay);
         }

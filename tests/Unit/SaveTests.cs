@@ -74,11 +74,11 @@ public class SaveTests
     [InlineData("[]", SaveCodes.Unreadable)]
     [InlineData("{}", SaveCodes.Unreadable)]
     [InlineData("""{"format":"1"}""", SaveCodes.Unreadable)]
-    [InlineData("""{"format":5}""", SaveCodes.Unreadable)]
-    [InlineData("""{"format":6,"anything":true}""", SaveCodes.Format)]
-    [InlineData("""{"format":5,"rules":5}""", SaveCodes.Rules)]
-    [InlineData("""{"format":5,"rules":6,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
-    [InlineData("""{"format":5,"rules":6,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
+    [InlineData("""{"format":6}""", SaveCodes.Unreadable)]
+    [InlineData("""{"format":7,"anything":true}""", SaveCodes.Format)]
+    [InlineData("""{"format":6,"rules":6}""", SaveCodes.Rules)]
+    [InlineData("""{"format":6,"rules":7,"checksum":"","state":{}}""", SaveCodes.Corrupt)]
+    [InlineData("""{"format":6,"rules":7,"checksum":5,"state":{}}""", SaveCodes.Unreadable)]
     public void A_file_that_is_not_a_usable_save_is_refused(string text, string code) =>
         Assert.Equal(code, Refusal(Encoding.UTF8.GetBytes(text)));
 
@@ -118,7 +118,7 @@ public class SaveTests
         { "clock past an arrival", s => s["now"] = 5000 },
         { "arrival missing", s => s["pending"]!.AsArray().RemoveAt(1) },
         { "arrival at the wrong time", s => s["pending"]![1]!["time"] = 362 },
-        { "arrival in another phase", s => s["pending"]![1]!["phase"] = 2 },
+        { "arrival in another phase", s => s["pending"]![1]!["phase"] = 20 },
         { "unknown phase", s => s["pending"]![1]!["phase"] = 9 },
         { "sequence not yet issued", s => s["pending"]![1]!["sequence"] = 99 },
         { "waiting order from a stranger", s => s["pending"]![0]!["source"] = "stranger" },

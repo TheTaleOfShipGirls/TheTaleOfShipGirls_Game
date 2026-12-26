@@ -22,7 +22,7 @@ public sealed record ListAction(string Label, Link? Link, string? Why = null);
 
 /// <param name="Mark">A letter, so that no government is told apart by colour alone.</param>
 /// <param name="Commander">Null for a foreign station, like everything after it.</param>
-public sealed record StationMark(string Id, string Name, string Government, char Mark, bool IsYours, string? Commander, int? Fuel, int? ShipsInPort);
+public sealed record StationMark(string Id, string Name, string Government, char Mark, bool IsYours, string? Commander, long? Fuel, int? ShipsInPort);
 public sealed record RouteMark(string From, string To, int Miles, bool HasConvoy);
 
 /// <param name="Port">The station it lies at. Null at sea, where it is drawn at the middle of its route, because the leader does not know its position.</param>

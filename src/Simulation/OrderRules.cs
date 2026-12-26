@@ -91,7 +91,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             .Select(order => (order.Issuer, Need: Need(state, order.Command))).ToList();
         // With enough for everyone, the sequence cannot matter.
         var scarce = wanted.GroupBy(want => want.Need.Origin)
-            .Where(group => !state.Fuel.CanRelease(group.Key, group.Sum(want => want.Need.Tonnes)))
+            .Where(group => !state.Stores.CanRelease(group.Key, group.Sum(want => want.Need.Tonnes)))
             .Select(group => group.Key).ToHashSet();
         var ranked = new List<string>();
         foreach (var equals in given.Select(order => order.Issuer).Distinct()
@@ -171,7 +171,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                     Schedule = state.Schedule.Add(started.Arrives, Phase.Completion, convoy.Value, new ConvoyDue(convoy))
                 }, now, order, escorts, fleet.Escorts[escorts[0]].Voyage!);
             case SetFuelReserve { Station: var station, Tonnes: var tonnes }:
-                return state with { Fuel = state.Fuel.WithReserve(station, tonnes) };
+                return state with { Stores = state.Stores.WithReserve(station, state.Stores.ShipGood, tonnes) };
             case SetFleetPriority { Fleet: var ranked, Priority: var priority }:
                 // The default is not stored, so equal states stay equal.
                 return state with
@@ -202,7 +202,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         {
             state = state with
             {
-                Fuel = state.Fuel.Release(voyage.From, fuel),
+                Stores = state.Stores.Release(voyage.From, fuel),
                 Log = state.Log.Add(new EscortDeparted(now, ship, voyage.From, voyage.To, voyage.Arrives, fuel, voyage.Convoy))
             };
         }
@@ -216,14 +216,14 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         var (origin, tonnes) = Need(state, command);
         // She could not refuel there and would never leave. Every ship starts in a station of her own government.
         if (offices.GovernmentOf(destination) != offices.GovernmentOf(state.Fleet.FleetOf(first))) return OrderCodes.ForeignDestination;
-        return state.Fuel.CanRelease(origin, tonnes) ? null : OrderCodes.FuelReserve;
+        return state.Stores.CanRelease(origin, tonnes) ? null : OrderCodes.FuelReserve;
     }
 
     private string? Unknown(CampaignState state, string? office, Command command) => command switch
     {
         DispatchEscort dispatch => !state.Fleet.Escorts.ContainsKey(dispatch.Escort) ? OrderCodes.UnknownEscort : null,
         SailConvoy sail => !state.Convoys.Plans.ContainsKey(sail.Convoy) ? OrderCodes.UnknownConvoy : null,
-        SetFuelReserve reserve => !state.Fuel.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
+        SetFuelReserve reserve => !state.Stores.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
         SetFleetPriority priority => !state.Fleet.HasFleet(priority.Fleet) ? OrderCodes.UnknownFleet : null,
         SetFleetDelegation delegation => !state.Fleet.HasFleet(delegation.Fleet) ? OrderCodes.UnknownFleet : null,
         AppointOfficer or AnswerLetter => people.Unknown(state, office, command),

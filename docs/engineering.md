@@ -14,10 +14,22 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
-- **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
+- **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
-- **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
-- Ships cannot visit another government. Nothing refills a station.
+- **No scenario with a news delay above 0 may use the screens yet.** A station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
+- Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
+
+## 2026-12-26 · Stations make, use and lack goods
+
+Pull request 47, the first part of the [economy](plans/economy-wiring.md).
+
+- **A scenario may have an economy.** Its days close at midnight, after arrivals and before orders. The goods and the classes of stations are data of the file, and no rule names one. [An invented sample](../samples/supply.json) shows works that wait for iron and a port that runs out of supplies.
+- **One owner of stocks.** The Economy module took the place of the fuel store, and the folder `Supply` is gone. Without an economy a station has only fuel and no day closes.
+- **A shortage is told on its first and its last day**, to the station's office and to the leader's. The days between leave no record. Written each day, one shortage in each of 96 stations would be 35,000 records a year.
+- **The leader reads a closed day and not the present.** `Campaign.Read` gives the stocks with the day they are from. The station's own office, and a leader who is in the port, read the present.
+- **A forecast no longer tells of a sailing that she has not heard of.** It counted the fuel of such ships. That fault was older, see [ADR-0012](adr/0012-news-takes-time.md).
+- **Saves have format 6 and rules 7, and older ones are refused.** All ten stored saves, and 31 more from the runs of the samples, are the same as before if a script outside the game renames the fuel and the phases in them.
+- The phases of a minute have new numbers with room between them, so the next one does not break saves by its number.
 
 ## 2026-12-26 · Midnight costs less
 
