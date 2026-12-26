@@ -18,11 +18,14 @@ internal static class NarrativeCheck
 
         if (state!.LastDay is < 0 or > 3 * Most) problems.Add(new(NarrativeCodes.FigureRange, null));
         foreach (var id in Twice(state.Occurrences.Select(x => x.Event))) problems.Add(new(NarrativeCodes.DuplicateId, id));
-        foreach (var x in state.Occurrences.Where(x => events.All(e => e.Id != x.Event))) problems.Add(new(NarrativeCodes.UnknownEvent, x.Event));
+        var names = events.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var x in state.Occurrences.Where(x => !names.Contains(x.Event))) problems.Add(new(NarrativeCodes.UnknownEvent, x.Event));
         // The rest compares with events that make sense.
-        foreach (var x in events.Where(x => problems.All(p => p.Event != x.Id)).ToImmutableArray())
+        var faulty = problems.Select(x => x.Event).ToHashSet();
+        var records = state.Occurrences.ToLookup(x => x.Event, StringComparer.Ordinal);
+        foreach (var x in events.Where(x => !faulty.Contains(x.Id)))
         {
-            var kept = state.Occurrences.SingleOrDefault(o => o.Event == x.Id);
+            var kept = records[x.Id].SingleOrDefault();
             if (kept is null ? x.LastDay <= state.LastDay : !Fits(kept, x, state.LastDay)) problems.Add(new(NarrativeCodes.StateBroken, x.Id));
         }
         return Sorted(problems);

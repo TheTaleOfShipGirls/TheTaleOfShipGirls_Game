@@ -58,14 +58,9 @@ public class NarrativeTests
     }
 
     [Fact]
-    public void N5_an_answer_after_the_deadline_is_refused()
-    {
+    public void N5_an_answer_after_the_deadline_is_refused() =>
         Assert.Equal(["12: oil opened until 15", "15: oil closed refuse by default", "15: refused AFTER_DEADLINE", "16: refused AFTER_DEADLINE"],
             new Teller([Oil], 12).Days(20, 0, 0, 0).Answer("send").Days(0).Answer("send").Story);
-        // Also in the moment between the end of the day and the default.
-        var due = Step([Oil], Open(12) with { LastDay = 14 }, 15).State;
-        Assert.Equal(["refused AFTER_DEADLINE"], Lines(Narrator.Close([Oil], due, "oil", "send", false, null)));
-    }
 
     [Fact]
     public void N6_the_same_event_never_opens_twice() =>
@@ -130,6 +125,12 @@ public class NarrativeTests
         Assert.Equal("UNKNOWN_EVENT", Refused(Open(10), "nothing", "send"));
         Assert.Equal("UNKNOWN_CHOICE", Refused(Open(10), "oil", "burn"));
         Assert.Equal("DEPOT_EMPTY", Refused(Open(10), "oil", "send"));
+        // A choice that does not exist is named first, whatever became of the event.
+        Assert.Equal("UNKNOWN_CHOICE", Refused(Before(10), "oil", "burn"));
+        Assert.Equal("UNKNOWN_CHOICE", Refused(Narrator.Close([Oil], Open(10), "oil", "send", false, null).State, "oil", "burn"));
+        // And what became of the event before the code of another module.
+        Assert.Equal("ALREADY_ANSWERED", Refused(Narrator.Close([Oil], Open(10), "oil", "send", false, null).State, "oil", "send"));
+        Assert.Equal("AFTER_DEADLINE", Refused(Narrator.Close([Oil], Open(10) with { LastDay = 13 }, "oil", "refuse", true, null).State, "oil", "send"));
     }
 
     [Fact]
@@ -339,6 +340,22 @@ public class NarrativeTests
     }
 
     [Fact]
+    public void Defaults_that_are_due_come_before_anything_else_and_in_their_order()
+    {
+        ImmutableArray<EventDefinition> events = [Oil with { Id = "c", FirstDay = 11 }, Oil with { Id = "b" }, Oil with { Id = "a" }];
+        Occurrence Kept(string id, long opened) => new(id, OccurrenceStatus.Open, opened, null, null, null);
+        var day = Step(events, new(12, [Kept("a", 10), Kept("b", 10), Kept("c", 11)]), 13);
+        Assert.Equal(["a", "b"], day.DefaultsDue.Select(x => x.Event));
+        Fails("The default of a is still due.", () => Narrator.Close(events, day.State, "c", "send", false, null));
+        Fails("The default of a is still due.", () => Narrator.Close(events, day.State, "a", "send", false, null));
+        Fails("The default of a is still due.", () => Narrator.Close(events, day.State, "b", "refuse", true, null));
+        var first = Narrator.Close(events, day.State, "a", "refuse", true, null).State;
+        Fails("The default of b is still due.", () => Narrator.Close(events, first, "c", "send", false, null));
+        var second = Narrator.Close(events, first, "b", "refuse", true, null).State;
+        Assert.NotNull(Narrator.Close(events, second, "c", "send", false, null).Closed);
+    }
+
+    [Fact]
     public void A_fact_has_to_be_told_once_and_only_while_an_event_could_open()
     {
         Assert.Empty(Narrator.Step([Oil], Before(9), 9, []).Opened);
@@ -357,7 +374,7 @@ public class NarrativeTests
         Assert.NotNull(Narrator.Close([Oil], due, "oil", "refuse", true, null).Closed);
         Fails("No default refuse of oil is due.", () => Narrator.Close([Oil], Open(10) with { LastDay = 12 }, "oil", "refuse", true, null));
         Fails("No default send of oil is due.", () => Narrator.Close([Oil], due, "oil", "send", true, null));
-        Fails("No default refuse of nothing is due.", () => Narrator.Close([Oil], due, "nothing", "refuse", true, null));
+        Fails("The default of oil is still due.", () => Narrator.Close([Oil], due, "nothing", "refuse", true, null));
         Fails("No default refuse of oil is due.", () => Narrator.Close([Oil], Narrator.Close([Oil], due, "oil", "refuse", true, null).State, "oil", "refuse", true, null));
         Fails("No default refuse of oil is due.", () => Narrator.Close([Oil], Before(10), "oil", "refuse", true, null));
         foreach (var code in new[] { "", " ", "A\nB" }) Fails("The code of a refusal is blank or has a line break.", () => Narrator.Close([Oil], due, "oil", "refuse", true, code));
