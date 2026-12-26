@@ -50,15 +50,18 @@ internal sealed class Story
 
     /// <summary>
     /// When the reports on the promise reach her, and the minute the station wrote its own. A late arrival has reports
-    /// too, but not before she knows of the missed deadline. If both reach her in one minute, the later one says it all.
+    /// too, but not before she knows of the missed deadline. A promise that was kept says that the convoy is in, so its
+    /// reports wait for that news: she can be in port when the promise is judged and not when the convoy came. If both reach her in one minute, the later one says it all.
     /// </summary>
     public IReadOnlyList<(SimTime Reached, SimTime Written)> Closings
     {
         get
         {
             if (Judged is not { } judged) return [];
-            if (Arrived is not { } arrived || arrived.Time <= judged.Time) return [(judged.Told, judged.Time)];
-            var late = (Reached: arrived.Told.CompareTo(judged.Told) > 0 ? arrived.Told : judged.Told, arrived.Time);
+            if (Arrived is not { } arrived) return judged.Facts.Outcome is "KEPT" or "PARTLY_KEPT" ? [] : [(judged.Told, judged.Time)];
+            var both = arrived.Told > judged.Told ? arrived.Told : judged.Told;
+            if (arrived.Time <= judged.Time) return [(both, judged.Time)];
+            var late = (Reached: both, arrived.Time);
             return late.Reached == judged.Told ? [late] : [(judged.Told, judged.Time), late];
         }
     }
@@ -94,6 +97,8 @@ internal sealed class Story
     /// <summary>Where a ship of hers is, as the reports up to this minute tell it.</summary>
     public string Whereabouts(Ship ship)
     {
+        // An older report would find a move that came before the last one, and say something false.
+        if (facts.Kept.FromDay is { } from && AsOf.Minutes < (from - 1) * SimTime.MinutesPerDay) return "at a place that is no longer on record";
         var last = LeaderFacts.LastMove(ship, Told);
         if (last is null) return $"{NameOf(ship.Station)}, since before the run";
         return last.Kind == EventKind.Arrived ? $"{NameOf(last.Facts.Station!)}, since {At(last.Time)}"

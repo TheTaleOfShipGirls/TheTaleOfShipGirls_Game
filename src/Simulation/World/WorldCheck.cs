@@ -39,6 +39,24 @@ public static class WorldCheck
             var pair = string.CompareOrdinal(route.From, route.To) < 0 ? (route.From, route.To) : (route.To, route.From);
             if (route.From == route.To || !pairs.Add(pair)) throw Fault("ROUTE", $"The route between '{route.From}' and '{route.To}' leads nowhere or is there twice.");
         }
+        var rows = new HashSet<int>();
+        foreach (var row in world.Holdings ?? [])
+        {
+            if (row is null) throw Fault("HOLDING", "A row of holdings is empty.");
+            var what = $"The row of holdings at latitude {row.Latitude}";
+            if (row.Latitude is < -90 or > 89) throw Fault("HOLDING", $"{what} lies outside the Earth.");
+            if (!rows.Add(row.Latitude)) throw Fault("HOLDING", $"{what} is there twice.");
+            var end = -180;
+            foreach (var run in row.Runs.OrderBy(x => x?.West))
+            {
+                if (run is null) throw Fault("HOLDING", $"{what} has an empty run.");
+                if (run.West < -180 || run.East > 180 || run.West >= run.East)
+                    throw Fault("HOLDING", $"{what} has a run from {run.West} to {run.East}. A run goes from west to east, between -180 and 180.");
+                if (run.West < end) throw Fault("HOLDING", $"{what} has two runs over the degree that begins at {run.West}.");
+                if (!stations.Contains(run.Station)) throw Fault("STATION", $"{what} names the missing station '{run.Station}'.");
+                end = run.East;
+            }
+        }
         return $"Zones={zones.Count} Nations={nations.Count} Stations={stations.Count} Routes={pairs.Count}";
     }
 

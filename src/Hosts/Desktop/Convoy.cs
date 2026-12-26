@@ -467,6 +467,8 @@ public partial class Convoy : Control
         // What was chosen in an instruction window that is left does not follow into another one.
         if (view.Window == Window.Decision && (before.View.Window, before.View.Id) != (view.Window, view.Id)) choice = null;
         view = before.View;
+        // The convoy can have sailed meanwhile.
+        if (view is { Window: Window.Decision, Id: "" } && Desk!.Decision.Choices.Count == 0) view = view with { Id = AnyShip };
         if (view == Nothing) earlier.Clear();
         Refresh();
         Focus(before.Focus);

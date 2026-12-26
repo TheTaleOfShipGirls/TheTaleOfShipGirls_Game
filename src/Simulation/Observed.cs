@@ -15,6 +15,9 @@ public sealed record SeenEntry(string Person, long Minute, string Kind, string? 
 /// <summary>Result is CARRIED_OUT, REPLACED, WAITING or the code of a refusal. An order that waits has no minute.</summary>
 public sealed record SeenOrder(string Office, long Number, string? InstructedBy, string? AskedLeader, string DecidedBy, string Order, long? Minute, string Result);
 
+/// <summary>From is the first day that is kept, or null if nothing was cut. Limit is PERIOD or RECORDS: what cut the days before it.</summary>
+public sealed record SeenHistory(long? From, long Period, string? Limit);
+
 /// <summary>
 /// Everything a check needs to know about one campaign, in plain values. The command line prints it, and others
 /// read that: contracts/README.md says which fields they may rely on. It holds hidden facts such as trust
@@ -23,6 +26,7 @@ public sealed record SeenOrder(string Office, long Number, string? InstructedBy,
 public sealed record Observed(
     int StateVersion,
     long Minute,
+    SeenHistory History,
     IReadOnlyDictionary<string, string> Places,
     IReadOnlyDictionary<string, int> Fuel,
     IReadOnlyList<SeenDeparture> Departures,
@@ -39,7 +43,8 @@ public sealed record Observed(
     public static Observed Of(Campaign campaign, Scenario scenario)
     {
         var view = campaign.View();
-        var arrivals = new Dictionary<ConvoyId, SimTime>();
+        // The plan stands in for a departure that was cut.
+        var arrivals = view.Convoys.Where(x => x.Planned is not null).ToDictionary(x => x.Id, x => x.Planned!.Value);
         var delays = new List<SeenDelay>();
         foreach (var entry in view.Log)
         {
@@ -52,8 +57,9 @@ public sealed record Observed(
         var observers = people.Concat((scenario.Details?.Posts ?? []).Select(x => x.Id))
             .Concat((scenario.Details?.Governments ?? []).Select(x => Government.Offices.LeaderOf(x.Id)));
         return new(
-            1,
+            2,
             view.Now.Minutes,
+            new(view.History.FromDay, view.History.Period, view.History.FromDay is null ? null : view.History.IsShorter ? "RECORDS" : "PERIOD"),
             PlacesIn(view),
             view.Stations.ToImmutableSortedDictionary(x => x.Id.Value, x => x.Fuel, StringComparer.Ordinal),
             [.. view.Log.OfType<EscortDeparted>().Select(x => new SeenDeparture(x.Escort.Value, x.Time.Minutes, x.Fuel))],

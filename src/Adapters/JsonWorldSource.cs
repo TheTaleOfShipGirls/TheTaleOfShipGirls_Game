@@ -6,7 +6,7 @@ namespace Maritime;
 /// <summary>Reads the form of a world file. What it says is checked by the World module.</summary>
 public static class JsonWorldSource
 {
-    private static readonly JsonSerializerOptions Options = new(JsonScenarioSource.Options) { Converters = { new PointConverter() } };
+    private static readonly JsonSerializerOptions Options = new(JsonScenarioSource.Options) { Converters = { new PointConverter(), new RunConverter() } };
 
     public static WorldData Load(Stream input)
     {
@@ -25,6 +25,24 @@ public static class JsonWorldSource
             var place = error is JsonException { Path: { } path } ? $" at {path}" : "";
             throw new InvalidDataException($"WORLD_JSON The file is damaged or has a field that is missing or unknown{place}.", error);
         }
+    }
+
+    /// <summary>[west, east, station] with whole degrees.</summary>
+    private sealed class RunConverter : JsonConverter<HoldingRun>
+    {
+        public override HoldingRun Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException();
+            var (west, east) = (Next(ref reader), Next(ref reader));
+            if (!reader.Read() || reader.TokenType != JsonTokenType.String) throw new JsonException();
+            var station = reader.GetString()!;
+            return reader.Read() && reader.TokenType == JsonTokenType.EndArray ? new(west, east, station) : throw new JsonException();
+        }
+
+        public override void Write(Utf8JsonWriter writer, HoldingRun value, JsonSerializerOptions options) => throw new NotSupportedException();
+
+        private static int Next(ref Utf8JsonReader reader) =>
+            reader.Read() && reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var degrees) ? degrees : throw new JsonException();
     }
 
     /// <summary>[latitude, longitude] in degrees with at most three decimals.</summary>

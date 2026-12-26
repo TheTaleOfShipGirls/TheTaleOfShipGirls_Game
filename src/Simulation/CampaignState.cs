@@ -43,8 +43,8 @@ internal sealed record CampaignState(
     ImmutableSortedSet<string> Disruptions,
     Posts Posts,
     Society Society,
-    /// <summary>Numbered from 1. Empty in a v1 world.</summary>
-    ImmutableList<EventRecord> Events,
+    /// <summary>Without events in a v1 world.</summary>
+    History Events,
     Passages Passages,
     /// <summary>Who was told of these events.</summary>
     Knowledge Knowledge);

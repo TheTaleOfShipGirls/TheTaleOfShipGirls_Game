@@ -9,7 +9,7 @@ One UTF-8 JSON object per file. See [the fixture](../samples/harbor.json). All f
 | routes | One or more directed edges with distinct existing station IDs `from` and `to`, and positive integer `distanceNm` in nautical miles. Each ordered pair occurs once. |
 | escorts | One or more entries with unique string `id`, existing `station` and positive integer `speedKnots` in knots |
 
-Numbers fit signed 32-bit integers. IDs are nonblank, have no leading or trailing whitespace, line breaks or control characters, and compare ordinally within each collection. **In every file here** the two Unicode separators for lines and paragraphs (U+2028 and U+2029) count as line breaks, and half of a character pair is refused like a control character. A file with another schema version reports `VERSION` even if it has unfamiliar fields. Disconnected stations are permitted. Exit 0 reports counts. Exit 1 reports a validation code and exit 2 indicates usage or unreadable input. The [test cases](../tests/check.py) specify the diagnostics. Increment the schema version for incompatible changes. Keep prior fixtures for migration tests.
+Numbers fit signed 32-bit integers. IDs are nonblank, have no leading or trailing whitespace, line breaks or control characters, and compare ordinally within each collection. **In every world and scenario file** the two Unicode separators for lines and paragraphs (U+2028 and U+2029) count as line breaks, and half of a character pair is refused like a control character. A file with another schema version reports `VERSION` even if it has unfamiliar fields. Disconnected stations are permitted. Exit 0 reports counts. Exit 1 reports a validation code and exit 2 indicates usage or unreadable input. The [test cases](../tests/check.py) specify the diagnostics. Increment the schema version for incompatible changes. Keep prior fixtures for migration tests.
 
 # Scenario v2
 
@@ -37,6 +37,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | --- | --- |
 | `fitness` | Required. `fleet` has `tactics` and `logistics`, `station` has `logistics` and `administration`: how much each counts in such a post, in tenths. 0 to 10, and the two of one post add up to 10 |
 | `abilities` of a character | `tactics`, `logistics` and `administration`, each from 1 to 20. Required with `escort`, and not allowed without |
+| `historyDays` | Optional. Whole days of the record kept before today, 1 to 3650, and 30 without it. Older days are cut, and sooner if there are more than 30,000 records. See the [decision](../docs/adr/0010-how-history-stays-bounded.md) |
 | `newsDelay` | Required. Minutes from 0 to 1440 until an event is known to those who were not there. See the [decision](../docs/adr/0012-news-takes-time.md) |
 | `picture` of a character | Optional. The name of a picture, in the form of an identifier. It never affects a result, and nothing checks that the picture exists |
 
@@ -83,7 +84,7 @@ Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCO
 
 # World file v1
 
-The map of a world: one UTF-8 JSON object. See [the sample](../samples/world.json), an invented world. All fields are required, and unknown or repeated ones fail. The game opens the sample, or another file named by `--world <full path>` or, without that option, by the variable `MARITIME_WORLD`. Without either, it opens the [player's own world](../docs/play.md#look-at-the-world) if there is one. `Headless world <file>` checks a file and prints its counts.
+The map of a world: one UTF-8 JSON object. See [the sample](../samples/world.json), an invented world. All fields except `holdings` are required, and unknown or repeated ones fail. The game opens the sample, or another file named by `--world <full path>` or, without that option, by the variable `MARITIME_WORLD`. Without either, it opens the [player's own world](../docs/play.md#look-at-the-world) if there is one. `Headless world <file>` checks a file and prints its counts.
 
 A point is `[latitude, longitude]` in degrees with at most three decimals, north and east positive. An outline may run past 180° so that it does not jump at the date line, up to ±540°. No edge of an outline spans more than 180° from west to east, because nobody could tell which way round it goes: a belt round the world needs a point in between.
 
@@ -96,12 +97,13 @@ A point is `[latitude, longitude]` in degrees with at most three decimals, north
 | `nations` | `id`, `name` |
 | `stations` | `id`, `name`, `position`, `zone` (as written: whether the station lies in it is not checked), and `nation`: who holds it when the campaign starts |
 | `routes` | `from`, `to` and `waypoints` between them, which can be empty. One entry serves both directions. A leg goes the short way round the Earth |
+| `holdings` | Optional. Which station the land belongs to, in cells of one degree. At most one row for each `lat`, the southern edge of the row in whole degrees, with `runs` of `[west, east, station]` in whole degrees between -180 and 180. Rows and runs may come in any order. Runs of a row may touch but not overlap. Land across the date line needs two runs. The land follows whoever holds the station. Land without a run belongs to nobody. A game from before this field refuses a file that has it |
 
 - An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces, line breaks or control characters.
 - The map is for looking at. It gives no distance to a rule, and a scenario still has its own stations and routes. The convoy of a run is shown if the world has stations with the same `id` as its two ports.
 - Drawn in the Miller projection. Land shows as flat shapes, and east and west join.
 
-A refusal starts with a code and says what is wrong, for example `WORLD_NATION Station 'st-a1' is held by the unknown nation 'gov-x'.` The codes are `WORLD_JSON`, `WORLD_VERSION`, `WORLD_VIEW`, `WORLD_LAND`, `WORLD_ZONE`, `WORLD_NATION`, `WORLD_STATION`, `WORLD_ROUTE`, and in the window also `WORLD_MISSING` and `WORLD_PATH`. The window never opens the sample in place of a file that the option or the variable names. In place of a player's own world that cannot be used it does, and says so on the first page.
+A refusal starts with a code and says what is wrong, for example `WORLD_NATION Station 'st-a1' is held by the unknown nation 'gov-x'.` The codes are `WORLD_JSON`, `WORLD_VERSION`, `WORLD_VIEW`, `WORLD_LAND`, `WORLD_ZONE`, `WORLD_NATION`, `WORLD_STATION`, `WORLD_ROUTE`, `WORLD_HOLDING`, and in the window also `WORLD_MISSING` and `WORLD_PATH`. The window never opens the sample in place of a file that the option or the variable names. In place of a player's own world that cannot be used it does, and says so on the first page.
 
 # Reports
 
@@ -117,14 +119,17 @@ A refusal starts with a code and says what is wrong, for example `WORLD_NATION S
 
 `Headless replay <scenario> <script> --state` prints the state at the end of the script as one JSON object. It includes hidden facts, so it is for checks and never for a player. `observed` in the comparison results has the same form, with one addition for a run that stopped early, described there.
 
-**The contract is every row without "can change".** `stateVersion` is 1. It is raised when such a field is renamed, removed, or gets another type or meaning, and when a listed code is renamed, removed or gets another meaning. That holds for the reasons of a refusal too, although the script format has no version. New fields and new codes can come without a new version. A reader must ignore a field it does not know, and must report a code it does not know instead of taking it for a known one. Rows marked "can change" can change at any time. A test compares this table with real output.
+**The contract is every row without "can change".** `stateVersion` is 2. It is raised when such a field is renamed, removed, or gets another type or meaning, and when a listed code is renamed, removed or gets another meaning. That holds for the reasons of a refusal too, although the script format has no version. New fields and new codes can come without a new version. A reader must ignore a field it does not know, and must report a code it does not know instead of taking it for a known one. Rows marked "can change" can change at any time. A test compares this table with real output.
 
 Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are those of the scenario. Dated lists are in time order. The sequence within one minute can depend on identifiers and is not promised, so compare the entries of one minute without it. `[]` is a list and `{}` an object with one entry for each identifier.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `stateVersion` | number | 1 |
+| `stateVersion` | number | 2 |
 | `minute` | number | The minute the state was read |
+| `history.from` | number or null | The first day of the record that is kept, counted from 1. `null` if nothing was cut. **The dated lists `departures`, `arrivals`, `delays`, `journal`, `orders` and `reports` hold the kept days, and of older ones only what something still refers to** |
+| `history.period` | number | How many days before today the scenario keeps |
+| `history.limit` | text or null | What cut the days before that: `PERIOD`, or `RECORDS` if there were too many |
 | `places{}` | text | For every ship its station, or `from>to` at sea. Free names in a v1 world can contain `>` themselves |
 | `fuel{}` | number | For every station what it holds, the reserve included. Empty in a v1 world |
 | `departures[].ship` | text | One entry for each departure. Empty in a v1 world, which logs only arrivals |
@@ -135,7 +140,7 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `arrivals[].station` | text | |
 | `delays[].convoy` | text | One entry for each interruption that delayed a convoy at sea |
 | `delays[].minute` | number | When it began |
-| `delays[].minutes` | number | How much later the convoy arrives than planned before it |
+| `delays[].minutes` | number | How much later the convoy arrives than planned before it. If an earlier delay of hers was cut, its minutes are in the first one that is kept |
 | `commitments[].id` | text | Sorted by this. A meeting of the scenario, or `offer:` and its identifier for one that a letter promised |
 | `commitments[].kind` | text | `MEETING`, `VOYAGE` |
 | `commitments[].by` | text | The character who gave it |

@@ -25,6 +25,25 @@ public class DeskScreenTests
         return Desk.Desk.Open(Demonstration.Convoy(scenario, campaign.Save()), store ?? new(), kind);
     }
 
+    [Fact]
+    public void The_journal_says_when_older_days_are_not_kept()
+    {
+        var whole = Open();
+        var brief = Open(change: sample => sample["historyDays"] = 2);
+        foreach (var desk in new[] { whole, brief })
+        {
+            Assert.DoesNotContain("not kept yet", desk.Journal.Body, StringComparison.Ordinal);
+            Assert.True(desk.InstructConvoy(Both).IsQueued);
+            To(desk, 25000);
+        }
+        // Minute 25,000 is on day 18.
+        Assert.Contains("Days before Day 16 are not kept yet. Only what still matters", Flat(brief.Journal.Body), StringComparison.Ordinal);
+        Assert.DoesNotContain("not kept yet", whole.Journal.Body, StringComparison.Ordinal);
+        // She sailed on day 11, and the convoy's voyage still matters.
+        Assert.Contains("sailed from Amber Quay for Saltmere", Flat(brief.Journal.Body), StringComparison.Ordinal);
+        Assert.All(brief.Journal.Body.Split('\n'), line => Assert.InRange(line.Length, 0, 79));
+    }
+
     private static void To(Desk.Desk desk, long minute) => desk.Advance(minute - desk.Now.Minutes);
 
     /// <summary>Everything a scene can draw, as text.</summary>
@@ -335,6 +354,17 @@ public class DeskScreenTests
         leader["abilities"] = JsonNode.Parse("""{ "tactics": 9, "logistics": 9, "administration": 9 }""");
     }
 
+    /// <summary>The leader aboard a sixth ship, which can sail after the convoy.</summary>
+    private static void Behind(JsonNode sample)
+    {
+        Aboard(sample);
+        sample["characters"]!.AsArray().Single(one => (string?)one!["id"] == "ch-a0")!["escort"] = "sh-a6";
+        var ship = sample["escorts"]!.AsArray().Single(one => (string?)one!["id"] == "sh-a2")!.DeepClone();
+        ship["id"] = "sh-a6";
+        sample["escorts"]!.AsArray().Add(ship);
+        sample["names"]!["sh-a6"] = "Dotterel";
+    }
+
     /// <summary>The leader aboard a ship, a fleet without a commander, and a ship that has moved.</summary>
     [Fact]
     public void The_lists_follow_the_leader_the_posts_and_the_ships()
@@ -419,6 +449,17 @@ public class DeskScreenTests
         Assert.Contains("The berths are empty", Flat(Body(ashore, "station:16200")), StringComparison.Ordinal);
         Assert.Equal("Happened Day 12 · 00:00 · Reached you Day 12 · 06:00", ashore.Inbox.SelectMany(x => x.Items).Single(x => x.Key == "station:16200").Times);
 
+        // She docks after the convoy and before the deadline. Kept says that it is in, which she has not heard yet.
+        var behind = Open(news: 360, change: Behind);
+        Sails(behind, Both);
+        To(behind, 14450);
+        Gives(behind, "sh-a6", "st-a2");
+        To(behind, 15840);
+        Assert.Equal("You are at Saltmere", behind.Top.Here);
+        Assert.DoesNotContain(behind.Inbox.SelectMany(x => x.Items), x => x.Key.StartsWith("station", StringComparison.Ordinal) || x.Key.StartsWith("national", StringComparison.Ordinal));
+        To(behind, 15960);
+        Assert.Contains("Reached Saltmere", Flat(Body(behind, "national:15960")), StringComparison.Ordinal);
+
         // Aboard, she is in port before she reads of the missed deadline. Then one report says it all.
         var aboard = Open(RunKind.Interrupted, news: 1440, change: Aboard);
         aboard.InstructConvoy(Both);
@@ -434,15 +475,18 @@ public class DeskScreenTests
     {
         var found = new SortedSet<string>();
         foreach (var delay in new[] { 0, 360, 1440 })
-            foreach (var isAboard in new[] { false, true })
+            foreach (var leader in new[] { "ashore", "aboard", "behind" })
                 foreach (var kind in new[] { RunKind.Calm, RunKind.Interrupted })
                 {
-                    var desk = Open(kind, news: delay, change: isAboard ? Aboard : null);
-                    desk.InstructConvoy(Both);
-                    for (var minute = 14400; minute <= 18000; minute += 120)
+                    var desk = Open(kind, news: delay, change: leader switch { "aboard" => Aboard, "behind" => Behind, _ => null });
+                    // Behind: her ship sails alone after the convoy, and is in port before the deadline.
+                    Sails(desk, Both);
+                    To(desk, 14450);
+                    if (leader == "behind") Gives(desk, "sh-a6", "st-a2");
+                    for (var minute = 14460; minute <= 18000; minute += 120)
                     {
                         To(desk, minute);
-                        var at = $"{delay} {(isAboard ? "aboard" : "ashore")} {kind}";
+                        var at = $"{delay} {leader} {kind}";
                         try
                         {
                             foreach (var link in LinksOf(desk))
@@ -458,6 +502,31 @@ public class DeskScreenTests
                     }
                 }
         Assert.Empty(found);
+    }
+
+    [Fact]
+    public void After_a_late_arrival_the_promise_links_the_first_report_and_the_convoy_the_last()
+    {
+        var desk = Open(RunKind.Interrupted, news: 360);
+        Sails(desk, Both);
+        To(desk, 18000);
+        var national = desk.Inbox.SelectMany(x => x.Items).Where(x => x.Key.StartsWith("national", StringComparison.Ordinal)).OrderBy(x => x.Reached).ToList();
+        Assert.Equal(["National report · deadline passed", "National report · closed late"], national.Select(x => x.Subject));
+        Assert.Equal(national[0].Key, desk.Promises[0].Link.Id);
+        Assert.Contains(desk.Panel(Place.Convoy, "cv-1")!.Links, x => x.Id == national[1].Key);
+    }
+
+    /// <summary>The delay happened before the hour of the meeting, and the news of it come after.</summary>
+    [Fact]
+    public void A_notice_does_not_change_after_it_was_read()
+    {
+        var desk = Open(RunKind.Interrupted, news: 360);
+        Sails(desk, Both);
+        To(desk, 15120);
+        var key = desk.Inbox.SelectMany(x => x.Items).Single(x => x.Key.StartsWith("CommitmentJudged", StringComparison.Ordinal)).Key;
+        var before = Body(desk, key);
+        To(desk, 18000);
+        Assert.Equal(before, Body(desk, key));
     }
 
     /// <summary>What every screen offers to open.</summary>

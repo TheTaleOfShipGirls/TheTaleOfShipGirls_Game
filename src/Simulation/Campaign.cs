@@ -19,6 +19,7 @@ public sealed class Campaign
     private readonly OrderRules rules;
     private readonly PeopleRules people;
     private readonly NewsRules news;
+    private readonly HistoryRules history;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -29,6 +30,7 @@ public sealed class Campaign
     {
         offices = new(scenario.Details);
         news = new(scenario, offices);
+        history = new(scenario, offices);
         people = new(scenario, offices, news);
         rules = new(map, offices, people);
         (this.scenario, this.map) = (scenario, map);
@@ -54,7 +56,7 @@ public sealed class Campaign
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
             Posts.From(scenario),
             Society.From(scenario),
-            [],
+            new(),
             new(),
             new()));
         campaign.state = campaign.people.Begin(campaign.state);
@@ -76,6 +78,15 @@ public sealed class Campaign
     public byte[] Save() => StateCodec.Write(StateCodec.Encode(fingerprint, state));
 
     internal CampaignState State => state;
+
+    /// <summary>Days that were cut. No rule reads them, and the state holds only the name of the newest.</summary>
+    internal ImmutableList<ClosedDay> Closed { get; private set; } = [];
+
+    /// <summary>For tests. Nothing writes these days to disk yet, so a game that kept them would only grow.</summary>
+    internal bool KeepsClosed { get; set; }
+
+    /// <summary>Another number is for tests.</summary>
+    internal int MostRecords { get; set; } = HistoryRules.MostRecords;
 
     public SimTime Now => state.Schedule.Now;
 
@@ -153,7 +164,8 @@ public sealed class Campaign
             // Nobody can know of an interruption that is about to strike.
             Schedule = start.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
                 .Aggregate(start.Schedule, (schedule, item) => schedule.Cancel(item))
-        });
+        })
+        { MostRecords = MostRecords };
         foreach (var other in others) trial.Submit(other with { Number = trial.NextNumber(other.Issuer) });
         var number = trial.NextNumber(order.Issuer);
         return (trial, trial.Submit(order with { Number = number }).IsQueued ? number : 0);
@@ -163,12 +175,20 @@ public sealed class Campaign
     public void AdvanceTo(SimTime target)
     {
         if (target < Now || target > SimTime.Limit) throw new ArgumentOutOfRangeException(nameof(target));
-        var next = state;
-        while (next.Schedule.Take(target) is { } due)
+        var (next, closed) = (state, Closed);
+        do
         {
-            next = Handle(next with { Schedule = due.Remaining }, due.Key.Time, due.Item);
+            // The oldest days are cut after the first minute of a day, so the steps of the clock change nothing.
+            var midnight = new SimTime((History.DayOf(next.Schedule.Now) + 1) * SimTime.MinutesPerDay);
+            var stop = midnight < target ? midnight : target;
+            while (next.Schedule.Take(stop) is { } due) next = Handle(next with { Schedule = due.Remaining }, due.Key.Time, due.Item);
+            next = next with { Schedule = next.Schedule.FinishAt(stop) };
+            if (stop != midnight) continue;
+            (next, var days) = history.Cut(next, midnight, MostRecords);
+            if (KeepsClosed) closed = closed.AddRange(days);
         }
-        state = next with { Schedule = next.Schedule.FinishAt(target) };
+        while (next.Schedule.Now < target);
+        (state, Closed) = (next, closed);
     }
 
     public CampaignView View() => new(
@@ -180,7 +200,8 @@ public sealed class Campaign
         [.. state.Fuel.Stations.Select(pair => new StationView(pair.Key, pair.Value.Tonnes, pair.Value.Reserve))],
         [.. state.Convoys.Plans.Select(pair => View(pair.Key, pair.Value, state.Convoys.Voyages.GetValueOrDefault(pair.Key)))],
         ViewPeople(),
-        [.. state.Delegated.Select(id => new FleetId(id))]);
+        [.. state.Delegated.Select(id => new FleetId(id))],
+        history.View(state));
 
     private PeopleView ViewPeople() => new(
         [.. (scenario.Details?.Posts ?? []).Select(post => post.Id).Order(StringComparer.Ordinal).Select(post =>
@@ -191,12 +212,15 @@ public sealed class Campaign
             x.Escorts, new(x.Deadline), state.Society.Promises.GetValueOrDefault(x.Id)?.Outcome ?? Outcome.Open, state.Society.Promises.GetValueOrDefault(x.Id)?.Supplied ?? 0))],
         [.. state.Society.Trusts.Values.Select(x => new StandingView(x.From, x.To, x.Value < Trust.Start ? Standing.Cooler : Standing.Warmer))]);
 
+    /// <summary>How many reports this reader has had, those of the days that were cut included.</summary>
+    public long ReportCount(string observer) => state.Knowledge.Readers.GetValueOrDefault(observer)?.Count ?? 0;
+
     /// <summary>
     /// What a post, a leader's office or a person has been told, oldest first. A person's list includes
-    /// what she learned while she held a post.
+    /// what she learned while she held a post. Of the days that were cut it has only what something still refers to.
     /// </summary>
-    public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select((known, index) =>
-        state.Events[(int)known.Event - 1] is var item ? Knowledge.Show(index + 1, known, item.Kind, item.Time, item.Facts, item.Order) : null!)];
+    public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select(known =>
+        state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order) : null!)];
 
     /// <summary>
     /// The officers who could take a post, the best first. Only a leader's office reads abilities, and only of its own officers.

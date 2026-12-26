@@ -482,7 +482,18 @@ internal sealed partial class ConvoyCheck
         await Look("refused-3-warning");
         Expect(Says("would be refused"), "warns of an order that would be refused");
         await Use("confirm");
+        // The convoy sails while one ship's instruction lies over the convoy's.
+        scene.Follow(new(Maritime.Desk.Place.Decision, "", ""));
+        await Frames(2);
+        Expect(Has("pick-convoy-0"), "the convoy can still be instructed");
+        scene.Follow(new(Maritime.Desk.Place.Decision, "sh-a3", ""));
         await To(14401);
+        await Press(Key.Escape);
+        Expect(!Has("pick-convoy-0") && All().Any(x => Patch.KeyOf(x)?.StartsWith("pick-", StringComparison.Ordinal) == true), "Esc goes back to what can still be ordered");
+        while (Has("window")) await Press(Key.Escape);
+        await Use("instruct");
+        Expect(!Has("pick-convoy-0") && All().Any(x => Patch.KeyOf(x)?.StartsWith("pick-", StringComparison.Ordinal) == true), "without a convoy to instruct it opens on single ships");
+        await Press(Key.Escape);
         Expect(Has("news") && All().OfType<Label>().Any(x => x.Text.StartsWith("Order refused", StringComparison.Ordinal)), "says that an order was refused");
         // The next deadline changes while its button is held down.
         var deadline = Next;
