@@ -21,7 +21,7 @@ Whole numbers only. A day is a minute divided by 1,440, rounded down. The clock 
 | --- | --- |
 | An event | Has an office that is asked, a first and a last day, requirements, a number of days to answer, two or more choices, and a default |
 | Requirement | A fact is at least, at most or exactly a number. Yes is 1 and no is 0. All of an event's requirements must hold |
-| Opens | On the first day from its first to its last day on which the requirements hold. Once, ever |
+| Opens | On the first day from its first to its last day on which the requirements hold. Once, ever. A fact that such an event needs has to be told every day of its window, or the day is refused with `MISSING_FACT` |
 | Lapses | At the end of its last day, if it has not opened. It never opens later |
 | Deadline | The day it opened plus its days to answer. An answer on that day still counts |
 | Default | Taken on the deadline if there is no answer. **Silence never accepts:** a choice marked as accepting what somebody offers cannot be a default |
