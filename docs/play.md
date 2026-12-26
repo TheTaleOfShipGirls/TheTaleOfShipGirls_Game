@@ -32,6 +32,8 @@ The app still has the name of an older sample. It opens the convoy. It has no si
 
 The four buttons at the left open lists: the nations, your fleets, your ships and the stations. Press a row to see what you can do with it. What cannot be done now stays there and says why. A list stays open beside a panel, so you can go through it row by row.
 
+Press an officer's name on a panel, or **About** in a list, to open that officer's page: post, whereabouts, standing with you, what your office told her, promises and abilities.
+
 **Send one ship** does not settle the escort decision. You are still asked, and the fleet's plan still stands if you give no other instruction. If the ship you sent is one of its two, the plan is refused and no convoy sails.
 
 To stop on the way, save. **Resume the last save** on the first page goes on from there.
@@ -66,6 +68,16 @@ bash tools/play.sh -- --world /full/path/to/world.json
 ```bash
 open "build/Harbor Check.app" --args -- --world /full/path/to/world.json
 ```
+
+## Pictures of officers
+
+The program has none of its own and shows initials. It can show yours, for a scenario that names pictures. The convoy sample does not name any yet. Put the PNG files into one folder, each named after its picture in the scenario, for example `officer-1.png`, and give the folder's full path. A picture is cut to 4 by 5 about its middle. The variable `MARITIME_PICTURES` does the same as the option.
+
+```bash
+bash tools/play.sh -- --pictures /full/path/to/pictures
+```
+
+A missing or broken file shows the initials. After you change a file, start the program again.
 
 ## The three branches
 

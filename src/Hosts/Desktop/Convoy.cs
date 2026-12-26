@@ -53,6 +53,7 @@ public partial class Convoy : Control
     internal ICampaignStore Store { get; set; } = null!;
     internal Desk.Desk? Desk { get; private set; }
     internal Pacer Pacer { get; } = new();
+    internal Pictures Pictures { get; set; } = new(null);
 
     /// <summary>Longer than a double click takes, so its second half does not answer a question nobody could read.</summary>
     internal const double QuestionTime = 0.6;
@@ -73,13 +74,15 @@ public partial class Convoy : Control
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Harbor.tscn");
             return;
         }
-        // The option comes last, so that a check can be given another world too.
-        string? path = null;
-        if (args is [.., WorldOption, var named]) (path, args) = (named, args[..^2]);
-        else if (System.Environment.GetEnvironmentVariable(WorldVariable) is { Length: > 0 } set) path = set;
+        // Options come last, so that a check can be given another world or folder too.
+        var options = new Dictionary<string, string>();
+        while (args is [.., (WorldOption or Pictures.Option) and var option, var value] && options.TryAdd(option, value)) args = args[..^2];
+        string? Named(string option, string variable) => options.GetValueOrDefault(option) ?? (System.Environment.GetEnvironmentVariable(variable) is { Length: > 0 } set ? set : null);
+        var path = Named(WorldOption, WorldVariable);
+        Pictures = new(Named(Pictures.Option, Pictures.Variable));
         // A check has a world of its own.
         LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
-        using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
+        LoadSample();
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
         (introduction, startClock) = (first.Introduction, first.Top.Clock);
@@ -595,6 +598,14 @@ public partial class Convoy : Control
         if (scale <= 1) return;
         window.Size = window.MinSize;
         window.MoveToCenter();
+    }
+
+    /// <param name="change">For a check that needs another sample.</param>
+    internal void LoadSample(Func<string, string>? change = null)
+    {
+        var text = System.Text.Encoding.UTF8.GetString(Bytes("convoy.json"));
+        using var input = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(change?.Invoke(text) ?? text));
+        demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
     }
 
     private static Stream Resource(string name) => typeof(Convoy).Assembly.GetManifestResourceStream(name) ?? throw new InvalidDataException("MISSING_SAMPLE");

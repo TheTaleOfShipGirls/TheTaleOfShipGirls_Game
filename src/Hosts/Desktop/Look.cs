@@ -20,6 +20,7 @@ internal static partial class Look
         Text(theme, "Quiet", Small, Faded);
         Text(theme, "Warning", Body, Warn);
         Text(theme, "Clock", 22, Light);
+        Text(theme, "Initials", 40, Faded);
         Text(theme, "OnDark", Body, Light);
         Text(theme, "Mono", 15, Ink);
         theme.SetFont("font", "Mono", new SystemFont { FontNames = ["Menlo", "Consolas", "DejaVu Sans Mono", "Liberation Mono", "monospace"] });
@@ -34,6 +35,7 @@ internal static partial class Look
         Box(theme, "Bar", Shore, Shore, 0, 8, 2, isRound: false);
         Box(theme, "Rail", Shore, Shore, 0, 3, 4, isRound: false);
         Box(theme, "Sheet", Paper, Shore, 2, 14, 10);
+        Box(theme, "Frame", new("e4e0d4"), new("74828a"), 2, 4, 4, isRound: false);
         Box(theme, "News", Alarm, Warn, 1, 10, 2);
         Box(theme, "Page", Paper, Paper, 0, 24, 16, isRound: false);
         var outline = Flat(Colors.Transparent, new Color("c2410c"), 3, 0, 0);
