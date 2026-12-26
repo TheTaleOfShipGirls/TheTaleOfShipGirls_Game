@@ -217,6 +217,13 @@ internal sealed partial class ConvoyCheck
             Expect(!IsOff("world-open") && Says(says) && Says(file) && Globe.Chart.Stations.Count == stations, $"says {says}");
         }
         Own("This is your own world", 1);
+        // A world that was named is never replaced, neither by the player's own nor by the sample.
+        scene.LoadWorld(Path.Combine(folder, "missing.json"), file);
+        scene.GoToStart();
+        Expect(IsOff("world-open") && Says("WORLD_MISSING"), "a named world that is missing is not replaced");
+        scene.LoadWorld(file, Path.Combine(folder, "missing.json"));
+        scene.GoToStart();
+        Expect(!IsOff("world-open") && Says($"This is the world that was named at the start, {file}."), "says which world was named");
         File.WriteAllText(file, "{");
         Own("This is the invented sample, because your own world cannot be used", 9);
         Expect(Says("WORLD_JSON"), "says what is wrong with it");

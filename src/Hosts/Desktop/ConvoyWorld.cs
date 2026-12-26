@@ -30,7 +30,7 @@ public partial class Convoy
         (globe, worldProblem, worldNote, showsWorld) = (null, null, "This is the invented sample.", false);
         if (path is not null)
         {
-            worldNote = "This is the world that was named at the start.";
+            worldNote = $"This is the world that was named at the start, {path}.";
             // The engine changes the working folder, so a relative path would mean another file.
             globe = Path.IsPathFullyQualified(path) ? Read(() => File.OpenRead(path)) : Refuse("WORLD_PATH The path must be a full one.");
             return;
