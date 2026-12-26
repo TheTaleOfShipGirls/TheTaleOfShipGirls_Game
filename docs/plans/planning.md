@@ -22,6 +22,7 @@ Whole numbers only. The figures in *italics* are data.
 | Can give | What a station has above its own *full mark*, less what is already promised to convoys that have not sailed. If it could give down to its low mark, two stations would send each other the same fuel, day after day |
 | Convoy | At most one a day for each station in need, the emptiest first in proportion to its reserve. It comes from the nearest own station that can give the *least cargo*, and fills up to the *full mark*, but carries no more than the *most cargo* |
 | Escort | The weakest free ship at the source that may escort and can reach the destination. Her fleet's office orders the convoy. Without one it goes alone, the office of the source station orders it, and the reason says so |
+| Below the reserve | If nobody can give, a station below its reserve is still helped: the giver keeps only its low mark, and the convoy fills the other up to its low mark |
 | Return | A free ship that is not where the most of her fleet's free strength lies goes there, if she can reach it. A voyage leaves an escort where it ends, and a scattered fleet could never attack |
 | Defence of a zone | The guns of every enemy station known there, and every enemy ship seen there in the last *few days*. Only governments at war with us count. If the guns of one enemy station there are unknown, the zone is not attacked |
 | Free fleet | All its ships are free, at one station, and none was just taken as an escort |
@@ -51,8 +52,8 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - **Blindness.** In a small invented world, an enemy ship that nobody has seen is moved or made stronger, and the choice stays the same. One that was seen does change it.
 - The same knowledge in another order, or under another language of the computer, gives the same proposals and the same text.
 - Every refusal of a briefing that makes no sense, and several at once. Impossible figures of the rule throw.
-- Sixty days in a row in a small world: two stations never send each other the same fuel, and a fleet that escorts comes together again and attacks.
-- In random briefings no station gives below its full mark, no ship or fleet is used twice, and no proposal names something that is not in the briefing.
+- Sixty days in a row in a small world: two stations never send each other the same fuel, none stays dry while another has more than its low mark, and a fleet that escorts comes together again and attacks.
+- In random briefings no station gives below its full mark, or below its low mark to one under its reserve, no ship or fleet is used twice, and no proposal names something that is not in the briefing.
 
 ## For the wiring
 
@@ -66,6 +67,11 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - A proposal can still be refused when it is given, for example because two take fuel from one station. Nothing has to be told to the module: the next day's briefing shows it.
 - Compare two proposals with `==`. A briefing or a result holds lists, which compare by reference.
 - `Holding` lists our fleets that stay in waters our side holds, with the whole days left. A landing ends before its fleet goes home, so staying needs no further order. For a second station there, the fleet usually has to come again.
+
+## Known limits
+
+- **A small fleet can settle where it last escorted.** The place with the most of her fleet's free strength counts as its home. With two equal ships, the second can follow the first. Then most convoys go alone. They can still attack from there. A home for each fleet, given by the campaign, would end this.
+- A ship without a direct route to her fleet does not go back, and a convoy never goes over a third station.
 
 ## Left out
 

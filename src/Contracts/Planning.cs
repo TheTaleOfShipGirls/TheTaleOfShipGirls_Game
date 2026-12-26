@@ -4,7 +4,7 @@ namespace Maritime;
 
 /// <summary>The figures of the planning rules. They are data. The marks are percentages of a station's reserve.</summary>
 /// <param name="LowPercent">Below this mark a station needs fuel. Above 100.</param>
-/// <param name="FillPercent">A convoy fills a station up to this mark, and only what lies above it is taken from another. Above the low mark, or two stations would send each other the same fuel.</param>
+/// <param name="FillPercent">A convoy fills a station up to this mark, and only what lies above it is taken from another. Below its reserve it is helped even by one that is only above its low mark, up to its own low mark.</param>
 /// <param name="BeatPercent">A fleet attacks only with at least this percentage of the known defence.</param>
 /// <param name="SightingDays">An older sighting does not count.</param>
 /// <param name="StayDays">For an attacking fleet. At least two more than a landing takes, because a fleet arrives between two decisions.</param>

@@ -98,7 +98,7 @@ public class PlanningTests
     public void Fuel_promised_to_a_convoy_that_has_not_sailed_is_gone_from_its_source()
     {
         // 1,000 above the full mark. 950 are promised elsewhere, so 50 are left.
-        OwnStation[] stations = [Station("base", 300, 400), Station("port", 1900, 300)];
+        OwnStation[] stations = [Station("base", 450, 400), Station("port", 1900, 300)];
         Assert.Empty(Decide(Known(stations, convoys: [new("port", "east", 950, false)])));
         Assert.Single(Decide(Known(stations, convoys: [new("port", "east", 950, true)])));
         // What is promised can make the source itself needy.
@@ -128,11 +128,28 @@ public class PlanningTests
         Assert.Equal(["post-port: convoy port > base 900 t with nobody"], Lines(result.Proposals));
     }
 
+    /// <summary>Nobody has fuel above the full mark of 1,200. Below its reserve a station is helped all the same, up to its low mark.</summary>
+    [Theory]
+    [InlineData(399, 1199, 201)]
+    [InlineData(400, 1199, null)]
+    [InlineData(0, 1199, 599)] // The giver keeps its low mark of 600.
+    [InlineData(0, 700, 100)]
+    [InlineData(0, 699, null)]
+    public void Below_its_reserve_a_station_gets_fuel_that_others_would_keep(long fuel, long other, int? sent) =>
+        Assert.Equal(sent, (int?)Decide(Known([Station("base", fuel, 400), Station("port", other, 400)])).OfType<ProposeConvoy>().SingleOrDefault()?.Fuel);
+
+    [Fact]
+    public void Fuel_above_a_full_mark_is_taken_first_even_from_farther_away()
+    {
+        var proposals = Decide(Known([Station("base", 0, 400), Station("near", 1199, 400), Station("port", 1300, 400)]));
+        Assert.Equal(["post-port: convoy port > base 100 t with nobody"], Lines(proposals));
+    }
+
     [Fact]
     public void Proportions_are_compared_exactly()
     {
         // The first is fuller by 9 tonnes in 100,000.
-        var needy = Decide(Known([Station("base", 10_009, 100_000), Station("east", 10_000, 100_000), Station("port", 1000, 300)]));
+        var needy = Decide(Known([Station("base", 110_009, 100_000), Station("east", 110_000, 100_000), Station("port", 1000, 300)]));
         Assert.Equal("east", needy.OfType<ProposeConvoy>().Single().To);
     }
 
@@ -247,7 +264,17 @@ public class PlanningTests
     {
         var orders = Days(60, use, escortFuel, new() { ["port"] = 1500, ["base"] = 100 }, Fleet("home", Ship("a", 5), Ship("b", 5)));
         Assert.All(orders.Select(x => x.Order).OfType<ProposeConvoy>(), x => Assert.Equal("port", x.From));
-        Assert.InRange(orders.Count(x => x.Order is ProposeConvoy), 1, 3);
+        Assert.InRange(orders.Count(x => x.Order is ProposeConvoy), 1, 4);
+    }
+
+    [Fact]
+    public void No_station_stays_dry_while_another_has_more_than_it_needs()
+    {
+        var stock = new Dictionary<string, long> { ["port"] = 1299, ["near"] = 1299, ["base"] = 0 };
+        var orders = Days(60, 5, 0, stock, Fleet("home", Ship("a", 5)));
+        Assert.True(stock["base"] > 0);
+        Assert.InRange(orders.Count(x => x.Order is ProposeConvoy), 1, 5);
+        Assert.All(orders.Select(x => x.Order).OfType<ProposeConvoy>(), x => Assert.Equal("base", x.To));
     }
 
     [Fact]
@@ -386,15 +413,15 @@ public class PlanningTests
     }
 
     [Fact]
-    public void Convoys_come_first_then_landings_then_the_attack()
+    public void Convoys_come_first_then_returns_then_landings_then_the_attack()
     {
         var all = Held(7) with
         {
             Stations = [LowBase[0], LowBase[2]],
             Foreign = [Enemy("cape", 200), Enemy("isle", 0)],
-            Fleets = [Fleet("first"), Fleet("second", Ship("b", 900, reach: 900, canEscort: false))],
+            Fleets = [Fleet("first"), Fleet("second", Ship("b", 900, reach: 900, canEscort: false)), Fleet("third", Ship("c", 5, canEscort: false), Ship("d", 1, station: "near"))],
         };
-        Assert.Equal(["convoy", "landing", "attack"], Lines(Decide(all)).Select(x => x.Split(' ')[1]));
+        Assert.Equal(["convoy", "return", "landing", "attack"], Lines(Decide(all)).Select(x => x.Split(' ')[1]));
     }
 
     // What it may know.
@@ -488,8 +515,9 @@ public class PlanningTests
             foreach (var station in briefing.Stations)
             {
                 var taken = sent.Where(x => x.From == station.Id).Sum(x => x.Fuel);
+                var least = sent.Any(x => x.From == station.Id && x.Reason.Contains("below its reserve", StringComparison.Ordinal)) ? 150 : 300;
                 var promised = briefing.Convoys.Where(x => x.From == station.Id && !x.HasSailed).Sum(x => x.Fuel);
-                if (taken > 0) Assert.True(100 * (station.Fuel - promised - taken) >= 300 * station.Reserve);
+                if (taken > 0) Assert.True(100 * (station.Fuel - promised - taken) >= least * station.Reserve);
             }
             Assert.All(sent, x => Assert.InRange(x.Fuel, 100, 900));
             var ships = briefing.Fleets.SelectMany(fleet => fleet.Ships.Select(ship => (fleet, ship))).ToDictionary(x => x.ship.Id);

@@ -27,21 +27,29 @@ public static class Planner
         var stock = briefing.Stations.ToDictionary(x => x.Id, x => x.Fuel - briefing.Convoys.Where(c => c.From == x.Id && !c.HasSailed).Sum(c => c.Fuel), StringComparer.Ordinal);
         var coming = briefing.Stations.ToDictionary(x => x.Id, x => briefing.Convoys.Where(c => c.To == x.Id).Sum(c => c.Fuel), StringComparer.Ordinal);
         long Has(OwnStation x) => stock[x.Id] + coming[x.Id];
-        long Spare(OwnStation x) => stock[x.Id] - Mark(x, rules.FillPercent);
+        long Spare(OwnStation x, int kept) => stock[x.Id] - Mark(x, kept);
+        (OwnStation? From, int? Miles) Nearest(OwnStation to, int kept) => briefing.Stations.Where(x => x.Id != to.Id && Spare(x, kept) >= rules.LeastCargo).Select(x => (x, Miles(sea, x.Id, to.Id)))
+            .Where(x => x.Item2 is not null).OrderBy(x => x.Item2).ThenBy(x => x.x.Id, StringComparer.Ordinal).FirstOrDefault();
 
         var away = Away(briefing);
         var ships = briefing.Fleets.Where(x => !away.Contains(x.Id)).SelectMany(fleet => fleet.Ships.Where(x => x.IsFree && x.CanEscort).Select(ship => (fleet.Office, Ship: ship))).ToList();
         var proposals = new List<ProposeConvoy>();
-        // Without a reserve there is nothing to keep. A station that gives stays at its full mark, so none is in need because of this.
+        // Without a reserve there is nothing to keep. A station that gives stays at its low mark or above, so none is in need because of this.
         // The proportion is exact: two of them differ by at least 1 in the square of the largest reserve.
         foreach (var to in briefing.Stations.Where(x => x.Reserve > 0 && Has(x) < Mark(x, rules.LowPercent)).OrderBy(x => (Int128)Has(x) * 1_000_000_000_000_000_000 / x.Reserve).ThenBy(x => x.Id, StringComparer.Ordinal).ToList())
         {
-            var (from, miles) = briefing.Stations.Where(x => x.Id != to.Id && Spare(x) >= rules.LeastCargo).Select(x => (x, Miles(sea, x.Id, to.Id)))
-                .Where(x => x.Item2 is not null).OrderBy(x => x.Item2).ThenBy(x => x.x.Id, StringComparer.Ordinal).FirstOrDefault();
+            var mark = rules.FillPercent;
+            var (from, miles) = Nearest(to, mark);
+            if (from is null && Has(to) < to.Reserve)
+            {
+                mark = rules.LowPercent;
+                (from, miles) = Nearest(to, mark);
+            }
             if (from is null) continue;
-            var fuel = Math.Min(Spare(from), Math.Clamp(Mark(to, rules.FillPercent) - Has(to), rules.LeastCargo, rules.MostCargo));
+            var fuel = Math.Min(Spare(from, mark), Math.Clamp(Mark(to, mark) - Has(to), rules.LeastCargo, rules.MostCargo));
             var escort = ships.Where(x => x.Ship.Station == from.Id && x.Ship.EscortReach >= miles).OrderBy(x => x.Ship.Strength).ThenBy(x => x.Ship.Id, StringComparer.Ordinal).FirstOrDefault();
             var reason = Text($"{to.Id} has {to.Fuel} t, {to.Fuel - stock[to.Id]} t of it promised, and {coming[to.Id]} t on the way for a reserve of {to.Reserve} t, told on day {to.Learned + 1}. {from.Id}, {miles} miles away, is the nearest that can spare enough. ")
+                + (mark == rules.LowPercent ? "It gives what it would rather keep, because the other is below its reserve. " : "")
                 + (escort.Ship is null ? "No escort there is free to go so far." : $"{escort.Ship.Id} is the weakest free escort there.");
             proposals.Add(new(escort.Office ?? from.Office, reason, from.Id, to.Id, fuel, escort.Ship?.Id));
             stock[from.Id] -= fuel;
