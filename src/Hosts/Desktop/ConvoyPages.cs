@@ -137,7 +137,7 @@ public partial class Convoy
         if (view.Panel is not { } link || Desk!.Panel(link.Place, link.Id) is not { } panel) return null;
         var actions = new HFlowContainer().With(panel.Links.Select(x => Press($"panel-link-{x.Place}-{x.Id}", x.Text, () => Follow(x))));
         if (panel.CanInstruct) actions.AddChild(Press("instruct", "Instruct this office", OpenDecision));
-        var sheet = Sheet("panel", panel.Title, height, Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
+        var sheet = Sheet("panel", panel.Title, height, panel.Portrait is { } portrait ? OfficerView(panel, portrait) : Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
         // Reachable only where no window lies over it.
         if (view.Window is Window.Decision || (view.Window is not null && view.HasSide)) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return sheet;
@@ -219,7 +219,8 @@ public partial class Convoy
     {
         if (Desk!.IsFinished) return [Say("The run is over. Nothing can be ordered any more.", "Heading")];
         var decision = Desk.Decision;
-        var onlyShip = view.Id == "" ? null : view.Id;
+        var isSingle = view.Id != "";
+        var onlyShip = view.Id is "" or AnyShip ? null : view.Id;
         var singles = Desk.Ships.Where(x => onlyShip is null || x.Ship == onlyShip).SelectMany(ship => ship.Destinations.Select(to => (Key: $"{ship.Ship}:{to.Station}", ship.Ship, to.Station))).ToList();
         var sails = decision.Choices.Select((x, index) => (Key: $"convoy-{index}", Choice: x)).ToList();
         var kind = Row(Kind("Sail the convoy", false), Kind("Send one ship", true));
@@ -264,7 +265,7 @@ public partial class Convoy
 
         Act Kind(string text, bool single) => Press(single ? "kind-ship" : "kind-convoy", $"{(isSingle == single ? "●" : "○")} {text}", () =>
         {
-            (isSingle, choice, view) = (single, null, view with { Id = "" });
+            (choice, view) = (null, view with { Id = single ? AnyShip : "" });
             Refresh();
         }, isSingle == single ? "Chosen" : "Button");
 

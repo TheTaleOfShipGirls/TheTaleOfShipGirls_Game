@@ -52,6 +52,8 @@ internal sealed partial class ConvoyCheck
         {
             Expect(scene.FocusKey() == "title", "the program itself starts with the focus on nothing that starts a run");
             scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
+            // A folder that the developer uses for playing says nothing here.
+            scene.Pictures = new(null);
             scene.GoToStart();
             var check = new ConvoyCheck(scene, pictures);
             scene.QuitInstead = () => check.quits++;
@@ -86,6 +88,7 @@ internal sealed partial class ConvoyCheck
             byKeyboard = keyboard;
             foreach (var branch in Branches) await PlayBranch(branch.Name, branch.Start, branch.Choice, branch.AnswerAt, branch.Answer, branch.Checksum);
         }
+        await Officers();
         await Question();
         await RunningClock();
         await Refusal();
@@ -469,11 +472,31 @@ internal sealed partial class ConvoyCheck
         await Use("instruct");
         await Use("kind-ship");
         await Look("refused-2-ships");
+        // From here to one ship's own instruction and back again.
+        var ship = Desk.List(Maritime.Desk.ListKind.Ships).First(x => x.Actions.Any(action => action.Link is { Place: Maritime.Desk.Place.Decision, Id: not "" }));
+        await Press(Key.H);
+        await Use($"row-{ship.Id}");
+        await Use($"act-{ship.Id}-{ship.Actions.ToList().FindIndex(x => x.Link is { Place: Maritime.Desk.Place.Decision })}");
+        Expect(Has("confirm") && !Has("pick-convoy-0"), "one ship has an instruction of her own");
+        await Press(Key.Escape);
+        await Press(Key.Escape);
+        Expect(Has("confirm") && Has("pick-sh-a1:st-a2") && !Has("pick-convoy-0"), "Esc goes back to sending one ship, not to the convoy");
         await Use("pick-sh-a1:st-a2");
         await Look("refused-3-warning");
         Expect(Says("would be refused"), "warns of an order that would be refused");
         await Use("confirm");
+        // The convoy sails while one ship's instruction lies over the convoy's.
+        scene.Follow(new(Maritime.Desk.Place.Decision, "", ""));
+        await Frames(2);
+        Expect(Has("pick-convoy-0"), "the convoy can still be instructed");
+        scene.Follow(new(Maritime.Desk.Place.Decision, "sh-a3", ""));
         await To(14401);
+        await Press(Key.Escape);
+        Expect(!Has("pick-convoy-0") && All().Any(x => Patch.KeyOf(x)?.StartsWith("pick-", StringComparison.Ordinal) == true), "Esc goes back to what can still be ordered");
+        while (Has("window")) await Press(Key.Escape);
+        await Use("instruct");
+        Expect(!Has("pick-convoy-0") && All().Any(x => Patch.KeyOf(x)?.StartsWith("pick-", StringComparison.Ordinal) == true), "without a convoy to instruct it opens on single ships");
+        await Press(Key.Escape);
         Expect(Has("news") && All().OfType<Label>().Any(x => x.Text.StartsWith("Order refused", StringComparison.Ordinal)), "says that an order was refused");
         // The next deadline changes while its button is held down.
         var deadline = Next;

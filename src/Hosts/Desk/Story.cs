@@ -19,7 +19,8 @@ internal sealed class Story
     public SimTime AsOf { get; }
     public IReadOnlyList<Report> Told { get; }
     public Convoy Plan => facts.Convoy;
-    public string Name => "Convoy " + Plan.Id.ToUpperInvariant();
+    public string Name => ConvoyName(Plan.Id);
+    public static string ConvoyName(string id) => $"Convoy {id.ToUpperInvariant()}";
     public string From => NameOf(Plan.From);
     public string To => NameOf(Plan.To);
     public int Miles => facts.World.Routes.Single(x => (x.From, x.To) == (Plan.From, Plan.To)).DistanceNm;
@@ -47,6 +48,24 @@ internal sealed class Story
     public string Title(CommitmentView x) => x.Kind == CommitmentKind.Voyage
         ? $"A place for {NameOf(x.To)} in the next convoy" : $"{(x.Id == Meeting.Id ? "Meeting" : "New meeting")} with {NameOf(x.To)} at {NameOf(x.Station!)}";
     public LetterView? Letter => facts.Letters.FirstOrDefault(x => x.Commitment == Meeting.Id && x.Sent <= AsOf);
+
+    /// <summary>
+    /// When the reports on the promise reach her, and the minute the station wrote its own. A late arrival has reports
+    /// too, but not before she knows of the missed deadline. A promise that was kept says that the convoy is in, so its
+    /// reports wait for that news: she can be in port when the promise is judged and not when the convoy came. If both reach her in one minute, the later one says it all.
+    /// </summary>
+    public IReadOnlyList<(SimTime Reached, SimTime Written)> Closings
+    {
+        get
+        {
+            if (Judged is not { } judged) return [];
+            if (Arrived is not { } arrived) return judged.Facts.Outcome is "KEPT" or "PARTLY_KEPT" ? [] : [(judged.Told, judged.Time)];
+            var both = arrived.Told > judged.Told ? arrived.Told : judged.Told;
+            if (arrived.Time <= judged.Time) return [(both, judged.Time)];
+            var late = (Reached: both, arrived.Time);
+            return late.Reached == judged.Told ? [late] : [(judged.Told, judged.Time), late];
+        }
+    }
 
     public string Status => Arrived is not null ? "Arrived" : Delayed is not null ? "Delayed" : Sailed is not null ? "Under way" : "In port";
 

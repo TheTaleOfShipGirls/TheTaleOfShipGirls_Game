@@ -49,7 +49,8 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
             + (isConvoys ? $" {story.Name}: {story.Status.ToLowerInvariant()}." : ""), !isConvoys ? [] :
             [
                 isOver ? new("Instruct", null, Over) : commander is null ? new("Instruct", null, $"{story.NameOf(fleet.Id)} cannot be ordered: its post is vacant.") : new("Instruct", new(Place.Decision, "", "")),
-                new("Open", new(Place.Fleet, fleet.Id, ""))
+                new("Open", new(Place.Fleet, fleet.Id, "")),
+                .. About(commander)
             ]);
     }
 
@@ -61,7 +62,7 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         if (ship.Fleet == story.Plan.Fleet)
             actions.Add(isOver ? new(send, null, Over) : port is null ? new(send, null, $"{name} cannot be ordered: the ship is at sea.")
                 : facts.HolderOf(facts.FleetPost) is null ? new(send, null, $"{name} cannot be ordered: nobody commands the fleet.") : new(send, new(Place.Decision, ship.Id, "")));
-        if (officer is not null) actions.Add(new($"About {story.NameOf(officer)}", new(Place.Person, officer, "")));
+        actions.AddRange(About(officer));
         if (port is not null) actions.Add(new($"Open {story.NameOf(port)}", new(Place.Station, port, "")));
         return new(ship.Id, name, $"{story.NameOf(ship.Fleet)}. {(officer is null ? "No officer" : $"Officer: {story.NameOf(officer)}")}. {Capital(story.Whereabouts(ship))}.", actions);
     }
@@ -72,6 +73,9 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         var here = facts.LeadersPort == station.Id ? " You are here." : "";
         var text = facts.Stock(station.Id) is { } stock ? $"Yours. {stock.Fuel} t of fuel, {Count(facts.ShipsOfHers.Count(x => facts.PortOf(x) == station.Id), "ship")} in port."
             : $"{nation}. Commander, stores and ships: not known.";
-        return new(station.Id, story.NameOf(station.Id), text + here, [new("Open", new(Place.Station, station.Id, ""))]);
+        var commander = facts.HolderOf(facts.World.Posts.Single(x => x.Kind == Post.StationKind && x.Of == station.Id));
+        return new(station.Id, story.NameOf(station.Id), text + here, [new("Open", new(Place.Station, station.Id, "")), .. About(commander)]);
     }
+
+    private IEnumerable<ListAction> About(string? officer) => officer is null ? [] : [new($"About {story.NameOf(officer)}", new(Place.Person, officer, ""))];
 }

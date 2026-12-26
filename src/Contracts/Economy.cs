@@ -52,7 +52,7 @@ public sealed record StationReading(StationId Station, long? Day, bool IsPresent
 /// <param name="Reserve">What it keeps back now.</param>
 /// <param name="Full">Up to here the station makes more. Null without an economy.</param>
 /// <param name="Makes">A day, as long as there is room. What the works put out is not in it.</param>
-/// <param name="Uses">A day.</param>
+/// <param name="Uses">A day. What the works take is not in it.</param>
 public sealed record GoodReading(string Good, long Stock, long Reserve, long? Full, long Makes, long Uses);
 
 /// <param name="Code">SHORT, WORKS_WAITING or YARD_WAITING.</param>

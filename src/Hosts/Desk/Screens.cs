@@ -33,7 +33,11 @@ public sealed record ConvoyMark(string Id, string Name, string From, string To, 
 }
 public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark Convoy);
 
-public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false);
+/// <param name="Portrait">Only on an officer's page. The first three lines stand beside it.</param>
+public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false, Portrait? Portrait = null);
+
+/// <param name="Picture">The name of a picture that the player may have, or null. Nobody has checked that there is one.</param>
+public sealed record Portrait(string Initials, string? Picture);
 
 /// <param name="Mark">ANSWER BY, NEW, read or DONE.</param>
 /// <param name="Default">What happens without an answer. Only for an item that needs one.</param>

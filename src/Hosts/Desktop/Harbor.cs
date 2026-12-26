@@ -122,6 +122,14 @@ public partial class Harbor : Control
         Refresh();
     }
 
+    /// <summary>The last ten entries. If there are fewer because older days were cut, it says so.</summary>
+    internal static string Recent(CampaignView view)
+    {
+        var entries = view.Log.TakeLast(10).Reverse().Select(Describe.Entry).ToList();
+        if (entries.Count < 10 && Describe.History(view) is { } kept) entries.Add($"Older days are not kept. {kept}");
+        return entries.Count == 0 ? "Nothing yet." : string.Join('\n', entries);
+    }
+
     private void Refresh()
     {
         var view = campaign.View();
@@ -129,7 +137,7 @@ public partial class Harbor : Control
         foreach (var (index, button) in speedButtons) button.SetPressedNoSignal(Speeds[index].Rate == Pacer.Rate);
         status.Text = string.Join('\n', view.Escorts.Select(Line).Concat(view.Pending.Select(
             order => $"Waiting: {order.Issuer} orders {(order.Command as DispatchEscort)?.Escort} to {(order.Command as DispatchEscort)?.Destination}")));
-        log.Text = view.Log.Count == 0 ? "Nothing yet." : string.Join('\n', view.Log.TakeLast(10).Reverse().Select(Describe.Entry));
+        log.Text = Recent(view);
         if (view.Pending.Count == 0 && notice.Text == OrderGiven) notice.Text = "";
         var chosen = Chosen();
         var waiting = view.Pending.Any(order => order.Command is DispatchEscort other && other.Escort == chosen.Escort);

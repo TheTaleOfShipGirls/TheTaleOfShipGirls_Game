@@ -165,6 +165,9 @@ internal static class Patch
             case (WorldMap old, WorldMap map):
                 old.Take(map);
                 break;
+            case (PictureFrame old, PictureFrame frame):
+                old.Take(frame);
+                break;
             case (NationSign old, NationSign sign):
                 old.Nation = sign.Nation;
                 break;

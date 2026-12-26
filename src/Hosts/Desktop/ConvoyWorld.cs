@@ -119,14 +119,17 @@ public partial class Convoy
         var info = new VBoxContainer();
         if (globe!.Station is { } station)
             info.With(Say(station.Name, "Heading"), Fields([new("Holder", globe.Chart.Nations[station.Nation]), new("Waters", station.Zone)], 60));
-        else if (globe.Zone is { } zone) info.With(Say(zone.Name, "Heading"), Say("A sea zone."));
-        else info.AddChild(Say("Press a station or a sea zone. Drag the map to move it, and use the wheel or + and − to zoom."));
+        else if (globe.Zone is { } zone) info.With(Say(zone.Name, "Heading"), Say(globe.Chart.Holders.HomeOf(zone.Id) is { } home
+            ? $"Home waters of {globe.Chart.Nations[home]}. No other nation has stations here." : "A sea zone. Home waters of nobody."), Say("Nobody has reported who controls it.", "Quiet"));
+        else if (globe.Owner is { } owner) info.With(Say($"Land of {globe.Chart.Nations[owner.Nation]}", "Heading"), Say($"It goes with {owner.Name}."));
+        else if (globe.IsLand) info.With(Say(globe.Chart.Holders.HasLand ? "Land of nobody" : "Land", "Heading"), Say(globe.Chart.Holders.HasLand ? "It goes with no station." : "This file does not say whose it is."));
+        else info.AddChild(Say("Press a station, land or a sea zone. Drag the map to move it, and use the wheel or + and − to zoom."));
         if (Desk is not null && pin is null) info.AddChild(Say("This world does not have the convoy's stations.", "Quiet"));
         var nations = new VBoxContainer().Wide();
         nations.AddThemeConstantOverride("separation", 0);
         for (var index = 0; index < globe.Chart.Nations.Count; index++)
             nations.AddChild(Row(new NationSign { Nation = index }, Say(globe.Chart.Nations[index], wraps: false)));
-        info.With(Say("Stations by holder", "Quiet"), new Scroll { Highest = 250 }.Keyed("world-nations").Wide().With(nations));
+        info.With(Say(globe.Chart.Holders.HasLand ? "Station, land and home waters by holder" : "Station and home waters by holder. This file does not say whose the land is.", "Quiet"), new Scroll { Highest = 250 }.Keyed("world-nations").Wide().With(nations));
         var box = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("world-info").With(info).At(1, 1, 1, 1, -InfoWidth - 12, -12, -12, -12);
         box.GrowVertical = GrowDirection.Begin;
         var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, Desk is null ? 0 : RailWidth, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);

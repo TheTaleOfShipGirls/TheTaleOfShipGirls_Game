@@ -359,6 +359,7 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     check(path, 1, "ABILITY", "--fixture")
     for person in data["characters"]:
         person.pop("abilities", None)
+        person.pop("picture", None)
     path.write_text(json.dumps(data))
     check(path, 0, counts, "--fixture")
     data["characters"][1]["picture"] = "portrait-1"
