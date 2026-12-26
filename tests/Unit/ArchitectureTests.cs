@@ -64,6 +64,7 @@ public class ArchitectureTests
     }
 
     [Theory]
+    [InlineData("Battle")]
     [InlineData("Economy")]
     [InlineData("Government")]
     [InlineData("Intelligence")]
@@ -136,7 +137,7 @@ public class ArchitectureTests
 
     [Fact]
     public void Every_simulation_module_is_covered_by_the_module_rule() =>
-        Assert.Equal(["Economy", "Government", "Intelligence", "Kernel", "Operations", "People", "Supply", "World"], Modules);
+        Assert.Equal(["Battle", "Economy", "Government", "Intelligence", "Kernel", "Operations", "People", "Supply", "World"], Modules);
 
     private static bool HasFloat(Type type) =>
         type == typeof(float) || type == typeof(double) || type == typeof(Half) || type == typeof(decimal)
