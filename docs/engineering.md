@@ -19,15 +19,12 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - Ships cannot visit another government. Nothing refills a station.
 
-## 2026-12-25 · The inside of a battle
+## 2026-12-25 · The end of a run says why
 
-Pull request 36. The [plan](plans/battle.md) has the rule, what the wiring needs and what is left out.
+The first person who played the convoy sample by hand could not say at its end who had decided what, or why the meeting was missed. The facts were there, spread over reports and a table of 14 rows.
 
-- Two sides meet, and one result comes after a set time. The request already carries what a battle played out minute by minute will need, so that it can replace this one behind the same calls.
-- The truth and what each side learns come back apart. Only the campaign may read the first.
-- Every figure of the rule is data. Random numbers come in through an interface in Contracts, because a module may not name another.
-- Guns ashore, which the owner chose for waters crowded with major stations, are a unit that cannot move. They can be silenced, not sunk, and the request did not change for them.
-- Nothing calls it yet.
+- The last page now begins with sentences: who decided, what that kept and broke, why one ship could not do both, and what the other choice was.
+- The other choice is the forecast that the leader could read when she decided. It is not a claim about what would really have happened.
 
 ## 2026-12-25 · Abilities and delegation
 
@@ -40,6 +37,16 @@ The first half of the third pull request of step 2. News that takes time are the
 - **Saves have format 3 and rules 4, and older ones are refused**, as planned. The stored saves were made again.
 - 3,000 random campaigns gave the same results in the program before and after, apart from the new notice, which 2,128 of them contain. In the 32 comparison runs no expected value changed, only checksums.
 - One example in the plan was impossible: with weights of 6 and 4, fitness is an even number of tenths, so 9.9 cannot occur. It says 10.0 now.
+
+## 2026-12-25 · The inside of a battle
+
+Pull request 36. The [plan](plans/battle.md) has the rule, what the wiring needs and what is left out.
+
+- Two sides meet, and one result comes after a set time. The request already carries what a battle played out minute by minute will need, so that it can replace this one behind the same calls.
+- The truth and what each side learns come back apart. Only the campaign may read the first.
+- Every figure of the rule is data. Random numbers come in through an interface in Contracts, because a module may not name another.
+- Guns ashore, which the owner chose for waters crowded with major stations, are a unit that cannot move. They can be silenced, not sunk, and the request did not change for them.
+- Nothing calls it yet.
 
 ## 2026-12-25 · The inside of the economy
 

@@ -38,6 +38,7 @@ public class DeskScreenTests
         Add(desk.Promises);
         Add(desk.Journal);
         Add(desk.Column);
+        Add(desk.Ending);
         Add(desk.Question?.Text);
         foreach (var ship in desk.Ships)
         {
@@ -138,7 +139,8 @@ public class DeskScreenTests
             ("All escorts, explained", RunKind.Calm, Both, 17039, LetterAnswer.Explain),
             ("Without the officer, promised", RunKind.Calm, WithoutHer, 16559, LetterAnswer.Promise),
             ("All escorts, interrupted, promised", RunKind.Interrupted, Both, 17759, LetterAnswer.Promise),
-            ("No instruction, no reply", RunKind.Calm, null, 17039, null)
+            ("No instruction, no reply", RunKind.Calm, null, 17039, null),
+            ("Without the officer, interrupted, no reply", RunKind.Interrupted, WithoutHer, 16559, null)
         })
         {
             var desk = Open(kind);
@@ -154,7 +156,9 @@ public class DeskScreenTests
                 Assert.All(reading.Body.Split('\n'), line => Assert.True(line.Length <= 79, line));
                 text.Append($"==== {reading.Title}\n{reading.Body}{(reading.Note is null ? "" : $"[{reading.Note}]\n")}\n");
             }
-            text.Append($"==== Journal\n{desk.Journal.Body}\n==== Comparison: {desk.Column!.Heading}\n");
+            text.Append($"==== Journal\n{desk.Journal.Body}\n==== What you decided, and what it cost\n");
+            foreach (var line in desk.Ending!) text.Append($"{line.Label}: {line.Text}\n");
+            text.Append($"\n==== Comparison: {desk.Column!.Heading}\n");
             foreach (var row in desk.Column.Rows) text.Append($"{row.Label}: {row.Text}\n");
             text.Append('\n');
         }
@@ -277,7 +281,134 @@ public class DeskScreenTests
         Assert.Single(FinishedRuns.Read(store));
     }
 
+    private static List<string> End(Desk.Desk desk)
+    {
+        desk.Advance(100_000);
+        return [.. desk.Ending!.Select(x => $"{x.Label}: {x.Text}")];
+    }
+
+    /// <summary>The last minute has no summary yet, and each run says whose decision broke what.</summary>
+    [Fact]
+    public void The_end_says_who_decided_and_what_it_cost()
+    {
+        var desk = Open();
+        desk.InstructConvoy(Both);
+        To(desk, 43199);
+        Assert.Null(desk.Ending);
+        desk.Advance(1);
+        Assert.Equal(["Who decided", "Missed", "Kept", "The clash", "Afterwards", "The other choice"], desk.Ending!.Select(x => x.Label));
+        Assert.StartsWith("You. You told First Flotilla to send Teal and Plover", desk.Ending![0].Text, StringComparison.Ordinal);
+        Assert.EndsWith("by your instruction. That was your doing.", desk.Ending[1].Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>One escort was kept back and the route was interrupted. A report names only the first of the two.</summary>
+    [Fact]
+    public void The_end_names_every_cause_of_a_missed_promise()
+    {
+        var desk = Open(RunKind.Interrupted);
+        desk.InstructConvoy(WithoutHer);
+        var end = End(desk);
+        Assert.Contains("Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 8 h late, because the route was interrupted. "
+            + "Only 1 escort sailed with it, because you kept Teal back. The first was not your doing, the second was.", end);
+        Assert.EndsWith("and the promise to Lark kept. Nobody could foresee the interruption then.", end[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain(end, x => x.StartsWith("The clash", StringComparison.Ordinal));
+    }
+
     // Runs that leave the four pinned paths
+
+    [Fact]
+    public void The_end_does_not_say_kept_back_of_a_ship_that_was_sent_away()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a1", "st-a2");
+        Sails(desk, WithoutHer);
+        var end = End(desk);
+        Assert.Contains("Partly kept: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy came 4 h early, but only 1 escort sailed with it, "
+            + "because you had sent Teal away alone. That was your doing.", end);
+        Assert.Contains("You also: Day 11 · 00:00: sent Teal alone to Saltmere.", end);
+    }
+
+    [Fact]
+    public void The_end_blames_only_the_ship_that_the_convoy_needed()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a5", "st-a2");
+        Gives(desk, "sh-a1", "st-a2");
+        DeskTests.LetStand(desk);
+        var end = End(desk);
+        Assert.Contains(end, x => x.Contains("sent Fulmar alone", StringComparison.Ordinal));
+        Assert.Contains(end, x => x.Contains("The convoy never sailed. You had sent Teal away alone.", StringComparison.Ordinal));
+    }
+
+    /// <summary>It left too late to be in time, and then the route was interrupted as well.</summary>
+    [Fact]
+    public void The_end_blames_a_late_departure_and_not_only_the_interruption()
+    {
+        List<string> Late(RunKind kind)
+        {
+            var desk = Open(kind);
+            Gives(desk, "sh-a1", "st-a2");
+            DeskTests.LetStand(desk);
+            To(desk, 14700);
+            Sails(desk, WithoutHer);
+            return End(desk);
+        }
+        const string promise = "Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. ";
+        const string short1 = "Only 1 escort sailed with it, because you had sent Teal away alone. ";
+        Assert.Contains(promise + "The convoy came 1 h 1 min late, because it left only Day 11 · 05:01. " + short1 + "That was your doing.", Late(RunKind.Calm));
+        Assert.Contains(promise + "The convoy came 13 h 1 min late, because the route was interrupted. Without that it would still have come 1 h 1 min late, "
+            + "because it left only Day 11 · 05:01. " + short1 + "The first was not your doing, the rest was.", Late(RunKind.Interrupted));
+    }
+
+    [Theory]
+    [InlineData("sh-a1", "Teal")]
+    [InlineData("sh-a2", "Plover")]
+    public void The_end_says_that_a_ship_sent_away_kept_the_convoy_in_port(string ship, string name)
+    {
+        var desk = Open();
+        Gives(desk, ship, "st-a2");
+        DeskTests.LetStand(desk);
+        var end = End(desk);
+        Assert.Equal($"Who decided: You. You had sent {name} away alone, and then the convoy could not sail with that escort. It never left Amber Quay.", end[0]);
+        Assert.Contains($"You also: Day 11 · 00:00: sent {name} alone to Saltmere.", end);
+        Assert.Contains($"Missed: Your promise to Lark: 2 escorts by Day 12 · 00:00. The convoy never sailed. You had sent {name} away alone. That was your doing.", end);
+        Assert.DoesNotContain(desk.Ending!, x => x.Label is "The clash" or "The other choice");
+    }
+
+    [Fact]
+    public void The_end_sees_no_clash_if_the_convoy_left_after_the_meeting()
+    {
+        var desk = Open();
+        Gives(desk, "sh-a1", "st-a2");
+        DeskTests.LetStand(desk);
+        To(desk, 15700);
+        Gives(desk, "sh-a1", "st-a1");
+        To(desk, 17000);
+        Sails(desk, Both);
+        var end = End(desk);
+        Assert.EndsWith("It left Day 12 · 19:21.", end[0], StringComparison.Ordinal);
+        Assert.Contains(end, x => x.Contains("The convoy had not sailed by then. You had sent Teal away alone. That was your doing.", StringComparison.Ordinal));
+        Assert.DoesNotContain(desk.Ending!, x => x.Label is "The clash" or "The other choice");
+    }
+
+    [Fact]
+    public void The_end_tells_a_new_promise_and_a_refused_order_as_what_they_were()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 15600);
+        desk.Answer(Letter, LetterAnswer.Promise);
+        To(desk, 15601);
+        Gives(desk, "sh-a1", "st-a1");
+        desk.Advance(2);
+        // She is at sea, so this one is refused.
+        Gives(desk, "sh-a1", "st-a1");
+        var end = End(desk);
+        Assert.Contains("Kept: New meeting with Teal at Amber Quay, which you promised in your answer.", end);
+        Assert.Single(end, x => x.StartsWith("You also", StringComparison.Ordinal));
+        // The ship was sent long after the decision, so the other choice stands.
+        Assert.StartsWith("The other choice: Send Plover only.", end[^1], StringComparison.Ordinal);
+    }
 
     [Fact]
     public void A_sailing_after_the_deadline_does_not_change_the_report_of_the_deadline()
