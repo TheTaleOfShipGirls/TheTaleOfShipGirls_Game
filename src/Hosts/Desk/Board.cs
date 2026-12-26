@@ -10,6 +10,9 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private const string DecisionKey = "decision";
     private readonly Story story = new(facts, now);
     private readonly Texts texts = new(facts);
+    private readonly Lists lists = new(facts, new(facts, now), now.Minutes >= demonstration.End);
+
+    public IReadOnlyList<ListRow> List(ListKind kind) => lists.Of(kind);
 
     public TopBar Top()
     {
@@ -19,7 +22,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         deadlines.AddRange(facts.Commitments.Where(x => x.Outcome == Outcome.Open).Select(x => (x.Due, story.Title(x), new Link(Place.Promises, x.Id, ""))));
         if (facts.Promise is { Outcome: Outcome.Open } promise) deadlines.Add((promise.Deadline, $"Promise to {story.HolderName(story.Receiver)}", new(Place.Promises, promise.Id, "")));
         var next = deadlines.Where(x => x.Due.Minutes <= demonstration.End).OrderBy(x => x.Due).FirstOrDefault();
-        return new(At(now), next.What is null ? null : $"Next: {next.What}, {At(next.Due)} ({Until(now, next.Due)})", next.Link,
+        return new($"You lead the {story.NameOf(facts.Government)}", lists.Here, facts.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(now), next.What is null ? null : $"Next: {next.What}, {At(next.Due)} ({Until(now, next.Due)})", next.Link,
             Inbox().SelectMany(x => x.Items).Count(x => x.Mark == "NEW" || (x.Default is not null && !read.Contains(x.Key))), facts.Orders.Count, Promises().Count(x => x.State == Of(Outcome.Open)));
     }
 
@@ -71,27 +74,27 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             switch (report.Kind)
             {
                 case EventKind.Departed:
-                    list.Add(Item(key, $"{name} has sailed", fleet, report.Time));
+                    list.Add(Item(key, $"{name} has sailed", fleet, report.Time, report.Told));
                     break;
                 case EventKind.Delayed:
-                    list.Add(Item(key, $"{name} is delayed at sea", fleet, report.Time));
+                    list.Add(Item(key, $"{name} is delayed at sea", fleet, report.Time, report.Told));
                     break;
                 case EventKind.Arrived:
-                    list.Add(Item(key, $"{name} has arrived", fleet, report.Time));
-                    if (isConvoy && story.Judged is { } before && before.Time < report.Time) AddReports(report.Time, "closed late");
+                    list.Add(Item(key, $"{name} has arrived", fleet, report.Time, report.Told));
+                    if (isConvoy && story.Judged is { } before && before.Time < report.Time) AddReports(report.Told, "closed late");
                     break;
                 case EventKind.PromiseJudged:
-                    AddReports(report.Time, story.Arrived is null || story.Arrived.Time > report.Time ? "deadline passed" : "closed");
+                    AddReports(report.Told, story.Arrived is null || story.Arrived.Time > report.Time ? "deadline passed" : "closed");
                     break;
                 case EventKind.CommitmentJudged:
                     var what = report.Facts.Subject == story.Meeting.Id ? "Meeting" : facts.Commitments.Single(x => x.Id == report.Facts.Subject).Kind == CommitmentKind.Meeting ? "New meeting" : "Promised place";
-                    officer.Add(Item(key, $"{what} {(report.Facts.Outcome != "KEPT" ? "missed" : what == "Promised place" ? "kept" : "held")}", "your staff", report.Time));
+                    officer.Add(Item(key, $"{what} {(report.Facts.Outcome != "KEPT" ? "missed" : what == "Promised place" ? "kept" : "held")}", "your staff", report.Time, report.Told));
                     break;
             }
         }
         foreach (var letter in facts.Letters)
         {
-            var item = Item(letter.Id, $"Letter from {story.NameOf(letter.From)}", story.NameOf(letter.From), letter.Sent);
+            var item = Item(letter.Id, $"Letter from {story.NameOf(letter.From)}", story.NameOf(letter.From), letter.Sent, story.Told.First(x => x.Kind == EventKind.LetterSent && x.Facts.Subject == letter.Id).Told);
             if (letter.Answer is null) waiting.Add(item with { Mark = $"ANSWER BY {At(letter.ReplyBy)}", Default = "Without an answer: no reply. Nothing is promised." });
             else officer.Add(item with { Mark = "DONE", Subject = item.Subject + $" · {AnswerWord(letter)}" });
         }
@@ -100,12 +103,12 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
 
         void AddReports(SimTime time, string how)
         {
-            convoy.Add(Item($"national:{time.Minutes}", $"National report · {how}", "your staff", time));
-            convoy.Add(Item($"station:{time.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), time));
+            convoy.Add(Item($"national:{time.Minutes}", $"National report · {how}", "your staff", time, time));
+            convoy.Add(Item($"station:{time.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), time, time));
         }
 
-        InboxItem Item(string key, string subject, string from, SimTime time) =>
-            new(key, read.Contains(key) ? "read" : "NEW", subject, from, time, time, null, new(Place.Reading, key, subject));
+        InboxItem Item(string key, string subject, string from, SimTime time, SimTime told) =>
+            new(key, read.Contains(key) ? "read" : "NEW", subject, from, time, told, null, new(Place.Reading, key, subject));
 
         static IReadOnlyList<InboxItem> Newest(List<InboxItem> items) => [.. items.OrderByDescending(x => x.Reached)];
     }
@@ -375,9 +378,12 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private Panel StationPanel(string id)
     {
         var owner = story.NameOf(facts.World.Stations.Single(x => x.Id == id).Government);
-        if (facts.Stock(id) is not { } stock) return new(story.NameOf(id), [new("Belongs to", owner)], []);
+        if (facts.Stock(id) is not { } stock) return new(story.NameOf(id), [new("Belongs to", owner), new("Not known", "Its commander, its stores and its ships")], []);
         var ships = ShipsIn(id).ToList();
         var lines = new List<Line> { new("Belongs to", owner), new("Commander", story.HolderName(CommandOf(id))), new("Fuel", $"{stock.Fuel} t, {stock.Reserve} t kept back"), new("In port", story.NamesOf(ships.Select(x => x.Id))) };
+        if (id == facts.LeadersPort)
+            lines.Insert(0, new("You", ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Where(x => x != facts.Leader).ToList() is { Count: > 0 } people
+                ? $"You are here, with {story.NamesOf(people)}" : "You are here. No officer is with you"));
         if (story.Sailed is not { } sailed) { if (id == story.Plan.From && now.Minutes < demonstration.DecideBefore && facts.IsUndecided) lines.Add(new("Due out", $"{story.Name}, by the fleet's plan {At(new(demonstration.DecideBefore))}")); }
         else if (story.Arrived is null && id == story.Plan.To) lines.Add(new("Due in", story.Delayed is null ? $"{story.Name}, planned {At(sailed.Facts.Planned!.Value)}" : $"{story.Name}, delayed, no new arrival time"));
         if (id == story.Plan.To) lines.Add(new("Promise", texts.PromiseLine(story)));
@@ -440,7 +446,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             .. ships.Select(ship => new Line(story.NameOf(ship.Id), Capital(story.Whereabouts(ship)))),
             new("Plan", $"{story.Name} with {story.NamesOf(story.Plan.Escorts)}"),
             new("Orders", "Sails convoys and sends single ships. Your instruction outranks its own order.")
-        ], [.. ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Select(PersonLink)], CanInstruct: true);
+        ], [.. ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Select(PersonLink)], CanInstruct: now.Minutes < demonstration.End);
     }
 
     public Reading Journal() => new($"Journal of {story.NameOf(story.Officer)}", At(now), texts.Journal(now), null, [],

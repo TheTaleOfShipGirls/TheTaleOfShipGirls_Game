@@ -43,6 +43,7 @@ public static class Describe
             ("deadline", facts.Deadline), ("fuel", facts.Fuel), ("left", facts.FuelLeft), ("office", facts.Office), ("given", facts.Given), ("order", report.OrderNumber)
         ];
         return $"{report.Number}. {report.Time}  {PeopleRules.Code(report.Kind)} {report.Reason}"
+            + (report.Told == report.Time ? "" : $" | told {report.Told}")
             + string.Concat(parts.Where(part => part.Value is not null).Select(part => $" | {part.Name} {part.Value}"));
     }
 }

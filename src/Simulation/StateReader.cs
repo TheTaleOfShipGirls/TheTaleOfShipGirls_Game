@@ -13,8 +13,8 @@ namespace Maritime.Simulation;
 
 internal static partial class StateCodec
 {
-    private const int FormatVersion = 3;
-    private const int RulesVersion = 4;
+    private const int FormatVersion = 4;
+    private const int RulesVersion = 5;
 
     /// <summary>Far beyond any real campaign, with ample room to keep counting.</summary>
     private const long LargestCounter = long.MaxValue / 2;
@@ -79,8 +79,9 @@ internal static partial class StateCodec
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
             || HasGap(saved.Fuel) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
-            || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers)
-            || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)) throw Invalid();
+            || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
+            || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)
+            || (saved.News ?? []).Any(x => HasGap(x.Readers) || HasGap(x.Reasons) || x.Reasons.Length != x.Readers.Length)) throw Invalid();
 
         var now = new SimTime(saved.Now);
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(
@@ -115,7 +116,8 @@ internal static partial class StateCodec
             throw Invalid();
 
         var offices = new Offices(scenario.Details);
-        var people = new PeopleRules(scenario, offices);
+        var news = new NewsRules(scenario, offices);
+        var people = new PeopleRules(scenario, offices, news);
         var rules = new OrderRules(map, offices, people);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
@@ -135,6 +137,7 @@ internal static partial class StateCodec
                 DisruptionDue due => key.Phase == Phase.Loss && key.Source == due.Disruption && key.Time == now.Plus(1)
                     && disruptions.Contains(due.Disruption),
                 PromiseDue or CommitmentDue or LetterDue => key.Phase == Phase.Deadline,
+                NewsDue => key.Phase == Phase.Report && key.Source == "",
                 OrdersDue => key.Phase == Phase.Command && key.Source == "" && key.Time == now.Plus(1) && orders-- == 1,
                 _ => false
             };
@@ -175,10 +178,20 @@ internal static partial class StateCodec
             }, new Knowledge
             {
                 Readers = Society.Sorted((saved.Readers ?? []).Select(x => new Reader(x.Id,
-                    [.. x.Events.Select((number, index) => new Known(number, x.Reasons[index], (x.As[index] & 1) != 0, (x.As[index] & 2) != 0))],
-                    (x.Silences ?? []).ToImmutableSortedSet(StringComparer.Ordinal))), x => x.Id)
+                    [.. x.Events.Select((number, index) => Known(number, x.Reasons[index], x.As[index]))],
+                    (x.Silences ?? []).ToImmutableSortedSet(StringComparer.Ordinal))), x => x.Id),
+                OnTheWay = (saved.News ?? []).ToImmutableSortedDictionary(x => x.Event, x => new News(x.Event, x.Order,
+                    [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
             });
-        return new PeopleCheck(scenario, offices, people).IsConsistent(state, now) ? state : throw Invalid();
+        return new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now) ? state : throw Invalid();
+
+        // When she learned of it follows from the event.
+        Known Known(long number, string reason, int flags)
+        {
+            if (number < 1 || number > (saved.Events?.Length ?? 0)) throw Invalid();
+            var (time, isLate) = (saved.Events![number - 1].Time, (flags & 4) != 0);
+            return new(number, isLate ? time.Plus(news.Delay) : time, isLate, reason, (flags & 1) != 0, (flags & 2) != 0);
+        }
     }
 
     private static bool HasGap<T>(T[]? items) => items is not null && Array.Exists(items, item => item is null);
@@ -199,6 +212,7 @@ internal static partial class StateCodec
         { Promise: { } promise } => new PromiseDue(promise),
         { Commitment: { } commitment } => new CommitmentDue(commitment),
         { Letter: { } letter } => new LetterDue(letter),
+        { News: { } news } => new NewsDue(news),
         _ => new OrdersDue()
     };
 

@@ -18,6 +18,9 @@ internal sealed record PromiseDue(string Promise) : CampaignEvent;
 internal sealed record CommitmentDue(string Commitment) : CampaignEvent;
 internal sealed record LetterDue(string Letter) : CampaignEvent;
 
+/// <summary>News of this event arrive.</summary>
+internal sealed record NewsDue(long Event) : CampaignEvent;
+
 /// <summary>People react at the end of the minute. Never saved, because a minute always ends.</summary>
 internal sealed record PeopleDue : CampaignEvent;
 

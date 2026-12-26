@@ -12,10 +12,10 @@ internal sealed partial class ConvoyCheck
     /// <summary>The checksums of the comparison runs, from tests/fixtures/convoy-expected.json.</summary>
     private static readonly (string Name, string Start, string? Choice, long AnswerAt, string? Answer, string Checksum)[] Branches =
     [
-        ("both", "calm", "convoy-0", 17039, "Explain", "b7cbebe1aaeaf5c6502345b740a1c14d33dff88f6a4f933e9d52c5b6c98f8427"),
-        ("one", "calm", "convoy-1", 16559, "Promise", "17885cef232c2bed2717fdc5a95aa36682d42ac85476bf1d4166a0f515f94480"),
-        ("interrupted", "interrupted", "convoy-0", 17759, "Promise", "088e67c73119d158b17f2a716d860469ef0518c6d48d8ec6d55fa4f0c0605ce3"),
-        ("default", "calm", null, 0, null, "9615b6b01c088d0849a7addb0dcc7fcd443b36560d72011d80d7ee8d7538836c")
+        ("both", "calm", "convoy-0", 17039, "Explain", "0b9b1af48b44d3c4df354c68e12bb35b8936660d6db40ae09275a6bc5827ae9c"),
+        ("one", "calm", "convoy-1", 16559, "Promise", "f317e318d857dbb2e5b811740b0201895c66ff597acf86d4cbb36ef8f2152950"),
+        ("interrupted", "interrupted", "convoy-0", 17759, "Promise", "40c40ab93986b31759b23d30dde7e0cce55cb90314ade43bea17dd7e9ab82abb"),
+        ("default", "calm", null, 0, null, "72df8639654bc790641e41eea480fabeaad45661337ae54b4123616e1d93495d")
     ];
 
     private sealed class CheckStore(ICampaignStore files) : ICampaignStore
@@ -97,6 +97,7 @@ internal sealed partial class ConvoyCheck
     {
         await Use(start);
         Expect(Desk.Now.Minutes == 14399 && scene.Pacer.Rate == 0, "starts at the save, paused");
+        Expect(TextOf("you") == "You lead the Amber League" && TextOf("here") == "You are at Amber Quay", "the bar says who the player is and where");
         await Look($"{name}-1-map");
         if (choice is null)
         {
@@ -151,6 +152,13 @@ internal sealed partial class ConvoyCheck
         Expect(quits == 1 && !Has("dialog"), "a stored run is closed without a question");
         await Use("close");
         Expect(IsOff("speed-1"), "a finished run does not go on");
+        await Press(Key.H);
+        await Use("row-sh-a5");
+        Expect(IsOff("act-sh-a5-0") && Says("The run is over"), "a finished run takes no order");
+        await Press(Key.Escape);
+        scene.Follow(new(Maritime.Desk.Place.Decision, "", ""));
+        Expect(Has("window") && !Has("confirm") && Says("The run is over"), "the instruction window of a finished run says so and offers nothing");
+        await Press(Key.Escape);
         await Use("compare-now");
         Expect(Desk.Checksum == checksum, $"the branch {name} ends like its pinned run, not with {Desk.Checksum}");
         await Use("again");
@@ -181,6 +189,7 @@ internal sealed partial class ConvoyCheck
             await CloseTop();
             Expect(!Has("inbox") && !Has("window"), "closes it");
         }
+        await Lists(name);
         // Following a station closes the inbox, and Esc builds it anew. It must show the item that has the focus again.
         await Press(Key.I);
         var last = $"item-{Desk.Inbox[^1].Items[^1].Key}";
@@ -205,6 +214,58 @@ internal sealed partial class ConvoyCheck
         }
         await CloseTop();
         Expect(!Has("panel") && scene.FocusKey() == "station-st-a1", "returns to the station when its panel closes");
+    }
+
+    /// <summary>Open every list, every row and every action in it.</summary>
+    private async Task Lists(string name)
+    {
+        while (Has("panel")) await CloseTop();
+        foreach (var (kind, key) in new[] { (Maritime.Desk.ListKind.Nation, Key.N), (Maritime.Desk.ListKind.Fleets, Key.F), (Maritime.Desk.ListKind.Ships, Key.H), (Maritime.Desk.ListKind.Stations, Key.T) })
+        {
+            if (byKeyboard) await Press(key);
+            else await Click($"list-{kind}");
+            Expect(Has("list") && FocusIn("list"), $"opens the list of {kind}");
+            await Look($"{name}-list-{kind}");
+            foreach (var row in Desk.List(kind).ToList())
+            {
+                await Use($"row-{row.Id}");
+                Expect(scene.FocusKey() == $"row-{row.Id}" && row.Actions.All(x => Says(x.Why ?? "")), $"opens {row.Title} in its place, with the reasons");
+                await Look($"{name}-row-{row.Id}");
+                foreach (var (action, index) in row.Actions.Select((x, index) => (x, index)))
+                {
+                    var act = $"act-{row.Id}-{index}";
+                    Expect(IsOff(act) == action.Link is null, $"{action.Label} can be pressed if it can be done");
+                    if (action.Link is null) continue;
+                    await Use(act);
+                    Expect(FocusIn(Has("window") ? "window" : "panel"), $"{action.Label} leads somewhere");
+                    if (action.Link is { Place: Maritime.Desk.Place.Decision, Id: { Length: > 0 } ship })
+                        Expect(scene.FocusKey()?.StartsWith($"pick-{ship}:", StringComparison.Ordinal) == true && IsOff("confirm")
+                            && All().Select(Patch.KeyOf).Where(x => x?.StartsWith("pick-", StringComparison.Ordinal) == true).All(x => x!.StartsWith($"pick-{ship}:", StringComparison.Ordinal)), "offers this ship and no other");
+                    if (action.Link.Place == Maritime.Desk.Place.Station) Expect(Says(Desk.Panel(Maritime.Desk.Place.Station, action.Link.Id)!.Title), "opens that station");
+                    await Press(Key.Escape);
+                    Expect(Has("list") && !Has("window") && !Has("panel") && scene.FocusKey() == act, $"Esc returns to {action.Label}");
+                }
+            }
+            await CloseTop();
+            Expect(!Has("list"), "closes the list");
+        }
+        // A list and a panel side by side, each closed by itself.
+        await Use("you");
+        Expect(Has("list"), "the nation in the bar opens its list");
+        await Use("here");
+        Expect(Has("list") && FocusIn("panel") && Says("You are here"), "the place in the bar opens the station beside the list");
+        await Look($"{name}-list-and-panel");
+        // The map names the station and the bar does not, and it is the same panel.
+        scene.Follow(new(Maritime.Desk.Place.Station, "st-a1", "Amber Quay"));
+        await Press(Key.Escape);
+        Expect(Has("list") && !Has("panel"), "one Esc closes a panel that was opened twice");
+        await Press(Key.I);
+        Expect(Has("inbox") && !Has("list"), "the inbox takes the place of the list");
+        while (Has("inbox") || Has("list") || Has("panel")) await Press(Key.Escape);
+        scene.GetViewport().GuiReleaseFocus();
+        await Press(Key.N);
+        await Press(Key.Escape);
+        Expect(!Has("list") && scene.FocusKey() == "speed-0", "with nothing open and nothing to return to, the focus goes to Pause");
     }
 
     /// <summary>The plan stands only after its question was drawn, and digits choose nothing in a window.</summary>
@@ -240,6 +301,17 @@ internal sealed partial class ConvoyCheck
         await Press(Key.Key1);
         Expect(Has("question") && Desk.Orders.Count == 0, "a speed key gives no order");
         await Press(Key.Escape);
+        // The window for one ship, over the one for the convoy.
+        await Use("pick-convoy-1");
+        await Press(Key.H);
+        if (!Has("act-sh-a5-0")) await Use("row-sh-a5");
+        await Use("act-sh-a5-0");
+        Expect(scene.FocusKey()?.StartsWith("pick-sh-a5:", StringComparison.Ordinal) == true && !Has("pick-convoy-1"), "offers the ship over the convoy");
+        await Press(Key.Enter);
+        Expect(!IsOff("confirm"), "Enter chooses the ship");
+        await Press(Key.Escape);
+        await Press(Key.Escape);
+        Expect(Has("pick-convoy-1") && IsOff("confirm"), "Esc brings back the convoy, and the ship is not chosen there");
         // The question comes up while an instruction is chosen but not confirmed.
         foreach (var way in new[] { "decide", "wait", "let-stand" })
         {
@@ -667,7 +739,7 @@ internal sealed partial class ConvoyCheck
     private async Task CloseTop()
     {
         if (byKeyboard) await Press(Key.Escape);
-        else await Click(Has("window") ? "close-window" : Has("inbox") ? "close-inbox" : "close-panel");
+        else await Click(Has("window") ? "close-window" : Has("inbox") ? "close-inbox" : Has("panel") ? "close-panel" : "close-list");
     }
 
     private async Task Click(string key)
@@ -719,6 +791,7 @@ internal sealed partial class ConvoyCheck
     // What the player sees
 
     private IEnumerable<Control> All() => Convoy.All(scene).Where(x => x.IsVisibleInTree());
+    private string TextOf(string button) => Convoy.Find<Act>(scene, button)!.Text;
     private bool Says(string text) => All().OfType<Label>().Any(x => x.Text.Contains(text, StringComparison.Ordinal));
     private string NewsText() => Convoy.All(Convoy.Find<Control>(scene, "news")!).OfType<Label>().First().Text;
     private string NewsKey(string button) => Convoy.All(Convoy.Find<Control>(scene, "news")!).Select(Patch.KeyOf).First(x => x?.StartsWith($"news-{button}", StringComparison.Ordinal) == true)!;
@@ -741,6 +814,7 @@ internal sealed partial class ConvoyCheck
     {
         await Frames(3);
         Expect(scene.Size == new Vector2(1280, 720), $"the check runs at 1280×720, not {scene.Size}");
+        if (Has("you")) Expect((TextOf("you"), TextOf("here")) == (Desk.Top.You, Desk.Top.Here), $"{name}: the bar says who the player is and where");
         foreach (var control in All())
         {
             measured++;
@@ -751,7 +825,7 @@ internal sealed partial class ConvoyCheck
             if (control is Label or Act) Expect(control.GetThemeFontSize("font_size") >= Desktop.Look.Small, $"{what} is large enough to read");
             if (control is Act) Expect(area.Size.X >= Desktop.Look.Target && area.Size.Y >= Desktop.Look.Target, $"{what} is large enough to click, not {area.Size}");
             if (control is Label or Act { Disabled: false }) Contrast(control, what);
-            if (Patch.KeyOf(control) is "window" or "inbox" or "panel")
+            if (Patch.KeyOf(control) is "window" or "inbox" or "list" or "panel" or "rail")
                 Expect(Math.Abs(area.Size.X - (control.OffsetRight - control.OffsetLeft)) < 1, $"{what} keeps its width, not {area.Size.X}");
             // Up to the next scrolling part everything must fit. Beyond it, only the width must.
             for (var parent = control.GetParent() as Control; parent is not null; parent = parent.GetParent() as Control)
@@ -781,7 +855,7 @@ internal sealed partial class ConvoyCheck
             Expect(marker.GetGlobalRect().GetCenter().DistanceTo(middle) < 2, $"{name}: the convoy stands at the middle of its route");
         }
         // Whatever was opened last must lie on top. The pointer finds what covers it.
-        var top = Convoy.Find<Control>(scene, "dialog") ?? Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "panel") ?? scene;
+        var top = Convoy.Find<Control>(scene, "dialog") ?? Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "list") ?? Convoy.Find<Control>(scene, "panel") ?? scene;
         foreach (var button in Convoy.All(top).OfType<Act>().Where(IsInSight).ToList())
         {
             Push(new InputEventMouseMotion { Position = button.GetGlobalRect().GetCenter() });

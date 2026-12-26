@@ -45,6 +45,15 @@ public class CommandTests
     }
 
     [Fact]
+    public void The_weights_may_be_tuned_under_a_saved_campaign()
+    {
+        var save = Start().Save();
+        var tuned = Campaign.Load(Scenario.From(Sample() with { Fitness = new(new(1, 9), new(9, 1)) }), save);
+        Assert.Equal(save, tuned.Save());
+        Assert.NotEqual(Start().Candidates(Leader, "po-af").Select(x => x.Fit), tuned.Candidates(Leader, "po-af").Select(x => x.Fit));
+    }
+
+    [Fact]
     public void The_weights_come_from_the_scenario()
     {
         var file = Sample() with { Fitness = new(new(10, 0), new(2, 8)) };
@@ -95,7 +104,7 @@ public class CommandTests
     [Fact]
     public void A_scenario_of_the_version_before_is_still_played_and_offers_no_candidates()
     {
-        var campaign = Start(Sample() with { SchemaVersion = 2, Fitness = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] });
+        var campaign = Start(Sample() with { SchemaVersion = 2, Fitness = null, NewsDelay = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] });
         Give(campaign, 14399, FleetPost, Both, instructed: Leader);
         campaign.AdvanceTo(new(30000));
         Assert.Equal(Outcome.Kept, campaign.View().People.Promises.Single().Outcome);
@@ -105,11 +114,12 @@ public class CommandTests
     [Fact]
     public void The_version_before_may_not_carry_what_came_after_it()
     {
-        var old = Sample() with { SchemaVersion = 2, Fitness = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] };
+        var old = Sample() with { SchemaVersion = 2, Fitness = null, NewsDelay = null, Characters = [.. Sample().Characters.Select(x => x with { Abilities = null })] };
         ScenarioV2 With(Func<Character, Character> change) => old with { Characters = [.. old.Characters.Select(x => x.Id == Officer ? change(x) : x)] };
         foreach (var (code, file) in new[]
         {
             ("FITNESS", old with { Fitness = Sample().Fitness }),
+            ("NEWS", old with { NewsDelay = 0 }),
             ("ABILITY", With(x => x with { Abilities = new(9, 9, 9) })),
             ("PICTURE", With(x => x with { Picture = "portrait-1" }))
         })
@@ -325,6 +335,31 @@ public class CommandTests
         Assert.Equal(numbers[1], campaign.State.Events.Single(x => x.Kind == EventKind.Overtaken).Cause);
         Load(campaign, _ => { });
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, s => Overtaken(s)["cause"] = numbers[0])).Message);
+    }
+
+    /// <summary>The notice before it has the same order and post and another officer, so only its kind tells that nobody was appointed there.</summary>
+    [Fact]
+    public void Nobody_is_overtaken_twice()
+    {
+        var campaign = Start();
+        for (var minute = 0; minute < 3; minute++) Give(campaign, minute, Leader, new AppointOfficer(new[] { Officer, "ch-a2", "ch-a4" }[minute], "po-a2"));
+        campaign.AdvanceTo(new(3));
+        var last = campaign.State.Events[^1];
+        Assert.Equal((EventKind.Overtaken, "ch-a2", 2), (last.Kind, last.Facts.Person, campaign.State.Events.Count(x => x.Kind == EventKind.Overtaken)));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Load(campaign, state =>
+        {
+            var events = state["events"]!.AsArray();
+            var second = events[^1]!.DeepClone();
+            (second["id"], second["cause"], second["facts"]!["person"]) = (last.Id + 1, campaign.State.Events.First(x => x.Kind == EventKind.Overtaken).Cause, Officer);
+            events.Add(second);
+            foreach (var id in new[] { Officer, Leader, Chief })
+            {
+                var reader = state["readers"]!.AsArray().Single(x => (string)x!["id"]! == id)!;
+                reader["events"]!.AsArray().Add(last.Id + 1);
+                reader["reasons"]!.AsArray().Add("NEWER_ORDER");
+                reader["as"]!.AsArray().Add(id == Officer ? 0 : 3);
+            }
+        })).Message);
     }
 
     [Theory]

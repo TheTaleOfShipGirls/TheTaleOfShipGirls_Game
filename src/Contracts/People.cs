@@ -106,8 +106,9 @@ public static class Reasons
 /// What one observer may know of an event. The number counts this observer's reports, so a gap cannot reveal
 /// a hidden event. OrderNumber is present only for the office that gave the order.
 /// </summary>
-/// <param name="Subject">The post, promise, commitment or letter concerned.</param>
-public sealed record Report(long Number, EventKind Kind, SimTime Time, string Reason, EventFacts Facts, long? OrderNumber);
+/// <param name="Time">When it happened.</param>
+/// <param name="Told">When this observer heard of it. Reports are in this order.</param>
+public sealed record Report(long Number, EventKind Kind, SimTime Time, SimTime Told, string Reason, EventFacts Facts, long? OrderNumber);
 
 /// <summary>The facts of an event that every observer may read, except where noted.</summary>
 public sealed record EventFacts

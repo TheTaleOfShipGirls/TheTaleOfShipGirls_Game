@@ -17,7 +17,36 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - History grows without end: 300 busy ships make a save of 75 MB in a year. [ADR-0010](adr/0010-how-history-stays-bounded.md) sets the bounds, agreed on 2026-12-25. It is to be built before the economy is wired in.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
+- **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
+
+## 2026-12-26 · The world map comes first
+
+- A player could not find the world map, because the program opens on the convoy sample. The map is the first button now.
+- The reviews of the two pull requests before this one left small faults, fixed here. The instruction window kept a ship chosen for another window, and a finished run still opened it. With a news delay above 0 a station's report crashed, a letter gave the wrong reason, and the desk could show the fuel before the last of two departures.
+- **A check in CI failed once on the engine's shader cache.** Several scenes run at once, and on Linux they shared one folder. Each run has its own now. That one scene read what another was writing is our reading of the error and not proven.
+
+## 2026-12-25 · Who am I, and where
+
+The first part of the fourth pull request of step 2.
+
+- A player who tried the sample could not tell which nation was theirs or where the leader was. The bar says both now, and the leader's station says who is there too.
+- Four lists at the left hold the nations, the player's fleets and ships, and the stations. Each row opens in its place and shows what can be done. **An action that cannot be done stays and says why.**
+- No rule and no save changed. The lists read the same class as every other screen, so they show only what the leader was told. The window knows which list and row are open, and the campaign does not.
+- **The review tried a news delay above 0 and the bar crashed.** The outcome of the fleet's promise was read before the leader had heard of it. Letters and outcomes are read from her reports now, and a test compares two runs with a delay of six hours.
+- An order to move a fleet is not here. It needs a command of its own and comes with step 4. A ship can be sent alone, as before.
+
+## 2026-12-25 · News takes time
+
+The second half of the third pull request of step 2.
+
+- Whoever is at the place or aboard hears of an event at once. Everyone else hears after one delay that the scenario names. [ADR-0012](adr/0012-news-takes-time.md)
+- Every report has the time it was told beside the time it happened. A letter cannot be answered before it arrives.
+- **A forecast could have given a delay away.** It now takes the world as the person who decides knows it. Random campaigns played in pairs, equal but for one interruption, found a second leak: whoever knew of a delay saw in a forecast that the convoy had arrived. That is closed and has a test.
+- **A reason once depended on how far the clock was moved at once.** A rule asked the state for the time, and that stands still during a step. The reviewer found it before the merge. A test and 3,000 random campaigns compare long jumps with steps of 7 minutes now.
+- What happens is the same with any delay. The convoy sample has 0, and in the 32 comparison runs only checksums changed.
+- **Saves have format 4 and rules 5, and older ones are refused.** The stored saves were made again, with one more in which news are on the way.
+- The window shows ports and fuel as the leader last heard of them. It still reads letters, standings and reserves from the present state, so it is not ready for a delay above 0.
 
 ## 2026-12-25 · The end of a run says why
 

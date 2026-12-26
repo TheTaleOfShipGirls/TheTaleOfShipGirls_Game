@@ -73,6 +73,13 @@ public sealed record Convoys
             fleet.PutToSea(voyage.Escorts, ShipVoyage(id, Plans[id], voyage)), voyage.Arrives);
     }
 
+    /// <summary>For a forecast by someone who has not heard of the delay.</summary>
+    public (Convoys Next, Fleet Fleet) AsPlanned(Fleet fleet, ConvoyId id, SimTime arrives)
+    {
+        var voyage = Voyages[id] with { Arrives = arrives, Delay = 0 };
+        return (this with { Voyages = Voyages.SetItem(id, voyage) }, fleet.PutToSea(voyage.Escorts, ShipVoyage(id, Plans[id], voyage)));
+    }
+
     private static Voyage ShipVoyage(ConvoyId id, Convoy plan, ConvoyVoyage voyage) =>
         new(new(plan.From), new(plan.To), voyage.Departed, voyage.Arrives, id);
 

@@ -17,7 +17,7 @@ A leader who appoints officers needs something to choose by. A leader with sever
 
 **An overtaken appointment.** If another officer is appointed to a post while one still waits for it, the one who waited and the leader are told.
 
-**Scenario version 3** adds the abilities, the weights, and an optional identifier of a picture for each character. The picture is left out of what identifies a scenario, as names are. Version 2 is still read and offers no candidates.
+**Scenario version 3** adds the abilities, the weights, and an optional identifier of a picture for each character. The picture and the weights are left out of what identifies a scenario, as names are, because no rule reads them. So the weights can be tuned under a saved campaign. Version 2 is still read and offers no candidates.
 
 ## Alternatives
 - Weights in code: every scenario would share them, and changing one would need a new program.
@@ -26,4 +26,4 @@ A leader who appoints officers needs something to choose by. A leader with sever
 - Make the fields optional in version 2: a forgotten ability would pass unnoticed.
 
 ## Consequences
-Saves have format 3 and rules 4, and older ones are refused. A delegated leader pays nothing for what the fleet decides, and gains nothing either. The exception is a leader who also commands that fleet: whoever holds the office decides, so its choices stay the leader's, as in ADR-0006. The commander gets no message about the delegation. The window cannot delegate yet, so its own run is unchanged. The news delay will be added to version 3 before anything is released with it.
+Saves got format 3 and rules 4, and older ones are refused. A delegated leader pays nothing for what the fleet decides, and gains nothing either. The exception is a leader who also commands that fleet: whoever holds the office decides, so its choices stay the leader's, as in ADR-0006. The commander gets no message about the delegation. The window cannot delegate yet, so its own run is unchanged. [ADR-0012](0012-news-takes-time.md) adds the news delay to version 3 before anything is released with it.

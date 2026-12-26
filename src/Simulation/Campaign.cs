@@ -18,6 +18,7 @@ public sealed class Campaign
     private readonly Offices offices;
     private readonly OrderRules rules;
     private readonly PeopleRules people;
+    private readonly NewsRules news;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -27,7 +28,8 @@ public sealed class Campaign
     private Campaign(Scenario scenario, WorldMap map, string fingerprint, CampaignState state)
     {
         offices = new(scenario.Details);
-        people = new(scenario, offices);
+        news = new(scenario, offices);
+        people = new(scenario, offices, news);
         rules = new(map, offices, people);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
@@ -133,7 +135,7 @@ public sealed class Campaign
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {
-        var (trial, number) = Trial(order, others);
+        var (trial, number) = Trial(state, order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.
@@ -143,14 +145,14 @@ public sealed class Campaign
     }
 
     /// <summary>A copy in which only these orders wait, with fresh numbers. The number of the first is 0 if it cannot be given.</summary>
-    private (Campaign Trial, long Number) Trial(Order order, IEnumerable<Order> others)
+    private (Campaign Trial, long Number) Trial(CampaignState start, Order order, IEnumerable<Order> others)
     {
-        var trial = new Campaign(scenario, map, fingerprint, state with
+        var trial = new Campaign(scenario, map, fingerprint, start with
         {
             Waiting = [],
             // Nobody can know of an interruption that is about to strike.
-            Schedule = state.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
-                .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item))
+            Schedule = start.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
+                .Aggregate(start.Schedule, (schedule, item) => schedule.Cancel(item))
         });
         foreach (var other in others) trial.Submit(other with { Number = trial.NextNumber(other.Issuer) });
         var number = trial.NextNumber(order.Issuer);
@@ -212,14 +214,17 @@ public sealed class Campaign
     /// How open commitments and convoy promises would end if this order were given now, with these others of the
     /// same office, and no other followed. It covers only what the person who decides the order answers for.
     /// Orders that wait and are not named are ignored.
-    /// Anything that depends on a ship already delayed is left out, because her new arrival is not known.
+    /// Anything that depends on a ship already delayed is left out, because her new arrival is not known. If that
+    /// person has not heard of the delay, it counts as if there were none.
     /// Empty if the order could not be given.
     /// </summary>
     public IReadOnlyList<Forecast> Forecast(Order order, params IReadOnlyList<Order> others)
     {
-        var (trial, number) = Trial(order, others);
+        var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
+        var known = news.AsKnownTo(state, decider);
+        var (trial, number) = Trial(known, order, others);
         if (number == 0) return [];
-        var (commitments, promises) = people.Foreseeable(state, people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice));
+        var (commitments, promises) = people.Foreseeable(known, decider);
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
         trial.AdvanceTo(end);
         return [.. commitments.Select(x => trial.state.Society.Commitments[x.Id]).Select(x => new Forecast(x.Id, x.Outcome, x.IsMakersFault))
@@ -282,6 +287,8 @@ public sealed class Campaign
                 return people.LetterDue(before, now, due.Letter);
             case PeopleDue:
                 return people.EndMinute(before, now);
+            case NewsDue due:
+                return news.Deliver(before, due.Event);
             default:
                 throw new NotSupportedException(item.GetType().Name);
         }

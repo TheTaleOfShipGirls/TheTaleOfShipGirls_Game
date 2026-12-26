@@ -114,13 +114,13 @@ public class ArchitectureTests
     /// </summary>
     [Fact]
     public void No_new_rules_gather_above_the_modules() => Assert.Equal(
-        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs", "PlainText.cs",
+        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "NewsRules.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs", "PlainText.cs",
             "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
 
     /// <summary>Its rules belong to three modules. It can only get shorter: lower the number with it.</summary>
     [Fact]
-    public void The_shared_people_rules_do_not_grow() => Assert.InRange(File.ReadLines(Repo.PathTo("src/Simulation/PeopleRules.cs")).Count(), 1, 415);
+    public void The_shared_people_rules_do_not_grow() => Assert.InRange(File.ReadLines(Repo.PathTo("src/Simulation/PeopleRules.cs")).Count(), 1, 398);
 
     /// <summary>A host goes through Campaign and Contracts. These are the only calls past them, and each is a pure function.</summary>
     [Fact]

@@ -33,6 +33,7 @@ public sealed class Desk
     /// <summary>Who the player is and what is at stake, for the start of a run.</summary>
     public string Introduction => Board.Introduction();
     public TopBar Top => Board.Top();
+    public IReadOnlyList<ListRow> List(ListKind kind) => Board.List(kind);
     public MapScreen Map => Board.Map();
     public IReadOnlyList<InboxGroup> Inbox => Board.Inbox();
     public Decision Decision => Board.Decision();
@@ -115,7 +116,7 @@ public sealed class Desk
     public Submission InstructShip(string ship, string station) => Instruct(new DispatchEscort(new(ship), new(station)));
 
     /// <summary>An order that would be refused may be given, but not if it would first cancel one that waits.</summary>
-    private Submission Instruct(Command command) => Facts.ReplacedBy(command) is not null && Facts.RefusalOf(command) is { } code
+    private Submission Instruct(Command command) => IsFinished ? new("RUN_FINISHED") : Facts.ReplacedBy(command) is not null && Facts.RefusalOf(command) is { } code
         ? new(code) : Give(command, instructed: true);
 
     /// <summary>Answer a letter that waits for one.</summary>
