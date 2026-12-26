@@ -142,9 +142,9 @@ internal sealed partial class ConvoyCheck
         await Everything(name + "-9-late");
         scene.Step(100);
         await Frames(3);
-        Expect(Desk.Now.Minutes == 43200 && Has("comparison"), "ends with the comparison");
+        Expect(Desk.Now.Minutes == 43200 && Has("ending") && Has("comparison"), "ends with who decided what, and the comparison");
         await Look($"{name}-10-comparison");
-        foreach (var row in Convoy.Find<Control>(scene, "comparison")!.GetChild(0).GetChildren().OfType<Label>().Skip(4).Chunk(4))
+        foreach (var row in Convoy.Find<Control>(scene, "comparison")!.GetChild(0).GetChildren().OfType<GridContainer>().Last().GetChildren().OfType<Label>().Skip(4).Chunk(4))
             Expect(row[0].Text.StartsWith('≠') == (row.Skip(1).Select(x => x.Text).Where(x => x != "").Distinct().Count() > 1), $"marks {row[0].Text} if the runs differ");
         quits = 0;
         await CloseWindow();
