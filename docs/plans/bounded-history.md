@@ -16,7 +16,7 @@ Each leaves a game that runs. Parts 1 and 2 became one pull request: what the pr
 | 2 | The cut at midnight, with its two limits. Whole days leave the state as closed parts, each with its two names. Loading checks the days that are kept | The tests below. The convoy sample cuts nothing, and its 32 comparison runs give the same |
 | 3 | The archive on disk beside the saves, and the lines on screen for what is older: "The newest 100 of 412" | A stop between the two writes loses nothing. A missing or damaged part is named with its day, and the campaign goes on |
 
-After part 2 the parts that were cut only wait in memory. A save made then holds the kept days, and the older ones are gone when the program ends. **That is a loss of the journal and never of the game,** and the journal says so. The economy is wired in before part 3. **Part 3 must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
+After part 2 the days that were cut are gone. The state keeps only the name of the newest part. **That is a loss of the journal and never of the game,** and the journal says so. The economy is wired in before part 3. **Part 3 must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
 
 ## Worked examples for the cut
 
@@ -45,7 +45,7 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 ## Choices
 
 - **One break of the save:** format 5 and rules 6. Older saves are refused with a sentence, as before.
-- **An event that something still refers to is held beside the kept days, as a copy with its number.** That one rule stands in for the separate lists that part 1 names. `HistoryRules.Needed` says what is held: what people remember, the last sailing and the delays of each ship and convoy, news on the way, and what a leader last heard of each ship, each station's fuel and each convoy.
+- **An event that something still refers to is held beside the kept days, as a copy with its number.** That one rule stands in for the separate lists that part 1 names. `HistoryRules.Needed` says what is held: what people remember, the last sailing and the delays of each ship and convoy, news on the way, everything a leader heard of a convoy, and what she had last heard of each ship and of each station's fuel when the kept days began.
 - **Counts and convoy orders are added up only when a day is cut.** Until then the log has them, so the state and a save of a short campaign stay as they were.
 - **Once something was cut, the first kept day moves with the clock,** through quiet days too.
 - **The period is an optional field of a scenario.** The convoy sample names none: with 30 days nothing is cut in its run.
@@ -56,7 +56,13 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 - After a cut, a save could not be loaded if a ship had been delayed and had sailed again since: the check at loading still wanted the departure. Random campaigns found it.
 - The first version took 3.3 s for one midnight in dense traffic, because it went through every reader's whole list for each day. It looks only at the old end of each list now, and the longest midnight of the same two years took 0.06 s.
 
+- **A version 1 campaign could write a save that did not load,** if an order had been refused and was cut: the check at loading looked for an office, and that world has none. The review found it.
+- A report of a kept day could say that a ship was at sea long after she had arrived, because only her newest move was held. Now the last move before the kept days is held. A report from before them says that the place is no longer on record.
+- An order refused to one office took the place of the leader's own in what is kept for each convoy. Each office has its own now.
+
 ## Not here
+
+The last page of a run looks back at everything, also at single ships that were sent away. It is right only if nothing of the run was cut, so it needs the archive. The run of the sample ends before any cut.
 
 The line "The newest 100 of 412" comes with part 3. That older days are not kept is said by the journal, the command line and the printed state. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
 Daily and monthly sums of goods come with the economy. When a part may be deleted is for the time when a player can delete saves.

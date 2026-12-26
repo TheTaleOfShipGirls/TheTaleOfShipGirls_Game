@@ -10,7 +10,8 @@ namespace Maritime.Desk;
 internal sealed class Ending(LeaderFacts facts, Demonstration demonstration, SimTime now)
 {
     private readonly Story story = new(facts, now);
-    private readonly (Order Order, CampaignEntry Entry)[] settled = [.. facts.Orders.Where(x => x.Entry is OrderCarriedOut or OrderRefused).Select(x => (x.Order, x.Entry!))];
+    private readonly (Order Order, CampaignEntry Entry)[] settled = [.. facts.Orders.Where(x => x.Order.Command is not SailConvoy).Concat(facts.Sailings)
+        .Where(x => x.Entry is OrderCarriedOut or OrderRefused).Select(x => (x.Order, x.Entry!))];
 
     public IReadOnlyList<Line> Lines()
     {

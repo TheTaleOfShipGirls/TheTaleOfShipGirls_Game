@@ -31,7 +31,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         // Until something is cut, the state stays as it is. From then on the first day moves with the clock, through quiet days too.
         if (events + entries == 0 && history.Since == 0) return (state, []);
 
-        var needed = Needed(state);
+        var needed = Needed(state, since);
         // Each reader learned in the order of time, so only the front of a long list is looked at.
         var readers = state.Knowledge.Readers.Values.Select(reader => (Reader: reader, Old: reader.Known.Take(Before(reader.Known, x => x.Told, since)).ToList())).ToList();
         var left = readers.Select(x => (x.Reader, Known: x.Reader.Known.RemoveRange(0, x.Old.Count).InsertRange(0, x.Old.Where(known => needed.Contains(known.Event))))).ToList();
@@ -57,7 +57,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         foreach (var entry in state.Log.Take(entries))
         {
             if (entry is OrderRefused { Order: var turned }) refused = refused.SetItem(turned.DecidingOffice, refused.GetValueOrDefault(turned.DecidingOffice) + 1);
-            if (ConvoyOf(entry) is { } convoy && convoyOrders.GetValueOrDefault(convoy) is not OrderCarriedOut) convoyOrders = convoyOrders.SetItem(convoy, entry);
+            if (ConvoyKey(entry) is { } key && convoyOrders.GetValueOrDefault(key) is not OrderCarriedOut) convoyOrders = convoyOrders.SetItem(key, entry);
         }
         history = history with { Refused = refused, ConvoyOrders = convoyOrders, First = first, Kept = history.Kept.RemoveRange(0, events), Held = held, Since = since, Part = part, EffectsPart = effectsPart };
         var orders = Orders(state with { Events = history });
@@ -74,17 +74,23 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         int Records(long day) => history.Kept.Count + state.Log.Count - Before(history.Kept, x => x.Time, day) - Before(state.Log, x => x.Time, day);
     }
 
-    /// <summary>The convoy that this entry sailed or could not sail.</summary>
-    public static string? ConvoyOf(CampaignEntry entry) => entry switch
+    /// <summary>The convoy that this entry sailed or could not sail, and the office that decided it. Nobody's order can take the place of another's.</summary>
+    public static string? KeyOf(CampaignEntry entry) => entry switch
     {
-        OrderCarriedOut { Order.Command: SailConvoy sail } => sail.Convoy.Value,
-        OrderRefused { Order.Command: SailConvoy sail } => sail.Convoy.Value,
+        OrderCarriedOut { Order: { Command: SailConvoy sail } order } => $"{sail.Convoy.Value} {order.DecidingOffice}",
+        OrderRefused { Order: { Command: SailConvoy sail } order } => $"{sail.Convoy.Value} {order.DecidingOffice}",
         _ => null
     };
 
+    /// <summary>Only for a convoy that exists, so their number has a bound.</summary>
+    private string? ConvoyKey(CampaignEntry entry) => entry is OrderCarriedOut { Order.Command: SailConvoy carried } && Exists(carried)
+        || entry is OrderRefused { Order.Command: SailConvoy refused } && Exists(refused) ? KeyOf(entry) : null;
+
+    private bool Exists(SailConvoy sail) => scenario.Details?.Fixture?.Convoys.Any(x => x.Id == sail.Convoy.Value) == true;
+
     /// <summary>What is kept, for whoever shows it.</summary>
     public HistoryView View(CampaignState state) => state.Events is var history && history.Since == 0 ? new(null, Days, false, history.Refused, [])
-        : new(history.Since + 1, Days, History.DayOf(state.Schedule.Now) - history.Since < Days, history.Refused, [.. history.ConvoyOrders.Values]);
+        : new(history.Since + 1, Days, History.DayOf(state.Schedule.Now) - history.Since < Days, history.Refused, [.. history.ConvoyOrders.Values.OrderBy(x => x.Time)]);
 
     /// <summary>The orders that something in the state still carries. A silence about any other is never asked for again.</summary>
     public static HashSet<string> Orders(CampaignState state) => [.. state.Events.All.Select(x => x.Order).Concat(state.Knowledge.OnTheWay.Values.Select(x => x.Order))
@@ -92,10 +98,11 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
 
     /// <summary>
     /// The numbers of all events that the present refers to: what people remember, the last sailing and the delays of every ship and
-    /// convoy, an appointment that waits, what broke an open meeting, news on the way, and what a leader last heard of each ship, of the
-    /// fuel in each station and of every convoy. A convoy sails once, so that is a few events for each.
+    /// convoy, an appointment that waits, what broke an open meeting, news on the way, all that a leader heard of a convoy, and what
+    /// she had last heard of each ship and of the fuel in each station when the kept days began. A report of a kept day looks back to that.
+    /// A convoy sails once, so that is a few events for each.
     /// </summary>
-    public HashSet<long> Needed(CampaignState state)
+    public HashSet<long> Needed(CampaignState state, long since)
     {
         var numbers = state.Events.All.Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged or EventKind.LetterSent or EventKind.LetterClosed or EventKind.TookPost).Select(x => x.Id).ToHashSet();
         numbers.UnionWith(state.Passages.Ships.Values.SelectMany(x => new[] { x.Departure, x.Delay?.Event }).OfType<long>());
@@ -105,10 +112,12 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
         foreach (var leader in state.Knowledge.Readers.Values.Where(x => offices.Find(x.Id) is { } office && (office.Kind == OfficeKind.Leader || offices.LeaderIn(office.Government) == x.Id)))
         {
-            var heard = leader.Known.Select(x => state.Events[x.Event]).Where(x => x.Kind is EventKind.Departed or EventKind.Arrived or EventKind.Delayed).OrderBy(x => x.Id).ToList();
-            numbers.UnionWith(heard.Where(x => x.Facts.Convoy is not null).Select(x => x.Id));
-            numbers.UnionWith(heard.Where(x => x.Kind != EventKind.Delayed).GroupBy(x => x.Facts.Ship).Select(x => x.Last().Id));
-            numbers.UnionWith(heard.Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.Last().Id));
+            var heard = leader.Known.Select(x => (Item: state.Events[x.Event], IsOlder: History.DayOf(x.Told) < since))
+                .Where(x => x.Item.Kind is EventKind.Departed or EventKind.Arrived or EventKind.Delayed or EventKind.Assigned).OrderBy(x => x.Item.Id).ToList();
+            numbers.UnionWith(heard.Where(x => x.Item.Facts.Convoy is not null).Select(x => x.Item.Id));
+            var moves = heard.Where(x => x.IsOlder && x.Item.Kind is EventKind.Departed or EventKind.Arrived && x.IsOlder).Select(x => x.Item).ToList();
+            numbers.UnionWith(moves.GroupBy(x => x.Facts.Ship).Select(x => x.Last().Id));
+            numbers.UnionWith(moves.Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.Last().Id));
         }
         return numbers;
     }
@@ -118,16 +127,20 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
     {
         var (history, today) = (state.Events, History.DayOf(now));
         var times = history.Kept.Select(x => x.Time).ToList();
-        return history.Since >= 0 && history.Since <= today && (history.Since > 0 ? IsName(history.Part) && IsName(history.EffectsPart)
-                : history is { First: 1, Held.IsEmpty: true, Part: null, EffectsPart: null, Refused.IsEmpty: true, ConvoyOrders.IsEmpty: true })
-            && history.Refused.All(x => offices.Find(x.Key) is not null && x.Value >= 1)
-            && history.ConvoyOrders.All(x => ConvoyOf(x.Value) == x.Key && History.DayOf(x.Value.Time) < history.Since)
+        return history.Since <= today && (history.Since > 0 ? history.Since >= today - Days && IsName(history.Part) && IsName(history.EffectsPart)
+                : history is { Since: 0, First: 1, Held.IsEmpty: true, Part: null, EffectsPart: null, Refused.IsEmpty: true, ConvoyOrders.IsEmpty: true })
+            && history.Refused.All(x => (offices.Exist ? offices.Find(x.Key) is not null : state.LastOrders.ContainsKey(x.Key)) && x.Value >= 1)
+            && history.ConvoyOrders.All(x => ConvoyKey(x.Value) == x.Key && History.DayOf(x.Value.Time) < history.Since)
+            // Every convoy whose sailing was cut has the order that sailed it, and no other has one.
+            && history.ConvoyOrders.Values.OfType<OrderCarriedOut>().Select(x => (((SailConvoy)x.Order.Command).Convoy.Value, Offices.Reference(x.Order), x.Order.AskedLeader is not null, x.Time))
+                .Order().SequenceEqual(state.Passages.Convoys.Values.Where(x => x.Departure < history.First)
+                    .Select(x => (x.Convoy, x.Order, x.WasLeaderSilent, state.Events.Find(x.Departure)?.Time ?? default)).Order())
             && history.Kept.Select((item, index) => item.Id == history.First + index).All(fits => fits)
             && times.Zip(times.Skip(1)).All(pair => pair.First <= pair.Second)
             && times.Concat(state.Log.Select(x => x.Time)).All(time => History.DayOf(time) >= Math.Max(history.Since, today - Days))
             && history.Held.Values.All(x => x.Id >= 1 && x.Id < history.First && History.DayOf(x.Time) < history.Since)
             && history.Held.Values.Zip(history.Held.Values.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time)
-            && Needed(state).All(number => history.Find(number) is not null);
+            && Needed(state, history.Since).All(number => history.Find(number) is not null);
 
         static bool IsName(string? name) => name is { Length: 64 } && name.All(char.IsAsciiHexDigitLower);
     }

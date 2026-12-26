@@ -178,5 +178,5 @@ public sealed record CampaignView(
 /// <param name="Period">The days that a scenario keeps.</param>
 /// <param name="IsShorter">Fewer days than that are kept, because there were too many records.</param>
 /// <param name="Refused">Orders refused on days that were cut, by the office that decided them.</param>
-/// <param name="ConvoyOrders">For each convoy the order that sailed it before the days that are kept, or else the last one that was refused.</param>
+/// <param name="ConvoyOrders">Oldest first, for each convoy and deciding office the order that sailed it before the days that are kept, or else the last one that was refused.</param>
 public sealed record HistoryView(long? FromDay, long Period, bool IsShorter, IReadOnlyDictionary<string, long> Refused, IReadOnlyList<CampaignEntry> ConvoyOrders);

@@ -93,7 +93,7 @@ internal static partial class StateCodec
             Part = saved.Part,
             EffectsPart = saved.EffectsPart,
             Refused = (saved.Refused ?? []).ToImmutableSortedDictionary(x => x.Office, x => x.Count, StringComparer.Ordinal),
-            ConvoyOrders = (saved.ConvoyOrders ?? []).Select(Entry).ToImmutableSortedDictionary(x => HistoryRules.ConvoyOf(x) ?? throw Invalid(), x => x, StringComparer.Ordinal)
+            ConvoyOrders = (saved.ConvoyOrders ?? []).Select(Entry).ToImmutableSortedDictionary(x => HistoryRules.KeyOf(x) ?? throw Invalid(), x => x, StringComparer.Ordinal)
         };
         if (events.First is < 1 or > LargestCounter) throw Invalid();
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(

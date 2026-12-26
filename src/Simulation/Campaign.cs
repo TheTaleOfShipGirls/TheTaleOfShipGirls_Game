@@ -79,8 +79,11 @@ public sealed class Campaign
 
     internal CampaignState State => state;
 
-    /// <summary>Days that were cut and wait to be written beside the next save. No rule reads them, and the state holds only the name of the newest.</summary>
+    /// <summary>Days that were cut. No rule reads them, and the state holds only the name of the newest.</summary>
     internal ImmutableList<ClosedDay> Closed { get; private set; } = [];
+
+    /// <summary>For tests. Nothing writes these days to disk yet, so a game that kept them would only grow.</summary>
+    internal bool KeepsClosed { get; set; }
 
     /// <summary>Another number is for tests.</summary>
     internal int MostRecords { get; set; } = HistoryRules.MostRecords;
@@ -182,7 +185,7 @@ public sealed class Campaign
             next = next with { Schedule = next.Schedule.FinishAt(stop) };
             if (stop != midnight) continue;
             (next, var days) = history.Cut(next, midnight, MostRecords);
-            closed = closed.AddRange(days);
+            if (KeepsClosed) closed = closed.AddRange(days);
         }
         while (next.Schedule.Now < target);
         (state, Closed) = (next, closed);

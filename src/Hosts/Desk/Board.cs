@@ -51,7 +51,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         List<InboxItem> waiting = [], convoy = [], officer = [], ships = [];
         var start = new SimTime(demonstration.DecideBefore - 1);
         // The order that acted, or else the one that will act, or else the last that failed.
-        var sails = facts.Orders.Where(x => x.Order.Command is SailConvoy).ToList();
+        var sails = facts.Sailings.ToList();
         var ordered = sails.Where(x => x.Entry is OrderCarriedOut).Concat(sails.Where(x => x.Entry is null && x.Order.InstructedBy is not null).Reverse())
             .Concat(sails.Where(x => x.Entry is null)).Concat(sails.Where(x => x.Entry is OrderRefused)).FirstOrDefault();
         var fleet = $"{story.NameOf(story.Plan.Fleet)} command";

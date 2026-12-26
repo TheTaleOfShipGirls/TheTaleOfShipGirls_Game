@@ -29,7 +29,7 @@ internal sealed record History
     /// <summary>How many orders were refused on the days that were cut, by the office that decided them.</summary>
     public ImmutableSortedDictionary<string, long> Refused { get; init; } = ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal);
 
-    /// <summary>The order that sailed a convoy, or else the last one that was refused, from the days that were cut.</summary>
+    /// <summary>By convoy and deciding office the order that sailed it, or else the last one that was refused, from the days that were cut.</summary>
     public ImmutableSortedDictionary<string, CampaignEntry> ConvoyOrders { get; init; } = ImmutableSortedDictionary.Create<string, CampaignEntry>(StringComparer.Ordinal);
 
     public long Last => First + Kept.Count - 1;

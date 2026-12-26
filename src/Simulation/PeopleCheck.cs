@@ -106,7 +106,7 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
     {
         var (society, events) = (state.Society, state.Events);
         var silent = state.Log.OfType<OrderCarriedOut>().Where(x => x.Order.AskedLeader is not null).Select(x => Offices.Reference(x.Order)).ToHashSet();
-        // An order that was cut with its day is taken as saved.
+        // An order that was cut with its day is taken as saved. HistoryRules checks the one of a convoy.
         bool IsSilence(string order, long departure, bool saved) => departure >= events.First ? silent.Contains(order) : saved;
         var expected = new Passages();
         foreach (var item in events.All)

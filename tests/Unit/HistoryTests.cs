@@ -20,7 +20,14 @@ public class HistoryTests
         return file with { HistoryDays = days, NewsDelay = delay, Stations = [.. file.Stations.Select(x => x with { Fuel = 1_000_000 })] };
     }
 
-    private static Campaign Start(int? days, int delay = 0) => Campaign.Start(Scenario.From(World(days, delay)), 7);
+    private static Campaign Start(int? days, int delay = 0) => Kept(Campaign.Start(Scenario.From(World(days, delay)), 7));
+
+    private static Campaign Kept(Campaign campaign)
+    {
+        campaign.KeepsClosed = true;
+        return campaign;
+    }
+
     private static DispatchEscort Send(string ship, string to) => new(new(ship), new(to));
     private static SailConvoy Sail(string convoy, params string[] ships) => new(new(convoy), ships.Select(x => new EscortId(x)));
 
@@ -211,11 +218,12 @@ public class HistoryTests
                 {
                     var ship = $"sh-a{random.Next(1, 6)}";
                     var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
-                    var (office, command) = random.Next(8) switch
+                    var (office, command) = random.Next(10) switch
                     {
                         0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
                         1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
-                        2 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", Fleet, Other], 1)[0])),
+                        8 => ("leader:gov-b", Sail("cv-1", "sh-a1")),
+                        2 or 9 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", Fleet, Other], 1)[0])),
                         3 => (Chief, new AnswerLetter($"letter:me-{random.Next(1, 3)}", (LetterAnswer)random.Next(1, 3))),
                         4 => (Leader, new SetFleetDelegation(new("fl-d"), random.Next(2) == 0)),
                         _ => ((string, Command))(fleet, Send(ship, random.Next(2) == 0 ? "st-a1" : "st-a2"))
@@ -292,8 +300,75 @@ public class HistoryTests
         Assert.Equal(right.Refused, left.Refused);
         Assert.Equal(right.IsUndecided, left.IsUndecided);
         Assert.Equal(right.IsPlanStanding, left.IsPlanStanding);
-        Assert.Equal(right.Reports.Where(x => x.Facts.Convoy is not null && x.Kind is EventKind.Departed or EventKind.Arrived or EventKind.Delayed && x.Facts.Convoy is not null),
-            left.Reports.Where(x => x.Facts.Convoy is not null && x.Kind is EventKind.Departed or EventKind.Arrived or EventKind.Delayed && x.Facts.Convoy is not null));
+        foreach (var reader in new[] { Chief, "po-a1", "po-a2" })
+            Assert.Equal(whole.Reports(reader).Where(IsOfConvoy), cut.Reports(reader).Where(IsOfConvoy));
+        Assert.Equal(right.Sailings.Where(x => x.Entry is not OrderReplaced).Select(x => x.Entry).OfType<OrderCarriedOut>(), left.Sailings.Select(x => x.Entry).OfType<OrderCarriedOut>());
+        // A refusal matters only while none of her orders has sailed the convoy.
+        if (!right.Sailings.Any(x => x.Entry is OrderCarriedOut)) Assert.Equal(right.Sailings.Any(x => x.Entry is OrderRefused), left.Sailings.Any(x => x.Entry is OrderRefused));
+        // Every report of a kept day says where each ship was.
+        foreach (var told in left.Reports.Select(x => x.Told).Where(x => x.Minutes >= from).Distinct().TakeLast(12))
+        {
+            var (then, really) = (new Story(left, told), new Story(right, told));
+            Assert.All(left.ShipsOfHers, ship => Assert.Equal(really.Whereabouts(ship), then.Whereabouts(ship)));
+        }
+
+        static bool IsOfConvoy(Report x) => x.Facts.Convoy is not null && x.Kind is EventKind.Departed or EventKind.Arrived or EventKind.Delayed or EventKind.Assigned && x.Facts.Convoy is not null;
+    }
+
+    [Fact]
+    public void A_v1_campaign_with_a_refused_order_can_be_loaded_after_a_cut()
+    {
+        var scenario = CampaignTests.Harbor();
+        var campaign = Campaign.Start(scenario, 7);
+        Give(campaign, "player", new DispatchEscort(new("Kestrel"), new("Lantern Bay")));
+        Give(At(campaign, 2), "player", new DispatchEscort(new("Kestrel"), new("Lantern Bay")));
+        At(campaign, 40 * Day);
+        Assert.Equal(1, campaign.View().History.Refused["player"]);
+        Assert.Equal(campaign.Checksum(), Campaign.Load(scenario, campaign.Save()).Checksum());
+    }
+
+    [Fact]
+    public void No_office_takes_the_place_of_another_and_no_convoy_that_of_another()
+    {
+        var campaign = Start(1);
+        // Hers is refused, because the ship is away. Then another government tries the same convoy.
+        Give(campaign, Fleet, Send("sh-a1", "st-a2"));
+        Give(campaign, Other, Sail("cv-2", "sh-a3"), instructed: Leader);
+        Give(At(campaign, 1), Fleet, Sail("cv-1", "sh-a1", "sh-a2"), instructed: Leader);
+        Give(At(campaign, 2), "leader:gov-b", Sail("cv-1", "sh-a1"));
+        Give(At(campaign, 3), Fleet, Sail("cv-9", "sh-a1"));
+        At(campaign, 3 * Day);
+        var orders = campaign.View().History.ConvoyOrders;
+        Assert.Equal(["cv-2 " + Leader, "cv-1 " + Leader, "cv-1 leader:gov-b"], orders.Select(HistoryRules.KeyOf));
+        Assert.IsType<OrderCarriedOut>(orders[0]);
+        var facts = new LeaderFacts(campaign, new(Scenario.From(World(1)), default, "gov-a", 14400, "di-1", 14999, 43200));
+        Assert.IsType<OrderRefused>(Assert.Single(facts.Sailings).Entry);
+        Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(World(1)), campaign.Save()).Checksum());
+    }
+
+    [Fact]
+    public void A_report_of_a_kept_day_says_where_a_ship_was_and_an_older_one_says_that_it_does_not_know()
+    {
+        // She arrives on day 1, and sails back on day 5.
+        var campaign = Traffic(2, 1, 5);
+        var ship = World(2).Escorts.Single(x => x.Id == "sh-a1");
+        string Then(long minute) => new Story(new(campaign, new(Scenario.From(World(2)), default, "gov-a", 14400, "di-1", 14999, 43200)), new(minute)).Whereabouts(ship);
+        At(campaign, 6 * Day);
+        Assert.Equal(5, campaign.View().History.FromDay);
+        Assert.StartsWith("Saltmere, since Day 1", Then(4 * Day + 5));
+        Assert.StartsWith("at sea between Saltmere and Amber Quay, since Day 5", Then(4 * Day + 20));
+        Assert.Equal("at a place that is no longer on record", Then(4 * Day - 1));
+    }
+
+    [Fact]
+    public void Closed_days_do_not_pile_up_while_nothing_writes_them()
+    {
+        var campaign = Traffic(1, 1, 2, 3);
+        campaign.KeepsClosed = false;
+        var before = campaign.Closed.Count;
+        At(campaign, 6 * Day);
+        Assert.Equal(before, campaign.Closed.Count);
+        Assert.True(campaign.State.Events.Since > 3);
     }
 
     [Fact]
@@ -303,7 +378,7 @@ public class HistoryTests
         Campaign Play(long step, bool isReloaded)
         {
             var scenario = Scenario.From(World(2, 360));
-            var campaign = Campaign.Start(scenario, 7);
+            var campaign = Kept(Campaign.Start(scenario, 7));
             var names = new List<string>();
             for (var day = 0; day < 8; day++)
             {
@@ -314,7 +389,7 @@ public class HistoryTests
                     At(campaign, Math.Min(end, campaign.Now.Minutes + step));
                     if (!isReloaded) continue;
                     names.AddRange(campaign.Closed.Select(x => x.Name));
-                    campaign = Campaign.Load(scenario, campaign.Save());
+                    campaign = Kept(Campaign.Load(scenario, campaign.Save()));
                 }
             }
             names.AddRange(campaign.Closed.Select(x => x.Name));
@@ -407,7 +482,9 @@ public class HistoryTests
     public static TheoryData<string, string> Damages => new()
     {
         { "a kept event is missing", "event" }, { "a held event is missing", "held" }, { "an older day is still there", "since" }, { "the name of the last part is missing", "part" },
-        { "the second name is missing", "effectsPart" }, { "the first number is wrong", "firstEvent" }, { "a count of refusals is 0", "refused" }, { "a reader had fewer reports than she has", "count" }
+        { "the second name is missing", "effectsPart" }, { "the first number is wrong", "firstEvent" }, { "a count of refusals is 0", "refused" }, { "a reader had fewer reports than she has", "count" },
+        { "days older than the period would be kept", "period" }, { "the order that sailed the convoy is missing", "order" }, { "that order says that the leader was silent", "asked" },
+        { "the convoy says that the leader was silent", "silent" }, { "the refused order is one of nobody", "nobody" }
     };
 
     [Theory]
@@ -433,15 +510,50 @@ public class HistoryTests
                 case "effectsPart": state.AsObject().Remove("effectsPart"); break;
                 case "firstEvent": state["firstEvent"] = (long)state["firstEvent"]! + 1; break;
                 case "refused": state["refused"]![0]!["count"] = 0; break;
+                case "period": state["since"] = 1; break;
+                case "order": state.AsObject().Remove("convoyOrders"); break;
+                case "asked": state["convoyOrders"]![0]!["order"]!["askedLeader"] = Leader; break;
+                case "silent": Flip(state["convoyPassages"]![0]!, "wasLeaderSilent"); break;
+                case "nobody": state["refused"]![0]!["office"] = "po-zz"; break;
                 case "count": state["readers"]!.AsArray().First(x => x!["count"] is not null)!["count"] = 1; break;
             }
         }))));
+
+        static void Flip(JsonNode node, string name) => node[name] = !((bool?)node[name] ?? false);
 
         string? Refusal(byte[] save)
         {
             try { Campaign.Load(scenario, save); return null; }
             catch (InvalidDataException error) { return error.Message; }
         }
+    }
+
+    [Fact]
+    public void A_save_without_the_sailing_that_broke_an_open_meeting_is_refused()
+    {
+        // The meeting is on day 5. She leaves on day 1 and turns back too late, so her first sailing is the cause and no longer her last one.
+        var file = World(1);
+        var scenario = Scenario.From(file with { Fixture = file.Fixture! with { Meetings = [new("me-1", "st-a1", (int)(4 * Day) + 600, Chief, "ch-a1")] } });
+        var campaign = Campaign.Start(scenario, 7);
+        Give(campaign, Fleet, Send("sh-a1", "st-a2"));
+        Give(At(campaign, 3 * Day + 1200), Fleet, Send("sh-a1", "st-a1"));
+        At(campaign, 4 * Day + 5);
+        var cause = campaign.State.Society.Commitments["me-1"].Cause!.Departure;
+        Assert.Equal(1, cause);
+        Assert.True(campaign.State.Events.First > cause);
+        Campaign.Load(scenario, campaign.Save());
+        var damaged = Changed(campaign.Save(), state =>
+        {
+            Assert.True(state["held"]!.AsArray().RemoveAll(x => (long)x!["id"]! == cause) == 1);
+            foreach (var reader in state["readers"]!.AsArray())
+            {
+                // Nobody remembers it either, so only the meeting still refers to it.
+                var at = reader!["events"]!.AsArray().Select(x => (long)x!).ToList().IndexOf(cause);
+                if (at < 0) continue;
+                foreach (var list in new[] { "events", "reasons", "as", "numbers" }) (reader[list] as JsonArray)?.RemoveAt(at);
+            }
+        });
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, damaged)).Message);
     }
 
     /// <summary>With a new checksum, so that only the check of the state can refuse it.</summary>

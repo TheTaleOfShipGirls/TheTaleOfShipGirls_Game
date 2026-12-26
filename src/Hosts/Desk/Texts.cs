@@ -166,7 +166,7 @@ internal sealed class Texts(LeaderFacts facts)
 
     public string DecisionLine(Story story)
     {
-        var acted = facts.Orders.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Entry.Time <= story.AsOf && x.Order.Command is SailConvoy);
+        var acted = facts.Sailings.LastOrDefault(x => x.Entry is OrderCarriedOut && x.Entry.Time <= story.AsOf);
         if (acted.Order is not { Command: SailConvoy sail } order) return "No order for the convoy was carried out.";
         var ships = story.NamesOf(sail.Escorts.Select(x => x.Value));
         var isPlan = sail.Escorts.Select(x => x.Value).ToHashSet().SetEquals(story.Plan.Escorts);
