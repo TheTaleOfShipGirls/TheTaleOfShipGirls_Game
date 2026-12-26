@@ -21,7 +21,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-26 · Stations make, use and lack goods
 
-The first part of the [economy](plans/economy-wiring.md).
+Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 
 - **A scenario may have an economy.** Its days close at midnight, after arrivals and before orders. The goods and the classes of stations are data of the file, and no rule names one. [An invented sample](../samples/supply.json) shows works that wait for iron and a port that runs out of supplies.
 - **One owner of stocks.** The Economy module took the place of the fuel store, and the folder `Supply` is gone. Without an economy a station has only fuel and no day closes.

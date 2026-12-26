@@ -23,6 +23,15 @@ A busy year of 300 ships took four to five times as long with the first version 
 
 **How long may a midnight take?** At most 50 ms on this machine for 95 of 100, without other heavy work beside it. With test programs beside it, a second review measured 51 ms once for voyages of 10 hours, and 22 ms in a calmer run. 50 ms are three pictures of a window with 60 a second, once in a day of the campaign. 300 ships that never rest are within it, also on voyages of 10 hours. Single ones are longer, when other programs or the collection of memory come between. So the work is not spread over several minutes: that would add rules about what a half-cut day is. Whatever adds work at midnight measures this again. The number of records holds after a midnight only. During the next day it can grow past 30,000, and the review saw 33,900.
 
+**What an economy adds.** Measured once on 2026-12-26, one after another: 96 stations with five goods, works that often wait, some ports without supplies, and news that take six hours.
+
+| 300 ships, days 32 to 365 | Without an economy | With one |
+| --- | --- | --- |
+| Voyages of 40 hours | 2.5 s. Midnight: middle 2.2 ms, 95 of 100 below 6.8 ms | 3.7 s. 2.6 ms and 7.9 ms |
+| Voyages of 10 hours | 29.4 s. 22 ms and 50.4 ms | 32.5 s. 19 ms and 32 ms |
+
+The second row shows how much the hour of the machine matters: the midnight with more work was the faster one.
+
 An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
 
 ## Method

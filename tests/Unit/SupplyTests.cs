@@ -90,7 +90,9 @@ public class SupplyTests
         Give(At(campaign, Day - 1), Fleet, Send("sh-a2"));
         At(campaign, Day);
         Assert.Equal(Home, campaign.View().Escorts.Single(x => x.Id.Value == "sh-a4").Station);
-        // The office of the port has the closed day, and the sailing took its fuel after it.
+        // The works begin to wait on day 1, and the office of the port reads that after the arrival.
+        Assert.Equal([EventKind.Arrived, EventKind.ShortageBegan, EventKind.Departed], campaign.Reports("po-a1").Where(x => x.Time.Minutes == Day).Select(x => x.Kind));
+        // The day has closed without the sailing, which took its fuel after it.
         Assert.Equal(500 - 4, campaign.State.Daybook.Closings[^1].Stock[Home]["fuel"]);
         Assert.Equal(500 - 4 - 12, Stock(campaign, Home, "fuel"));
         Assert.Equal(500 - 4 - 12, campaign.Reports(Leader).Last(x => x.Kind == EventKind.Departed && x.Facts.Ship == "sh-a2").Facts.FuelLeft);
@@ -159,6 +161,24 @@ public class SupplyTests
         Assert.Equal((488, 0L), (Seen(At(campaign, 1541), Leader, Away), campaign.Read(Leader, Away)!.Day));
         Assert.Equal((486, 1L), (Seen(At(campaign, 2880), Leader, Away), campaign.Read(Leader, Away)!.Day));
         Assert.Equal(484, Seen(campaign, Port, Away));
+    }
+
+    [Fact]
+    public void News_of_a_shortage_take_as_long_as_all_others()
+    {
+        bool Knows(long minute, string office) => At(Start(360), minute).Reports(office).Any(x => x.Kind == EventKind.ShortageBegan && x.Facts.Station == "st-a2");
+        Assert.Equal((true, false, true), (Knows(3 * Day, Port), Knows(3 * Day + 359, Leader), Knows(3 * Day + 360, Leader)));
+    }
+
+    [Fact]
+    public void A_sailing_in_the_minute_of_a_close_counts_on_top_of_it()
+    {
+        var campaign = Start(360);
+        Give(At(campaign, Day - 1), Fleet, Send("sh-a4", "st-a1"));
+        At(campaign, Day + 359);
+        Assert.Equal((0L, 500), (campaign.Read(Leader, Away)!.Day, Seen(campaign, Leader, Away)));
+        At(campaign, Day + 360);
+        Assert.Equal((1L, 500 - 2 - 12), (campaign.Read(Leader, Away)!.Day, Seen(campaign, Leader, Away)));
     }
 
     [Fact]
