@@ -18,6 +18,11 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast can run ahead of the news, and the standing and the holders of posts are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · A hand test for a player's own world
+
+- The [checklist](hand-test.md) now goes on with the world map, its colours and list, pictures of officers, and a file that does not say whose the land is. A script tried the main steps in a window with a world of 96 stations. The review found that the map does not take keys after a button was pressed, so the step says how to reach it.
+- **A window that is covered can stop a check.** The checks wait for a drawn picture, and macOS draws none for a window that nobody can see. One run waited until its limit. It is not a fault of the game, and the checks are unchanged.
+
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
