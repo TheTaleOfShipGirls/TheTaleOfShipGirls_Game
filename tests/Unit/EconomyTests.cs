@@ -449,6 +449,32 @@ public class EconomyTests
         Assert.Equal(2 * Half - 500 - 12, stores.Unload(Convoy, 11).Next.CloseDay(11).Next.Stations[Yard].Stock["fuel"]);
     }
 
+    /// <summary>The least there can be: what a world without an economy gets.</summary>
+    [Fact]
+    public void An_economy_of_fuel_alone_changes_only_by_what_is_taken()
+    {
+        var none = new Dictionary<string, long>();
+        var plan = new EconomyPlan(["fuel"], "fuel", "fuel", [new("port", none, none, new Dictionary<string, long> { ["fuel"] = 200 }, new Dictionary<string, long> { ["fuel"] = 60 }, none, false, 0)], null, [], null, null);
+        EconomyStation[] stations = [new("st-a1", "port")];
+        var port = new StationId("st-a1");
+        var stores = Stores.Open(plan, stations);
+        foreach (var day in new[] { 1, 2, 3 })
+        {
+            (stores, var entries) = stores.CloseDay(day);
+            Assert.Empty(entries);
+        }
+        Assert.Equal(200, stores.Stations[port].Stock["fuel"]);
+        Assert.Equal(OrderCodes.FuelReserve, stores.ReleaseRefusal(port, 141));
+        stores = stores.Release(port, 140);
+        Assert.Equal(60, stores.Stations[port].Stock["fuel"]);
+        Assert.Equal(EconomyCodes.NoProject, stores.ResearchRefusal("gov-a", port));
+        Assert.Equal(EconomyCodes.NoAwakening, stores.AwakenRefusal(port));
+        Assert.Equal(EconomyCodes.UnknownHullClass, stores.LayDownRefusal(port, "escort"));
+        AssertSame(stores, Stores.Restore(plan, stations, stores.Day, stores.Stations, [], []));
+        // A project cannot have come from here.
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Stores.Restore(plan, stations, 3, stores.Stations, [], [new("gov-a", new(port, 1))])).Message);
+    }
+
     public static TheoryData<string, string> Faults() => [.. BadPlans.Select(x => (x.Key, x.Value.Message))];
 
     private static EconomyPlan WithYard(Func<StationClass, StationClass> change) => Plan with { Classes = [change(Plan.Classes[0]), .. Plan.Classes[1..]] };
@@ -458,10 +484,7 @@ public class EconomyTests
     {
         ["no goods"] = (() => Stores.Open(Plan with { Goods = null! }, Two), "ECONOMY_MISSING The plan has no goods."),
         ["no classes"] = (() => Stores.Open(Plan with { Classes = null! }, Two), "ECONOMY_MISSING The plan has no classes."),
-        ["no works"] = (() => Stores.Open(Plan with { Works = null! }, Two), "ECONOMY_MISSING The plan has no works."),
         ["no hulls"] = (() => Stores.Open(Plan with { Hulls = null! }, Two), "ECONOMY_MISSING The plan has no hull classes."),
-        ["no project"] = (() => Stores.Open(Plan with { Project = null! }, Two), "ECONOMY_MISSING The plan has no project."),
-        ["no price"] = (() => Stores.Open(Plan with { Awakening = null! }, Two), "ECONOMY_MISSING The plan has no price of an awakening."),
         ["no opening"] = (() => Stores.Open(WithYard(x => x with { Opening = null! }), Two), "ECONOMY_MISSING Class 'yard' has no opening stock."),
         ["no makes"] = (() => Stores.Open(WithYard(x => x with { Makes = null! }), Two), "ECONOMY_MISSING Class 'yard' has no list of what it makes."),
         ["no uses"] = (() => Stores.Open(WithYard(x => x with { Uses = null! }), Two), "ECONOMY_MISSING Class 'yard' has no list of what it uses."),
@@ -486,11 +509,12 @@ public class EconomyTests
         ["works without a mark"] = (() => Stores.Open(Plan, [new("st-port", "port", WorksPerDay: 2)]), "ECONOMY_AMOUNT Station 'st-port' makes 'steel' but has no full mark for it."),
         ["works below a batch"] = (() => Stores.Open(Plan, [new("st-yard", "yard", WorksPerDay: 1)]), "ECONOMY_AMOUNT The works of 'st-yard' can never put out a whole batch of 4."),
         ["mark below a batch"] = (() => Stores.Open(WithYard(x => x with { Full = new Dictionary<string, long> { ["supplies"] = 9, ["steel"] = 1 } }), Two), "ECONOMY_AMOUNT The works of 'st-yard' can never put out a whole batch of 4."),
-        ["recipe output"] = (() => Stores.Open(Plan with { Works = Plan.Works with { Output = "gold" } }, Two), "ECONOMY_GOOD The works make the unknown good 'gold'."),
+        ["recipe output"] = (() => Stores.Open(Plan with { Works = Plan.Works! with { Output = "gold" } }, Two), "ECONOMY_GOOD The works make the unknown good 'gold'."),
         ["project amount"] = (() => Stores.Open(Plan with { Project = new(70, "essence", 0) }, Two), "ECONOMY_AMOUNT The yield of the project is 0. It must be between 1 and 1000000."),
-        ["recipe good"] = (() => Stores.Open(Plan with { Works = Plan.Works with { Input = "gold" } }, Two), "ECONOMY_GOOD The works use the unknown good 'gold'."),
-        ["recipe itself"] = (() => Stores.Open(Plan with { Works = Plan.Works with { Input = "steel" } }, Two), "ECONOMY_WORKS The works turn 'steel' into itself."),
-        ["recipe amount"] = (() => Stores.Open(Plan with { Works = Plan.Works with { InputAmount = 0 } }, Two), "ECONOMY_AMOUNT A batch of the works is 0. It must be between 1 and 1000000."),
+        ["recipe good"] = (() => Stores.Open(Plan with { Works = Plan.Works! with { Input = "gold" } }, Two), "ECONOMY_GOOD The works use the unknown good 'gold'."),
+        ["no recipe"] = (() => Stores.Open(Plan with { Works = null }, Two), "ECONOMY_WORKS The works of 'st-yard' have no recipe."),
+        ["recipe itself"] = (() => Stores.Open(Plan with { Works = Plan.Works! with { Input = "steel" } }, Two), "ECONOMY_WORKS The works turn 'steel' into itself."),
+        ["recipe amount"] = (() => Stores.Open(Plan with { Works = Plan.Works! with { InputAmount = 0 } }, Two), "ECONOMY_AMOUNT A batch of the works is 0. It must be between 1 and 1000000."),
         ["hull twice"] = (() => Stores.Open(Plan with { Hulls = [.. Plan.Hulls, Plan.Hulls[0]] }, Two), "ECONOMY_HULL The hull class 'escort' is there twice."),
         ["hull good"] = (() => Stores.Open(WithEscort(x => x with { Material = "gold" }), Two), "ECONOMY_GOOD Hull class 'escort' is built of the unknown good 'gold'."),
         ["hull days"] = (() => Stores.Open(WithEscort(x => x with { Terms = new(0, 12) }), Two), "ECONOMY_AMOUNT The days of hull class 'escort' is 0. It must be between 1 and 1000000."),

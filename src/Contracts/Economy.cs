@@ -6,8 +6,9 @@ namespace Maritime;
 /// </summary>
 /// <param name="ShipGood">What ships burn.</param>
 /// <param name="WorkGood">A station short of this good does no work that day.</param>
-public sealed record EconomyPlan(string[] Goods, string ShipGood, string WorkGood, StationClass[] Classes, WorksRecipe Works,
-    HullClass[] Hulls, ProjectTerms Project, GoodPrice Awakening);
+/// <param name="Works">Null if no station turns one good into another. The project and the awakening can be absent as well.</param>
+public sealed record EconomyPlan(string[] Goods, string ShipGood, string WorkGood, StationClass[] Classes, WorksRecipe? Works,
+    HullClass[] Hulls, ProjectTerms? Project, GoodPrice? Awakening);
 
 /// <param name="Makes">A day, up to the full mark.</param>
 /// <param name="Uses">A day, down to nothing.</param>
@@ -54,6 +55,10 @@ public static class EconomyCodes
     /// <summary>The order names no government.</summary>
     public const string NoGovernment = "NO_GOVERNMENT";
     public const string ProjectTaken = "PROJECT_TAKEN";
+    /// <summary>This economy has no project.</summary>
+    public const string NoProject = "NO_PROJECT";
+    /// <summary>This economy has no price for an awakening.</summary>
+    public const string NoAwakening = "NO_AWAKENING";
     public const string MaterialShort = "MATERIAL_SHORT";
 
     /// <summary>The amount is what was missing that day.</summary>

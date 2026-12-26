@@ -83,15 +83,15 @@ public sealed record Stores
             && Cargo.Values.SelectMany(cargo => cargo.Ships.Keys).CountBy(ship => ship, StringComparer.Ordinal).All(ship => ship.Value == 1)
             && Cargo.Values.All(cargo => Rules.Stations.ContainsKey(cargo.To) && AreShips(cargo.Ships.Keys) && Rules.Goods.All(good => IsEven(cargo, good))
                 && cargo.Ships.Values.All(share => share.All(x => Rules.Goods.Contains(x.Key) && x.Value > 0)))
-            && Projects.Values.All(project => Rules.Stations.ContainsKey(project.Receiver) && project.DaysDone >= 0
-                && project.DaysDone <= Math.Min(Day, Rules.Project.Days))
+            && Projects.Values.All(project => Rules.Project is { } terms && Rules.Stations.ContainsKey(project.Receiver) && project.DaysDone >= 0
+                && project.DaysDone <= Math.Min(Day, terms.Days))
             && Rules.Goods.All(IsWithinLimit);
 
         bool Holds(StationStores station) => new[] { station.Stock, station.Reserve }.All(x => x.Keys.SequenceEqual(Rules.Goods) && x.Values.All(amount => amount >= 0));
 
         bool Builds(StationId id, YardJob? job) => job is null || (Rules.Stations[id].HasYard && Rules.Hulls.TryGetValue(job.Hull, out var hull)
             && job.DaysDone >= 0 && job.DaysDone < job.Days && job.DaysDone <= Day
-            && (new BuildTerms(job.Days, job.PerDay) is var terms && (terms == hull.Terms || (terms == hull.AfterProject && Projects.Values.Any(IsEnded) && job.DaysDone <= Day - Rules.Project.Days))));
+            && (new BuildTerms(job.Days, job.PerDay) is var terms && (terms == hull.Terms || (terms == hull.AfterProject && Projects.Values.Any(IsEnded) && job.DaysDone <= Day - Rules.Project!.Days))));
     }
 
     private static bool IsBlank(string? name) => string.IsNullOrWhiteSpace(name);
@@ -117,7 +117,7 @@ public sealed record Stores
         return true;
     }
 
-    private bool IsEnded(Project project) => project.DaysDone == Rules.Project.Days;
+    private bool IsEnded(Project project) => project.DaysDone == Rules.Project!.Days;
 
     // Orders, which act during a day.
 
@@ -224,7 +224,8 @@ public sealed record Stores
         return this with { Stations = Stations.SetItem(station, Stations[station] with { Job = new(hull, 0, terms.Days, terms.PerDay) }) };
     }
 
-    public string? ResearchRefusal(string government, StationId receiver) => !Stations.ContainsKey(receiver) ? OrderCodes.UnknownStation
+    public string? ResearchRefusal(string government, StationId receiver) => Rules.Project is null ? EconomyCodes.NoProject
+        : !Stations.ContainsKey(receiver) ? OrderCodes.UnknownStation
         : IsBlank(government) ? EconomyCodes.NoGovernment
         : Projects.ContainsKey(government) ? EconomyCodes.ProjectTaken : null;
 
@@ -234,14 +235,15 @@ public sealed record Stores
         return this with { Projects = Projects.Add(government, new(receiver, 0)) };
     }
 
-    public string? AwakenRefusal(StationId station) => !Stations.TryGetValue(station, out var stores) ? OrderCodes.UnknownStation
-        : stores.Stock[Rules.Awakening.Good] < Rules.Awakening.Amount ? EconomyCodes.MaterialShort : null;
+    public string? AwakenRefusal(StationId station) => Rules.Awakening is not { } price ? EconomyCodes.NoAwakening
+        : !Stations.TryGetValue(station, out var stores) ? OrderCodes.UnknownStation
+        : stores.Stock[price.Good] < price.Amount ? EconomyCodes.MaterialShort : null;
 
     /// <summary>Pay for one awakening. Whether the ship may be awakened at all is not asked here.</summary>
     public Stores Awaken(StationId station)
     {
         Allow(AwakenRefusal(station));
-        return this with { Stations = Stations.SetItem(station, Stations[station].Add(Rules.Awakening.Good, -Rules.Awakening.Amount)) };
+        return this with { Stations = Stations.SetItem(station, Stations[station].Add(Rules.Awakening!.Good, -Rules.Awakening.Amount)) };
     }
 
     private static void Allow(string? refusal)
@@ -268,7 +270,7 @@ public sealed record Stores
             var next = project with { DaysDone = project.DaysDone + 1 };
             projects[government] = next;
             if (!IsEnded(next)) continue;
-            stations[next.Receiver] = stations[next.Receiver].Add(Rules.Project.Good, Rules.Project.Amount);
+            stations[next.Receiver] = stations[next.Receiver].Add(Rules.Project!.Good, Rules.Project.Amount);
             entries.Add(new(day, EconomyCodes.ProjectComplete, government));
         }
         return (this with { Day = day, Stations = stations.ToImmutable(), Projects = projects.ToImmutable() }, entries.ToImmutable());
@@ -290,12 +292,14 @@ public sealed record Stores
         if (!canWork) return station with { Stock = stock.ToImmutable() };
 
         // The works come before what the station makes itself, so they run on yesterday's input.
-        var works = Rules.Works;
-        var wanted = Math.Min(figures.WorksPerDay, Room(works.Output)) / works.OutputAmount;
-        var batches = Math.Min(wanted, stock[works.Input] / works.InputAmount);
-        stock[works.Input] -= batches * works.InputAmount;
-        stock[works.Output] += batches * works.OutputAmount;
-        if (batches < wanted) entries.Add(new(day, EconomyCodes.WorksWaiting, id.Value, works.Input));
+        if (Rules.Works is { } works)
+        {
+            var wanted = Math.Min(figures.WorksPerDay, Room(works.Output)) / works.OutputAmount;
+            var batches = Math.Min(wanted, stock[works.Input] / works.InputAmount);
+            stock[works.Input] -= batches * works.InputAmount;
+            stock[works.Output] += batches * works.OutputAmount;
+            if (batches < wanted) entries.Add(new(day, EconomyCodes.WorksWaiting, id.Value, works.Input));
+        }
         foreach (var (good, makes) in figures.Makes) stock[good] += Math.Min(makes, Room(good));
 
         var job = station.Job;
