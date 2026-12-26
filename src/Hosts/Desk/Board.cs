@@ -123,7 +123,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             "station" => texts.Station(item.Happened),
             _ => Notice(key)
         };
-        return reading with { Body = body, Note = kind == "national" ? texts.StandingNow(story) : null };
+        return reading with { Body = body, Links = kind == "station" ? [.. ReceiverLink, .. links] : links, Note = kind == "national" ? texts.StandingNow(story) : null };
     }
 
     private Reading Letter(LetterView letter, Reading reading)
@@ -367,7 +367,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     {
         Place.Station when facts.World.Stations.Any(x => x.Id == id) => StationPanel(id),
         Place.Convoy when id == story.Plan.Id => ConvoyPanel(),
-        Place.Person when facts.World.Characters.Any(x => x.Id == id && x.Government == facts.Government && x.Escort is not null) => PersonPanel(id),
+        Place.Person when facts.World.Characters.Any(x => x.Id == id && x.Government == facts.Government && x.Escort is not null) => new OfficerPage(facts, story, texts, What).Of(id),
         Place.Fleet when id == story.Plan.Fleet => FleetPanel(),
         _ => null
     };
@@ -385,7 +385,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         else if (story.Arrived is null && id == story.Plan.To) lines.Add(new("Due in", story.Delayed is null ? $"{story.Name}, planned {At(sailed.Facts.Planned!.Value)}" : $"{story.Name}, delayed, no new arrival time"));
         if (id == story.Plan.To) lines.Add(new("Promise", texts.PromiseLine(story)));
         if (id == story.Meeting.Station) lines.Add(new("Promise", texts.MeetingLine(story)));
-        return new(story.NameOf(id), lines, [.. ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Select(PersonLink), new(Place.Convoy, story.Plan.Id, story.Name), FleetLink]);
+        return new(story.NameOf(id), lines, [.. ships.Select(x => story.PersonOf(x.Id)).Append(facts.HolderOf(CommandOf(id))).OfType<string>().Distinct().Select(PersonLink), new(Place.Convoy, story.Plan.Id, story.Name), FleetLink]);
     }
 
     private Panel ConvoyPanel()
@@ -405,33 +405,9 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         }
         lines.Add(new("Promise", $"{Of(facts.Promise!.Outcome)}. {Promises()[0].Detail}. Due {At(story.Deadline)}"));
         lines.Add(new("Last word", story.LastWord is { } word ? $"{(word.Kind == EventKind.Departed ? "Sailed" : word.Kind == EventKind.Delayed ? "Delayed, the route was interrupted" : "Arrived")}, {At(word.Time)}" : "None"));
-        var links = new List<Link> { PersonLink(story.Officer), FleetLink, new(Place.Promises, story.Promise.Id, "Promises") };
+        List<Link> links = [PersonLink(story.Officer), .. ReceiverLink, FleetLink, new(Place.Promises, story.Promise.Id, "Promises")];
         if (story.Closings is [.., var last]) links.Add(new(Place.Reading, $"national:{last.Reached.Minutes}", "National report"));
         return new(story.Name, lines, links);
-    }
-
-    private Panel PersonPanel(string id)
-    {
-        var ship = story.ShipOf(id)!;
-        var post = facts.World.Posts.FirstOrDefault(x => x.Kind is Post.StationKind or Post.FleetKind && IsHers(x) && facts.HolderOf(x) == id);
-        var sails = story.Departures.Any(x => x.Facts.Ship == ship.Id) && story.Arrived is null;
-        var lines = new List<Line>
-        {
-            new("Duty", post is not null ? $"Commands {story.NameOf(post.Of)}" : sails ? $"Escort to {story.Name}" : "None now"),
-            new("Is", story.Whereabouts(ship)),
-            new("With you", Capital(Of(facts.StandingOf(id))))
-        };
-        lines.AddRange(facts.Commitments.Where(x => x.To == id).Select(x => new Line("Promise", $"{story.Title(x)}, {At(x.Due)}: {Of(x.Outcome)}")));
-        var links = new List<Link> { FleetLink };
-        if (facts.Letters.FirstOrDefault(x => x.From == id && x.Answer is null) is { } letter)
-        {
-            lines.Add(new("Letter", $"Waits for your answer until {At(letter.ReplyBy)}"));
-            links.Insert(0, new(Place.Reading, letter.Id, "Read the letter"));
-        }
-        if (id == story.Officer) links.Insert(0, new(Place.Journal, id, "Journal"));
-        return new(story.NameOf(id), lines, links);
-
-        bool IsHers(Post x) => x.Kind == Post.StationKind ? facts.IsOwnStation(x.Of) : x.Of == story.Plan.Fleet;
     }
 
     private Panel FleetPanel()
@@ -443,7 +419,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             .. ships.Select(ship => new Line(story.NameOf(ship.Id), Capital(story.Whereabouts(ship)))),
             new("Plan", $"{story.Name} with {story.NamesOf(story.Plan.Escorts)}"),
             new("Orders", "Sails convoys and sends single ships. Your instruction outranks its own order.")
-        ], [.. ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Select(PersonLink)], CanInstruct: now.Minutes < demonstration.End);
+        ], [.. ships.Select(x => story.PersonOf(x.Id)).Append(facts.HolderOf(facts.FleetPost)).OfType<string>().Distinct().Select(PersonLink)], CanInstruct: now.Minutes < demonstration.End);
     }
 
     public Reading Journal() => new($"Journal of {story.NameOf(story.Officer)}", At(now), texts.Journal(now), null, [],
@@ -510,6 +486,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private Post CommandOf(string station) => facts.World.Posts.Single(x => x.Kind == Post.StationKind && x.Of == station);
     private IEnumerable<Ship> ShipsIn(string station) => facts.ShipsOfHers.Where(ship => facts.PortOf(ship) == station);
     private Link PersonLink(string id) => new(Place.Person, id, story.NameOf(id));
+    private IEnumerable<Link> ReceiverLink => facts.HolderOf(story.Receiver) is { } holder ? [PersonLink(holder)] : [];
     private Link FleetLink => new(Place.Fleet, story.Plan.Fleet, story.NameOf(story.Plan.Fleet));
     private long FuelFor(string ship, int miles) => Fleet.From(demonstration.Scenario).FuelFor(new(ship), miles);
     private static IEnumerable<string> ShipsOf(Command command) => command switch { SailConvoy sail => sail.Escorts.Select(x => x.Value), DispatchEscort one => [one.Escort.Value], _ => [] };

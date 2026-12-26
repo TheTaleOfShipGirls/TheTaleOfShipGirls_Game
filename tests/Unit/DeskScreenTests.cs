@@ -87,6 +87,21 @@ public class DeskScreenTests
         Assert.EndsWith("it is missing here.", End(kept).Single(x => x.StartsWith("Older days", StringComparison.Ordinal)), StringComparison.Ordinal);
     }
 
+    /// <summary>Teal is sent away on day 11. With one day kept that order is gone, and her page may not say that there was none.</summary>
+    [Fact]
+    public void An_officers_page_says_when_older_orders_are_not_kept()
+    {
+        var desk = Open(change: sample => sample["historyDays"] = 1);
+        string Told() => On(desk.Panel(Place.Person, "ch-a1")!).Single(x => x.StartsWith("Told", StringComparison.Ordinal));
+        Assert.Equal("Told: Nothing by your office yet", Told());
+        Gives(desk, "sh-a1", "st-a2");
+        DeskTests.LetStand(desk);
+        To(desk, 14500);
+        Assert.Contains("orders to sail: Send Teal to Saltmere", Told(), StringComparison.Ordinal);
+        End(desk);
+        Assert.Equal("Told: Nothing by your office on the days that are kept", Told());
+    }
+
     /// <summary>Another convoy of hers sails after the first. What the screens say of her convoy must not turn to it.</summary>
     [Fact]
     public void Another_convoy_of_hers_is_not_taken_for_this_one()
@@ -1304,5 +1319,213 @@ public class DeskScreenTests
             }
         }
         Assert.True(answered > 0);
+    }
+
+    private static WorldChart World(Action<JsonNode>? change = null)
+    {
+        var file = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/world.json")))!;
+        change?.Invoke(file);
+        return new(JsonWorldSource.Load(new MemoryStream(Encoding.UTF8.GetBytes(file.ToJsonString()))));
+    }
+
+    [Fact]
+    public void Land_goes_with_a_station_and_a_station_with_its_holder()
+    {
+        var chart = World();
+        string? Owner(double latitude, double longitude) => chart.Holders.LandAt(chart.PlaceOf(latitude, longitude))?.Id;
+        // Both sides of a border, both sides of the date line, and a turn of the globe farther.
+        Assert.Equal(["st-w1", "st-b2", "st-w2", "st-w2", "st-w2"], new[] { Owner(52.5, 89.9), Owner(52.5, 90.1), Owner(-22.5, 179), Owner(-22.5, -179), Owner(-22.5, 541) });
+        // Open sea, an inland sea, and land that the file gives to nobody.
+        Assert.Equal([null, null, null], new[] { Owner(-40, 60), Owner(45.5, 82.5), Owner(40, -90) });
+        // The coast lies up to a cell beyond what the file gives away.
+        Assert.Equal("st-w1", Owner(36.6, 51.8));
+
+        // Cell (0, 0) goes to one station and (1, 2) to another. Between them (1, 1) shares a corner with the first and a side with the second.
+        WorldChart Two(string outline) => World(x =>
+        {
+            x["land"] = new JsonArray(JsonNode.Parse(outline));
+            x["holdings"] = JsonNode.Parse("""[{"lat":0,"runs":[[0,1,"st-w1"]]},{"lat":1,"runs":[[2,3,"st-b2"]]}]""");
+        });
+        var coast = Two("""{"kind":"land","outline":[[0,0],[0,3],[2,3],[1.3,1.8],[1.2,1.1],[1,0]]}""");
+        Assert.Equal("st-b2", coast.Holders.LandAt(coast.PlaceOf(1.1, 1.5))?.Id);
+        // The same cell full of land was left to nobody on purpose.
+        var full = Two("""{"kind":"land","outline":[[0,0],[0,3],[2,3],[2,0]]}""");
+        Assert.True(full.IsLand(full.PlaceOf(1.1, 1.5)));
+        Assert.Null(full.Holders.LandAt(full.PlaceOf(1.1, 1.5)));
+
+        var fallen = World(x => x["stations"]!.AsArray().Single(one => (string)one!["id"]! == "st-w1")!["nation"] = "gov-c");
+        Assert.Equal("Cinder Union", fallen.Nations[fallen.Holders.LandAt(fallen.PlaceOf(52.5, 60))!.Nation]);
+        Assert.False(World(x => x.AsObject().Remove("holdings")).Holders.HasLand);
+    }
+
+    [Fact]
+    public void The_latitude_of_a_place_is_the_one_it_was_drawn_at()
+    {
+        var chart = World();
+        foreach (var latitude in new[] { -60, -22.5, 0, 0.5, 45, 65 }) Assert.Equal(latitude, chart.LatitudeOf(chart.PlaceOf(latitude, 10)), 1e-9);
+    }
+
+    [Fact]
+    public void Home_waters_have_two_stations_of_one_nation_and_none_of_another()
+    {
+        static string?[] Homes(WorldChart chart) => [.. chart.Zones.Select(x => chart.Holders.HomeOf(x.Id) is { } nation ? chart.Nations[nation] : null)];
+        Assert.Equal(["Amber League", "Birch Compact", "Cinder Union", null, null, null, null, null, null], Homes(World()));
+        // A second nation's station ends them, and a second station of one's own makes them.
+        Assert.Equal([null, "Birch Compact", "Cinder Union", null], Homes(World(x => x["stations"]![0]!["nation"] = "gov-b"))[..4]);
+        Assert.Equal([null, "Birch Compact", "Cinder Union", "Amber League"], Homes(World(x => x["stations"]![0]!["zone"] = "zo-4"))[..4]);
+    }
+
+    [Fact]
+    public void Each_name_stands_on_the_largest_land_of_its_nation()
+    {
+        var chart = World();
+        Assert.Equal([0, 1, 2], chart.Holders.Names.Select(x => x.Nation));
+        Assert.Equal(["st-w1", "st-b2", "st-c1"], chart.Holders.Names.Select(x => chart.Holders.LandAt(x.At)!.Id));
+        // Of two lands of one station that do not touch, the larger one.
+        Assert.InRange(chart.LatitudeOf(chart.Holders.Names[0].At), 40, 50);
+    }
+
+    private static string[] On(Panel page) => [.. page.Lines.Select(x => $"{x.Label}: {x.Text}")];
+
+    [Fact]
+    public void An_officers_page_says_who_she_is_and_what_she_can_do()
+    {
+        var desk = Open(change: x => x["characters"]![2]!["picture"] = "officer-a2");
+        var page = desk.Panel(Place.Person, "ch-a2")!;
+        Assert.Equal(("Marrow", new Portrait("M", "officer-a2")), (page.Title, page.Portrait));
+        Assert.Equal(["Post: Commands Amber Quay", "Where: Amber Quay, since before the run", "With you: Unchanged", "Told: Nothing by your office yet", "Promises: None between you",
+            "Abilities: Of 20: tactics 7, logistics 13, administration 16"], On(page));
+        Assert.Equal([new(Place.Fleet, "fl-a", "First Flotilla"), new(Place.Station, "st-a1", "Amber Quay")], page.Links);
+        Assert.Equal("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
+        Assert.Equal("Post: Commands First Flotilla", On(desk.Panel(Place.Person, "ch-a4")!)[0]);
+        Assert.Contains("Promises: To Lark, 2 escorts by Day 12 · 00:00: open.", On(desk.Panel(Place.Person, "ch-a3")!));
+        // Only an officer has a picture.
+        Assert.Null(desk.Panel(Place.Station, "st-a1")!.Portrait);
+    }
+
+    [Theory]
+    [InlineData("Ines Venn", "IV")]
+    [InlineData("teal", "T")]
+    [InlineData("Ana de la Mar", "AM")]
+    [InlineData("\u00d6rn", "\u00d6")]
+    public void Initials_are_those_of_the_first_and_the_last_name(string name, string initials) =>
+        Assert.Equal(initials, Open(change: x => x["names"]!["ch-a1"] = name).Panel(Place.Person, "ch-a1")!.Portrait!.Initials);
+
+    [Fact]
+    public void An_officer_was_told_only_what_the_leaders_office_sent_her()
+    {
+        string[] Told(Desk.Desk desk, string person) => [.. On(desk.Panel(Place.Person, person)!).Where(x => x.StartsWith("Told: ", StringComparison.Ordinal)).Select(x => x[6..])];
+        var desk = Open();
+        Sails(desk, Both);
+        // It still waits and has reached nobody.
+        Assert.Equal(["Nothing by your office yet"], Told(desk, "ch-a1"));
+        To(desk, 14400);
+        Assert.Equal(["Day 11 · 00:00, orders to sail: Sail Convoy CV-1 with Teal and Plover"], Told(desk, "ch-a1"));
+        Assert.Equal(["Day 11 · 00:00, your instruction: Sail Convoy CV-1 with Teal and Plover"], Told(desk, "ch-a4"));
+        // She commands the port they left, and nobody in the leader's office wrote to her.
+        Assert.Equal(["Nothing by your office yet"], Told(desk, "ch-a2"));
+        To(desk, 17039);
+        Assert.True(desk.Answer(Letter, LetterAnswer.Explain).IsQueued);
+        To(desk, 17040);
+        Assert.Equal(["Day 12 · 20:00, your answer to her letter: you explained", "Day 11 · 00:00, orders to sail: Sail Convoy CV-1 with Teal and Plover"], Told(desk, "ch-a1"));
+        Assert.Equal(["Nothing by your office yet"], Told(desk, "ch-a2"));
+
+        // A replaced instruction acted on nothing. Of two in one minute the later one stands first.
+        desk = Open();
+        Sails(desk, Both);
+        Sails(desk, WithoutHer);
+        Assert.StartsWith("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0], StringComparison.Ordinal);
+        Gives(desk, "sh-a3", "st-a2");
+        To(desk, 14400);
+        Assert.Equal(2, Told(desk, "ch-a4").Length);
+        Assert.Equal([.. desk.Campaign.View().Log.OfType<OrderCarriedOut>().Select(x => x.Order.Command is DispatchEscort).Reverse()],
+            Told(desk, "ch-a4").Select(x => x.Contains("Send Marrow", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void An_escort_is_one_until_she_arrives()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 14400);
+        Assert.Equal("Post: None. Escort to Convoy CV-1", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
+        To(desk, 15841);
+        Assert.Equal("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
+    }
+
+    [Fact]
+    public void Only_the_last_three_things_she_was_told_are_shown_and_a_refusal_is_one()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 14400);
+        foreach (var minute in new[] { 14401, 14402, 14403 })
+        {
+            Gives(desk, "sh-a1", "st-a2");
+            To(desk, minute);
+        }
+        var told = On(desk.Panel(Place.Person, "ch-a4")!).Where(x => x.StartsWith("Told: ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["00:03", "00:02", "00:01"], told.Select(x => x[15..20]));
+        Assert.All(told, x => Assert.EndsWith("your instruction: Send Teal to Saltmere. It was refused", x, StringComparison.Ordinal));
+        // A refused order never reached the ship.
+        Assert.Single(On(desk.Panel(Place.Person, "ch-a1")!), x => x.StartsWith("Told: ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void No_answer_is_nothing_told_and_a_plan_that_stood_was_no_instruction()
+    {
+        var desk = Open();
+        Assert.True(desk.Question is { } question && question.Text.Length > 0 && question.Accept());
+        To(desk, 20000);
+        Assert.Contains(desk.Inbox.SelectMany(x => x.Items), x => x.Subject.EndsWith("no reply", StringComparison.Ordinal));
+        Assert.Contains("Told: Nothing by your office yet", On(desk.Panel(Place.Person, "ch-a4")!));
+        Assert.Contains("Told: Nothing by your office yet", On(desk.Panel(Place.Person, "ch-a1")!));
+    }
+
+    [Fact]
+    public void Open_promises_to_an_officer_come_first()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 17039);
+        Assert.True(desk.Answer(Letter, LetterAnswer.Promise).IsQueued);
+        To(desk, 17040);
+        var promises = On(desk.Panel(Place.Person, "ch-a1")!).Where(x => x.StartsWith("Promises: ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, promises.Count);
+        Assert.StartsWith("Promises: New meeting with Teal at Amber Quay", promises[0], StringComparison.Ordinal);
+        Assert.EndsWith("○ Open", promises[0], StringComparison.Ordinal);
+        Assert.EndsWith("✕ Missed", promises[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever is named as commander can be opened there, also while she is away.</summary>
+    [Fact]
+    public void A_commander_can_be_opened_from_wherever_she_is_named()
+    {
+        var desk = Open();
+        Link marrow = new(Place.Person, "ch-a2", "Marrow"), lark = new(Place.Person, "ch-a3", "Lark");
+        Assert.Contains(marrow, desk.Panel(Place.Station, "st-a1")!.Links);
+        // Without an instruction for the convoy the clock would stand.
+        Sails(desk, WithoutHer);
+        Gives(desk, "sh-a3", "st-a2");
+        To(desk, 14400);
+        Assert.StartsWith("Where: At sea", On(desk.Panel(Place.Person, "ch-a2")!)[1], StringComparison.Ordinal);
+        Assert.Single(desk.Panel(Place.Station, "st-a1")!.Links, marrow);
+        Assert.Single(desk.Panel(Place.Fleet, "fl-a")!.Links, x => x.Id == "ch-a4");
+        Assert.Contains(lark, desk.Panel(Place.Convoy, "cv-1")!.Links);
+        Assert.Contains(new("About Marrow", new(Place.Person, "ch-a2", "")), desk.List(ListKind.Stations).Single(x => x.Id == "st-a1").Actions);
+        Assert.Contains(new("About Fulmar", new(Place.Person, "ch-a4", "")), desk.List(ListKind.Fleets).Single().Actions);
+        // At sea there is no station to open from her page.
+        Assert.DoesNotContain(desk.Panel(Place.Person, "ch-a2")!.Links, x => x.Place == Place.Station);
+        To(desk, 15841);
+        Assert.Contains(lark, desk.Read("station:15840")!.Links);
+    }
+
+    [Fact]
+    public void Nobody_is_named_where_a_post_is_vacant()
+    {
+        var desk = Open(change: x => x["posts"]!.AsArray().Single(post => (string)post!["id"]! == "po-a1")!["holder"] = null);
+        Assert.Contains(new("Commander", "nobody"), desk.Panel(Place.Station, "st-a1")!.Lines);
+        Assert.Equal(["Open"], desk.List(ListKind.Stations).Single(x => x.Id == "st-a1").Actions.Select(x => x.Label));
+        Assert.Contains("Post: None now", On(desk.Panel(Place.Person, "ch-a2")!));
     }
 }

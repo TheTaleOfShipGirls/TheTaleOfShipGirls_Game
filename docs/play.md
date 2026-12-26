@@ -32,6 +32,8 @@ The app still has the name of an older sample. It opens the convoy. It has no si
 
 The four buttons at the left open lists: the nations, your fleets, your ships and the stations. Press a row to see what you can do with it. What cannot be done now stays there and says why. A list stays open beside a panel, so you can go through it row by row.
 
+Press an officer's name on a panel, or **About** in a list, to open that officer's page: post, whereabouts, standing with you, what your office told her, promises and abilities.
+
 **Send one ship** does not settle the escort decision. You are still asked, and the fleet's plan still stands if you give no other instruction. If the ship you sent is one of its two, the plan is refused and no convoy sails.
 
 To stop on the way, save. **Resume the last save** on the first page goes on from there.
@@ -55,6 +57,8 @@ Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/
 
 Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-`. Press a station for its name and holder, or the sea for its zone. **Next station** goes through them all without a mouse. Nothing can be ordered there yet.
 
+Land has the colour of the nation whose station it goes with, and a tinted sea is home waters: one nation has at least two stations there and no other has any. A plain sea is nobody's. Press land or sea to read whose it is. Each colour is in the list at the lower right.
+
 **To always play with a world of your own,** put its file, named `world.json`, into the folder that holds the `saves` folder. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/world.json`. The first page says which world is loaded and where the program looked. If your file cannot be used, the page names it, says why and opens the sample.
 
 To see another world once, give the full path of a [world file](../contracts/README.md#world-file-v1):
@@ -66,6 +70,16 @@ bash tools/play.sh -- --world /full/path/to/world.json
 ```bash
 open "build/Harbor Check.app" --args -- --world /full/path/to/world.json
 ```
+
+## Pictures of officers
+
+The program has none of its own and shows initials. It can show yours. Put PNG files into one folder, each named after its picture in the scenario, and give the folder's full path. A picture is cut to 4 by 5 about its middle. The variable `MARITIME_PICTURES` does the same as the option.
+
+```bash
+bash tools/play.sh -- --pictures /full/path/to/pictures
+```
+
+In the convoy sample the names are `officer-a1.png` for Teal, `officer-a2.png` for Marrow, `officer-a3.png` for Lark and `officer-a4.png` for Fulmar. A missing or broken file, or one of more than 4096 pixels a side, shows the initials. After you change a file, start the program again.
 
 ## The three branches
 

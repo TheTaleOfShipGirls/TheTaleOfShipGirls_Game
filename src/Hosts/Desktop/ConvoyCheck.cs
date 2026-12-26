@@ -52,6 +52,8 @@ internal sealed partial class ConvoyCheck
         {
             Expect(scene.FocusKey() == "title", "the program itself starts with the focus on nothing that starts a run");
             scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
+            // A folder that the developer uses for playing says nothing here.
+            scene.Pictures = new(null);
             scene.GoToStart();
             var check = new ConvoyCheck(scene, pictures);
             scene.QuitInstead = () => check.quits++;
@@ -86,6 +88,7 @@ internal sealed partial class ConvoyCheck
             byKeyboard = keyboard;
             foreach (var branch in Branches) await PlayBranch(branch.Name, branch.Start, branch.Choice, branch.AnswerAt, branch.Answer, branch.Checksum);
         }
+        await Officers();
         await Question();
         await RunningClock();
         await Refusal();

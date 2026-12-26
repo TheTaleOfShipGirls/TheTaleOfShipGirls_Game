@@ -55,6 +55,7 @@ public partial class Convoy : Control
     internal ICampaignStore Store { get; set; } = null!;
     internal Desk.Desk? Desk { get; private set; }
     internal Pacer Pacer { get; } = new();
+    internal Pictures Pictures { get; set; } = new(null);
 
     /// <summary>Longer than a double click takes, so its second half does not answer a question nobody could read.</summary>
     internal const double QuestionTime = 0.6;
@@ -75,10 +76,12 @@ public partial class Convoy : Control
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Harbor.tscn");
             return;
         }
-        // The option comes last, so that a check can be given another world too.
-        string? path = null;
-        if (args is [.., WorldOption, var named]) (path, args) = (named, args[..^2]);
-        else if (System.Environment.GetEnvironmentVariable(WorldVariable) is { Length: > 0 } set) path = set;
+        // Options come last, so that a check can be given another world or folder too.
+        var options = new Dictionary<string, string>();
+        while (args is [.., (WorldOption or Pictures.Option) and var option, var value] && options.TryAdd(option, value)) args = args[..^2];
+        string? Named(string option, string variable) => options.GetValueOrDefault(option) ?? (System.Environment.GetEnvironmentVariable(variable) is { Length: > 0 } set ? set : null);
+        var path = Named(WorldOption, WorldVariable);
+        Pictures = new(Named(Pictures.Option, Pictures.Variable));
         // A check has a world of its own.
         LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
@@ -533,12 +536,12 @@ public partial class Convoy : Control
         if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control))
         {
             control.GrabFocus();
-            // A list scrolls to what gets the focus, but by its old places. The new ones take up to two frames.
             unsettled = 2;
         }
         else FocusFirst();
     }
 
+    /// <summary>A sheet scrolls to what gets the focus, but by its old places. The new ones take up to two frames.</summary>
     private void ShowFocus()
     {
         if (GetViewport().GuiGetFocusOwner() is not { } focused) return;
@@ -560,6 +563,7 @@ public partial class Convoy : Control
         var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
         if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
         first?.GrabFocus();
+        unsettled = 2;
     }
 
     private static bool Decides(string? key) => key is "confirm" or "let-stand" || key?.StartsWith("answer-", StringComparison.Ordinal) == true;
