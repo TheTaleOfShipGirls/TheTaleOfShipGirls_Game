@@ -77,7 +77,8 @@ public partial class Convoy : Control
         string? path = null;
         if (args is [.., WorldOption, var named]) (path, args) = (named, args[..^2]);
         else if (System.Environment.GetEnvironmentVariable(WorldVariable) is { Length: > 0 } set) path = set;
-        LoadWorld(path);
+        // A check has a world of its own.
+        LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);

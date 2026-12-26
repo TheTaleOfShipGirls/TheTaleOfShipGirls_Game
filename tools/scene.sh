@@ -28,10 +28,10 @@ if [[ -n ${APP:-} ]]; then
     home=$(mktemp -d)
     run=(env -i "HOME=$home" "TMPDIR=${TMPDIR:-/tmp}" PATH=/usr/bin:/bin ${DISPLAY:+"DISPLAY=$DISPLAY"} ${XAUTHORITY:+"XAUTHORITY=$XAUTHORITY"} "$APP" "${screen[@]}")
 else
-    # A world that someone set for playing is not the sample that the checks expect.
-    # Several scenes run at once. On Linux the engine keeps its shader cache here, and one scene read what another was writing.
+    # A world that someone set for playing, or keeps beside the saves, is not the sample that the checks expect.
+    # The engine finds that folder by HOME on macOS and by the other variable on Linux. Several scenes run at once. On Linux the engine keeps its shader cache here, and one scene read what another was writing.
     data=$(mktemp -d)
-    run=(env -u MARITIME_WORLD "XDG_DATA_HOME=$data" "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
+    run=(env -u MARITIME_WORLD "HOME=$data" "XDG_DATA_HOME=$data" "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
 fi
 limit=${LIMIT:-450}
 # An alarm of 0 would mean no limit.

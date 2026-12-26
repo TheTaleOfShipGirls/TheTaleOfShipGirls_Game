@@ -28,6 +28,12 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - An effect is plain text: a module, a command and its values. Most of those commands do not exist yet, and the module does not need to know.
 - Nothing calls it yet.
 
+## 2026-12-26 · A world of your own
+
+- A player with a world file of their own had to name it at every start. The program now also looks for `world.json` beside the saves, outside of any checkout.
+- **A damaged file there does not stop the map:** the sample opens, and the first page names the file and says what is wrong. A file named by the option or the variable is still never replaced.
+- The checks never read the developer's own world. The review found two starts that did.
+
 ## 2026-12-26 · The world map comes first
 
 - A player could not find the world map, because the program opens on the convoy sample. The map is the first button now.

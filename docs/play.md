@@ -55,7 +55,9 @@ Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/
 
 Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-`. Press a station for its name and holder, or the sea for its zone. **Next station** goes through them all without a mouse. Nothing can be ordered there yet.
 
-To see another world, give the full path of a [world file](../contracts/README.md#world-file-v1):
+**To always play with a world of your own,** put its file, named `world.json`, into the folder that holds the `saves` folder. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/world.json`. The first page says which world is loaded and where the program looked. If your file cannot be used, the page names it, says why and opens the sample.
+
+To see another world once, give the full path of a [world file](../contracts/README.md#world-file-v1):
 
 ```bash
 bash tools/play.sh -- --world /full/path/to/world.json
