@@ -18,6 +18,10 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast can run ahead of the news, and the standing and the holders of posts are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · The move order's screen is planned
+
+- A fleet, a station, the cost and any broken promise, then Confirm. The [plan](plans/move-order.md) has the draft of the command it needs. Nothing is built.
+
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
