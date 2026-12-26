@@ -350,9 +350,9 @@ public partial class Convoy
             for (var index = 0; index < most; index++) grid.AddChild(Say(index < texts.Count ? texts[index] : ""));
         }
         var page = new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
-            Say("Runs from the same save, at their end", "Title"),
+            Say(Desk is null ? "Runs from the same save, at their end" : "The run is over", "Title"),
             message is null ? null : Say(message, "Warning"),
-            Scrolled("comparison", Size.Y - 170, grid),
+            Scrolled("comparison", Size.Y - 170, new VBoxContainer().Wide().With(EndingPart(), grid)),
             Say("≠ marks a line in which the runs differ.", "Quiet"),
             Row(Desk is null ? null : Press("reports", "Open this run's reports", () =>
             {
@@ -363,6 +363,20 @@ public partial class Convoy
             }), Press("again", "Play again from the save", LeaveRun), Press("close", "Close (Esc)", Close))));
         if (dialog != Dialog.None) page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return page;
+    }
+
+    /// <summary>The answer to "who decided, and what did it cost", before any table.</summary>
+    private Control? EndingPart()
+    {
+        if (Desk?.Ending is not { } lines) return null;
+        var rows = new GridContainer { Columns = 2 }.Keyed("ending").Wide();
+        foreach (var line in lines)
+        {
+            rows.AddChild(Fixed(Say(line.Label, "Label", wraps: false), 150));
+            rows.AddChild(Say(line.Text));
+        }
+        return new VBoxContainer().Wide().With(Say("What you decided, and what it cost", "Heading"), rows, new HSeparator(),
+            Say("Runs from the same save, at their end", "Heading"));
     }
 
     // Parts

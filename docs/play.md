@@ -28,7 +28,7 @@ The app still has the name of an older sample. It opens the convoy. It has no si
 2. Press **Next: Escort decision** in the top bar. Convoy CV-1 needs an escort. You promised two ships to Lark at Saltmere, and you promised to meet Teal at Amber Quay at noon. Teal is one of the two.
 3. Read what each choice would do, pick one and confirm it. Or start the clock: you are asked once more, and then the fleet's own plan stands as your choice.
 4. Let the clock run. Reports come into the inbox. Teal writes a letter and waits three days for an answer.
-5. On day 31 the run ends with a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan. All runs outside the three branches below share one place.
+5. On day 31 the run ends. The page says who decided what, what it kept and broke, and what the other choice was. Below stands a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan. All runs outside the three branches below share one place.
 
 The four buttons at the left open lists: the nations, your fleets, your ships and the stations. Press a row to see what you can do with it. What cannot be done now stays there and says why. A list stays open beside a panel, so you can go through it row by row.
 
