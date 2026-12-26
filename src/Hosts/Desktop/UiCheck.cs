@@ -71,9 +71,14 @@ internal static class UiCheck
         Expect(scene.Notice == "", "an old notice goes away");
         Expect(await Finish(scene) == first, "ends the same after loading");
 
+        scene.Campaign.AdvanceTo(new(60 * SimTime.MinutesPerDay));
+        var old = Harbor.Recent(scene.Campaign.View());
+        Expect(scene.Campaign.View().Log.Count == 0 && old.StartsWith("Older days are not kept. Kept from Day ") && !old.Contains("Nothing yet"), "says that older days are not kept");
+
         Press(scene.SpeedButton(3));
         Press(scene.Restart);
         Expect(scene.Campaign.Now.Minutes == 0 && scene.Pacer.Rate == 0 && scene.Status.Contains("in port at Driftbank"), "starts again");
+        Expect(scene.Log == "Nothing yet.", "has no entries at the start");
     }
 
     /// <summary>Choose every speed, then pause. Each must be faster than the one before.</summary>

@@ -81,16 +81,17 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
                     break;
                 case EventKind.Arrived:
                     list.Add(Item(key, $"{name} has arrived", fleet, report.Time, report.Told));
-                    if (isConvoy && story.Judged is { } before && before.Time < report.Time) AddReports(report.Told, "closed late");
-                    break;
-                case EventKind.PromiseJudged:
-                    AddReports(report.Told, story.Arrived is null || story.Arrived.Time > report.Time ? "deadline passed" : "closed");
                     break;
                 case EventKind.CommitmentJudged:
                     var what = report.Facts.Subject == story.Meeting.Id ? "Meeting" : facts.Commitments.Single(x => x.Id == report.Facts.Subject).Kind == CommitmentKind.Meeting ? "New meeting" : "Promised place";
                     officer.Add(Item(key, $"{what} {(report.Facts.Outcome != "KEPT" ? "missed" : what == "Promised place" ? "kept" : "held")}", "your staff", report.Time, report.Told));
                     break;
             }
+        }
+        foreach (var (reached, written) in story.Closings)
+        {
+            convoy.Add(Item($"national:{reached.Minutes}", $"National report · {Texts.ClosingOf(new Story(facts, reached))}", "your staff", reached, reached));
+            convoy.Add(Item($"station:{reached.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), written, reached));
         }
         foreach (var letter in facts.Letters)
         {
@@ -100,12 +101,6 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         }
         return [.. new InboxGroup[] { new("Needs your answer", waiting), new(story.Name, Newest(convoy)), new(story.NameOf(story.Officer), Newest(officer)), new("Single ships", Newest(ships)) }
             .Where(x => x.Items.Count > 0)];
-
-        void AddReports(SimTime time, string how)
-        {
-            convoy.Add(Item($"national:{time.Minutes}", $"National report · {how}", "your staff", time, time));
-            convoy.Add(Item($"station:{time.Minutes}", $"Station report from {story.To}", story.HolderName(story.Receiver), time, time));
-        }
 
         InboxItem Item(string key, string subject, string from, SimTime time, SimTime told) =>
             new(key, read.Contains(key) ? "read" : "NEW", subject, from, time, told, null, new(Place.Reading, key, subject));
@@ -125,7 +120,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var body = kind switch
         {
             "national" => texts.National(item.Reached),
-            "station" => texts.Station(item.Reached),
+            "station" => texts.Station(item.Happened),
             _ => Notice(key)
         };
         return reading with { Body = body, Links = kind == "station" ? [.. ReceiverLink, .. links] : links, Note = kind == "national" ? texts.StandingNow(story) : null };
@@ -168,7 +163,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
                 + Block("Reason", "The route was interrupted.") + Block("Not known", "What interrupted it, and when the ships will arrive."),
             EventKind.Arrived => Block("Arrived", $"{names} at {story.NameOf(report.Facts.Station!)}."
                 + (report.Facts.Planned is { } planned ? $" Planned for {At(planned)}." : "")),
-            _ => Block("Promise", texts.CommitmentLine(story, report))
+            // What she reads later does not change what she read then.
+            _ => Block("Promise", texts.CommitmentLine(new(facts, report.Told), report))
         };
         return $"{At(report.Time)}\n\n{text}";
     }
@@ -308,7 +304,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     public IReadOnlyList<OrderRow> Orders() => [.. facts.Orders.Reverse().Select(x =>
     {
         var (order, entry) = x;
-        var row = new OrderRow($"{order.Issuer}:{order.Number}", Given(order, entry), order.Issuer == facts.Leader ? "You, in person" : $"{story.NameOf(story.Plan.Fleet)} command",
+        var row = new OrderRow($"{order.Issuer}:{order.Number}", Given(order, entry), order.Issuer == facts.Leader ? "You, in person" : order.Issuer == facts.LeadersOffice ? "Your office"
+                : $"{story.NameOf(facts.World.Posts.Single(x => x.Id == order.Issuer).Of)} command",
             What(order.Command), "", entry is null ? $"takes effect {At(now.Plus(1))}" : At(entry.Time), order.AskedLeader is null ? "You" : "You, by letting the fleet's plan stand", null);
         return entry switch
         {
@@ -335,7 +332,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var rows = new List<PromiseRow>();
         if (facts.Promise is { } promise)
         {
-            var link = story.Judged is { } judged ? new Link(Place.Reading, $"national:{judged.Time.Minutes}", "Report") : new Link(Place.Convoy, story.Plan.Id, story.Name);
+            var link = story.Closings is [var first, ..] ? new Link(Place.Reading, $"national:{first.Reached.Minutes}", "Report") : new Link(Place.Convoy, story.Plan.Id, story.Name);
             rows.Add(new(promise.Id, story.HolderName(story.Receiver), $"{Count(promise.Asked, "escort")} with {story.Name} at {story.To}", At(promise.Deadline),
                 promise.Outcome == Outcome.Open ? Until(now, promise.Deadline) : "", Of(promise.Outcome), promise.Outcome == Outcome.Open ? Course() : Capital(Cause(story.Judged!.Reason)), link));
         }
@@ -409,7 +406,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         lines.Add(new("Promise", $"{Of(facts.Promise!.Outcome)}. {Promises()[0].Detail}. Due {At(story.Deadline)}"));
         lines.Add(new("Last word", story.LastWord is { } word ? $"{(word.Kind == EventKind.Departed ? "Sailed" : word.Kind == EventKind.Delayed ? "Delayed, the route was interrupted" : "Arrived")}, {At(word.Time)}" : "None"));
         List<Link> links = [PersonLink(story.Officer), .. ReceiverLink, FleetLink, new(Place.Promises, story.Promise.Id, "Promises")];
-        if (story.Judged is { } judged) links.Add(new(Place.Reading, $"national:{(story.Arrived is { } late && late.Time > judged.Time ? late : judged).Time.Minutes}", "National report"));
+        if (story.Closings is [.., var last]) links.Add(new(Place.Reading, $"national:{last.Reached.Minutes}", "National report"));
         return new(story.Name, lines, links);
     }
 
@@ -431,10 +428,11 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     public Column Column(RunKind kind)
     {
         var acted = facts.Orders.Where(x => x.Entry is OrderCarriedOut && x.Order.Command is not AnswerLetter).ToList();
+        var sail = facts.Sailings.LastOrDefault(x => x.Entry is OrderCarriedOut).Order;
         var withHer = story.Departures.Any(x => x.Facts.Ship == story.OfficersShip.Id);
         // The three scripted branches. Refused and replaced orders changed nothing. Only an order that took
         // one of its ships can keep the convoy from sailing on time, so one sailing order alone was on time.
-        var onScript = !facts.IsCut && acted is [{ Order.Command: SailConvoy }] && (withHer || kind == RunKind.Calm);
+        var onScript = !facts.IsCut && acted.Count == 1 && sail is not null && (withHer || kind == RunKind.Calm);
         // After a cut nobody can say whether another order acted.
         var heading = facts.IsCut ? "" : !onScript ? "Off the script" : withHer ? story.Delayed is null ? "All escorts" : "All escorts, interrupted" : $"Without {story.NameOf(story.Officer)}";
         var officer = story.NameOf(story.Officer);
@@ -443,7 +441,6 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var made = facts.Commitments.Where(x => x.Id != meeting.Id).ToList();
         var letter = story.Letter;
         var answered = letter is null ? null : story.Told.FirstOrDefault(x => x.Kind == EventKind.LetterClosed && x.Facts.Subject == letter.Id);
-        var sail = acted.LastOrDefault(x => x.Order.Command is SailConvoy).Order;
         return new(heading, onScript,
         [
             new("Your instruction", sail is null ? "No convoy order acted" : sail.AskedLeader is not null ? "None: the fleet's plan stood" : $"Sail with {story.NamesOf(ShipsOf(sail.Command))}"),
@@ -465,9 +462,13 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
 
     public string What(Command command) => command switch
     {
-        SailConvoy sail => $"Sail {story.Name} with {story.NamesOf(ShipsOf(sail))}",
+        SailConvoy sail => $"Sail {Story.ConvoyName(sail.Convoy.Value)} with {story.NamesOf(ShipsOf(sail))}",
         DispatchEscort one => $"Send {story.NameOf(one.Escort.Value)} to {story.NameOf(one.Destination.Value)}",
-        AnswerLetter answer => $"Answer {story.NameOf(facts.Letters.Single(x => x.Id == answer.Letter).From)}'s letter: {(answer.Answer == LetterAnswer.Explain ? "explain" : "promise")}",
+        AnswerLetter answer => $"Answer {(facts.Letters.FirstOrDefault(x => x.Id == answer.Letter) is { } letter ? $"{story.NameOf(letter.From)}'s letter" : "a letter you do not have")}: {(answer.Answer == LetterAnswer.Explain ? "explain" : "promise")}",
+        AppointOfficer appoint => $"Appoint {story.NameOf(appoint.Officer)} to command {(facts.World.Posts.FirstOrDefault(x => x.Id == appoint.Post) is { } post ? story.NameOf(post.Of) : appoint.Post)}",
+        SetFuelReserve reserve => $"Keep {reserve.Tonnes} t of fuel back at {story.NameOf(reserve.Station.Value)}",
+        SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",
+        SetFleetDelegation delegation => $"{(delegation.IsDelegated ? "Let" : "No longer let")} {story.NameOf(delegation.Fleet.Value)} decide on its convoys alone",
         _ => throw new NotSupportedException(command.GetType().Name)
     };
 

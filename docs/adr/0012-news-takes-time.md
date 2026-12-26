@@ -53,9 +53,9 @@ A sailing that is still news is not shown either: whatever depends on it is left
 - A promised place in the next convoy can still tell a little. If none sailed, the leader reads at the deadline that no order was given. If one sailed without her unseen, only that nobody came.
 - **A refusal still tells the present state.** Whoever tries to send a ship that is late learns that she is at sea. So does the check before an order is given.
 - **A forecast still gives an unheard sailing away through its fuel.** Whatever depends on the ships of such a sailing is left out, but the fuel they took is not put back. With a leader in the other port and a delay of six hours, a promise turns from kept to missed before any report, because the sailing has used the fuel. Only possible with a delay above 0. To be closed before a scenario with one is played.
-- **The window is not ready for a delay above 0.** These have to be closed first, and the convoy sample cannot meet them:
-  - A station's report reaches the leader at once, so it can tell of an arrival before the news of it.
-  - A station's report crashes if the leader is aboard the late convoy and hears of its arrival before the missed promise.
-  - Some links from the promises and the inbox open "Nothing to read", because they look for a report by the time of the event and not by the time it was told.
-  - An officer's letter can leave out a sentence about the delay.
+- **The window and a delay above 0.** The convoy sample cannot meet these four. All were closed on 2026-12-26, and a test follows every link and reads every station report with delays of 0, 360 and 1440 minutes:
+  - A station's report reaches the leader at once, so it can tell of an arrival before the news of it. *Now it is written when it happens and travels as long as the news.*
+  - A station's report crashes if the leader is aboard the late convoy and hears of its arrival before the missed promise. *It no longer did when this was checked. Now one report tells of both.*
+  - Some links from the promises and the inbox open "Nothing to read", because they look for a report by the time of the event and not by the time it was told. *Both now use one list of these reports.*
+  - An officer's letter can leave out a sentence about the delay. *She was aboard and says it.*
 - **Where the window looks.** A ship's port, a station's fuel, letters, and the outcomes of promises and commitments are shown as the leader last heard of them. Standings, the holders of posts, orders and a station's reserve are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.

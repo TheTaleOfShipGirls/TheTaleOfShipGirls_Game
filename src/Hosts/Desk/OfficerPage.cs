@@ -29,7 +29,7 @@ internal sealed class OfficerPage(LeaderFacts facts, Story story, Texts texts, F
             links.Insert(0, new(Place.Reading, letter.Id, "Read the letter"));
         }
         if (id == story.Officer) links.Insert(0, new(Place.Journal, id, "Journal"));
-        lines.AddRange(Labelled("Told", Told(id, ship), "Nothing by your office yet"));
+        lines.AddRange(Labelled("Told", Told(id, ship), facts.IsCut ? "Nothing by your office on the days that are kept" : "Nothing by your office yet"));
         lines.AddRange(Labelled("Promises", Promises(id), "None between you"));
         if (person.Abilities is { } can) lines.Add(new("Abilities", $"Of 20: tactics {can.Tactics}, logistics {can.Logistics}, administration {can.Administration}"));
         return new(story.NameOf(id), lines, links, Portrait: new(Initials(story.NameOf(id)), person.Picture));
