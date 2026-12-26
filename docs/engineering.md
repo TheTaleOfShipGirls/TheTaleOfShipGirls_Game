@@ -23,9 +23,11 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 ## 2026-12-26 · The inside of written events
 
 - The Narrative module exists as pure functions. After each day it opens and lapses written events by fixed rules, and an answer or a default closes one and asks other modules for the effects. [Plan](plans/narrative.md).
-- **An event happens once because of what is kept, not because of care by the caller.** Each event has at most one record, a day can only follow the day before it, and a record that the rules could not have left is refused.
+- **An event happens once because of what is kept, not because of care by the caller.** Each event has at most one record, a day can only follow the day before it, and a record that the rules could not have left is refused when it is loaded.
 - **One call a day became two.** The first form took all answers at the end of a day. The owner of the campaign's core found that an answer then took effect a day late, and that two choices competing for the same thing could both be recorded as done.
 - An effect is plain text: a module, a command and its values. Most of those commands do not exist yet, and the module does not need to know.
+- **A name could have made a save that nobody can load.** The module had its own test for names, and half of a character pair passed it. It uses the shared rule now, and so does Planning.
+- Events and what was kept are checked once, when they are loaded. With 500 events over ten years, checking them in every call took nearly all of the 1.5 ms and 1.9 MB a day. Now it is 0.03 ms and 13 KB.
 - Nothing calls it yet.
 
 ## 2026-12-26 · A world of your own
