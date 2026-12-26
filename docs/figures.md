@@ -4,9 +4,9 @@ How long things take, how much memory they need and how large a save gets. Nothi
 
 **In short.** The convoy sample is far from any limit. A campaign is comfortable for some thousands of dated records. **Somewhere between 10,000 and 20,000 the window would use a whole frame before it draws anything**, depending on how busy the machine is. So the history needs summarizing, or the screens must stop rereading it, before then. A hundred ships that are always busy write 10,000 in 17 days of campaign time and 20,000 in 33.
 
-**Since 2026-12-26 old days are cut**, so a campaign never holds more than 30,000 records after a midnight. The tables below are from before that, except this one:
+**Since 2026-12-26 old days are cut**, so a campaign never holds more than 30,000 records after a midnight. The next two tables are from after that, the others from before. The first was measured once, with the first version of the cut and at a calmer hour than the second. Its last column is not what the game does now:
 
-| Campaign, measured once on 2026-12-26 | Records kept | Save | Load time | Playing days 32 to 365 |
+| Campaign, first version, 2026-12-26 | Records kept | Save | Load time | Playing days 32 to 365 |
 | --- | ---: | ---: | ---: | ---: |
 | 30 ships, a year | 2,700 | 0.5 MB | 14 ms | 1.2 s |
 | 300 ships, a year | 26,990 | 5.5 MB | 116 ms | 7.1 s |
@@ -19,9 +19,9 @@ How long things take, how much memory they need and how large a save gets. Nothi
 | 300 ships, voyages of 40 hours | 4.4 to 5.8 s | 21.4 to 27.4 s | 7.4 to 10.7 s | 7 to 10 ms | 15 to 25 ms | 24, 25, 138 ms |
 | 300 ships, voyages of 10 hours | not measured | not measured | 26.0 to 29.3 s | 20 to 22 ms | 34 to 37 ms | 50, 56, 61 ms |
 
-A busy year of 300 ships took four to five times as long with the first version as without a cut, and takes one and a half to two times as long now. An earlier sentence here gave 12 ms for the first version, as if it were always so. An independent review measured medians from 19 to 72 ms and a longest of 107 ms.
+A busy year of 300 ships took four to five times as long with the first version as without a cut, and takes one and a half to two times as long now. The 7.1 s of the table above had made it look like a factor of two, because the times without a cut were taken from another hour of the machine. An earlier sentence here gave 12 ms for the first version, as if it were always so. An independent review measured medians from 19 to 72 ms and a longest of 107 ms.
 
-**How long may a midnight take?** At most 50 ms on this machine for 95 of 100. That is three pictures of a window with 60 a second, once in a day of the campaign. 300 ships that never rest are within it, also on voyages of 10 hours. Single ones are longer, when other programs or the collection of memory come between. So the work is not spread over several minutes: that would add rules about what a half-cut day is. Whatever adds work at midnight measures this again. The number of records holds after a midnight only. During the next day it can grow past 30,000, and the review saw 33,900.
+**How long may a midnight take?** At most 50 ms on this machine for 95 of 100, without other heavy work beside it. With test programs beside it, a second review measured 51 ms once for voyages of 10 hours, and 22 ms in a calmer run. That is three pictures of a window with 60 a second, once in a day of the campaign. 300 ships that never rest are within it, also on voyages of 10 hours. Single ones are longer, when other programs or the collection of memory come between. So the work is not spread over several minutes: that would add rules about what a half-cut day is. Whatever adds work at midnight measures this again. The number of records holds after a midnight only. During the next day it can grow past 30,000, and the review saw 33,900.
 
 An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
 
