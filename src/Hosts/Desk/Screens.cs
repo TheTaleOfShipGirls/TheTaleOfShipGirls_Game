@@ -9,7 +9,16 @@ public sealed record Line(string Label, string Text);
 public sealed record Section(string Title, IReadOnlyList<Line> Lines);
 
 /// <param name="Next">The nearest deadline, or null.</param>
-public sealed record TopBar(string Clock, string? Next, Link? NextLink, int NewItems, int Orders, int OpenPromises);
+/// <param name="You">Which nation the player leads.</param>
+/// <param name="Here">Where the leader is, and the link to that station. No link at sea.</param>
+public sealed record TopBar(string You, string Here, Link? HereLink, string Clock, string? Next, Link? NextLink, int NewItems, int Orders, int OpenPromises);
+
+/// <summary>The lists beside the map.</summary>
+public enum ListKind { Nation, Fleets, Ships, Stations }
+public sealed record ListRow(string Id, string Title, string Text, IReadOnlyList<ListAction> Actions);
+
+/// <param name="Link">Where it leads. Null if it cannot be done now, and then Why says the reason.</param>
+public sealed record ListAction(string Label, Link? Link, string? Why = null);
 
 /// <param name="Mark">A letter, so that no government is told apart by colour alone.</param>
 /// <param name="Commander">Null for a foreign station, like everything after it.</param>

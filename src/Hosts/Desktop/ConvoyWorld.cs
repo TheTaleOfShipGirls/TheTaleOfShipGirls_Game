@@ -95,8 +95,8 @@ public partial class Convoy
         info.With(Say("Stations by holder", "Quiet"), new Scroll { Highest = 250 }.Keyed("world-nations").Wide().With(nations));
         var box = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("world-info").With(info).At(1, 1, 1, 1, -InfoWidth - 12, -12, -12, -12);
         box.GrowVertical = GrowDirection.Begin;
-        var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);
-        if (view.Window is not null || view.HasInbox) whole.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, Desk is null ? 0 : RailWidth, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);
+        if (view.Window is not null || view.HasSide) whole.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return whole;
 
         void View(Action<Globe> change)

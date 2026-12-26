@@ -11,14 +11,15 @@ namespace Maritime.Simulation;
 internal sealed class PeopleRules
 {
     private readonly Offices offices;
+    private readonly NewsRules news;
     private readonly ImmutableSortedDictionary<string, Character> characters;
     private readonly ImmutableSortedDictionary<string, string> personOf;
     private readonly ImmutableSortedDictionary<string, ConvoyPromise> promises;
     private readonly ImmutableSortedDictionary<string, Meeting> meetings;
 
-    public PeopleRules(Scenario scenario, Offices offices)
+    public PeopleRules(Scenario scenario, Offices offices, NewsRules news)
     {
-        this.offices = offices;
+        (this.offices, this.news) = (offices, news);
         var file = scenario.Details;
         characters = Society.Sorted(file?.Characters ?? [], x => x.Id);
         personOf = characters.Values.Where(x => x.Escort is not null).ToImmutableSortedDictionary(x => x.Escort!, x => x.Id, StringComparer.Ordinal);
@@ -44,13 +45,8 @@ internal sealed class PeopleRules
 
     private string Decider(CampaignState state, Order order) => HolderOf(state, order.DecidingOffice)!;
 
-    private EscortState? ShipOf(CampaignState state, string person) =>
-        characters[person].Escort is { } ship ? state.Fleet.Escorts[new(ship)] : null;
-
-    private bool IsAt(CampaignState state, string person, string station) =>
-        (ShipOf(state, person) is { } ship ? ship.Station?.Value : characters[person].Station) == station;
-
-    private bool IsDocked(CampaignState state, string person) => ShipOf(state, person) is not { Station: null };
+    private bool IsAt(CampaignState state, string person, string station) => news.StationOf(state, person) == station;
+    private bool IsDocked(CampaignState state, string person) => news.StationOf(state, person) is not null;
 
     public bool IsPresentFor(CampaignState state, string officer, string post) => offices.Find(post) is { Kind: OfficeKind.Station } station
         ? IsAt(state, officer, station.Of) : IsDocked(state, officer);
@@ -71,12 +67,13 @@ internal sealed class PeopleRules
         _ => null
     };
 
-    /// <summary>A letter to someone else is unknown too. Any other code would tell that it was written.</summary>
+    /// <summary>A letter to someone else is unknown too, and so is one that has not arrived. Any other code would tell that it was written.</summary>
     public string? Unknown(CampaignState state, string? office, Command command) => command switch
     {
         AppointOfficer appoint => !characters.ContainsKey(appoint.Officer) ? OrderCodes.UnknownOfficer
             : offices.Find(appoint.Post) is not { Kind: OfficeKind.Station or OfficeKind.Fleet } ? OrderCodes.UnknownPost : null,
-        AnswerLetter answer => state.Society.Letters.GetValueOrDefault(answer.Letter) is { } letter && (office is null || letter.To == office)
+        AnswerLetter answer => state.Society.Letters.GetValueOrDefault(answer.Letter) is { } letter
+            && (office is null || letter.To == office && news.Knows(state, office, letter.Sending, letter.Sent))
             ? null : OrderCodes.UnknownLetter,
         _ => null
     };
@@ -159,7 +156,7 @@ internal sealed class PeopleRules
             var gone = state.Events[^1];
             state = state with { Passages = state.Passages.With(new Passage(ship.Value, gone.Id, reference, gone.DecidedBy, WithoutFuel(gone.Facts))) };
         }
-        if (plan is not null) state = state with { Passages = state.Passages.With(new ConvoyPassage(plan.Id, state.Events[^1].Id, reference, wasSilent)) };
+        if (plan is not null) state = state with { Passages = state.Passages.With(new ConvoyPassage(plan.Id, state.Events[^1].Id, reference, wasSilent, [])) };
 
         var cause = new Cause(reference, Decider(state, order), wasSilent, first);
         var sailing = ships.Select(ship => PersonOf(ship.Value)).OfType<string>().ToHashSet();
@@ -206,7 +203,7 @@ internal sealed class PeopleRules
         {
             state = Record(state, now, EventKind.Delayed, null, hidden, state.Passages.Ships[ship.Value].Facts with { Office = null, Given = null },
                 [.. Told(PersonOf(ship.Value), Reasons.RouteInterrupted), .. Movers(state, ship, Reasons.RouteInterrupted)]);
-            state = state with { Passages = state.Passages.Delayed(convoy.Value, ship.Value, state.Events[^1].Id) };
+            state = state with { Passages = state.Passages.Delayed(convoy.Value, ship.Value, state.Events[^1].Id, now) };
         }
         return state;
     }
@@ -238,7 +235,7 @@ internal sealed class PeopleRules
         if (isLeaders && state.Posts.Holders.GetValueOrDefault(promise.To) is { } commander)
             society = society.Remember(commander, leader!, planned == Outcome.PartlyKept ? Deed.LeftConvoyShort : Deed.FailedConvoy);
         state = Record(state with { Society = society }, now, EventKind.PromiseJudged, null,
-            known == Reasons.RouteInterrupted ? passage!.Delay : passage?.Departure, new()
+            known == Reasons.RouteInterrupted ? passage!.Delays[^1].Event : passage?.Departure, new()
             {
                 Convoy = promise.Convoy,
                 Deadline = now,
@@ -266,7 +263,7 @@ internal sealed class PeopleRules
         && IsExpected(state, open.By, open) && IsExpected(state, open.To, open);
 
     private bool IsExpected(CampaignState state, string person, Commitment meeting) =>
-        ShipOf(state, person)?.Voyage is not { } voyage ? IsAt(state, person, meeting.Station!)
+        news.ShipOf(state, person)?.Voyage is not { } voyage ? IsAt(state, person, meeting.Station!)
             : voyage.To.Value == meeting.Station && voyage.Arrives.Plus(-(voyage.Convoy is { } convoy ? state.Convoys.Voyages[convoy].Delay : 0)) <= meeting.Due;
 
     private bool AreTogether(CampaignState state, Commitment meeting) =>
@@ -279,14 +276,14 @@ internal sealed class PeopleRules
         if (isKept && open.After is { } missed) society = society.Settle(missed);
         if (isKept || isFault) society = society.Remember(open.To, open.By, isKept ? Deed.KeptCommitment : Deed.BrokeCommitment);
         // The delays that kept someone away. Who was not told of one only sees that nobody came.
-        var delays = reason != Reasons.DelayedAtSea ? [] : new[] { open.By, open.To }.Where(person => !IsAt(state, person, open.Station!))
-            .Select(person => PassageOf(state, person)?.Delay).OfType<long>().ToList();
-        string For(string person) => reason != Reasons.DelayedAtSea || delays.Exists(delay => state.Knowledge.Knows(person, delay))
-            ? reason : Reasons.NotArrived;
+        var away = reason != Reasons.DelayedAtSea ? [] : new[] { open.By, open.To }.Where(person => !IsAt(state, person, open.Station!))
+            .Select(person => PassageOf(state, person)).OfType<Passage>().ToList();
+        string For(string person) => reason == Reasons.DelayedAtSea && !away.Exists(x => x.Facts.Convoy is { } convoy && news.KnowsOfDelay(state, person, new(convoy)))
+            || (reason == Reasons.ByOffice || Reasons.IsLeaders(reason)) && open.Cause is { } cause && news.IsUnheard(state, now, person, cause.Departure) ? Reasons.NotArrived : reason;
         var cause = reason switch
         {
             Reasons.ByLeader or Reasons.LeaderSilent or Reasons.ByOffice => open.Cause!.Departure,
-            Reasons.DelayedAtSea => delays.Max(x => (long?)x),
+            Reasons.DelayedAtSea => away.Max(x => x.Delay?.Event),
             Reasons.SailedInConvoy => PassageOf(state, open.To)!.Departure,
             _ => null
         };
@@ -303,14 +300,14 @@ internal sealed class PeopleRules
     /// <summary>
     /// The open items that this person answers for: a leader's commitments, and the promises of convoys of a
     /// fleet that the person leads or commands. They are told of every delay in it. An item that waits for a
-    /// delayed ship is left out, because even they do not know her new arrival.
+    /// delayed ship, or for one whose sailing is still news to them, is left out until they hear of it.
     /// </summary>
     public (List<Commitment> Commitments, List<ConvoyPromise> Promises) Foreseeable(CampaignState state, string? person)
     {
         if (person is null) return ([], []);
-        bool IsLate(ConvoyId convoy) => state.Convoys.Voyages.GetValueOrDefault(convoy) is { Delay: > 0 } voyage && voyage.Arrives > state.Schedule.Now;
-        bool IsAboardLate(string who) => ShipOf(state, who)?.Voyage?.Convoy is { } convoy && IsLate(convoy);
-        return ([.. state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && x.By == person && !IsAboardLate(x.By) && !IsAboardLate(x.To))],
+        bool IsLate(ConvoyId convoy) => news.IsAwaited(state, person, convoy) || state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && news.IsUnheard(state, state.Schedule.Now, person, sailed.Departure);
+        bool IsAboardLate(string who) => PassageOf(state, who) is { } sailed && (news.IsUnheard(state, state.Schedule.Now, person, sailed.Departure) || sailed.Facts.Convoy is { } convoy && IsLate(new(convoy)));
+        return ([.. state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && x.By == person && !(x.Cause is { } cause && news.IsUnheard(state, state.Schedule.Now, person, cause.Departure)) && !IsAboardLate(x.By) && !IsAboardLate(x.To))],
             [.. promises.Values.Where(x => !state.Society.Promises.ContainsKey(x.Id) && !IsLate(new(x.Convoy))
                 && offices.MoversOf(FleetOf(state, x)).Any(office => HolderOf(state, office) == person))]);
     }
@@ -377,23 +374,10 @@ internal sealed class PeopleRules
     /// <param name="about">The order that led to the event, if it is not the event's own.</param>
     private CampaignState Record(CampaignState state, SimTime now, EventKind kind, Order? order, long? cause, EventFacts facts, Observer[] told, string? about = null) =>
         Add(state, new(Next(state), kind, now, order?.DecidedBy ?? default,
-            order is null ? facts : facts with { Office = order.Issuer, Given = now.Plus(-1) }, order is null ? null : Offices.Reference(order), cause), told, about);
+            order is null ? facts : facts with { Office = order.Issuer, Given = now.Plus(-1) }, order is null ? null : Offices.Reference(order), cause), told, about, order);
 
-    private CampaignState Add(CampaignState state, EventRecord item, IEnumerable<Observer> told, string? about = null)
-    {
-        var order = item.Order ?? about;
-        // Only the leader, the office that asked and their holders may read of a silence.
-        if (order is not null)
-        {
-            string[] aware = [Offices.IssuerOf(order), Offices.LeaderOf(offices.Find(Offices.IssuerOf(order))!.Government)];
-            told = Knowledge.Discreet(told, [.. aware, .. aware.Select(office => HolderOf(state, office)).OfType<string>()]);
-        }
-        return state with
-        {
-            Events = state.Events.Add(item),
-            Knowledge = state.Knowledge.Learn(item.Id, item.Order is null ? null : Offices.IssuerOf(item.Order), order, told, offices.IsLeaders)
-        };
-    }
+    private CampaignState Add(CampaignState state, EventRecord item, IEnumerable<Observer> told, string? about = null, Order? own = null) =>
+        news.Tell(state with { Events = state.Events.Add(item) }, item, told, about, own);
 
     /// <summary>The number of the next event.</summary>
     private static long Next(CampaignState state) => state.Events.Count + 1;

@@ -32,6 +32,7 @@ internal static partial class Look
         Button(theme, "OnMap", Water, Light, Water, 1, Amber);
 
         Box(theme, "Bar", Shore, Shore, 0, 8, 2, isRound: false);
+        Box(theme, "Rail", Shore, Shore, 0, 3, 4, isRound: false);
         Box(theme, "Sheet", Paper, Shore, 2, 14, 10);
         Box(theme, "News", Alarm, Warn, 1, 10, 2);
         Box(theme, "Page", Paper, Paper, 0, 24, 16, isRound: false);
@@ -100,6 +101,12 @@ internal static partial class Look
     {
         foreach (var child in children) if (child is not null) parent.AddChild(child);
         return parent;
+    }
+
+    public static T Sized<T>(this T control, int size) where T : Control
+    {
+        control.AddThemeFontSizeOverride("font_size", size);
+        return control;
     }
 
     public static T Wide<T>(this T control) where T : Control
