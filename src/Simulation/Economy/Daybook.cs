@@ -34,6 +34,8 @@ public sealed record Daybook
 
     public Daybook With(Closing closing) => this with { Closings = [.. Closings.TakeLast(1), closing] };
 
+    public bool IsInOrder => Troubles.SequenceEqual(Sorted(Troubles.Distinct()));
+
     public static bool IsTrouble(string code) => code is EconomyCodes.Short or EconomyCodes.WorksWaiting or EconomyCodes.YardWaiting;
 
     private static ImmutableList<Trouble> Sorted(IEnumerable<Trouble> troubles) => [.. troubles.OrderBy(x => x.Station, StringComparer.Ordinal)

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Maritime.Desk;
 using Maritime.Simulation;
 using Maritime.Simulation.Economy;
+using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
 using Xunit;
 
@@ -209,24 +210,148 @@ public class SupplyTests
         Assert.Null(campaign.Preview(Send("sh-a4", "st-a1")));
     }
 
-    /// <summary>In a look-ahead her convoy sails if there is enough fuel for all that she knows.</summary>
-    [Fact]
-    public void A_look_ahead_does_not_show_a_sailing_that_is_still_news_to_come()
+    /// <summary>The yard has little fuel and keeps 60 back. The convoy needs 24.</summary>
+    private static Campaign Scarce(string leaderAt, bool hasEconomy, long fuel, int delay = 360)
     {
-        var file = World(360, fuel: 100) with { Characters = [.. VoyageTests.TwoFleets().Characters.Select(x => x.Id == "ch-a0" ? x with { Station = "st-a2" } : x)] };
-        file = file with { Fixture = file.Fixture! with { Meetings = [] } };
-        string Ahead(bool hasSailed, long minute)
+        var file = hasEconomy ? World(delay, fuel: fuel) : VoyageTests.TwoFleets() with { NewsDelay = delay };
+        return Campaign.Start(Scenario.From(file with
         {
-            // Two ships take 24 of the 40 that may leave. The leader is in the other port.
-            var campaign = Campaign.Start(Scenario.From(file), 7);
-            if (hasSailed) foreach (var ship in new[] { "sh-a3", "sh-a5" }) Give(campaign, "po-ad", Send(ship));
-            At(campaign, minute);
-            var plan = new Order(Fleet, campaign.NextNumber(Fleet), new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")])) { InstructedBy = Leader };
-            return string.Join(' ', campaign.Forecast(plan).Select(x => $"{x.Id} {x.Outcome}"));
-        }
-        Assert.Equal("pr-1 Kept", Ahead(false, 360));
-        Assert.Equal("pr-1 Kept", Ahead(true, 360));
-        Assert.Equal("pr-1 Missed", Ahead(true, 361));
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = leaderAt } : x)],
+            // The holder of the fleet's office, aboard sh-a5, is in the other port.
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)],
+            Stations = [.. file.Stations.Select(x => hasEconomy || x.Id != "st-a1" ? x : x with { Fuel = (int)fuel, FuelReserve = 60 })],
+            Fixture = file.Fixture! with { Meetings = [], Convoys = [file.Fixture.Convoys[0]] }
+        }), 7);
+    }
+
+    /// <summary>What the leader, if she instructs, or else the fleet's office expects of the convoy's promise.</summary>
+    private static string Ahead(Campaign campaign, bool isLeader) => string.Join(' ', campaign.Forecast(
+        new(Fleet, campaign.NextNumber(Fleet), new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")])) { InstructedBy = isLeader ? Leader : null }).Select(x => $"{x.Id} {x.Outcome}"));
+
+    private const string Kept = "pr-1 Kept", Missed = "pr-1 Missed";
+
+    /// <summary>90 of fuel, of which 30 may leave. A ship of the other fleet takes 12, so the convoy cannot sail.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_look_ahead_does_not_show_a_sailing_that_is_still_news_to_come(bool hasEconomy)
+    {
+        var campaign = Scarce("st-a2", hasEconomy, 90);
+        Give(campaign, "po-ad", Send("sh-a3"));
+        At(campaign, 1);
+        Assert.Equal((Kept, Kept), (Ahead(campaign, true), Ahead(campaign, false)));
+        At(campaign, 360);
+        Assert.Equal((Kept, Kept), (Ahead(campaign, true), Ahead(campaign, false)));
+        Assert.Equal(Missed, Ahead(At(campaign, 361), true));
+        // Nobody tells the fleet's office of a ship of another fleet.
+        Assert.Equal(Kept, Ahead(campaign, false));
+        Assert.Equal(OrderCodes.FuelReserve, campaign.Preview(new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")])));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void In_a_look_ahead_an_office_counts_the_ships_that_it_sent_itself(bool hasEconomy)
+    {
+        var campaign = Scarce("st-a2", hasEconomy, 90);
+        Give(campaign, Fleet, Send("sh-a4", "st-a1"));
+        Give(At(campaign, 1300), Fleet, Send("sh-a4"));
+        At(campaign, 1301);
+        Assert.Equal((Kept, Missed), (Ahead(campaign, true), Ahead(campaign, false)));
+    }
+
+    [Fact]
+    public void Whoever_is_in_the_port_or_holds_its_office_looks_ahead_with_the_stock_that_is_there()
+    {
+        var campaign = Scarce("st-a1", true, 90);
+        Give(campaign, "po-ad", Send("sh-a3"));
+        Assert.Equal(Missed, Ahead(At(campaign, 1), true));
+        // The holder of the yard's office is aboard a ship in the other port.
+        var file = World(360, fuel: 90);
+        campaign = Campaign.Start(Scenario.From(file with { Posts = [.. file.Posts.Select(x => x.Id switch { "po-a1" => x with { Holder = "ch-a3" }, "po-a2" => x with { Holder = null }, _ => x })] }), 7);
+        Give(campaign, "po-ad", Send("sh-a3"));
+        Assert.Equal(78, Known(At(campaign, 1), file, "ch-a3"));
+        // Without the office she does not know.
+        campaign = Start(360);
+        Give(campaign, "po-ad", Send("sh-a3"));
+        Assert.Equal(500, Known(At(campaign, 1), World(360), "ch-a3"));
+    }
+
+    /// <summary>She is aboard a ship in the other port and holds the office of the yard herself.</summary>
+    [Fact]
+    public void A_leader_with_the_office_of_a_port_reads_what_is_there()
+    {
+        var file = World(360);
+        var campaign = Campaign.Start(Scenario.From(file with
+        {
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a4", Abilities = new(10, 10, 10) }
+                : x.Escort == "sh-a4" ? x with { Escort = "sh-a2" } : x)],
+            Posts = [.. file.Posts.Select(x => x.Id == "po-a1" ? x with { Holder = "ch-a0" } : x.Holder == "ch-a0" ? x with { Holder = null } : x)]
+        }), 7);
+        Give(campaign, "po-ad", Send("sh-a3"));
+        var reading = At(campaign, 1).Read(Leader, Home)!;
+        Assert.Equal((true, 488L), (reading.IsPresent, reading.Goods.Single(x => x.Good == "fuel").Stock));
+    }
+
+    /// <summary>The fuel of the yard with which this person looks ahead.</summary>
+    private static long Known(Campaign campaign, ScenarioV2 file, string person)
+    {
+        var scenario = Scenario.From(file);
+        var offices = new Offices(file);
+        var news = new NewsRules(scenario, offices);
+        return new SupplyRules(scenario, offices, new PeopleRules(scenario, offices, news), news).AsKnownTo(campaign.State, person).Stores.Stations[Home].Stock["fuel"];
+    }
+
+    /// <summary>Her own ship leaves the yard and that day is cut. Later a ship of the other fleet leaves, which nobody tells her.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(30)]
+    public void What_an_officer_read_of_the_fuel_outlives_the_cut(int days)
+    {
+        var file = VoyageTests.TwoFleets();
+        file = file with { NewsDelay = 360, HistoryDays = days, Stations = [.. file.Stations.Select(x => x with { Fuel = 200, FuelReserve = 20 })] };
+        // The holder of the fleet's office is in the other port.
+        file = file with
+        {
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)],
+            Fixture = file.Fixture! with { Meetings = [], Convoys = [file.Fixture.Convoys[0]] }
+        };
+        var campaign = Campaign.Start(Scenario.From(file), 7);
+        foreach (var (minute, to) in new[] { (0L, "st-a1"), (1300L, "st-a2"), (2600L, "st-a1") }) Give(At(campaign, minute), Fleet, Send("sh-a4", to));
+        Give(At(campaign, 3 * Day), "po-ad", Send("sh-a3"));
+        At(campaign, 6 * Day);
+        Assert.Equal(days == 1, campaign.State.Events.Since > 2);
+        Assert.Equal((176, 188, 176), (Stock(campaign, Home, "fuel"), Known(campaign, file, "ch-a4"), Known(campaign, file, "ch-a0")));
+    }
+
+    [Fact]
+    public void A_look_ahead_puts_a_sailing_in_the_minute_of_a_close_after_it()
+    {
+        var file = World(360);
+        file = file with { Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)], Fixture = file.Fixture! with { Convoys = [file.Fixture.Convoys[0]] } };
+        var campaign = Campaign.Start(Scenario.From(file), 7);
+        Give(At(campaign, Day - 1), Fleet, Send("sh-a2"));
+        At(campaign, Day);
+        Assert.Equal((500 - 4 - 12, 500 - 4 - 12), (Stock(campaign, Home, "fuel"), Known(campaign, file, "ch-a4")));
+    }
+
+    /// <summary>87 of fuel, of which 27 may leave. The yard uses 4 a day, so from the close of day 1 on 24 are too much. Everyone can count that.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_look_ahead_counts_the_days_that_have_closed_since(bool isLeader)
+    {
+        var campaign = Scarce("st-a2", true, 87);
+        foreach (var (minute, outcome) in new[] { (1438L, Kept), (Day - 1, Missed), (Day, Missed), (Day + 1, Missed), (Day + 359, Missed), (Day + 360, Missed) })
+            Assert.Equal((minute, outcome), (minute, Ahead(At(campaign, minute), isLeader)));
+    }
+
+    [Fact]
+    public void A_shortage_stays_out_of_the_reading_until_its_news_arrive()
+    {
+        var campaign = At(Start(360), 3 * Day + 359);
+        Assert.Equal((0, 1), (campaign.Read(Leader, Away)!.Troubles.Count, campaign.Read(Port, Away)!.Troubles.Count));
+        Assert.Equal([new TroubleReading("SHORT", "supplies", 3)], At(campaign, 3 * Day + 360).Read(Leader, Away)!.Troubles);
     }
 
     [Fact]
@@ -301,7 +426,8 @@ public class SupplyTests
     // Saves
 
     public static TheoryData<string> Damages => ["stock below 0", "stock missing", "good missing", "trouble without a beginning", "trouble of the future", "trouble of a good nobody uses",
-        "no closing", "closing of another day", "closing with a stock below 0", "closing without a station", "closing with other troubles", "no end of the day", "end of the day twice", "end of another day", "another phase"];
+        "no closing", "closing of another day", "closing with a stock below 0", "closing without a station", "closing with other troubles", "no end of the day", "end of the day twice", "end of another day", "another phase",
+        "shortages forgotten", "shortage twice", "shortages in another order", "beginning at another minute"];
 
     [Theory]
     [MemberData(nameof(Damages))]
@@ -337,6 +463,20 @@ public class SupplyTests
                     break;
                 case "end of another day": end["time"] = 6 * Day; break;
                 case "another phase": end["phase"] = 20; break;
+                case "shortages forgotten": state.AsObject().Remove("troubles"); closings[1]!.AsObject().Remove("troubles"); break;
+                case "shortage twice":
+                    foreach (var list in new[] { state["troubles"]!.AsArray(), closings[1]!["troubles"]!.AsArray() }) list.Insert(1, list[0]!.DeepClone());
+                    break;
+                case "shortages in another order":
+                    foreach (var list in new[] { state["troubles"]!.AsArray(), closings[1]!["troubles"]!.AsArray() })
+                    {
+                        var first = list[0]!;
+                        list.RemoveAt(0);
+                        list.Add(first);
+                    }
+                    break;
+                // The last events are those of the close, so the times stay in order.
+                case "beginning at another minute": state["events"]!.AsArray()[^1]!["time"] = 4 * Day + 1; break;
             }
         }))).Message);
 

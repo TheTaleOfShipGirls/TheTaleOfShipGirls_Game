@@ -222,6 +222,13 @@ public sealed record Stores
     /// <summary>What ships burn.</summary>
     public string ShipGood => Rules.ShipGood;
 
+    /// <summary>With the stocks of an earlier day, or those of the start.</summary>
+    internal Stores AsAt(long day, ImmutableSortedDictionary<StationId, ImmutableSortedDictionary<string, long>>? stock) => this with
+    {
+        Day = day,
+        Stations = Stations.ToImmutableSortedDictionary(x => x.Key, x => x.Value with { Stock = stock is null ? Rules.Stations[x.Key].Opening : stock[x.Key] })
+    };
+
     /// <summary>For a look-ahead of someone who has not heard of everything.</summary>
     internal Stores WithStock(StationId station, ImmutableSortedDictionary<string, long> stock) =>
         this with { Stations = Stations.SetItem(station, Stations[station] with { Stock = stock }) };

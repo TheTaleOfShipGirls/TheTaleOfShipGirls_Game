@@ -150,7 +150,7 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `history.limit` | text or null | What cut the days before that: `PERIOD`, or `RECORDS` if there were too many |
 | `places{}` | text | For every ship its station, or `from>to` at sea. Free names in a v1 world can contain `>` themselves |
 | `fuel{}` | number | For every station what it holds, the reserve included. Empty in a v1 world |
-| `stocks[].station` | text | One entry for each station and good. Empty without an economy, and then `fuel` has it all |
+| `stocks[].station` | text | One entry for each station and good. Empty without an economy, and then `fuel` has it all. With one, `fuel` repeats the amounts of `plan.shipGood`, whatever that good is called |
 | `stocks[].good` | text | |
 | `stocks[].amount` | number | What the station holds, the reserve included |
 | `stocks[].reserve` | number | What it keeps back |

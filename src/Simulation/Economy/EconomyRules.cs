@@ -31,6 +31,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
 
     public static EconomyRules From(EconomyPlan plan, IEnumerable<EconomyStation> stations)
     {
+        Present(plan, "The economy", "plan");
         foreach (var (part, what) in new (object?, string)[] { (plan.Goods, "goods"), (plan.Classes, "classes"), (plan.Hulls, "hull classes"), (stations, "stations") }) Present(part, "The plan", what);
         var goods = Named("GOOD", "good", plan.Goods, x => x).Keys.ToImmutableSortedSet(StringComparer.Ordinal);
         Known(plan.ShipGood, "Ships burn");

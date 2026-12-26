@@ -27,7 +27,7 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - **One owner of stocks.** The Economy module took the place of the fuel store, and the folder `Supply` is gone. Without an economy a station has only fuel and no day closes.
 - **A shortage is told on its first and its last day**, to the station's office and to the leader's. The days between leave no record. Written each day, one shortage in each of 96 stations would be 35,000 records a year.
 - **The leader reads a closed day and not the present.** `Campaign.Read` gives the stocks with the day they are from. The station's own office, and a leader who is in the port, read the present.
-- **A forecast no longer tells of a sailing that she has not heard of.** It counted the fuel of such ships. That fault was older, see [ADR-0012](adr/0012-news-takes-time.md).
+- **A forecast no longer tells of a sailing that the person has not heard of.** It counted the fuel of such ships. That fault was older, see [ADR-0012](adr/0012-news-takes-time.md). The first mend made every officer count what the leader had read. The review found that an officer then forgot her own ships, and that a day was lost between a close and its news. Both have tests.
 - **Saves have format 6 and rules 7, and older ones are refused.** All ten stored saves, and 31 more from the runs of the samples, are the same as before if a script outside the game renames the fuel and the phases in them.
 - The phases of a minute have new numbers with room between them, so the next one does not break saves by its number.
 
