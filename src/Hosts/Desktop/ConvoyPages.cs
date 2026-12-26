@@ -137,7 +137,7 @@ public partial class Convoy
         if (view.Panel is not { } link || Desk!.Panel(link.Place, link.Id) is not { } panel) return null;
         var actions = new HFlowContainer().With(panel.Links.Select(x => Press($"panel-link-{x.Place}-{x.Id}", x.Text, () => Follow(x))));
         if (panel.CanInstruct) actions.AddChild(Press("instruct", "Instruct this office", OpenDecision));
-        var sheet = Sheet("panel", panel.Title, height, Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
+        var sheet = Sheet("panel", panel.Title, height, panel.Portrait is { } portrait ? OfficerView(panel, portrait) : Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
         // Reachable only where no window lies over it.
         if (view.Window is Window.Decision || (view.Window is not null && view.HasSide)) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return sheet;

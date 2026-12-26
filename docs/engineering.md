@@ -19,6 +19,13 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · An officer's page
+
+- Pressing an officer opens a page with a picture or initials, post, whereabouts, standing, what the leader's office told her, promises and abilities. Whoever is named as commander can be opened there, also while she is away. [Plan](plans/screens.md).
+- **What she was told is only what the leader's own office sent.** Reports that others sent her are not the leader's to know, so the page does not list them. Orders in days that were cut are gone from it too.
+- Pictures come from a folder of the player's, by name, and none is in the repository. The window check draws its own and looks at pixels when it has a window, so a stretched picture fails there.
+- The standing is still read from the present state. That is right with a news delay of 0 only, see [ADR-0012](adr/0012-news-takes-time.md).
+
 ## 2026-12-26 · Midnight costs less
 
 - **The first version of the cut made a busy year of 300 ships four to five times as slow**, and the figures here did not say so clearly. Every midnight went through all kept events and everything that every leader had heard. It looks at the oldest days only now, which is enough because news take a day at most. A year takes one and a half to two times as long as without a cut.
