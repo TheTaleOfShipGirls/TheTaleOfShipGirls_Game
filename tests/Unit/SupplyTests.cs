@@ -193,8 +193,8 @@ public class SupplyTests
     [Fact]
     public void A_look_ahead_does_not_show_a_sailing_that_is_still_news_to_come()
     {
-        var file = World(360, fuel: 100) with { Governments = [.. VoyageTests.TwoFleets().Governments.Select(x => x.Id == "gov-a" ? x with { Leader = "ch-a3" } : x)] };
-        file = file with { Fixture = file.Fixture! with { Meetings = [] }, Posts = [.. file.Posts.Select(x => x.Holder == "ch-a3" ? x with { Holder = null } : x)] };
+        var file = World(360, fuel: 100) with { Characters = [.. VoyageTests.TwoFleets().Characters.Select(x => x.Id == "ch-a0" ? x with { Station = "st-a2" } : x)] };
+        file = file with { Fixture = file.Fixture! with { Meetings = [] } };
         string Ahead(bool hasSailed, long minute)
         {
             // Two ships take 24 of the 40 that may leave. The leader is in the other port.
@@ -311,7 +311,8 @@ public class SupplyTests
                 case "no end of the day": pending.Remove(end); break;
                 case "end of the day twice":
                     var copy = end.DeepClone();
-                    copy["sequence"] = state["lastSequence"] = (long)state["lastSequence"]! + 1;
+                    copy["sequence"] = (long)state["lastSequence"]! + 1;
+                    state["lastSequence"] = (long)state["lastSequence"]! + 1;
                     pending.Insert(pending.IndexOf(end) + 1, copy);
                     break;
                 case "end of another day": end["time"] = 6 * Day; break;

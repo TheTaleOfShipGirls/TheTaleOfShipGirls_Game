@@ -10,7 +10,7 @@ using Xunit;
 namespace Maritime.Tests;
 
 /// <summary>
-/// Saves stored on 2026-12-25 under rules 6 and format 5. They must keep loading. If a change makes that impossible, raise the
+/// Saves stored on 2026-12-26 under rules 7 and format 6. They must keep loading. If a change makes that impossible, raise the
 /// number of the rules or the format, say so in the pull request, and store new ones beside a decision about the old.
 /// </summary>
 public class StoredSaveTests
@@ -21,7 +21,9 @@ public class StoredSaveTests
     private static readonly Scenario Slow = Scenario.From(VoyageTests.TwoFleets() with { NewsDelay = 360 });
     /// <summary>The same, and only one day is kept before today.</summary>
     private static readonly Scenario Brief = Scenario.From(VoyageTests.TwoFleets() with { NewsDelay = 360, HistoryDays = 1 });
-    private static Scenario WorldOf(string name) => name switch { "save-news" => Slow, "save-cut" => Brief, _ => World };
+    /// <summary>With an economy, and news that take six hours.</summary>
+    private static readonly Scenario Supplied = Scenario.From(SupplyTests.World(360));
+    private static Scenario WorldOf(string name) => name switch { "save-supply" => Supplied, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -94,6 +96,13 @@ public class StoredSaveTests
         campaign.AdvanceTo(new(15900));
         yield return ("save-news", campaign);
         yield return ("save-cut", Cut());
+
+        // Days have closed: works that waited and wait again, a port without supplies, and news of the last close on the way.
+        campaign = Campaign.Start(Supplied, 7);
+        campaign.AdvanceTo(new(7100));
+        Give(campaign, Fleet, new DispatchEscort(new("sh-a4"), new("st-a1")));
+        campaign.AdvanceTo(new(7300));
+        yield return ("save-supply", campaign);
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -116,15 +125,16 @@ public class StoredSaveTests
         Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = by }).Rejection);
 
     [Theory]
-    [InlineData("save-sailed", "264c8b73e04300aba0e2b1a3b5fa447cb1a7cc3332101d527d59b1853a830296")]
-    [InlineData("save-late", "7aca44466eb97122859aa4f97cd129ff67a9681e5e71bfb720129bd90a117111")]
-    [InlineData("save-letter", "d532a2493ae88bda4d685cb84233b9cc13d0f46952de82db4efd2b493e9eb0ce")]
-    [InlineData("save-answered", "d532a2493ae88bda4d685cb84233b9cc13d0f46952de82db4efd2b493e9eb0ce")]
-    [InlineData("save-home", "fcef3937f676c6070361fe066f63da6105a19e9db7b38e55dafe3765865eae94")]
-    [InlineData("save-explained", "1af97ab5156a4183e70efdc8380bb6cc5eaefcc4f32cdce11b525ae27ce43729")]
-    [InlineData("save-silent", "fe5199ddf60e73aa1bd5dbafdabebfeb883744f1dfde5d6ac456c0b346fd6d28")]
-    [InlineData("save-cut", "f2b97e00a03eab31a55903c3ef82a4ac55579ddf574025c0c62fbabaa32565a0")]
-    [InlineData("save-news", "3cbb12be9a807c8f7ec96a8e9df115006768fec72d8abc8ffbb89ca58e2045ec")]
+    [InlineData("save-sailed", "9f9afba76005d5bab607bf98c520f945cb706c6a9df45446b43f531b277cfd5a")]
+    [InlineData("save-late", "649ef337005079a0f34ab1bf3655fa7f4544c3afb90c3b4393953968d925fc40")]
+    [InlineData("save-letter", "668751c051ecd36fdfc5d2c8bc7c2070ce873d53fe36000ad3e9bc15029a1dd6")]
+    [InlineData("save-answered", "668751c051ecd36fdfc5d2c8bc7c2070ce873d53fe36000ad3e9bc15029a1dd6")]
+    [InlineData("save-home", "1e6ddcec6de614dbf3f61255c523fdfae864d9e1757ca1caafcac199ab5ff2a2")]
+    [InlineData("save-explained", "0b54d9d4a057694cc7291bad4749ace074b6823762df8e9271b531dc540eeb71")]
+    [InlineData("save-silent", "eef18dd8baccdefaeb1b8358d407dfbc9982e27bf830875673f8179a39c9b562")]
+    [InlineData("save-cut", "080f5524afd9e7943298964f10519dd770e1c997d0f9d348375d4d93f8532722")]
+    [InlineData("save-supply", "ea06735dcbac939b8f34784dc6d687602c3c623004108fb55bb411297e030b2e")]
+    [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
         var campaign = Campaign.Load(WorldOf(name), Stored(name));
@@ -187,9 +197,11 @@ public class StoredSaveTests
     public void Loading_gives_back_every_value_in_memory()
     {
         // Never changes in play, so it comes from the scenario or the seed.
-        string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Fuel.Stations[].key", "Random.Seed"];
+        string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Stores.Stations[].key", "Random.Seed"];
+        // No order loads cargo or begins a project yet. A save has no place for them, so whoever writes that order adds one.
+        string[] later = ["Stores.Cargo", "Stores.Projects"];
         // Used only within a minute, so nothing of it is there between two.
-        string[] passing = ["Schedule.Current", "Society.Deeds"];
+        string[] passing = ["Schedule.Current", "Society.Deeds", .. later];
         const string kind = " is ";
         // What a new value would hold if nothing ever set it.
         string[] unused = ["nothing", "empty", "0", "False"];
@@ -378,10 +390,10 @@ public class StoredSaveTests
     }
 
     [Theory]
-    [InlineData("\"format\":5", "\"format\":6", SaveCodes.Format)]
-    [InlineData("\"rules\":6", "\"rules\":7", SaveCodes.Rules)]
-    [InlineData("\"rules\":6", "\"rules\":5", SaveCodes.Rules)]
-    [InlineData("\"format\":5", "\"format\":6,\"added\":[]", SaveCodes.Format)]
+    [InlineData("\"format\":6", "\"format\":7", SaveCodes.Format)]
+    [InlineData("\"rules\":7", "\"rules\":8", SaveCodes.Rules)]
+    [InlineData("\"rules\":7", "\"rules\":6", SaveCodes.Rules)]
+    [InlineData("\"format\":6", "\"format\":7,\"added\":[]", SaveCodes.Format)]
     public void A_player_reads_that_a_save_is_from_another_version(string from, string to, string code)
     {
         var demonstration = Demonstration.Convoy(ComparisonTests.Sample(), Stored("convoy-14399"));

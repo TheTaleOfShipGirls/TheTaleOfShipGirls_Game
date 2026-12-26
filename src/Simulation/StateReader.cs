@@ -237,6 +237,7 @@ internal static partial class StateCodec
         { Commitment: { } commitment } => new CommitmentDue(commitment),
         { Letter: { } letter } => new LetterDue(letter),
         { News: { } news } => new NewsDue(news),
+        { DayEnd: true } => new DayDue(),
         _ => new OrdersDue()
     };
 
