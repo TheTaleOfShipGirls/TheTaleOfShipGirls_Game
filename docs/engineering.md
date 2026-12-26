@@ -8,20 +8,43 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
 - Simulation cost, memory and save growth are measured only with synthetic shuttle loads.
 - A campaign keeps up to 30,000 log entries and events, about 200 bytes each in a save. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window may take a whole frame, because its parts each read the reports again. See the [figures](figures.md).
-- The world map draws every zone and route line anew for each frame it moves in, in sight or not. That is fine for the sizes measured, and the first thing to look at if a larger world is slow.
-- The check of the world map says what the code asked the engine to draw. If the engine draws nothing, or a shape is wrong, it still passes. Nobody compares pixels.
+- Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
-- **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
+- **No scenario with a news delay above 0 may use the screens yet.** A forecast can run ahead of the news, and the standing and the holders of posts are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
 ## 2026-12-26 · The move order's screen is planned
 
 - A fleet, a station, the cost and any broken promise, then Confirm. The [plan](plans/move-order.md) has the draft of the command it needs. Nothing is built.
+
+## 2026-12-26 · Leftovers on the screens
+
+- `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
+- The four faults that [ADR-0012](adr/0012-news-takes-time.md) listed for a news delay above 0 are closed in the window. A delay is still not ready to be played: the standing, the holders of posts and the forecast read the present state.
+- After old days are cut, the end of a run no longer says whose doing a broken promise was. The order that broke it may be gone. The harbour's log and an officer's page say that older days are not kept.
+- The orders list shows every command. Before, an appointment by the leader's office ended the window with an error. A second convoy of hers is no longer taken for the first.
+
+## 2026-12-26 · Colours on the world map
+
+- Land is tinted by the holder of the station it goes with (`holdings` in the world file), and a sea is tinted where one nation alone has two stations or more. Nations' names stand on their land, because many colours look alike.
+- **The land is painted from one small picture of its holders,** made at loading in the projection of the map. The coast stays sharp and nothing is cut along borders, so colours cost a redraw nothing that could be measured.
+- **Zone borders and routes that are out of sight are no longer drawn,** and land and sea are one drawing each. With a world of 8,691 land points a frame with a redraw took 25 ms before and takes 17, and near a coast 27 and 17 (median of 200, on a Mac that did other work too). Loading that world takes 0.46 s and took 0.07.
+- A holder reaches one cell past the file's cells, so that no coast is left bare, but never into a cell with land in its middle. The file left that to nobody on purpose.
+- **The review found land that vanished at the date line,** because each turn of the globe was painted over the one before, and borders in the wrong place where land runs past the edges of the view. All turns are one drawing now. In a window the check compares what is seen with what a press says, about 7 pixels apart, in a world made to be hard to paint.
+- **Left out: control of the sea and the colours by side.** Nobody can report control yet, and no file says who is at war with whom. A zone says that nobody has reported who controls it.
+- A lone station colours no sea, although a main yard should. The world file does not say which stations are yards.
+
+## 2026-12-26 · An officer's page
+
+- Pressing an officer opens a page with a picture or initials, post, whereabouts, standing, what the leader's office told her, promises and abilities. Whoever is named as commander can be opened there, also while she is away. [Plan](plans/screens.md).
+- **What she was told is only what the leader's own office sent.** Reports that others sent her are not the leader's to know, so the page does not list them. Orders in days that were cut are gone from it too.
+- Pictures come from a folder of the player's, by name, and none is in the repository. The window check draws its own and looks at pixels when it has a window, so a stretched picture fails there.
+- The standing is still read from the present state. That is right with a news delay of 0 only, see [ADR-0012](adr/0012-news-takes-time.md).
 
 ## 2026-12-26 · Midnight costs less
 

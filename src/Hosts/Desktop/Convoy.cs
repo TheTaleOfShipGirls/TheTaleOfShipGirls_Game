@@ -19,12 +19,14 @@ public partial class Convoy : Control
     private enum Dialog { None, Question, Leave }
 
     /// <summary>What is open beside the map.</summary>
+    /// <param name="Id">What the window is about. For an instruction: a ship, any one ship, or nothing for the convoy.</param>
     /// <param name="List">Opens where the inbox does, so only one of them is open.</param>
     private sealed record View(Link? Panel, bool HasInbox, Window? Window, string Id, ListKind? List = null)
     {
         public bool HasSide => HasInbox || List is not null;
     }
 
+    private const string AnyShip = "*";
     private static readonly View Nothing = new(null, false, null, "");
     private readonly Stack<(View View, string? Focus)> earlier = [];
     /// <summary>One line below the bar. The number tells two lines with the same text apart.</summary>
@@ -42,7 +44,7 @@ public partial class Convoy : Control
     private string? openRow;
     private string? choice, message, resumeText;
     private string introduction = "", startClock = "";
-    private bool isQuitting, isSingle, isStored, canResume, canResumePrevious;
+    private bool isQuitting, isStored, canResume, canResumePrevious;
     private IReadOnlyList<Column> finished = [];
     private News? news;
     private int told;
@@ -53,6 +55,7 @@ public partial class Convoy : Control
     internal ICampaignStore Store { get; set; } = null!;
     internal Desk.Desk? Desk { get; private set; }
     internal Pacer Pacer { get; } = new();
+    internal Pictures Pictures { get; set; } = new(null);
 
     /// <summary>Longer than a double click takes, so its second half does not answer a question nobody could read.</summary>
     internal const double QuestionTime = 0.6;
@@ -73,10 +76,12 @@ public partial class Convoy : Control
             GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Harbor.tscn");
             return;
         }
-        // The option comes last, so that a check can be given another world too.
-        string? path = null;
-        if (args is [.., WorldOption, var named]) (path, args) = (named, args[..^2]);
-        else if (System.Environment.GetEnvironmentVariable(WorldVariable) is { Length: > 0 } set) path = set;
+        // Options come last, so that a check can be given another world or folder too.
+        var options = new Dictionary<string, string>();
+        while (args is [.., (WorldOption or Pictures.Option) and var option, var value] && options.TryAdd(option, value)) args = args[..^2];
+        string? Named(string option, string variable) => options.GetValueOrDefault(option) ?? (System.Environment.GetEnvironmentVariable(variable) is { Length: > 0 } set ? set : null);
+        var path = Named(WorldOption, WorldVariable);
+        Pictures = new(Named(Pictures.Option, Pictures.Variable));
         // A check has a world of its own.
         LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
@@ -248,7 +253,7 @@ public partial class Convoy : Control
             Refresh();
             return;
         }
-        (screen, view, choice, isSingle, message, openRow) = (Screen.Run, Nothing, null, false, null, null);
+        (screen, view, choice, message, openRow) = (Screen.Run, Nothing, null, null, null);
         SetSpeed(0);
         if (Desk.IsFinished) Finish();
         else Focus("speed-0");
@@ -416,9 +421,10 @@ public partial class Convoy : Control
     /// <param name="ship">To send this one alone.</param>
     private void OpenDecision(string? ship)
     {
-        if (view.Window == Window.Decision && view.Id == (ship ?? "")) return;
-        (choice, isSingle) = (null, ship is not null || Desk!.Decision.Choices.Count == 0);
-        Go(view with { Window = Window.Decision, Id = ship ?? "" });
+        var id = ship ?? (Desk!.Decision.Choices.Count == 0 ? AnyShip : "");
+        if (view.Window == Window.Decision && view.Id == id) return;
+        choice = null;
+        Go(view with { Window = Window.Decision, Id = id });
         // A choice only marks what Confirm would order.
         if (ship is not null && All(this).Select(Patch.KeyOf).FirstOrDefault(x => x?.StartsWith("pick-", StringComparison.Ordinal) == true) is { } first) Focus(first);
     }
@@ -462,9 +468,10 @@ public partial class Convoy : Control
         }
         if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
         // What was chosen in an instruction window that is left does not follow into another one.
-        if (view.Window == Window.Decision && (before.View.Window, before.View.Id) != (view.Window, view.Id)) (choice, isSingle) = (null, Desk!.Decision.Choices.Count == 0);
-        if (before.View.Window == Window.Decision && before.View.Id != "") isSingle = true;
+        if (view.Window == Window.Decision && (before.View.Window, before.View.Id) != (view.Window, view.Id)) choice = null;
         view = before.View;
+        // The convoy can have sailed meanwhile.
+        if (view is { Window: Window.Decision, Id: "" } && Desk!.Decision.Choices.Count == 0) view = view with { Id = AnyShip };
         if (view == Nothing) earlier.Clear();
         Refresh();
         Focus(before.Focus);
@@ -529,12 +536,12 @@ public partial class Convoy : Control
         if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control))
         {
             control.GrabFocus();
-            // A list scrolls to what gets the focus, but by its old places. The new ones take up to two frames.
             unsettled = 2;
         }
         else FocusFirst();
     }
 
+    /// <summary>A sheet scrolls to what gets the focus, but by its old places. The new ones take up to two frames.</summary>
     private void ShowFocus()
     {
         if (GetViewport().GuiGetFocusOwner() is not { } focused) return;
@@ -556,6 +563,7 @@ public partial class Convoy : Control
         var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
         if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
         first?.GrabFocus();
+        unsettled = 2;
     }
 
     private static bool Decides(string? key) => key is "confirm" or "let-stand" || key?.StartsWith("answer-", StringComparison.Ordinal) == true;

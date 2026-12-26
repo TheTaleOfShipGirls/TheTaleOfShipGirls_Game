@@ -8,7 +8,20 @@ public readonly record struct ChartPoint(double X, double Y)
     public ChartPoint Turned(int turns) => new(X + turns * WorldChart.Turn, Y);
 }
 
-public sealed record ChartLand(bool IsLand, IReadOnlyList<ChartPoint> Outline);
+public sealed record ChartLand(bool IsLand, IReadOnlyList<ChartPoint> Outline)
+{
+    private readonly (double West, double East, double Top, double Bottom) box = (Outline.Min(x => x.X), Outline.Max(x => x.X), Outline.Min(x => x.Y), Outline.Max(x => x.Y));
+
+    /// <summary>Whether the place lies in it, at any turn. Most outlines are far away, so their points are not looked at.</summary>
+    internal bool Holds(ChartPoint at)
+    {
+        if (at.Y < box.Top || at.Y > box.Bottom) return false;
+        for (var turn = (int)Math.Ceiling((box.West - at.X) / WorldChart.Turn); at.X + turn * WorldChart.Turn <= box.East; turn++)
+            if (WorldChart.HoldsHere(Outline, at.Turned(turn))) return true;
+        return false;
+    }
+}
+
 public sealed record ChartZone(string Id, string Name, ChartPoint Anchor, IReadOnlyList<ChartPoint> Outline);
 
 /// <param name="Nation">Its place in the list of nations.</param>
@@ -40,6 +53,7 @@ public sealed class WorldChart
         Stations = [.. world.Stations.Select(x => new ChartStation(x.Id, x.Name, nations.IndexOf(x.Nation), world.Zones.Single(zone => zone.Id == x.Zone).Name, Flat(x.Position)))];
         places = world.Stations.ToDictionary(x => x.Id, x => x.Position);
         Routes = [.. world.Routes.Select(x => Flat(Line(x.From, x.To)))];
+        Holders = new(world, this);
     }
 
     public string Summary { get; }
@@ -51,13 +65,21 @@ public sealed class WorldChart
     public IReadOnlyList<ChartStation> Stations { get; }
     public IReadOnlyList<IReadOnlyList<ChartPoint>> Routes { get; }
 
+    public WorldHolders Holders { get; }
+
     /// <summary>The nearest station within a distance in degrees of the drawing, or null.</summary>
     public ChartStation? StationNear(ChartPoint at, double reach) => Stations.Select(x => (Station: x, Far: Distance(x.Point, at)))
         .Where(x => x.Far <= reach).OrderBy(x => x.Far).Select(x => x.Station).FirstOrDefault();
 
     /// <summary>The zone whose water this is, or null on land.</summary>
     public ChartZone? ZoneAt(ChartPoint at) =>
-        Land.LastOrDefault(x => Holds(x.Outline, at))?.IsLand == true ? null : Zones.FirstOrDefault(x => Holds(x.Outline, at));
+        IsLand(at) ? null : Zones.FirstOrDefault(x => Holds(x.Outline, at));
+
+    public bool IsLand(ChartPoint at) => Land.LastOrDefault(x => x.Holds(at))?.IsLand == true;
+
+    /// <summary>In degrees, north positive.</summary>
+    public double LatitudeOf(ChartPoint at) => Degrees(2.5 * (Math.Atan(Math.Exp(0.8 * Radians(top - at.Y))) - Math.PI / 4));
+    public ChartPoint PlaceOf(double latitude, double longitude) => new(longitude, top - Miller(latitude));
 
     /// <summary>The way from one station to another by the file's route, or straight if it has none. Null if a station is missing.</summary>
     public IReadOnlyList<ChartPoint>? Way(string from, string to) => places.ContainsKey(from) && places.ContainsKey(to) ? Flat(Line(from, to)) : null;
@@ -124,7 +146,7 @@ public sealed class WorldChart
     private static bool Holds(IReadOnlyList<ChartPoint> outline, ChartPoint at) =>
         Enumerable.Range(-MostTurns, 2 * MostTurns + 1).Any(turn => HoldsHere(outline, at.Turned(turn)));
 
-    private static bool HoldsHere(IReadOnlyList<ChartPoint> outline, ChartPoint at)
+    internal static bool HoldsHere(IReadOnlyList<ChartPoint> outline, ChartPoint at)
     {
         var isInside = false;
         for (var (index, before) = (0, outline.Count - 1); index < outline.Count; before = index++)
