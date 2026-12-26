@@ -83,7 +83,7 @@ Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCO
 
 # World file v1
 
-The map of a world: one UTF-8 JSON object. See [the sample](../samples/world.json), an invented world. All fields are required, and unknown or repeated ones fail. The game opens the sample, or another file named by `--world <full path>` or, without that option, by the variable `MARITIME_WORLD`. Without either, it opens the [player's own world](../docs/play.md#look-at-the-world) if there is one. `Headless world <file>` checks a file and prints its counts.
+The map of a world: one UTF-8 JSON object. See [the sample](../samples/world.json), an invented world. All fields except `holdings` are required, and unknown or repeated ones fail. The game opens the sample, or another file named by `--world <full path>` or, without that option, by the variable `MARITIME_WORLD`. Without either, it opens the [player's own world](../docs/play.md#look-at-the-world) if there is one. `Headless world <file>` checks a file and prints its counts.
 
 A point is `[latitude, longitude]` in degrees with at most three decimals, north and east positive. An outline may run past 180° so that it does not jump at the date line, up to ±540°. No edge of an outline spans more than 180° from west to east, because nobody could tell which way round it goes: a belt round the world needs a point in between.
 
@@ -96,12 +96,13 @@ A point is `[latitude, longitude]` in degrees with at most three decimals, north
 | `nations` | `id`, `name` |
 | `stations` | `id`, `name`, `position`, `zone` (as written: whether the station lies in it is not checked), and `nation`: who holds it when the campaign starts |
 | `routes` | `from`, `to` and `waypoints` between them, which can be empty. One entry serves both directions. A leg goes the short way round the Earth |
+| `holdings` | Optional. Which station the land belongs to, in cells of one degree. At most one row for each `lat`, the southern edge of the row in whole degrees, with `runs` of `[west, east, station]` in whole degrees between -180 and 180. Rows and runs may come in any order. Runs of a row may touch but not overlap. Land across the date line needs two runs. The land follows whoever holds the station. Land without a run belongs to nobody. A game from before this field refuses a file that has it |
 
 - An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces, line breaks or control characters.
 - The map is for looking at. It gives no distance to a rule, and a scenario still has its own stations and routes. The convoy of a run is shown if the world has stations with the same `id` as its two ports.
 - Drawn in the Miller projection. Land shows as flat shapes, and east and west join.
 
-A refusal starts with a code and says what is wrong, for example `WORLD_NATION Station 'st-a1' is held by the unknown nation 'gov-x'.` The codes are `WORLD_JSON`, `WORLD_VERSION`, `WORLD_VIEW`, `WORLD_LAND`, `WORLD_ZONE`, `WORLD_NATION`, `WORLD_STATION`, `WORLD_ROUTE`, and in the window also `WORLD_MISSING` and `WORLD_PATH`. The window never opens the sample in place of a file that the option or the variable names. In place of a player's own world that cannot be used it does, and says so on the first page.
+A refusal starts with a code and says what is wrong, for example `WORLD_NATION Station 'st-a1' is held by the unknown nation 'gov-x'.` The codes are `WORLD_JSON`, `WORLD_VERSION`, `WORLD_VIEW`, `WORLD_LAND`, `WORLD_ZONE`, `WORLD_NATION`, `WORLD_STATION`, `WORLD_ROUTE`, `WORLD_HOLDING`, and in the window also `WORLD_MISSING` and `WORLD_PATH`. The window never opens the sample in place of a file that the option or the variable names. In place of a player's own world that cannot be used it does, and says so on the first page.
 
 # Reports
 
