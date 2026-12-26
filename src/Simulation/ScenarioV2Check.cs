@@ -58,6 +58,7 @@ internal static class ScenarioV2Check
         Require(hasAbilities == (file.Fitness is not null), "FITNESS");
         Require(file.Fitness is not { } weights || AreTenths(weights.Fleet.Tactics, weights.Fleet.Logistics)
             && AreTenths(weights.Station.Logistics, weights.Station.Administration), "FITNESS");
+        // HistoryRules.Early counts on a day at most.
         Require(hasAbilities ? file.NewsDelay is >= 0 and <= 1440 : file.NewsDelay is null, "NEWS");
         Require(file.HistoryDays is null || hasAbilities && file.HistoryDays is >= 1 and <= 3650, "HISTORY");
         // Whoever has no ship can hold no post.

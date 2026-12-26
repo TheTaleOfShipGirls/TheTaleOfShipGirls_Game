@@ -13,7 +13,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
-- **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). Only the journal loses them, never the game. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
+- **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
@@ -28,13 +28,19 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Left out: control of the sea and the colours by side.** Nobody can report control yet, and no file says who is at war with whom. A zone says that nobody has reported who controls it.
 - A lone station colours no sea, although a main yard should. The world file does not say which stations are yards.
 
+## 2026-12-26 · Midnight costs less
+
+- **The first version of the cut made a busy year of 300 ships four to five times as slow**, and the figures here did not say so clearly. Every midnight went through all kept events and everything that every leader had heard. It looks at the oldest days only now, which is enough because news take a day at most. A year takes one and a half to two times as long as without a cut.
+- **95 of 100 midnights may take 50 ms at most**, and the [figures](figures.md) say why it is not spread out.
+- **The steps of the clock have a test of their own.** The review planted a cut that came only at the end of a step, and nothing noticed. Random campaigns are now played in five kinds of steps side by side and compared after every round.
+
 ## 2026-12-26 · Old days are cut
 
 Pull request 43. The [plan](plans/bounded-history.md) has the examples, and [ADR-0010](adr/0010-how-history-stays-bounded.md) the reasons.
 
 - At each midnight whole days leave the state, the oldest first, until the scenario's period (30 days if it names none) and 30,000 records both hold. An event that something still refers to is held with its number.
 - **Nothing in the game changes.** Random campaigns, each played with and without a cut, agree at every step in positions, promises, trust, forecasts, refusals and in what the desk reads of ships, convoys, promises and letters. The lists of single orders and the last page of a run show only what is kept. With the cut switched off, all stored saves and their ends were the same byte for byte as before.
-- **A busy year of 300 ships is a save of 5.5 MB and no longer 64.** Playing that year takes 7.1 s and took 3.1 to 3.5, because each midnight now costs about a frame. See the [figures](figures.md).
+- **A busy year of 300 ships is a save of 5.5 MB and no longer 64.** Playing that year took four to five times as long in this version. The entry above has what became of it.
 - **Saves have format 5 and rules 6, and older ones are refused.** In the stored saves only these two numbers changed. One more holds days that were cut.
 - **The review found a save that could not be loaded:** a version 1 world has no offices, and a refused order that was cut asked for one.
 - `stateVersion` of the printed state is 2: its dated lists hold the kept days, and `history` says from which day on.
