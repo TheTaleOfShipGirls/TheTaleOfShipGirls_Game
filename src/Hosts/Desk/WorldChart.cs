@@ -40,6 +40,7 @@ public sealed class WorldChart
         Stations = [.. world.Stations.Select(x => new ChartStation(x.Id, x.Name, nations.IndexOf(x.Nation), world.Zones.Single(zone => zone.Id == x.Zone).Name, Flat(x.Position)))];
         places = world.Stations.ToDictionary(x => x.Id, x => x.Position);
         Routes = [.. world.Routes.Select(x => Flat(Line(x.From, x.To)))];
+        Holders = new(world, this);
     }
 
     public string Summary { get; }
@@ -51,13 +52,21 @@ public sealed class WorldChart
     public IReadOnlyList<ChartStation> Stations { get; }
     public IReadOnlyList<IReadOnlyList<ChartPoint>> Routes { get; }
 
+    public WorldHolders Holders { get; }
+
     /// <summary>The nearest station within a distance in degrees of the drawing, or null.</summary>
     public ChartStation? StationNear(ChartPoint at, double reach) => Stations.Select(x => (Station: x, Far: Distance(x.Point, at)))
         .Where(x => x.Far <= reach).OrderBy(x => x.Far).Select(x => x.Station).FirstOrDefault();
 
     /// <summary>The zone whose water this is, or null on land.</summary>
     public ChartZone? ZoneAt(ChartPoint at) =>
-        Land.LastOrDefault(x => Holds(x.Outline, at))?.IsLand == true ? null : Zones.FirstOrDefault(x => Holds(x.Outline, at));
+        IsLand(at) ? null : Zones.FirstOrDefault(x => Holds(x.Outline, at));
+
+    public bool IsLand(ChartPoint at) => Land.LastOrDefault(x => Holds(x.Outline, at))?.IsLand == true;
+
+    /// <summary>In degrees, north positive.</summary>
+    public double LatitudeOf(ChartPoint at) => Degrees(2.5 * (Math.Atan(Math.Exp(0.8 * Radians(top - at.Y))) - Math.PI / 4));
+    public ChartPoint PlaceOf(double latitude, double longitude) => new(longitude, top - Miller(latitude));
 
     /// <summary>The way from one station to another by the file's route, or straight if it has none. Null if a station is missing.</summary>
     public IReadOnlyList<ChartPoint>? Way(string from, string to) => places.ContainsKey(from) && places.ContainsKey(to) ? Flat(Line(from, to)) : null;

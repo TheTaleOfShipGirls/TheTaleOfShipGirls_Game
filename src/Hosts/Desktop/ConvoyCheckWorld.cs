@@ -20,9 +20,9 @@ internal sealed partial class ConvoyCheck
         Expect(Math.Abs(Globe.Scale * 360 - Globe.Size.X) < 1, "shows the whole world at first");
         await Look("world-2-whole");
         var chart = Globe.Chart;
-        Expect(Drawn.LandCorners == Globe.Land.GetFaces().Length && Drawn.LandCorners > 0 && Drawn.Zones.Count == chart.Zones.Count && Drawn.Routes.Count == chart.Routes.Count, "draws all land, zones and routes");
-        var colors = Globe.Land.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Color].AsColorArray();
-        Expect(colors.Contains(Desktop.Look.Water) == chart.Land.Any(x => !x.IsLand) && colors.Any(x => x != Desktop.Look.Water), "land has another colour than water");
+        Expect(Drawn.LandCorners == Globe.Colours.Land.GetFaces().Length && Drawn.LandCorners > 0 && Drawn.Zones.Count == chart.Zones.Count && Drawn.Routes.Count == chart.Routes.Count, "draws all land, zones and routes");
+        ExpectColours();
+        await ExpectPixels();
         Expect(Drawn.Stations.Count == chart.Stations.Count && chart.Stations.All(x => chart.Stations.All(y => x.Nation == y.Nation == (Drawn.Stations[x.Id] == Drawn.Stations[y.Id])) && Drawn.Stations[x.Id] == Globe.ColorOf(x.Nation)),
             "draws every station in the colour that the legend has for its holder, and no two holders alike");
         Expect(Drawn.Names.Count(x => chart.Stations.Any(y => y.Name == x)) >= 5 && Drawn.Names.Any(x => chart.Zones.Any(y => y.Name == x)), "draws names of stations and zones");
@@ -44,6 +44,50 @@ internal sealed partial class ConvoyCheck
         await Refusals();
     }
 
+    /// <summary>The picture of the holders agrees with the file, and no two nations have the same colour.</summary>
+    private void ExpectColours()
+    {
+        var (chart, picture) = (Globe.Chart, Globe.Colours.Holders.GetImage());
+        foreach (var station in chart.Stations.Where(x => chart.Holders.LandAt(x.Point) is not null))
+        {
+            var at = new Vector2I((int)Mathf.PosMod(station.Point.X * 4, picture.GetWidth()), (int)(station.Point.Y * 4));
+            Expect(Near(picture.GetPixelv(at), WorldColours.OfLand(chart.Holders.CellAt(station.Point)!.Nation)), $"the land at {station.Name} has the colour of its holder");
+        }
+        var nations = Enumerable.Range(0, chart.Nations.Count).ToList();
+        Expect(nations.Select(WorldColours.OfLand).Distinct().Count() == nations.Count && nations.Select(WorldColours.OfHomeWaters).Distinct().Count() == nations.Count, "each nation has colours of its own");
+        Expect(chart.Zones.Count(x => Globe.Colours.OfZone(x) != Desktop.Look.Water) == 3 && chart.Nations.All(Drawn.Names.Contains), "three seas are home waters, and each nation's name is drawn");
+    }
+
+    /// <summary>What is seen: the land of three stations, home waters, the open sea and an inland one. Without a window nothing is drawn.</summary>
+    private async Task ExpectPixels()
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        var water = Desktop.Look.Water;
+        await Seen(
+            (45.5, 60.5, WorldColours.OfLand(0), "the west of the large land"), (52.5, 100.5, WorldColours.OfLand(1), "its east"), (40.0, -90.0, new("5b6b52"), "land of nobody"),
+            (-20.0, -90.0, water, "a sea with one station"), (45.5, 82.5, water, "the inland sea"), (12.0, -40.0, WorldColours.OfHomeWaters(0), "home waters"), (-12.0, -50.0, WorldColours.OfHomeWaters(2), "home waters of another"));
+        Globe.GoTo(Globe.Chart.PlaceOf(-22.5, 180));
+        scene.Refresh();
+        await Seen((-22.5, 178.5, WorldColours.OfLand(1), "land before the date line"), (-22.5, 183.5, WorldColours.OfLand(1), "land beyond it"));
+        Globe.ShowAll();
+        scene.Refresh();
+        await Frames(2);
+
+        async Task Seen(params (double Latitude, double Longitude, Color Color, string What)[] places)
+        {
+            await Frames(2);
+            await scene.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var image = scene.GetViewport().GetTexture().GetImage();
+            foreach (var (latitude, longitude, color, what) in places)
+            {
+                var pixel = image.GetPixelv((Vector2I)(OnScreen(Globe.Chart.PlaceOf(latitude, longitude)) * image.GetWidth() / scene.Size.X));
+                Expect(Near(pixel, color), $"{what} is drawn in {color}, not {pixel}");
+            }
+        }
+    }
+
+    private static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 0.03f;
+
     private async Task Choosing()
     {
         foreach (var station in Globe.Chart.Stations)
@@ -60,12 +104,13 @@ internal sealed partial class ConvoyCheck
         await Look("world-3-station");
         Globe.GoTo(StationOf("st-a1").Point);
         await Tap(OnScreen(Between("st-a1", "st-a2")));
-        Expect(Globe.Station is null && Globe.Zone?.Name == "Amber Sound" && Says("Amber Sound"), "a press on the sea shows its zone");
+        Expect(Globe.Station is null && Globe.Zone?.Name == "Amber Sound" && Says("Amber Sound") && Says("Home waters of Amber League. No other nation has stations here."), "a press on the sea shows its zone");
         Expect(Drawn.ChosenZones > 0 && Drawn.ChosenStation is null, "the zone is drawn as chosen");
         await Look("world-4-zone");
         var land = Globe.Chart.Land[0].Outline;
         await Tap(OnScreen(new(land.Average(x => x.X), land.Average(x => x.Y))));
-        Expect(Globe.Station is null && Globe.Zone is null, "a press on land shows nothing");
+        Expect(Globe.Station is null && Globe.Zone is null && Says("Land of Amber League") && Says("It goes with Amber Quay."), "a press on land shows whose it is");
+        await Look("world-4-land");
         for (var index = 0; index <= Globe.Chart.Stations.Count; index++)
         {
             await Use("world-next");
@@ -203,7 +248,7 @@ internal sealed partial class ConvoyCheck
         File.WriteAllText(file, bare.Replace("LAND", """{"kind":"land","outline":[[0,0],[10,10],[10,0],[0,10]]}"""));
         scene.LoadWorld(file);
         scene.GoToStart();
-        Expect(Globe.Land.GetFaces().Length == 6, "both halves of a coast that crosses itself are drawn");
+        Expect(Globe.Colours.Land.GetFaces().Length == 6, "both halves of a coast that crosses itself are drawn");
         await Use("calm");
         await Press(Key.M);
         Expect(Has("world") && !Has("world-convoy") && Says("does not have the convoy's stations"), "says why there is no convoy");

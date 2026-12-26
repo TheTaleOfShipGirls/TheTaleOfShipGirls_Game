@@ -19,6 +19,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast and a station's report can run ahead of the news, a report can crash and some links are dead. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · Colours on the world map
+
+- Land is tinted by the holder of the station it goes with (`holdings` in the world file), and a sea is pale where one nation alone has two stations or more. Nations' names stand on their land, because many colours look alike.
+- **The land is painted from one small picture of its holders,** made at loading in the projection of the map. The coast stays sharp and nothing is cut along borders, so colours cost a redraw nothing that could be measured.
+- **What is out of sight is no longer drawn.** With a world of 8,691 land points a frame with a redraw took 33 ms before and takes 22, and near a coast 34 and 20 (median of 200, on a Mac that did other work too). Loading that world takes 0.45 s and took 0.09.
+- **Left out: control of the sea and the colours by side.** Nobody can report control yet, and no file says who is at war with whom. A zone says that nobody has reported who controls it.
+- A lone station colours no sea, although a main yard should. The world file does not say which stations are yards.
+
 ## 2026-12-26 · Old days are cut
 
 Pull request 43. The [plan](plans/bounded-history.md) has the examples, and [ADR-0010](adr/0010-how-history-stays-bounded.md) the reasons.
