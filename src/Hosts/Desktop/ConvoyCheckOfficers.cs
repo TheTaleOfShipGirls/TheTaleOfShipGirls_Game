@@ -16,14 +16,6 @@ internal sealed partial class ConvoyCheck
         Paint(Path.Combine(inner, "officer-a4.png"), new(80, 300), new(0, 100, 80, 100));
         File.WriteAllBytes(Path.Combine(inner, "officer-a1.png"), new byte[100]);
         Paint(Path.Combine(folder, "outside.png"), new(120, 150), new(0, 0, 120, 150));
-        // The sample names no pictures. A name changes no result, so the run is the same.
-        var named = 0;
-        scene.LoadSample(sample => System.Text.RegularExpressions.Regex.Replace(sample, "\"id\": \"ch-(a[1-4])\",", x =>
-        {
-            named++;
-            return $"{x.Value} \"picture\": \"officer-{x.Groups[1].Value}\",";
-        }));
-        Expect(named == 4, "names a picture for each officer");
         foreach (var keyboard in new[] { false, true })
         {
             byKeyboard = keyboard;
@@ -76,7 +68,6 @@ internal sealed partial class ConvoyCheck
         foreach (var name in new[] { "../outside", "..", "", "officer-a2.png", "officer-a2\n", "inner/officer-a2" }) Expect(new Pictures(inner).Of(name) is null, $"'{name}' is no name of a picture");
         Expect(new Pictures("inner").Of("officer-a2") is null && new Pictures(Path.Combine(folder, "none")).Of("officer-a2") is null, "a folder that is not there has no pictures");
         scene.Pictures = new(null);
-        scene.LoadSample();
         Directory.Delete(folder, recursive: true);
     }
 

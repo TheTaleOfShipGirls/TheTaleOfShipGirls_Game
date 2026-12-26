@@ -71,13 +71,13 @@ open "build/Harbor Check.app" --args -- --world /full/path/to/world.json
 
 ## Pictures of officers
 
-The program has none of its own and shows initials. It can show yours, for a scenario that names pictures. The convoy sample does not name any yet. Put the PNG files into one folder, each named after its picture in the scenario, for example `officer-1.png`, and give the folder's full path. A picture is cut to 4 by 5 about its middle. The variable `MARITIME_PICTURES` does the same as the option.
+The program has none of its own and shows initials. It can show yours. Put PNG files into one folder, each named after its picture in the scenario, and give the folder's full path. A picture is cut to 4 by 5 about its middle. The variable `MARITIME_PICTURES` does the same as the option.
 
 ```bash
 bash tools/play.sh -- --pictures /full/path/to/pictures
 ```
 
-A missing or broken file, or one of more than 4096 pixels a side, shows the initials. After you change a file, start the program again.
+In the convoy sample the names are `officer-a1.png` for Teal, `officer-a2.png` for Marrow, `officer-a3.png` for Lark and `officer-a4.png` for Fulmar. A missing or broken file, or one of more than 4096 pixels a side, shows the initials. After you change a file, start the program again.
 
 ## The three branches
 

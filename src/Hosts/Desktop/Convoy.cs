@@ -82,7 +82,7 @@ public partial class Convoy : Control
         Pictures = new(Named(Pictures.Option, Pictures.Variable));
         // A check has a world of its own.
         LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
-        LoadSample();
+        using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
         (introduction, startClock) = (first.Introduction, first.Top.Clock);
@@ -599,14 +599,6 @@ public partial class Convoy : Control
         if (scale <= 1) return;
         window.Size = window.MinSize;
         window.MoveToCenter();
-    }
-
-    /// <param name="change">For a check that needs another sample.</param>
-    internal void LoadSample(Func<string, string>? change = null)
-    {
-        var text = System.Text.Encoding.UTF8.GetString(Bytes("convoy.json"));
-        using var input = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(change?.Invoke(text) ?? text));
-        demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
     }
 
     private static Stream Resource(string name) => typeof(Convoy).Assembly.GetManifestResourceStream(name) ?? throw new InvalidDataException("MISSING_SAMPLE");
