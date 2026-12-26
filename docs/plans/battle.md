@@ -88,7 +88,7 @@ One unit for each major station, on its holder's side.
 | Field | Value |
 | --- | --- |
 | `Id` | Not the name of a ship. It can come back as the one credited with a sinking |
-| `Kind`, `Layer` | A kind of their own, which `BattleRules.Layers` allows in that layer. Only weapons that reach the layer count against them. In the layer of surface ships that includes torpedoes |
+| `Kind`, `Layer` | A kind of their own, which `BattleRules.Layers` allows in that layer. Use the layer of surface ships. Torpedoes count against them there. A layer that nothing can reach does not protect them: they are silenced with their side if it is beaten because of a ship beside them |
 | `Class` | What the enemy reads in his contact, so a word for guns and not for a ship |
 | `Speed` | Both 0. **Every ship needs at least one above 0**, a crippled one too, or she cannot sink |
 | `Burn`, `Fuel` | 0 |

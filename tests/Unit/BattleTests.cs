@@ -38,6 +38,7 @@ public class BattleTests
         { "UNIT_OUTSIDE_AREA", With(x => x with { Y = -1 }) },
         { "EXIT_OUTSIDE_AREA", Exit(x => x with { X = -1 }) },
         { "EXIT_OUTSIDE_AREA", Exit(x => x with { X = 60001 }) },
+        { "EXIT_OUTSIDE_AREA", Duel with { Exits = [Duel.Exits[0], Duel.Exits[1] with { X = 60001 }] } },
         { "EXIT_OUTSIDE_AREA", Exit(x => x with { Y = -1 }) },
         { "EXIT_OUTSIDE_AREA", Exit(x => x with { Y = 40001 }) },
         { "UNKNOWN_UNIT", Duel with { EarlierContacts = [new("north", "s-1", 0, 0, new(1999), "detected"), new("north", "s-9", 0, 0, new(1999), "detected")] } },
@@ -122,6 +123,8 @@ public class BattleTests
     {
         var edge = Seen("north", 1999) with { Units = [Duel.Units[0] with { X = 60000, Y = 40000 }, Duel.Units[1] with { X = 0, Y = 0 }], LatestEnd = new(2001), Exits = [Duel.Exits[0] with { X = 60000, Y = 40000 }, Duel.Exits[1] with { X = 0, Y = 0 }] };
         Assert.Equal(new SimTime(2001), Engagements.Open(Rules).Start(edge).Result.NextWake);
+        var seenBySouth = Duel with { EarlierContacts = [new("south", "n-1", 0, 0, new(1999), "detected")] };
+        Assert.Equal([], Engagements.Open(Rules).Start(seenBySouth).Result.Codes);
         var commanded = Policy(x => x with { Commander = "n-1" });
         Assert.Equal([], Engagements.Open(Rules).Start(commanded).Result.Codes);
     }
@@ -585,6 +588,34 @@ public class BattleTests
         Assert.Equal(("QUIET", "180 160"), (tie.EndReason, string.Join(' ', tie.Records.OfType<UnitReleased>().Select(x => x.Remaining.HullPoints))));
         var forced = Begin(request).Advance("b1", Latest, [Force(1, 2010)], NoDraws).Result;
         Assert.All(forced.Records.OfType<UnitReleased>(), x => Assert.Equal((200L, null), (x.Remaining.HullPoints, x.Exit)));
+    }
+
+    [Fact]
+    public void Guns_ashore_are_credited_before_a_weaker_ship_beside_them()
+    {
+        var ended = Begin(Request(Ship("n-1", "escort"), Ship("s-1", "escort"), Ship("s-2", "battery"))).Advance("b1", Latest, [], new ListedDraws([500, 500, 999, 0, 0])).Result;
+        var sunk = Assert.Single(ended.Records.OfType<UnitSunk>());
+        Assert.Equal(("n-1", "s-2", "coast_gun"), (sunk.Unit, sunk.Credited, sunk.Cause));
+    }
+
+    [Fact]
+    public void Guns_ashore_silenced_at_the_latest_end_end_the_battle_by_the_clock()
+    {
+        var ended = Begin(Request(Ship("n-1", "heavy"), Ship("s-1", "battery")) with { LatestEnd = new(2045) }).Advance("b1", new(2045), [], new ListedDraws([500, 500, 0, 0])).Result;
+        Assert.Equal("MAX_END", ended.EndReason);
+        Assert.Contains("south 2045 OVER OWN_FORCE_GONE -", Lines(ended.News));
+    }
+
+    /// <summary>Losses are those of a whole side. A layer of their own does not save the guns.</summary>
+    [Fact]
+    public void Guns_ashore_that_nothing_can_reach_are_silenced_with_the_ship_beside_them()
+    {
+        var rules = Rules with { Layers = Rules.Layers.SetItem("battery", ["shore"]) };
+        var guns = Ship("s-1", "battery") with { Layer = "shore" };
+        long Left(params BattleUnit[] units) => Begin(Request(units), rules).Advance("b1", Latest, [], new ListedDraws([.. Enumerable.Repeat(500, units.Length + 2)])).Result
+            .Records.OfType<UnitReleased>().Single(x => x.Unit == "s-1").Remaining.HullPoints;
+        Assert.Equal(200, Left(Ship("n-1", "heavy"), guns));
+        Assert.Equal(0, Left(Ship("n-1", "heavy"), guns, Ship("s-2", "merchant", role: "convoy")));
     }
 
     /// <summary>What counts is that it cannot move, not its kind.</summary>
