@@ -18,6 +18,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** A forecast can run ahead of the news, and the standing and the holders of posts are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. Nothing refills a station.
 
+## 2026-12-26 · The map of a run takes its ports from the player's world
+
+- A scenario holds no positions, and the window knew only the six ports of the sample. It now matches the identifiers of stations with the loaded world file. `PortMap` decides where everything lies and has no engine in it, so unit tests reach it.
+- **True and made-up places are never mixed.** As soon as the world names one port of the run, those that it does not name are said to be missing.
+- **The program's own sample world is left out.** It names the sample's six ports as well, and following it would have changed how the sample looks.
+- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played.
+- The window still opens only the convoy sample. A run of another scenario needs a way to open one.
+
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
