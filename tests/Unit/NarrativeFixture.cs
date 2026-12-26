@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Maritime.Tests;
 
-/// <summary>Invented events. Days are given as the clock shows them, one higher than in the types.</summary>
+/// <summary>Invented events.</summary>
 internal static class NarrativeFixture
 {
     public static EventChoice Choice(string id, params EventEffect[] effects) => new(id, $"Text of {id}", false, [.. effects]);
@@ -12,42 +12,54 @@ internal static class NarrativeFixture
 
     public static readonly EventEffect ThirtyBarrels = Ask("Economy", "SendOil", ("to", "lighthouse"), ("barrels", "30"));
 
-    /// <summary>From day 10 to day 14, with at most 20 barrels, and 3 days to answer.</summary>
+    /// <summary>After days 10 to 14, with at most 20 barrels, and 3 days to answer.</summary>
     public static readonly EventDefinition Oil = Event("oil", 10, 14, new Requirement("barrels", RequirementKind.AtMost, 20));
 
     public static EventDefinition Event(string id, long first, long last, params Requirement[] requirements) =>
-        new(id, "keeper", $"Title of {id}", "Two\nlines.", first - 1, last - 1, [.. requirements], 3, [Choice("send", ThirtyBarrels), Choice("refuse")], "refuse");
+        new(id, "keeper", $"Title of {id}", "Two\nlines.", first, last, [.. requirements], 3, [Choice("send", ThirtyBarrels), Choice("refuse")], "refuse");
 
-    /// <summary>Nothing has happened, and this day is next.</summary>
+    /// <summary>Nothing has happened, and this day is the next to close.</summary>
     public static NarrativeState Before(long day) => new(day - 1, []);
-    public static NarrativeDay Day(long day, long barrels = 0, Answer[]? answers = null, BlockedChoice[]? blocked = null) =>
-        new(day - 1, [new("barrels", barrels)], [.. answers ?? []], [.. blocked ?? []]);
+    /// <summary>One event opened after this day.</summary>
+    public static NarrativeState Open(long day, string id = "oil") => new(day, [new(id, OccurrenceStatus.Open, day, null, null, null)]);
 
-    public static NarrativeResult Play(ImmutableArray<EventDefinition> events, NarrativeState state, NarrativeDay day)
-    {
-        var result = Narrator.Step(events, state, day);
-        Assert.Equal([], result.Problems);
-        return result;
-    }
+    public static DayResult Step(ImmutableArray<EventDefinition> events, NarrativeState state, long day, long barrels = 0) => Narrator.Step(events, state, day, [new("barrels", barrels)]);
 
-    /// <summary>What happened on several days in a row, one line for each thing.</summary>
-    public static string[] Story(ImmutableArray<EventDefinition> events, params NarrativeDay[] days)
+    /// <summary>Plays days in a row and writes one line for each thing that happens.</summary>
+    public sealed class Teller(ImmutableArray<EventDefinition> events, long firstDay)
     {
-        var state = new NarrativeState(days[0].Today, []);
-        var story = new List<string>();
-        foreach (var day in days)
+        public NarrativeState State { get; private set; } = Before(firstDay);
+        public List<string> Story { get; } = [];
+
+        public Teller Days(params long[] barrels)
         {
-            var result = Play(events, state, day);
-            story.AddRange(Lines(result).Select(line => $"{day.Today + 1}: {line}"));
-            state = result.State;
+            foreach (var amount in barrels)
+            {
+                var day = State.LastDay + 1;
+                var result = Step(events, State, day, amount);
+                State = result.State;
+                Story.AddRange(result.Opened.Select(x => $"{day}: {x.Event} opened until {x.AnswerBy}"));
+                Story.AddRange(result.Lapsed.Select(x => $"{day}: {x.Event} lapsed"));
+                foreach (var due in result.DefaultsDue) Close(due.Event, due.Choice, true, null);
+                Assert.Equal([], Narrator.Problems(events, State));
+            }
+            return this;
         }
-        return [.. story];
+
+        public Teller Answer(string choice, string? refusal = null, string id = "oil") => Close(id, choice, false, refusal);
+
+        private Teller Close(string id, string choice, bool byDefault, string? refusal)
+        {
+            var result = Narrator.Close(events, State, id, choice, byDefault, refusal);
+            State = result.State;
+            Story.AddRange(Lines(result).Select(line => $"{State.LastDay}: {line}"));
+            Assert.Equal([], Narrator.Problems(events, State));
+            return this;
+        }
     }
 
-    public static string[] Lines(NarrativeResult x) => [
-        .. x.RefusedAnswers.Select(a => $"{a.Answer.Event} {a.Answer.Choice} refused {a.Code}"),
-        .. x.Closed.Select(c => $"{c.Event} closed {c.Choice}{(c.ByDefault ? " by default" : "")}{(c.Refusal is null ? "" : $" but {c.Refusal}")}"),
-        .. x.Requests.Select(r => $"{r.Office} asks {r.Effect.Module} {r.Effect.Command} {string.Join(' ', r.Effect.Values.Select(v => $"{v.Name}={v.Value}"))}"),
-        .. x.Opened.Select(o => $"{o.Event} opened until {o.AnswerBy + 1}"),
-        .. x.Lapsed.Select(l => $"{l.Event} lapsed")];
+    public static string[] Lines(CloseResult x) => [
+        .. x.Refused is null ? [] : new[] { $"refused {x.Refused}" },
+        .. x.Closed is not { } c ? [] : new[] { $"{c.Event} closed {c.Choice}{(c.ByDefault ? " by default" : "")}{(c.Refusal is null ? "" : $" but {c.Refusal}")}" },
+        .. x.Requests.Select(r => $"{r.Office} asks {r.Effect.Module} {r.Effect.Command} {string.Join(' ', r.Effect.Values.Select(v => $"{v.Name}={v.Value}"))}")];
 }

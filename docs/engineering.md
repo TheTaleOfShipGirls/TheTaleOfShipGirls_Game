@@ -22,8 +22,9 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-26 · The inside of written events
 
-- The Narrative module exists as one pure function. Each day it opens, closes and lapses written events by fixed rules and asks other modules for the effects. [Plan](plans/narrative.md).
+- The Narrative module exists as pure functions. After each day it opens and lapses written events by fixed rules, and an answer or a default closes one and asks other modules for the effects. [Plan](plans/narrative.md).
 - **An event happens once because of what is kept, not because of care by the caller.** Each event has at most one record, a day can only follow the day before it, and a record that the rules could not have left is refused.
+- **One call a day became two.** The first form took all answers at the end of a day. The owner of the campaign's core found that an answer then took effect a day late, and that two choices competing for the same thing could both be recorded as done.
 - An effect is plain text: a module, a command and its values. Most of those commands do not exist yet, and the module does not need to know.
 - Nothing calls it yet.
 
