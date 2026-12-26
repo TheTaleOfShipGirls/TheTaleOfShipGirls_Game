@@ -1158,4 +1158,148 @@ public class DeskScreenTests
         // Of two lands of one station that do not touch, the larger one.
         Assert.InRange(chart.LatitudeOf(chart.Holders.Names[0].At), 40, 50);
     }
+
+    private static string[] On(Panel page) => [.. page.Lines.Select(x => $"{x.Label}: {x.Text}")];
+
+    [Fact]
+    public void An_officers_page_says_who_she_is_and_what_she_can_do()
+    {
+        var desk = Open(change: x => x["characters"]![2]!["picture"] = "officer-a2");
+        var page = desk.Panel(Place.Person, "ch-a2")!;
+        Assert.Equal(("Marrow", new Portrait("M", "officer-a2")), (page.Title, page.Portrait));
+        Assert.Equal(["Post: Commands Amber Quay", "Where: Amber Quay, since before the run", "With you: Unchanged", "Told: Nothing by your office yet", "Promises: None between you",
+            "Abilities: Of 20: tactics 7, logistics 13, administration 16"], On(page));
+        Assert.Equal([new(Place.Fleet, "fl-a", "First Flotilla"), new(Place.Station, "st-a1", "Amber Quay")], page.Links);
+        Assert.Equal("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
+        Assert.Equal("Post: Commands First Flotilla", On(desk.Panel(Place.Person, "ch-a4")!)[0]);
+        Assert.Contains("Promises: To Lark, 2 escorts by Day 12 · 00:00: open.", On(desk.Panel(Place.Person, "ch-a3")!));
+        // Only an officer has a picture.
+        Assert.Null(desk.Panel(Place.Station, "st-a1")!.Portrait);
+    }
+
+    [Theory]
+    [InlineData("Ines Venn", "IV")]
+    [InlineData("teal", "T")]
+    [InlineData("Ana de la Mar", "AM")]
+    [InlineData("\u00d6rn", "\u00d6")]
+    public void Initials_are_those_of_the_first_and_the_last_name(string name, string initials) =>
+        Assert.Equal(initials, Open(change: x => x["names"]!["ch-a1"] = name).Panel(Place.Person, "ch-a1")!.Portrait!.Initials);
+
+    [Fact]
+    public void An_officer_was_told_only_what_the_leaders_office_sent_her()
+    {
+        string[] Told(Desk.Desk desk, string person) => [.. On(desk.Panel(Place.Person, person)!).Where(x => x.StartsWith("Told: ", StringComparison.Ordinal)).Select(x => x[6..])];
+        var desk = Open();
+        Sails(desk, Both);
+        // It still waits and has reached nobody.
+        Assert.Equal(["Nothing by your office yet"], Told(desk, "ch-a1"));
+        To(desk, 14400);
+        Assert.Equal(["Day 11 · 00:00, orders to sail: Sail Convoy CV-1 with Teal and Plover"], Told(desk, "ch-a1"));
+        Assert.Equal(["Day 11 · 00:00, your instruction: Sail Convoy CV-1 with Teal and Plover"], Told(desk, "ch-a4"));
+        // She commands the port they left, and nobody in the leader's office wrote to her.
+        Assert.Equal(["Nothing by your office yet"], Told(desk, "ch-a2"));
+        To(desk, 17039);
+        Assert.True(desk.Answer(Letter, LetterAnswer.Explain).IsQueued);
+        To(desk, 17040);
+        Assert.Equal(["Day 12 · 20:00, your answer to her letter: you explained", "Day 11 · 00:00, orders to sail: Sail Convoy CV-1 with Teal and Plover"], Told(desk, "ch-a1"));
+        Assert.Equal(["Nothing by your office yet"], Told(desk, "ch-a2"));
+
+        // A replaced instruction acted on nothing. Of two in one minute the later one stands first.
+        desk = Open();
+        Sails(desk, Both);
+        Sails(desk, WithoutHer);
+        Assert.StartsWith("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0], StringComparison.Ordinal);
+        Gives(desk, "sh-a3", "st-a2");
+        To(desk, 14400);
+        Assert.Equal(2, Told(desk, "ch-a4").Length);
+        Assert.Equal([.. desk.Campaign.View().Log.OfType<OrderCarriedOut>().Select(x => x.Order.Command is DispatchEscort).Reverse()],
+            Told(desk, "ch-a4").Select(x => x.Contains("Send Marrow", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void An_escort_is_one_until_she_arrives()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 14400);
+        Assert.Equal("Post: None. Escort to Convoy CV-1", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
+        To(desk, 15841);
+        Assert.Equal("Post: None now", On(desk.Panel(Place.Person, "ch-a1")!)[0]);
+    }
+
+    [Fact]
+    public void Only_the_last_three_things_she_was_told_are_shown_and_a_refusal_is_one()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 14400);
+        foreach (var minute in new[] { 14401, 14402, 14403 })
+        {
+            Gives(desk, "sh-a1", "st-a2");
+            To(desk, minute);
+        }
+        var told = On(desk.Panel(Place.Person, "ch-a4")!).Where(x => x.StartsWith("Told: ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["00:03", "00:02", "00:01"], told.Select(x => x[15..20]));
+        Assert.All(told, x => Assert.EndsWith("your instruction: Send Teal to Saltmere. It was refused", x, StringComparison.Ordinal));
+        // A refused order never reached the ship.
+        Assert.Single(On(desk.Panel(Place.Person, "ch-a1")!), x => x.StartsWith("Told: ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void No_answer_is_nothing_told_and_a_plan_that_stood_was_no_instruction()
+    {
+        var desk = Open();
+        Assert.True(desk.Question is { } question && question.Text.Length > 0 && question.Accept());
+        To(desk, 20000);
+        Assert.Contains(desk.Inbox.SelectMany(x => x.Items), x => x.Subject.EndsWith("no reply", StringComparison.Ordinal));
+        Assert.Contains("Told: Nothing by your office yet", On(desk.Panel(Place.Person, "ch-a4")!));
+        Assert.Contains("Told: Nothing by your office yet", On(desk.Panel(Place.Person, "ch-a1")!));
+    }
+
+    [Fact]
+    public void Open_promises_to_an_officer_come_first()
+    {
+        var desk = Open();
+        Sails(desk, Both);
+        To(desk, 17039);
+        Assert.True(desk.Answer(Letter, LetterAnswer.Promise).IsQueued);
+        To(desk, 17040);
+        var promises = On(desk.Panel(Place.Person, "ch-a1")!).Where(x => x.StartsWith("Promises: ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, promises.Count);
+        Assert.StartsWith("Promises: New meeting with Teal at Amber Quay", promises[0], StringComparison.Ordinal);
+        Assert.EndsWith("○ Open", promises[0], StringComparison.Ordinal);
+        Assert.EndsWith("✕ Missed", promises[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever is named as commander can be opened there, also while she is away.</summary>
+    [Fact]
+    public void A_commander_can_be_opened_from_wherever_she_is_named()
+    {
+        var desk = Open();
+        Link marrow = new(Place.Person, "ch-a2", "Marrow"), lark = new(Place.Person, "ch-a3", "Lark");
+        Assert.Contains(marrow, desk.Panel(Place.Station, "st-a1")!.Links);
+        // Without an instruction for the convoy the clock would stand.
+        Sails(desk, WithoutHer);
+        Gives(desk, "sh-a3", "st-a2");
+        To(desk, 14400);
+        Assert.StartsWith("Where: At sea", On(desk.Panel(Place.Person, "ch-a2")!)[1], StringComparison.Ordinal);
+        Assert.Single(desk.Panel(Place.Station, "st-a1")!.Links, marrow);
+        Assert.Single(desk.Panel(Place.Fleet, "fl-a")!.Links, x => x.Id == "ch-a4");
+        Assert.Contains(lark, desk.Panel(Place.Convoy, "cv-1")!.Links);
+        Assert.Contains(new("About Marrow", new(Place.Person, "ch-a2", "")), desk.List(ListKind.Stations).Single(x => x.Id == "st-a1").Actions);
+        Assert.Contains(new("About Fulmar", new(Place.Person, "ch-a4", "")), desk.List(ListKind.Fleets).Single().Actions);
+        // At sea there is no station to open from her page.
+        Assert.DoesNotContain(desk.Panel(Place.Person, "ch-a2")!.Links, x => x.Place == Place.Station);
+        To(desk, 15841);
+        Assert.Contains(lark, desk.Read("station:15840")!.Links);
+    }
+
+    [Fact]
+    public void Nobody_is_named_where_a_post_is_vacant()
+    {
+        var desk = Open(change: x => x["posts"]!.AsArray().Single(post => (string)post!["id"]! == "po-a1")!["holder"] = null);
+        Assert.Contains(new("Commander", "nobody"), desk.Panel(Place.Station, "st-a1")!.Lines);
+        Assert.Equal(["Open"], desk.List(ListKind.Stations).Single(x => x.Id == "st-a1").Actions.Select(x => x.Label));
+        Assert.Contains("Post: None now", On(desk.Panel(Place.Person, "ch-a2")!));
+    }
 }
