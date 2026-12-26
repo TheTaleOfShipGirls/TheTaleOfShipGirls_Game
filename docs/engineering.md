@@ -21,7 +21,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 ## 2026-12-26 · A hand test for a player's own world
 
 - The [checklist](hand-test.md) now goes on with the world map, its colours and list, pictures of officers, and a file that does not say whose the land is. A script tried the main steps in a window with a world of 96 stations. The review found that the map does not take keys after a button was pressed, so the step says how to reach it.
-- **A window that is covered can stop a check.** The checks wait for a drawn picture, and macOS draws none for a window that nobody can see. One run waited until its limit. It is not a fault of the game, and the checks are unchanged.
+- **A check in a window can wait for ever for a drawn picture.** It happened four times during this walk, at different places, with the program idle. When the script asked for the drawing itself, it ran through. The likely cause is that macOS draws nothing for a window that is covered, but nobody saw that. The checks are unchanged.
 
 ## 2026-12-26 · Leftovers on the screens
 
