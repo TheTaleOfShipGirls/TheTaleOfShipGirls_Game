@@ -112,7 +112,7 @@ internal sealed class Story
     /// </summary>
     public string WhereNow(Ship ship)
     {
-        if (GoneFrom(ship) is { } left) return $"gone from {NameOf(left)}, and no report says where to yet";
+        if (GoneFrom(ship) is { } left) return $"gone from {NameOf(left)}. No report says yet where she went";
         return facts.PortOf(ship) is { } port && port != PortTold(ship) ? $"{NameOf(port)}, as you can see" : Whereabouts(ship);
     }
 

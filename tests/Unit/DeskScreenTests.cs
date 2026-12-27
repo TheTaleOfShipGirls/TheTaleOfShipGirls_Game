@@ -540,34 +540,41 @@ public class DeskScreenTests
     /// fleet sends away without her. As long as the pages agree with the reports, nothing on them is ahead of the news.
     /// </summary>
     [Theory]
-    [InlineData("st-a1")]
-    [InlineData("st-a2")]
-    public void What_she_was_not_told_changes_no_screen(string where)
+    [InlineData("st-a1", "", "")]
+    [InlineData("st-a1", "sh-a4", "st-a1")]
+    [InlineData("st-a2", "", "")]
+    [InlineData("st-a2", "sh-a1", "st-a2")]
+    [InlineData("st-a2", "sh-a3", "st-a2")]
+    public void What_she_was_not_told_changes_no_screen(string where, string ship, string to)
     {
         void Ashore(JsonNode sample)
         {
             sample["characters"]!.AsArray().Single(one => (string?)one!["id"] == "ch-a0")!["station"] = where;
             sample["fixture"]!["meetings"]![0]!["station"] = where;
         }
-        var (compared, hidden) = (0, 0);
-        foreach (var (ship, to) in new[] { ("", ""), ("sh-a1", "st-a2"), ("sh-a3", "st-a2"), ("sh-a4", "st-a1") })
+        // Every report takes a day, longer than a voyage. So a ship can arrive elsewhere before her sailing is told.
+        var (one, other) = (Open(news: 1440, change: Ashore), Open(ship == "" ? RunKind.Interrupted : RunKind.Calm, news: 1440, change: Ashore));
+        foreach (var desk in new[] { one, other })
         {
-            var (one, other) = (Open(news: 360, change: Ashore), Open(ship == "" ? RunKind.Interrupted : RunKind.Calm, news: 360, change: Ashore));
-            foreach (var desk in new[] { one, other }) Sails(desk, WithoutHer);
-            foreach (var desk in new[] { one, other }) To(desk, 14410);
-            if (ship != "") Assert.True(other.Campaign.Submit(new("po-af", other.Campaign.NextNumber("po-af"), new DispatchEscort(new(ship), new(to)))).IsQueued);
-            // The convoy leaves at 14401 and is due at 15600. Every report takes six hours.
-            for (var minute = 14411L; minute <= 15840 && Known(one) == Known(other); minute += 89)
-            {
-                foreach (var desk in new[] { one, other }) To(desk, minute);
-                if (Known(one) != Known(other)) break;
-                Assert.Equal(Shown(one), Shown(other));
-                compared++;
-                if (one.Campaign.Checksum() != other.Campaign.Checksum()) hidden++;
-            }
+            Sails(desk, WithoutHer);
+            To(desk, 14410);
         }
-        Assert.True(hidden >= 8, $"of {compared} comparisons only {hidden} had something to hide");
+        if (ship != "") Assert.True(other.Campaign.Submit(new("po-af", other.Campaign.NextNumber("po-af"), new DispatchEscort(new(ship), new(to)))).IsQueued);
+        var (hidden, arrivals) = (0, 0);
+        for (var minute = 14411L; minute <= 17280; minute += 89)
+        {
+            foreach (var desk in new[] { one, other }) To(desk, minute);
+            if (Known(one) != Known(other)) break;
+            Assert.Equal(Shown(one), Shown(other));
+            if (one.Campaign.Checksum() == other.Campaign.Checksum()) continue;
+            hidden++;
+            if (Ports(one) != Ports(other)) arrivals++;
+        }
+        Assert.True(hidden >= 7, $"only {hidden} comparisons had something to hide");
+        // At Saltmere she hears of the convoy in the minute in which it comes.
+        if ((where, ship) != ("st-a2", "")) Assert.True(arrivals >= 3, $"only {arrivals} of {hidden} had a ship elsewhere");
 
+        static string Ports(Desk.Desk desk) => string.Join(' ', desk.Campaign.View().Escorts.Select(x => x.Station?.Value ?? "sea"));
         static string Known(Desk.Desk desk) => string.Join('\n', desk.Campaign.Reports("ch-a0").Select(x => $"{x.Kind} {x.Time} {x.Told} {x.Reason} {x.Facts}"));
     }
 
@@ -585,12 +592,26 @@ public class DeskScreenTests
         Assert.Equal("Where: Saltmere, since before the run", Where());
         To(desk, 15700);
         Assert.Equal("You are at Saltmere", desk.Top.Here);
-        Assert.Equal("Where: Gone from Saltmere, and no report says where to yet", Where());
-        Assert.Contains("Gone from Saltmere, and no report says where to yet.", Row(), StringComparison.Ordinal);
+        Assert.Equal("Where: Gone from Saltmere. No report says yet where she went", Where());
+        Assert.Contains("Gone from Saltmere. No report says yet where she went.", Row(), StringComparison.Ordinal);
         Assert.Contains(On(desk.Panel(Place.Fleet, "fl-a")!), x => x.Contains("Gone from Saltmere", StringComparison.Ordinal));
+        Assert.Equal("Lark cannot be ordered: the ship is gone from Saltmere.", desk.List(ListKind.Ships).Single(x => x.Id == "sh-a4").Actions[0].Why);
         // The report of her departure comes a day after it.
         To(desk, 16500);
         Assert.StartsWith("Where: At sea between Saltmere and Amber Quay", Where(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The leader sails to Saltmere a little after the convoy. When she lands, it lies there and nobody has told of it yet.</summary>
+    [Fact]
+    public void A_ship_that_she_sees_in_port_is_said_to_be_there()
+    {
+        var desk = Open(news: 1440, change: Behind);
+        Sails(desk, Both);
+        To(desk, 14405);
+        Gives(desk, "sh-a6", "st-a2");
+        To(desk, 15700);
+        Assert.Equal("You are at Saltmere", desk.Top.Here);
+        Assert.Contains("Where: Saltmere, as you can see", On(desk.Panel(Place.Person, "ch-a1")!));
     }
 
     /// <summary>With news that take a day: the leader aboard reads the station's report before she knows how the promise ended.</summary>

@@ -20,8 +20,9 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-26 · A ship that is gone from the leader's own port
 
-- Where the leader is herself, she sees who lies in port. A ship can be gone before any report says so, and the pages still said that it lay there. They now say "Gone from Saltmere, and no report says where to yet", and for a ship that came in unreported "Saltmere, as you can see". The journal and older reports stay with what was told.
-- **Two runs in which she was told the same must show the same.** A test compares every screen of such pairs with a delay of six hours and the leader ashore: an interruption, and ships that the fleet sends away without her. A port or a stock read from the present state fails it. It does not cover a reserve that changes, a scenario with an economy, or a leader aboard a ship, who sees a port for herself when she lands.
+- Where the leader is herself, she sees who lies in port. A ship can be gone before any report says so, and the pages of the ship still said that it lay there. They now say "Gone from Saltmere. No report says yet where she went", and for a ship that came in unreported "Saltmere, as you can see". The journal and older reports stay with what was told.
+- **Two runs in which she was told the same must show the same.** A test compares every screen of five such pairs until the news reach her, with a delay of a day and the leader ashore: an interruption, and ships that the fleet sends away without her. It also covers ships that have arrived elsewhere unheard. A port or a stock read from the present state fails it. It does not cover a reserve that changes, a scenario with an economy, or a leader who sails.
+- **Still open, before a scenario with a delay may use the screens.** The status of the convoy, on its page, the map, the list of fleets and the decision, goes by reports alone. When the leader lands where it has just left, those say "In port" while each ship is said to be gone. And she does not remember what she saw: once she sails on, a ship that she saw was gone is again said to lie there, and can be chosen for an order, until the report comes.
 
 ## 2026-12-26 · What the leader has heard, and no more
 
