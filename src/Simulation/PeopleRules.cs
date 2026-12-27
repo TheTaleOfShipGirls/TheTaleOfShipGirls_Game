@@ -385,7 +385,7 @@ internal sealed class PeopleRules
     private Passage? PassageOf(CampaignState state, string person) =>
         characters[person].Escort is { } ship ? state.Passages.Ships.GetValueOrDefault(ship) : null;
 
-    private static string ByWhom(Order order) => order.InstructedBy is not null ? Reasons.ByLeader
+    public static string ByWhom(Order order) => order.InstructedBy is not null ? Reasons.ByLeader
         : order.AskedLeader is not null ? Reasons.LeaderSilent : Reasons.ByOffice;
 
     private static string ByLeader(bool wasSilent) => wasSilent ? Reasons.LeaderSilent : Reasons.ByLeader;

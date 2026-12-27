@@ -52,12 +52,15 @@ public sealed class Offices
     public static string Reference(Order order) => $"{order.Issuer}/{order.Number}";
     public static string IssuerOf(string reference) => reference[..reference.LastIndexOf('/')];
 
-    /// <summary>What an order is about. Two orders of one office about the same subject exclude each other.</summary>
+    /// <summary>What an order is about. Two orders of one office about the same subject exclude each other, unless they keep back different goods.</summary>
     public static (string Kind, string Id) Subject(Command command) => command switch
     {
         SailConvoy sail => ("convoy", sail.Convoy.Value),
         DispatchEscort dispatch => ("escort", dispatch.Escort.Value),
         SetFuelReserve reserve => ("station", reserve.Station.Value),
+        SetReserve reserve => ("station", reserve.Station.Value),
+        LayDownHull lay => ("yard", lay.Station.Value),
+        BeginProject begin => ("project", begin.Station.Value),
         SetFleetPriority priority => ("fleet", priority.Fleet.Value),
         SetFleetDelegation delegation => ("delegation", delegation.Fleet.Value),
         AppointOfficer appoint => ("officer", appoint.Officer),
@@ -72,8 +75,8 @@ public sealed class Offices
         return Find(id) is { } office && command switch
         {
             SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],
-            SetFuelReserve => office.Kind == OfficeKind.Station && office.Of == subject,
-            SetFleetPriority or SetFleetDelegation => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
+            SetFuelReserve or SetReserve or LayDownHull => office.Kind == OfficeKind.Station && office.Of == subject,
+            SetFleetPriority or SetFleetDelegation or BeginProject => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
             AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,
             // Whose letter it is, the letter says.
             AnswerLetter => true,

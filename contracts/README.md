@@ -86,6 +86,9 @@ A developer format for tests and comparisons, not for published data. It has no 
 | Dispatch one ship | `issuer`, `escort`, `destination` | The post of her fleet |
 | Sail a convoy | `issuer`, `convoy`, `escorts`: exactly the ships that go | The post of its fleet |
 | Keep fuel back | `issuer`, `station`, `fuelReserve`: whole tonnes | The post of that station |
+| Keep any good back | `issuer`, `station`, `good`, `amount` | The post of that station. For what ships burn it is the same order as the one above |
+| Lay down a hull | `issuer`, `station`, `hull`: its class, `fleet`: the one it will join | The post of that station |
+| Begin the project | `issuer`, `project`: the station that receives the yield | The leader |
 | Rank a fleet | `issuer`, `fleet`, `priority`: any integer, higher first, 0 at the start | The leader |
 | Delegate a fleet | `issuer`, `fleet`, `delegation`: `delegated`, or `limited` as at the start | The leader |
 | Appoint an officer | `issuer`, `officer`, `post` | The leader |
@@ -99,7 +102,7 @@ A developer format for tests and comparisons, not for published data. It has no 
 
 Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office or character. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (`instructedBy` or `askedLeader` for something other than a post, for another government's leader, or both at once), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
 
-Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1: `UNKNOWN_ESCORT`, `UNKNOWN_STATION`, `ESCORT_UNDER_WAY`, `ALREADY_THERE` and `NO_ROUTE`.
+Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1: `UNKNOWN_ESCORT`, `UNKNOWN_STATION`, `ESCORT_UNDER_WAY`, `ALREADY_THERE` and `NO_ROUTE`. Orders for a station add `UNKNOWN_GOOD`, `UNKNOWN_HULL_CLASS`, `NO_YARD`, `YARD_BUSY`, `FOREIGN_FLEET`, `NO_PROJECT` and `PROJECT_TAKEN`.
 
 # World file v1
 

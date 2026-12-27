@@ -7,9 +7,10 @@ namespace Maritime.Simulation.Economy;
 public sealed record Trouble(string Station, string Code, string Good, long Since);
 
 /// <summary>The stocks at the end of a day, or at the start for day 0.</summary>
-public sealed record Closing(long Day, ImmutableSortedDictionary<StationId, ImmutableSortedDictionary<string, long>> Stock, ImmutableList<Trouble> Troubles);
+/// <param name="Jobs">Of the yards that build.</param>
+public sealed record Closing(long Day, ImmutableSortedDictionary<StationId, ImmutableSortedDictionary<string, long>> Stock, ImmutableList<Trouble> Troubles, ImmutableSortedDictionary<StationId, YardJob> Jobs);
 
-/// <summary>A station began to keep back another amount of a good.</summary>
+/// <summary>A station was ordered to keep back an amount of a good. It can be the same as before while an earlier change is still news.</summary>
 /// <param name="Before">What it kept back until then.</param>
 /// <param name="By">The office that decided it.</param>
 public sealed record ReserveChange(string Station, string Good, long Time, long Before, string By);

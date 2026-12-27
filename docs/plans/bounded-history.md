@@ -45,7 +45,7 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 ## Choices
 
 - **One break of the save:** format 5 and rules 6. Older saves are refused with a sentence, as before.
-- **An event that something still refers to is held beside the kept days, as a copy with its number.** That one rule stands in for the separate lists that part 1 names. `HistoryRules.Needed` says what is held: what people remember, the last sailing and the delays of each ship and convoy, news on the way, everything a leader heard of a convoy, and what she had last heard of each ship and of each station's fuel when the kept days began.
+- **An event that something still refers to is held beside the kept days, as a copy with its number.** That one rule stands in for the separate lists that part 1 names. `HistoryRules.Needed` says what is held: what people remember, the last sailing and the delays of each ship and convoy, news on the way, everything a leader heard of a convoy, what she had last heard of each ship and of each station's fuel when the kept days began, and the report that a hull was laid down which is still being built.
 - **Counts and convoy orders are added up only when a day is cut.** Until then the log has them, so the state and a save of a short campaign stay as they were.
 - **Once something was cut, the first kept day moves with the clock,** through quiet days too.
 - **The period is an optional field of a scenario.** The convoy sample names none: with 30 days nothing is cut in its run.

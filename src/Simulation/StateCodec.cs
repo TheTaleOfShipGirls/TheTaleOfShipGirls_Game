@@ -45,7 +45,7 @@ internal static partial class StateCodec
             List(state.Waiting.Select(Save)),
             List(state.Convoys.Voyages.Select(pair => new SavedConvoy(pair.Key.Value, [.. pair.Value.Escorts.Select(ship => ship.Value)],
                 pair.Value.Departed.Minutes, pair.Value.Arrives.Minutes, pair.Value.Delay, pair.Value.By))),
-            List(state.Stores.Stations.Select(pair => new SavedStock(pair.Key.Value, [.. pair.Value.Stock.Values], [.. pair.Value.Reserve.Values]))),
+            List(state.Stores.Stations.Select(pair => new SavedStock(pair.Key.Value, [.. pair.Value.Stock.Values], [.. pair.Value.Reserve.Values], pair.Value.Job))),
             List(state.Priorities.Select(pair => new SavedPriority(pair.Key, pair.Value))),
             List(state.Delegated),
             List(state.Disruptions),
@@ -69,8 +69,9 @@ internal static partial class StateCodec
             List(state.Events.Refused.Select(x => new SavedCount(x.Key, x.Value))),
             List(state.Events.ConvoyOrders.Values.Select(Save)),
             List(state.Daybook.Troubles),
-            List(state.Daybook.Closings.Select(x => new SavedClosing(x.Day, [.. x.Stock.Values.Select(stock => stock.Values.ToArray())], List(x.Troubles)))),
-            List(state.Daybook.ReserveChanges)), Options);
+            List(state.Daybook.Closings.Select(x => new SavedClosing(x.Day, [.. x.Stock.Values.Select(stock => stock.Values.ToArray())], List(x.Troubles), List(x.Jobs.Select(job => new SavedJob(job.Key.Value, job.Value)))))),
+            List(state.Daybook.ReserveChanges),
+            List(state.Stores.Projects.Select(pair => new SavedProject(pair.Key, pair.Value.Receiver.Value, pair.Value.DaysDone)))), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -193,6 +194,9 @@ internal static partial class StateCodec
         DispatchEscort dispatch => new SavedOrder(order.Issuer, order.Number, dispatch.Escort.Value, dispatch.Destination.Value),
         SailConvoy sail => new(order.Issuer, order.Number, Convoy: sail.Convoy.Value, Escorts: [.. sail.Escorts.Select(ship => ship.Value)]),
         SetFuelReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Reserve: reserve.Tonnes),
+        SetReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Good: reserve.Good, Amount: reserve.Amount),
+        LayDownHull lay => new(order.Issuer, order.Number, Station: lay.Station.Value, Hull: lay.Hull, Fleet: lay.Fleet.Value),
+        BeginProject begin => new(order.Issuer, order.Number, Project: begin.Station.Value),
         SetFleetPriority priority => new(order.Issuer, order.Number, Fleet: priority.Fleet.Value, Priority: priority.Priority),
         SetFleetDelegation delegation => new(order.Issuer, order.Number, Fleet: delegation.Fleet.Value, Delegated: delegation.IsDelegated),
         AppointOfficer appoint => new(order.Issuer, order.Number, Officer: appoint.Officer, Post: appoint.Post),
@@ -230,7 +234,8 @@ internal sealed record SavedState(
     Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null, SavedNews[]? News = null,
     long? FirstEvent = null, EventRecord[]? Held = null, long? Since = null, string? Part = null, string? EffectsPart = null,
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
-    Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null);
+    Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null,
+    SavedProject[]? Projects = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);
@@ -243,9 +248,11 @@ internal sealed record SavedPost(string Id, string? Holder = null, string? Appoi
 internal sealed record SavedReader(string Id, long[] Events, string[] Reasons, int[] As, string[]? Silences = null, long[]? Numbers = null, long? Count = null);
 internal sealed record SavedNews(long Event, string[] Readers, string[] Reasons, string? Order = null);
 /// <summary>One amount for each good of the scenario, in the order of their names.</summary>
-internal sealed record SavedStock(string Station, long[] Stock, long[] Reserve);
+internal sealed record SavedStock(string Station, long[] Stock, long[] Reserve, YardJob? Job = null);
+internal sealed record SavedJob(string Station, YardJob Job);
+internal sealed record SavedProject(string Government, string Station, int DaysDone);
 /// <summary>One row for each station, in the order of their identifiers.</summary>
-internal sealed record SavedClosing(long Day, long[][] Stock, Trouble[]? Troubles = null);
+internal sealed record SavedClosing(long Day, long[][] Stock, Trouble[]? Troubles = null, SavedJob[]? Jobs = null);
 internal sealed record SavedPriority(string Fleet, int Priority);
 internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,
     string? Escort = null, string? Convoy = null, string? Disruption = null,
@@ -253,7 +260,8 @@ internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequ
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,
-    string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null, bool? Delegated = null);
+    string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null, bool? Delegated = null,
+    string? Good = null, long? Amount = null, string? Hull = null, string? Project = null);
 internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
     long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
     string? Disruption = null, string[]? Lots = null);

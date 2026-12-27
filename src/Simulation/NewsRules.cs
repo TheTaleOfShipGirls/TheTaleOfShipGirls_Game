@@ -81,7 +81,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var place = item.Kind switch
         {
             EventKind.Departed or EventKind.Assigned => facts.From,
-            EventKind.Arrived or EventKind.ShortageBegan or EventKind.ShortageEnded => facts.Station,
+            EventKind.Arrived or EventKind.ShortageBegan or EventKind.ShortageEnded or EventKind.HullLaidDown or EventKind.HullFinished or EventKind.ProjectEnded => facts.Station,
             EventKind.PromiseJudged => state.Convoys.Plans[new(facts.Convoy!)].To,
             EventKind.TookPost or EventKind.LetterSent => StationOf(state, facts.Person!),
             EventKind.LetterClosed => StationOf(state, own!.Issuer),
@@ -149,8 +149,11 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         for (var index = kept.Count - 1; index >= 0 && kept[index].Time >= open[0].Sailed.Time; index--)
         {
             var move = kept[index];
-            if (move.Kind is not (EventKind.Departed or EventKind.Arrived) || new EscortId(move.Facts.Ship!) is var ship && !ships.Contains(ship) || !HasHeard(state, person, move)) continue;
-            known.TryAdd(ship, move.Id);
+            if (move.Kind is not (EventKind.Departed or EventKind.Arrived)) continue;
+            // Whoever knows that a convoy sailed knows of each of its ships that she lay in that port and has left it.
+            var moved = move.Kind == EventKind.Departed ? ShipsOf(state, move) : [new(move.Facts.Ship!)];
+            if (!moved.Any(ships.Contains) || !HasHeard(state, person, move)) continue;
+            foreach (var ship in moved) known.TryAdd(ship, move.Id);
             if (move is { Kind: EventKind.Departed, Facts.Convoy: { } convoy }) sailed.Add(convoy);
         }
         return [.. open.Where(x => !(x.Sailed.Facts.Convoy is { } convoy && sailed.Contains(convoy)) && !x.Ships.Any(ship => known.GetValueOrDefault(ship) > x.Sailed.Id
