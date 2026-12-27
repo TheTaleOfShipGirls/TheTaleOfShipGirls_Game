@@ -18,6 +18,11 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** What a station keeps back is read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
 
+## 2026-12-26 · A ship that is gone from the leader's own port
+
+- Where the leader is herself, she sees who lies in port. A ship can be gone before any report says so, and the pages still said that it lay there. They now say "Gone from Saltmere, and no report says where to yet", and for a ship that came in unreported "Saltmere, as you can see". The journal and older reports stay with what was told.
+- **Two runs in which she was told the same must show the same.** A test compares every screen of such pairs with a delay of six hours and the leader ashore: an interruption, and ships that the fleet sends away without her. A port or a stock read from the present state fails it. It does not cover a reserve that changes, a scenario with an economy, or a leader aboard a ship, who sees a port for herself when she lands.
+
 ## 2026-12-26 · What the leader has heard, and no more
 
 Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more. A second round of the review found that the repair itself had made the check slow in a large world with a delay of a day: it copied the whole record for each unheard sailing. Now it walks the record once.
