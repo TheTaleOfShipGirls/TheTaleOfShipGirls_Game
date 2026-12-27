@@ -4,12 +4,25 @@ Status: planned, 2026-12-27. Part 3 of [the economy](economy-wiring.md).
 
 **Goal.** A player keeps a good back, lays down a hull and begins the project. Each order is carried out or refused with its reason, survives a reload, and is heard of like other news. A finished hull becomes a ship that can sail.
 
-## Two pull requests, each leaves a game that runs
+## Three pull requests, each leaves a game that runs
 
 | # | What | Done when |
 | --- | --- | --- |
 | A | The three orders, their events, the save, and what an office reads of a yard and of the project | Y1 to Y5. A hull that is finished is reported, and is not a ship yet |
-| B | A finished hull joins a fleet | Y6 and Y7 |
+| B | Cargo: goods are loaded, sail and are credited on arrival. It gets a plan of its own before any code | A shortage at one station ends because another one sent the good |
+| C | A finished hull joins a fleet | Y6 and Y7 |
+
+Cargo comes before the new ships, because without it nothing relieves a shortage and every station of a larger world runs dry in the end.
+
+## What a larger world still cannot do, and what closes it
+
+| Gap | Closed by |
+| --- | --- |
+| A ship sails only to a station of her own government that has a route to hers | The step after this one: moves over several routes, and stations of others by agreement |
+| Only test data can hold a convoy, so nothing is delivered | Part B |
+| An officer takes a post only where she is, so posts far away stay vacant | The same step as the first: she needs a way to get there |
+| The port she leaves pays the fuel of the whole voyage | An opening stock for each station in the scenario, which exists. A refuel on the way would need tanks and stops, and is not planned |
+| A faction has only an identifier and a government | The step for politics and events |
 
 ## Orders
 
@@ -43,14 +56,14 @@ With `samples/supply.json`, whose figures are invented. `st-a1` has a yard, 40 o
 - **The hull's class says how the ship sails.** `HullClass` gets an optional speed and use of fuel. A class without them, as in older files, ends in part A's report and gives no ship. A file that names only one of the two is refused.
 - **Her identifier is made and not drawn:** the class with a running number, the first that no one in the scenario or the game has. The save holds the ships that were built. Names for her come later, with the persons aboard.
 - **She has no commander,** like other ships without one. She can sail alone or with others. Who goes aboard is a later order.
-- **Ships come from the state and no longer from the scenario alone.** This is the risky part of B: the fleet, the offices, the check of a save and the screens take the list from the scenario today. One place will hold it.
+- **Ships come from the state and no longer from the scenario alone.** This is the risky part of C: the fleet, the offices, the check of a save and the screens take the list from the scenario today. One place will hold it.
 - **News.** Three events for part A: a hull laid down, a hull finished, and a project begun or ended. The station's office and the leader's hear of them, as of a shortage. A finished ship is shown to the leader only once that news has arrived.
 - **What an office reads of a yard** is the class, the days done and the days in all, as of the day of the reading. `ShortDays` counts the steel of a yard that the office has heard of, which closes the gap named in [station-figures](station-figures.md).
 - **Reserves of all goods** use the list of changes that exists for fuel.
 
 ## The save
 
-Part A adds the yard's job and the projects, and the form gets a new number. Older saves are refused with the sentence that exists. Part B adds the ships that were built. If both parts land close together, they can share the number.
+Part A adds the yard's job and the projects, and the form gets a new number. Older saves are refused with the sentence that exists. Part B adds the cargo at sea, and part C the ships that were built.
 
 ## Tests besides
 
@@ -61,7 +74,7 @@ Part A adds the yard's job and the projects, and the form gets a new number. Old
 
 ## Not here
 
-Workers and money, a second hull at a yard, repair, stopping or changing an order, cargo, the price of an awakening, a name for the project and for the hull's class, and who may use a yard that has changed hands.
+Workers and money, a second hull at a yard, repair, stopping or changing an order, the price of an awakening, a name for the project and for the hull's class, and who may use a yard that has changed hands.
 
 ## Open, with the answer this plan takes
 
