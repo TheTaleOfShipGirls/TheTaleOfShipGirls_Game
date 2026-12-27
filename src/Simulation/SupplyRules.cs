@@ -327,8 +327,8 @@ internal sealed record StockMove(long Minute, bool IsArrival, StationId Station,
         _ => null
     };
 
-    /// <summary>The last closed day that such a stock contains. A landing in the minute of a close is told no sooner than that close, which then counts.</summary>
-    public long Day => History.DayOf(new(Minute));
+    /// <summary>The last closed day that such a stock contains. Someone who saw a landing in the minute of a close and left has not heard of that close.</summary>
+    public long Day => History.DayOf(new(IsArrival ? Minute - 1 : Minute));
 
     /// <summary>Carry out what happened before the close that comes in this minute.</summary>
     public static Stores Until(Stores stores, Queue<StockMove> moves, long close)

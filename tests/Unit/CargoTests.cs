@@ -496,16 +496,37 @@ public class CargoTests
         Assert.Equal((0L, 1), (Stock(campaign, Away, "steel"), campaign.State.Stores.Cargo.Count));
     }
 
+    private static ScenarioV2 LeaderAboard(int delay = 360)
+    {
+        var file = Sample(delay);
+        return file with
+        {
+            Fixture = null,
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a4", Abilities = new(10, 10, 10) } : x.Escort == "sh-a4" ? x with { Escort = "sh-a2" } : x)]
+        };
+    }
+
+    /// <summary>The cargo lands in the minute in which day 2 closes. The leader sees that and leaves, so for her the stock is the one before the close.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void Whoever_leaves_after_a_landing_at_the_close_reads_the_day_before(int delay)
+    {
+        var campaign = At(Give(At(Start(LeaderAboard(delay)), 1079), Yard, Send(20)), 2 * Day);
+        At(Give(campaign, Fleet, new DispatchEscort(new("sh-a4"), Home)), 2 * Day + 1);
+        (long, long?) Supplies() => campaign.Read(Leader, Away)!.Goods.Where(x => x.Good == "supplies").Select(x => (x.Stock, x.Day)).Single();
+        Assert.Equal((93, 1), Supplies());
+        At(campaign, 2 * Day + delay - 1);
+        Assert.Equal((93, 1), Supplies());
+        At(campaign, 2 * Day + delay);
+        Assert.Equal((86, 2), Supplies());
+    }
+
     /// <summary>The leader saw the cargo sail, and enters the port after it landed and before the news of that reach her.</summary>
     [Fact]
     public void Whoever_comes_into_the_port_sees_the_cargo_ashore()
     {
-        var file = Sample();
-        var campaign = Start(file with
-        {
-            Fixture = null,
-            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a4", Abilities = new(10, 10, 10) } : x.Escort == "sh-a4" ? x with { Escort = "sh-a2" } : x)]
-        });
+        var campaign = Start(LeaderAboard());
         Give(campaign, Fleet, new DispatchEscort(new("sh-a4"), Home));
         Give(At(campaign, 1440), Yard, Send(60));
         Give(At(campaign, 2099), Fleet, new DispatchEscort(new("sh-a4"), Away));
@@ -589,7 +610,7 @@ public class CargoTests
 
     [Fact]
     public void Cargo_that_was_due_needs_its_landing() => Refused(state =>
-        state["events"]!.AsArray().Single(x => (int)x!["kind"]! == (int)EventKind.CargoArrived)!["kind"] = (int)EventKind.ShortageEnded);
+        state["events"]!.AsArray().Single(x => (int)x!["kind"]! == (int)EventKind.CargoArrived)!["kind"] = (int)EventKind.HullFinished);
 
     /// <summary>
     /// The leader told the port to send, and saw the cargo land an hour later where she is. The office that receives it knew at
