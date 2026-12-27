@@ -41,8 +41,6 @@ public class MapNamesTests
 
     private static MapNames Names(PortMap map, MapScreen? run = null) => new(run ?? Run, map, Top, Bottom, [Tools], x => $"{x.Name}\nNation", "Convoy", Button, x => x.Length * 7);
 
-    private static readonly MapScreen InPort = Screen(100, "p0");
-
     /// <summary>About what the letters of the window take.</summary>
     private static (double, double) Button(string text)
     {
@@ -97,8 +95,8 @@ public class MapNamesTests
     public void Nothing_lies_on_anything_in_any_view()
     {
         var (free, over) = (false, false);
-        // At sea, and in the port of the first.
-        foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Append((new PortMap(InPort, World, Wide, High), InPort)))
+        // At sea, and in each port.
+        foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Concat(Run.Stations.Select(x => Screen(100, x.Id)).Select(x => (new PortMap(x, World, Wide, High), x))))
         {
             var names = Names(map, run);
             var signs = names.Ports.Select(x => (x.Station.Id, Box: new Box(Pixel(map, x.Station.Id).X - 19, Pixel(map, x.Station.Id).Y - 19, 38, 38))).ToList();
@@ -112,6 +110,7 @@ public class MapNamesTests
                 // It may lie over ports if it has to, and says so.
                 var isOver = texts.Any(x => x.Box.Meets(convoy)) || signs.Any(x => x.Box.Meets(convoy));
                 Assert.True(!isOver || names.IsConvoyOverOthers);
+                if (!run.Convoy.IsAtSea) Assert.DoesNotContain(texts, x => x.Box.Meets(convoy));
                 (free, over) = (free || !isOver, over || isOver);
             }
             for (var index = 0; index < texts.Count; index++)

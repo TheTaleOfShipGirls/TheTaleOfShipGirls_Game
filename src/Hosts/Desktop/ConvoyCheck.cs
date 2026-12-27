@@ -876,6 +876,7 @@ internal sealed partial class ConvoyCheck
             Expect((IsBareSign(one) && IsBareSign(other)) || (isConvoyOver && (IsConvoyOn(one, other) || IsConvoyOn(other, one))) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
         foreach (var drawn in All().OfType<Sea>())
         {
+            if (drawn.Names is not null && Convoy.Find<Label>(drawn, "map-note") is { } note) Expect(note.Position.Y >= drawn.Size.Y - Sea.NotesHeight, $"{name}: the notes stay below the ports, not from {note.Position.Y}");
             var way = drawn.Map.Convoy;
             var ends = new[] { way.From, way.To }.Where(drawn.Ports.Ports.ContainsKey).Select(x => On(drawn, drawn.Ports.Ports[x])).ToList();
             Expect(drawn.Ports.IsOnWorld || ends.Count == 2, $"{name}: the sample has a place for both ends of the route");
