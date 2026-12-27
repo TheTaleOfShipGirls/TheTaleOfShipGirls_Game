@@ -20,6 +20,9 @@ public partial class Convoy
 
     internal Globe? World => globe;
 
+    /// <summary>The world that the player loaded. The program's own sample has no say in where the ports of a run are drawn.</summary>
+    private WorldChart? ownChart;
+
     /// <summary>
     /// A world that was asked for and cannot be used is never replaced by the sample without a word.
     /// </summary>
@@ -27,18 +30,20 @@ public partial class Convoy
     /// <param name="own">Where the player can keep a world. The sample takes its place, and the first page says so.</param>
     internal void LoadWorld(string? path, string? own = null)
     {
-        (globe, worldProblem, worldNote, showsWorld) = (null, null, "This is the invented sample.", false);
+        (globe, ownChart, worldProblem, worldNote, showsWorld) = (null, null, null, "This is the invented sample.", false);
         if (path is not null)
         {
             worldNote = $"This is the world that was named at the start, {path}.";
             // The engine changes the working folder, so a relative path would mean another file.
             globe = Path.IsPathFullyQualified(path) ? Read(() => File.OpenRead(path)) : Refuse("WORLD_PATH The path must be a full one.");
+            ownChart = globe?.Chart;
             return;
         }
         if (own is not null && Path.Exists(own))
         {
             worldNote = $"This is your own world, from {own}.";
             globe = Read(() => File.OpenRead(own));
+            ownChart = globe?.Chart;
             if (globe is not null) return;
             worldNote = $"This is the invented sample, because your own world cannot be used: {own}. {worldProblem}";
             worldProblem = null;
