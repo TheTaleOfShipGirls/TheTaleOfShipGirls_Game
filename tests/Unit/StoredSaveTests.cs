@@ -23,7 +23,9 @@ public class StoredSaveTests
     private static readonly Scenario Brief = Scenario.From(VoyageTests.TwoFleets() with { NewsDelay = 360, HistoryDays = 1 });
     /// <summary>With an economy, and news that take six hours.</summary>
     private static readonly Scenario Supplied = Scenario.From(SupplyTests.World(360));
-    private static Scenario WorldOf(string name) => name switch { "save-supply" => Supplied, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    /// <summary>With steel in the yard and a project.</summary>
+    private static readonly Scenario Building = Scenario.From(YardTests.Building(SupplyTests.World(360)));
+    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -103,6 +105,25 @@ public class StoredSaveTests
         Give(campaign, Fleet, new DispatchEscort(new("sh-a4"), new("st-a1")));
         campaign.AdvanceTo(new(7300));
         yield return ("save-supply", campaign);
+
+        // A station keeps back more, and the leader has not heard of it.
+        campaign = Campaign.Start(Supplied, 7);
+        campaign.AdvanceTo(new(1500));
+        Give(campaign, "po-a2", new SetFuelReserve(new("st-a2"), 77));
+        campaign.AdvanceTo(new(1600));
+        yield return ("save-reserve", campaign);
+
+        // The project has ended and a hull was finished. A second one is being built, a third was refused, and orders wait.
+        campaign = Campaign.Start(Building, 7);
+        Give(campaign, "po-a1", new LayDownHull(new("st-a1"), "escort", new("fl-a")));
+        Give(campaign, Leader, new BeginProject(new("st-a2")));
+        campaign.AdvanceTo(new(8700));
+        Give(campaign, "po-a1", new LayDownHull(new("st-a1"), "escort", new("fl-d")), Leader);
+        campaign.AdvanceTo(new(10200));
+        Give(campaign, "po-a1", new LayDownHull(new("st-a1"), "escort", new("fl-a")));
+        campaign.AdvanceTo(new(10201));
+        Give(campaign, "po-a1", new SetReserve(new("st-a1"), "plate", 44));
+        yield return ("save-yard", campaign);
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -134,6 +155,8 @@ public class StoredSaveTests
     [InlineData("save-silent", "eef18dd8baccdefaeb1b8358d407dfbc9982e27bf830875673f8179a39c9b562")]
     [InlineData("save-cut", "080f5524afd9e7943298964f10519dd770e1c997d0f9d348375d4d93f8532722")]
     [InlineData("save-supply", "ea06735dcbac939b8f34784dc6d687602c3c623004108fb55bb411297e030b2e")]
+    [InlineData("save-reserve", "5dde6dfa86dd05ad0f65aa55d7af81191086d8cf485572fea18f127e79094627")]
+    [InlineData("save-yard", "203541a7ca5839a900b1b5247ad9c801c25f59836934db80c03a029dd5ca2770")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
@@ -198,8 +221,8 @@ public class StoredSaveTests
     {
         // Never changes in play, so it comes from the scenario or the seed.
         string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Stores.Rules", "Stores.Stations[].key", "Random.Seed"];
-        // No order loads cargo, begins a project or lays down a hull yet. A save has no place for them, so whoever writes that order adds one.
-        string[] later = ["Stores.Cargo", "Stores.Projects", "Stores.Stations[].value.Job"];
+        // No order loads cargo yet. A save has no place for it, so whoever writes that order adds one.
+        string[] later = ["Stores.Cargo"];
         // Used only within a minute, so nothing of it is there between two.
         string[] passing = ["Schedule.Current", "Society.Deeds", .. later];
         const string kind = " is ";
@@ -217,7 +240,8 @@ public class StoredSaveTests
         silent.AdvanceTo(new(16000));
         // A passage repeats what the departure says, without the fuel. These are not in it. Who holds an office is asked when news arrive.
         // A shortage is held after a cut only if its news arrive a day later. HistoryTests has that, and held facts are saved like kept ones.
-        string[] shortage = ["Days", "Good", "Missing"];
+        // The same holds for what is told of a yard.
+        string[] shortage = ["Days", "Fleet", "Good", "Missing"];
         string[] never = [.. shortage.Select(x => $"Events.Held[].value.Facts.{x}"), "Knowledge.OnTheWay[].value.Readers[].Holder",
             .. shortage.Concat(["Fuel", "FuelLeft", "Outcome", "Station", "Subject"]).Order(StringComparer.Ordinal).Select(x => $"Passages.Ships[].value.Facts.{x}")];
         // Nor such an order that was replaced or refused: sh-a4 is at st-a2 already.

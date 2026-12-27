@@ -80,6 +80,9 @@ public sealed record Convoys
         return (this with { Voyages = Voyages.SetItem(id, voyage) }, fleet.PutToSea(voyage.Escorts, ShipVoyage(id, Plans[id], voyage)));
     }
 
+    /// <summary>For the look-ahead of someone who has not heard that this convoy sailed.</summary>
+    public Convoys Without(ConvoyId id) => this with { Voyages = Voyages.Remove(id) };
+
     private static Voyage ShipVoyage(ConvoyId id, Convoy plan, ConvoyVoyage voyage) =>
         new(new(plan.From), new(plan.To), voyage.Departed, voyage.Arrives, id);
 

@@ -61,6 +61,18 @@ public sealed record SailConvoy : Command
 /// <summary>Fuel the station keeps back from departing ships, in whole tonnes.</summary>
 public sealed record SetFuelReserve(StationId Station, int Tonnes) : Command;
 
+/// <summary>Keep back an amount of any good. For what ships burn it is the same order as <see cref="SetFuelReserve"/>.</summary>
+public sealed record SetReserve(StationId Station, string Good, long Amount) : Command;
+
+/// <summary>Begin a hull in the yard of a station. The yard takes its material day by day.</summary>
+/// <param name="Hull">The class.</param>
+/// <param name="Fleet">The one that she will join.</param>
+public sealed record LayDownHull(StationId Station, string Hull, FleetId Fleet) : Command;
+
+/// <summary>Begin the one project of a government.</summary>
+/// <param name="Station">It receives what the project yields.</param>
+public sealed record BeginProject(StationId Station) : Command;
+
 /// <summary>A higher number goes first when fleets of one government want the same fuel. The default is 0.</summary>
 public sealed record SetFleetPriority(FleetId Fleet, int Priority) : Command;
 

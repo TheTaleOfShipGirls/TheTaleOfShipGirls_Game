@@ -32,7 +32,15 @@ A busy year of 300 ships took four to five times as long with the first version 
 
 The second row shows how much the hour of the machine matters: in the first run, beside other programs, one midnight figure missed the target of 50 ms by 0.4, and the case with more work was the faster one.
 
-**Not measured since:** the review then changed what a midnight does if news take time. It looks for the last sailing from each station that anyone had read of. The figures above are from before that. Only runs on battery have been made after it, and they do not count as a measurement.
+**Measured again on 2026-12-26, on mains power,** after the review of the economy had changed what a midnight does if news take time. It looked for the last sailing from each station that anyone had read of. With an economy and voyages of 10 hours, 95 of 100 midnights were then below 50.3, 50.6 and 74.6 ms, and the target was missed three times. Before that change they were below 38.9, 43.3 and 44.4 ms in the same hour, and the median rose from 26 to between 31 and 35 ms. The other four cases met the target. Where days close, the search is now made only if yesterday itself is cut. Before the change against now, one after the other, 300 ships on voyages of 10 hours with an economy:
+
+| Round | Before the change, at e635e74 | Now, at 104fb5c |
+| --- | --- | --- |
+| 1 | median 27.1 ms, 95 of 100 below 47.7 ms | 25.1 and 40.4 ms |
+| 2 | 7.3 and 12.2 ms | 7.3 and 12.4 ms |
+| 3 | 7.2 and 12.2 ms | 7.0 and 11.8 ms |
+
+All five cases met the target in all three rounds. During the second round the machine became three to four times as fast, for a reason outside the program. So a figure says something only beside another of the same minutes, and the slow hour is close to the target.
 
 An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
 

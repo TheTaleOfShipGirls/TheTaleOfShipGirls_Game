@@ -11,12 +11,43 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
-- Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
+- Loading trusts the reasons, facts and exact readers of saved events, trust values, and what a save says of projects and, without a news delay, of hulls. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
-- **No scenario with a news delay above 0 may use the screens yet.** The standing, the holders of posts and the reserve of a station are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
-- Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
+- **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
+- **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part still loads those of format 6. The next two may not, and then a save is refused with a sentence. No release has been made yet.
+- Ships cannot visit another government. No order loads cargo yet, so nothing relieves a shortage. A finished hull is only reported.
+
+## 2026-12-27 · A station keeps back, builds and researches
+
+Part A of the [station orders](plans/yard-orders.md).
+
+- **Three orders:** keep back any good, lay down a hull for a fleet, and begin the government's one project. The station's office gives the first two, on its own or on the leader's word, and the leader the third.
+- **What a yard builds travels like news.** Each closed day that is remembered holds the yards too, so the leader reads a hull with the days of the last close she has heard of. A check before an order and the days until a shortage count the same hull, and no other.
+- **Two orders of one minute for different goods both act.** Fuel can be kept back with two orders, and of those the newer counts.
+- **The random plays found a save that could not be loaded:** the check of a save still knew fuel as the only good that can be kept back.
+- **An officer aboard a convoy knows that each of its ships was in port.** Before, the check of an order could stop with an error if one of them had sailed alone unheard. The leader was never affected.
+
+## 2026-12-26 · When a good runs short, and what is kept back
+
+The core's half of the [station's page](plans/station-figures.md).
+
+- **`Campaign.ShortDays` tells the first day on which a station will lack a good,** for all that the asking office has heard. It plays the days on with the rules of the game, because a sum beside them went wrong with full marks and works.
+- **What a station keeps back travels like news.** The state holds the last changes, and each new one drops those whose news have arrived, so it also works without an economy. The first thought was to keep it with each closed day, but without an economy no day closes. Older saves of format 6 still load.
+- A reading also says what the works take and put out, how old each stock is, which good ships burn and whether there is a yard.
+- A scenario can give a station its own opening stock, and a good a name and a unit.
+
+## 2026-12-26 · What the leader has heard, and no more
+
+Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more. A second round of the review found that the repair itself had made the check slow in a large world with a delay of a day: it copied the whole record for each unheard sailing. Now it walks the record once.
+
+- **The check before an order** called it refused because the ship had sailed unheard. It now answers for all that the person who decides has heard, vacant posts included. The order itself is still refused.
+- **A forecast** said that a promise would be missed because a ship it needed had left unheard. The check and the forecast now try an order from the same state: without anything that is still news.
+- The first version took back only the oldest unheard sailing of a ship. An independent review sent a ship out twice within one delay, and the check stopped with an error. Now all of them are taken back. A random test compares pairs of plays that differ in one unheard order.
+- **Who holds a post, and how someone stands with the leader,** came from the present state. Both are now worked out from the events she was told of. The save did not change.
+- **In the port where she is, she sees which ships are gone.** Before, the fuel was that of the minute and the list of ships was not.
+- **Left from the review of the economy:** a save with a departure that does not say what fuel it left is refused, where before a reading stopped with an error. The check of a single command in the last minute of a day counts the close of that day.
 
 ## 2026-12-26 · A busy machine does not fail the window checks
 
@@ -50,7 +81,7 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
-- The four faults that [ADR-0012](adr/0012-news-takes-time.md) listed for a news delay above 0 are closed in the window. A delay is still not ready to be played: the standing, the holders of posts and the forecast read the present state.
+- The four faults that [ADR-0012](adr/0012-news-takes-time.md) listed for a news delay above 0 are closed in the window. A delay is still not ready to be played: the standing, the holders of posts and the forecast read the present state. The entry on what the leader has heard closes these three.
 - After old days are cut, the end of a run no longer says whose doing a broken promise was. The order that broke it may be gone. The harbour's log and an officer's page say that older days are not kept.
 - The orders list shows every command. Before, an appointment by the leader's office ended the window with an error. A second convoy of hers is no longer taken for the first.
 

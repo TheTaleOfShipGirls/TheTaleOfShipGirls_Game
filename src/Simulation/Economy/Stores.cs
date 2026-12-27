@@ -12,7 +12,12 @@ public sealed record StationStores(ImmutableSortedDictionary<string, long> Stock
 }
 
 /// <summary>A hull being built, on the terms of the day she was laid down.</summary>
-public sealed record YardJob(string Hull, int DaysDone, int Days, long PerDay);
+/// <param name="Order">What the campaign wants to know of it. The module only carries it.</param>
+public sealed record YardJob(string Hull, int DaysDone, int Days, long PerDay, YardOrder? Order = null);
+
+/// <param name="Fleet">The one that the hull will join.</param>
+/// <param name="Since">The minute in which she was laid down.</param>
+public sealed record YardOrder(string Fleet, long Since);
 
 /// <summary>What each cargo ship of a convoy still has aboard. A ship can be empty if there was too little to go round.</summary>
 public sealed record Cargo(StationId To, ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, long>> Ships)
@@ -66,11 +71,11 @@ public sealed record Stores
         IEnumerable<KeyValuePair<ConvoyId, Cargo>> cargo, IEnumerable<KeyValuePair<string, Project>> projects) =>
         Restore(EconomyRules.From(plan, stations), day, stores, cargo, projects);
 
-    /// <summary>No order loads cargo, lays down a hull or begins a project yet, so a save has none of them.</summary>
+    /// <summary>No order loads cargo yet, so a save has none.</summary>
     /// <exception cref="InvalidDataException">The saved stocks do not fit the scenario.</exception>
-    public static Stores Restore(Scenario scenario, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores)
+    public static Stores Restore(Scenario scenario, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores, IEnumerable<KeyValuePair<string, Project>> projects)
     {
-        var restored = Restore(RulesOf(scenario), day, stores, [], []);
+        var restored = Restore(RulesOf(scenario), day, stores, [], projects);
         // Nothing refills a station without an economy.
         return restored.Rules.ClosesDays || restored.Stations.All(x => x.Value.Stock.All(stock => stock.Value <= restored.Rules.Stations[x.Key].Opening[stock.Key]))
             ? restored : throw new InvalidDataException(SaveCodes.Invalid);
@@ -222,16 +227,28 @@ public sealed record Stores
     /// <summary>What ships burn.</summary>
     public string ShipGood => Rules.ShipGood;
 
-    /// <summary>With the stocks of an earlier day, or those of the start.</summary>
-    internal Stores AsAt(long day, ImmutableSortedDictionary<StationId, ImmutableSortedDictionary<string, long>>? stock) => this with
+    /// <summary>With the stocks and the yards of an earlier day, or those of the start. Projects do not count.</summary>
+    internal Stores AsAt(long day, ImmutableSortedDictionary<StationId, ImmutableSortedDictionary<string, long>>? stock, ImmutableSortedDictionary<StationId, YardJob>? jobs) => this with
     {
         Day = day,
-        Stations = Stations.ToImmutableSortedDictionary(x => x.Key, x => x.Value with { Stock = stock is null ? Rules.Stations[x.Key].Opening : stock[x.Key] })
+        Projects = Projects.Clear(),
+        Stations = Stations.ToImmutableSortedDictionary(x => x.Key, x => x.Value with { Stock = stock is null ? Rules.Stations[x.Key].Opening : stock[x.Key], Job = jobs?.GetValueOrDefault(x.Key) })
     };
 
     /// <summary>For a look-ahead of someone who has not heard of everything.</summary>
     internal Stores WithStock(StationId station, ImmutableSortedDictionary<string, long> stock) =>
         this with { Stations = Stations.SetItem(station, Stations[station] with { Stock = stock }) };
+
+    /// <summary>For a look-ahead of someone who has not heard what the station keeps back now.</summary>
+    internal Stores WithReserves(StationId station, ImmutableSortedDictionary<string, long> reserve) =>
+        this with { Stations = Stations.SetItem(station, Stations[station] with { Reserve = reserve }) };
+
+    /// <summary>For a look-ahead of someone who has not heard what the yard builds now.</summary>
+    internal Stores WithJob(StationId station, YardJob? job) =>
+        this with { Stations = Stations.SetItem(station, Stations[station] with { Job = job }) };
+
+    /// <summary>For a look at one station, which without cargo and projects depends on no other.</summary>
+    internal Stores Only(StationId station) => this with { Projects = Projects.Clear(), Stations = Stations.Where(x => x.Key == station).ToImmutableSortedDictionary() };
 
     /// <summary>Fuel for ships that sail without cargo. How much they burn is for the caller to say.</summary>
     public Stores Release(StationId station, long amount)
@@ -257,11 +274,11 @@ public sealed record Stores
         : stores.Job is not null ? EconomyCodes.YardBusy : null;
 
     /// <param name="government">Who orders it. Its project decides the terms, and they stay for this hull.</param>
-    public Stores LayDown(StationId station, string hull, string government)
+    public Stores LayDown(StationId station, string hull, string government, YardOrder? order = null)
     {
         Allow(LayDownRefusal(station, hull) ?? (IsBlank(government) ? EconomyCodes.NoGovernment : null));
         var terms = Projects.TryGetValue(government, out var project) && IsEnded(project) ? Rules.Hulls[hull].AfterProject : Rules.Hulls[hull].Terms;
-        return this with { Stations = Stations.SetItem(station, Stations[station] with { Job = new(hull, 0, terms.Days, terms.PerDay) }) };
+        return this with { Stations = Stations.SetItem(station, Stations[station] with { Job = new(hull, 0, terms.Days, terms.PerDay, order) }) };
     }
 
     public string? ResearchRefusal(string government, StationId receiver) => Rules.Project is null ? EconomyCodes.NoProject

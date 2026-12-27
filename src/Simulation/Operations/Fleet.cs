@@ -81,6 +81,9 @@ public sealed record Fleet
     public Fleet PutToSea(IEnumerable<EscortId> ships, Voyage voyage) =>
         this with { Escorts = Escorts.SetItems(ships.Select(id => KeyValuePair.Create(id, EscortState.On(voyage)))) };
 
+    /// <summary>For the look-ahead of someone who has not heard that this ship sailed.</summary>
+    public Fleet PutBack(EscortId id, StationId station) => this with { Escorts = Escorts.SetItem(id, EscortState.DockedAt(station)) };
+
     /// <summary>Whether these are different ships of this fleet, in ordinal order, and at least one.</summary>
     public bool CanFormConvoy(FleetId fleet, ImmutableArray<EscortId> ships) => ships.Length > 0
         && ships.All(id => Ships.TryGetValue(id, out var ship) && ship.Fleet == fleet.Value)
