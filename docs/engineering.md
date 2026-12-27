@@ -27,6 +27,7 @@ Several things on the screens ran ahead of the news if news take time. A compari
 - The first version took back only the oldest unheard sailing of a ship. An independent review sent a ship out twice within one delay, and the check stopped with an error. Now all of them are taken back. A random test compares pairs of plays that differ in one unheard order.
 - **Who holds a post, and how someone stands with the leader,** came from the present state. Both are now worked out from the events she was told of. The save did not change.
 - **In the port where she is, she sees which ships are gone.** Before, the fuel was that of the minute and the list of ships was not.
+- **Left from the review of the economy:** a save with a departure that does not say what fuel it left is refused, where before a reading stopped with an error. The check of a single command in the last minute of a day counts the close of that day.
 
 ## 2026-12-26 · Stations make, use and lack goods
 

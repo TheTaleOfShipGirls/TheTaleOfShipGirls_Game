@@ -515,4 +515,51 @@ public class SupplyTests
             return Encoding.UTF8.GetBytes(file.ToJsonString());
         }
     }
+
+    /// <summary>Whoever hears of a sailing counts from what it left, so a departure without that figure would stop a reading.</summary>
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(true, -1)]
+    [InlineData(false, null)]
+    [InlineData(false, -1)]
+    public void A_save_with_a_departure_that_left_no_fuel_figure_is_refused(bool hasEconomy, int? left)
+    {
+        var scenario = Scenario.From(hasEconomy ? World(360) : VoyageTests.TwoFleets() with { NewsDelay = 360 });
+        var campaign = Campaign.Start(scenario, 7);
+        Give(campaign, Fleet, Send("sh-a4", "st-a1"));
+        var file = JsonNode.Parse(At(campaign, 500).Save())!;
+        Campaign.Load(scenario, Encoding.UTF8.GetBytes(file.ToJsonString()));
+        var facts = Assert.Single(file["state"]!["events"]!.AsArray(), x => x!["facts"]?["fuelLeft"] is not null)!["facts"]!.AsObject();
+        if (left is { } number) facts["fuelLeft"] = number; else facts.Remove("fuelLeft");
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Encoding.UTF8.GetBytes(file.ToJsonString()))).Message);
+    }
+
+    /// <summary>33 of fuel, 20 kept back, 12 for the ship, and the close of the day takes 2.</summary>
+    [Fact]
+    public void A_check_in_the_last_minute_of_a_day_counts_its_close()
+    {
+        var campaign = At(Campaign.Start(Scenario.From(World(0, fuel: 33)), 7), Day - 2);
+        Assert.Null(campaign.Preview(Send("sh-a4", "st-a1")));
+        Assert.Equal(OrderCodes.FuelReserve, At(campaign, Day - 1).Preview(Send("sh-a4", "st-a1")));
+        Give(campaign, Fleet, Send("sh-a4", "st-a1"));
+        Assert.Equal(OrderCodes.FuelReserve, Assert.IsType<OrderRefused>(At(campaign, Day).View().Log[^1]).Code);
+    }
+
+    /// <summary>The report of her own order says what is left. Another ship took fuel before it, and she has not heard of that one.</summary>
+    [Fact]
+    public void A_leader_learns_the_stock_from_the_report_of_her_own_order()
+    {
+        var file = World(1440);
+        file = file with
+        {
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)],
+            Fixture = file.Fixture! with { Meetings = [], Convoys = [file.Fixture.Convoys[0]] }
+        };
+        var campaign = Campaign.Start(Scenario.From(file), 7);
+        Give(At(campaign, 99), Fleet, Send("sh-a4", "st-a1"));
+        Assert.Equal(500, Seen(At(campaign, 199), Leader, Away));
+        Give(campaign, "po-ad", Send("sh-a5", "st-a1"), Leader);
+        Assert.Equal(500 - 24, Seen(At(campaign, 200), Leader, Away));
+    }
 }
