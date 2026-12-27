@@ -69,7 +69,8 @@ internal static partial class StateCodec
             List(state.Events.Refused.Select(x => new SavedCount(x.Key, x.Value))),
             List(state.Events.ConvoyOrders.Values.Select(Save)),
             List(state.Daybook.Troubles),
-            List(state.Daybook.Closings.Select(x => new SavedClosing(x.Day, [.. x.Stock.Values.Select(stock => stock.Values.ToArray())], List(x.Troubles))))), Options);
+            List(state.Daybook.Closings.Select(x => new SavedClosing(x.Day, [.. x.Stock.Values.Select(stock => stock.Values.ToArray())], List(x.Troubles)))),
+            List(state.Daybook.ReserveChanges)), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -151,8 +152,9 @@ internal static partial class StateCodec
         {
             Goods = Sorted(plan.Goods, x => x),
             Classes = Sorted(plan.Classes.Select(x => x with { Makes = Sorted(x.Makes), Uses = Sorted(x.Uses), Opening = Sorted(x.Opening), Reserve = Sorted(x.Reserve), Full = Sorted(x.Full) }), x => x.Id),
-            Hulls = Sorted(plan.Hulls, x => x.Id)
-        }, Sorted(economy.Stations.Select(x => x with { Makes = x.Makes is { } own ? Sorted(own) : null }), x => x.Id)),
+            Hulls = Sorted(plan.Hulls, x => x.Id),
+            Labels = null
+        }, Sorted(economy.Stations.Select(x => x with { Makes = x.Makes is { } own ? Sorted(own) : null, Opening = x.Opening is { } first ? Sorted(first) : null }), x => x.Id)),
         Fixture = file.Fixture is not { } script ? null : new(
             Sorted(script.Convoys.Select(x => x with { Escorts = Sorted(x.Escorts, id => id) }), x => x.Id),
             Sorted(script.Promises, x => x.Id),
@@ -228,7 +230,7 @@ internal sealed record SavedState(
     Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null, SavedNews[]? News = null,
     long? FirstEvent = null, EventRecord[]? Held = null, long? Since = null, string? Part = null, string? EffectsPart = null,
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
-    Trouble[]? Troubles = null, SavedClosing[]? Closings = null);
+    Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);

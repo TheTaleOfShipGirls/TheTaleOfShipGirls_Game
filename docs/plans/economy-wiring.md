@@ -9,7 +9,7 @@ Status: part 1 is done, 2026-12-26. Parts 2 and 3 are planned. It builds on the 
 | # | What | Done when |
 | --- | --- | --- |
 | 1 | A scenario may hold an economy. Each day is closed, saved and reported. The command line and the campaign's view show the stocks | The examples below. A scenario without an economy plays to the same end as before, and a test proves it |
-| 2 | The map runs the clock and its station panel shows the stocks. The owner of the screens writes it against the types of part 1 | A person can run ten days and watch a stock fall |
+| 2 | The core first gives [what the page needs](station-figures.md). The map runs the clock and its station panel shows the stocks. The owner of the screens writes it against the types of part 1 | A person can run ten days and watch a stock fall |
 | 3 | Orders: a reserve for each good, lay down a hull, begin the project. A finished hull becomes a ship | An order is given, refused with its reason, or carried out, and survives a reload |
 
 Cargo in convoys comes with moves between any two stations, the step after this one.

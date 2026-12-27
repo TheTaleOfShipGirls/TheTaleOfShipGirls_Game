@@ -124,7 +124,8 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
             numbers.UnionWith(moves.Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.Last().Id));
         }
         // In a look-ahead everyone counts the fuel that the last sailing she has read of left behind. Without a delay she knows the stock.
-        if (scenario.Details?.NewsDelay > 0)
+        // Where days close, she counts from a closing no older than yesterday's, so an older sailing says nothing. That spares a long search.
+        if (scenario.Details is { NewsDelay: > 0 } file && (file.Economy is null || since >= History.DayOf(state.Schedule.Now)))
             numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
                 .Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.OrderBy(sailed => sailed.Time).ThenByDescending(sailed => sailed.Facts.FuelLeft).Last().Id)));
         return numbers;

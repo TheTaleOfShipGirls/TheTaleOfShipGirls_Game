@@ -29,6 +29,19 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
 
     public bool ClosesDays { get; init; } = true;
 
+    private ImmutableSortedDictionary<string, GoodLabel> Labels { get; init; } = ImmutableSortedDictionary.Create<string, GoodLabel>(StringComparer.Ordinal);
+
+    public string NameOf(string good) => Labels.GetValueOrDefault(good)?.Name ?? good;
+    public string UnitOf(string good) => Labels.GetValueOrDefault(good)?.Unit ?? "t";
+
+    /// <summary>What the works of a station take and put out in a day if nothing holds them up.</summary>
+    public (long Take, long Put) WorksOn(StationId station, string good)
+    {
+        if (Works is not { } works || Stations[station] is not { WorksPerDay: > 0 } figures) return (0, 0);
+        var batches = Math.Min(figures.WorksPerDay, figures.Full[works.Output]) / works.OutputAmount;
+        return (good == works.Input ? batches * works.InputAmount : 0, good == works.Output ? batches * works.OutputAmount : 0);
+    }
+
     public static EconomyRules From(EconomyPlan plan, IEnumerable<EconomyStation> stations)
     {
         Present(plan, "The economy", "plan");
@@ -81,13 +94,20 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
             Positive(awakening.Amount, "The price of an awakening");
         }
 
+        var labels = Named("LABEL", "label", plan.Labels ?? [], x => x.Good);
+        foreach (var (good, label) in labels)
+        {
+            Known(good, "A label names");
+            if (!PlainText.IsName(label.Name) || label.Unit is { } unit && !PlainText.IsName(unit)) throw Fault("LABEL", $"The label of '{good}' has a blank, padded or unreadable name or unit.");
+        }
+
         var figures = Named("STATION", "station", stations, x => x.Id).ToImmutableSortedDictionary(pair => new StationId(pair.Key), pair => Figures(pair.Value));
-        return new(goods, plan.ShipGood, plan.WorkGood, figures, works, hulls, plan.Project, plan.Awakening);
+        return new(goods, plan.ShipGood, plan.WorkGood, figures, works, hulls, plan.Project, plan.Awakening) { Labels = labels };
 
         StationFigures Figures(EconomyStation station)
         {
             if (!classes.TryGetValue(station.Class ?? "", out var kind)) throw Fault("CLASS", $"Station '{station.Id}' has the unknown class '{station.Class}'.");
-            if (station.Makes is { } own) Amounts($"Station '{station.Id}'", own);
+            foreach (var own in new[] { station.Makes, station.Opening }) if (own is not null) Amounts($"Station '{station.Id}'", own);
             var worksPerDay = station.WorksPerDay ?? kind.WorksPerDay;
             WorksOf(station.Id, worksPerDay);
             var makes = Every(kind.Makes).SetItems(station.Makes ?? new Dictionary<string, long>()).Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal);
@@ -98,7 +118,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
                 if (full[good] == 0) throw Fault("AMOUNT", $"Station '{station.Id}' makes '{good}' but has no full mark for it.");
             if (worksPerDay > 0 && Math.Min(worksPerDay, full[works!.Output]) < works.OutputAmount)
                 throw Fault("AMOUNT", $"The works of '{station.Id}' can never put out a whole batch of {works.OutputAmount}.");
-            return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening), Every(kind.Reserve), full, kind.HasYard, worksPerDay);
+            return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening).SetItems(station.Opening ?? new Dictionary<string, long>()), Every(kind.Reserve), full, kind.HasYard, worksPerDay);
         }
 
         ImmutableSortedDictionary<string, long> Every(IReadOnlyDictionary<string, long> amounts) =>

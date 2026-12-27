@@ -34,7 +34,7 @@ public sealed class Campaign
         history = new(scenario, offices);
         people = new(scenario, offices, news);
         supply = new(scenario, offices, people, news);
-        rules = new(map, offices, people);
+        rules = new(map, offices, people, supply);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -130,7 +130,7 @@ public sealed class Campaign
 
     /// <summary>
     /// The code that would refuse this command if it were given now, or null. An order acts in the next
-    /// minute, after its escorts may have arrived. Orders still waiting are ignored. Name an office to
+    /// minute, after its escorts may have arrived and a day may have closed. Orders still waiting are ignored. Name an office to
     /// check its authority too.
     /// </summary>
     public string? Preview(Command command, string? office = null)
@@ -141,15 +141,18 @@ public sealed class Campaign
         var ships = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => ImmutableArray<EscortId>.Empty };
         var fleet = ships.Distinct().Where(ship => state.Fleet.Escorts.TryGetValue(ship, out var found) && found.Voyage?.Arrives == next)
             .Aggregate(state.Fleet, (moved, ship) => moved.Arrive(ship, next));
-        return rules.Refusal(state with { Fleet = fleet }, office, command);
+        return rules.Refusal(state with { Fleet = fleet, Stores = supply.StoresAt(state, next) }, office, command);
     }
 
     /// <summary>
-    /// The code that would refuse this order if it were given now together with these others of the same office, or null.
+    /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
+    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port. The order
+    /// itself can then still be refused.
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {
-        var (trial, number) = Trial(state, order, others);
+        var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
+        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(state, decider), decider), order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.
@@ -232,6 +235,25 @@ public sealed class Campaign
     public StationReading? Read(string office, StationId station) => supply.Read(state, office, station);
 
     /// <summary>
+    /// The first day on which the station will lack each good it uses, or since when it does, for all that this office has heard. The
+    /// days are played on without cargo and without sailings to come. A good that lasts longer than a year is left out. Null for
+    /// whoever may not read of the station. It plays a year, so ask for one station and not for a whole map.
+    /// </summary>
+    public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);
+
+    /// <summary>Who holds a post, for all that a leader's office has been told. Null for a vacant post and for one of another government.</summary>
+    public string? HolderAsTold(string leadersOffice, string post) => offices.Find(leadersOffice) is { Kind: OfficeKind.Leader } leader
+        && offices.Find(post)?.Government == leader.Government ? news.PostsAsTold(state, leadersOffice).Holders.GetValueOrDefault(post) : null;
+
+    /// <summary>How a person stands with a leader, for all that the leader has been told.</summary>
+    public Standing StandingAsTold(string person, string leader) => news.TrustAsTold(state, person, leader) switch
+    {
+        < Trust.Start => Standing.Cooler,
+        > Trust.Start => Standing.Warmer,
+        _ => Standing.Unchanged
+    };
+
+    /// <summary>
     /// The officers who could take a post, the best first. Only a leader's office reads abilities, and only of its own officers.
     /// Empty for anyone else, for a post of another government, and in a world without abilities.
     /// </summary>
@@ -255,7 +277,7 @@ public sealed class Campaign
     {
         var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
         var known = supply.AsKnownTo(news.AsKnownTo(state, decider), decider);
-        var (trial, number) = Trial(known, order, others);
+        var (trial, number) = Trial(news.WithoutUnheard(known, decider), order, others);
         if (number == 0) return [];
         var (commitments, promises) = people.Foreseeable(known, decider);
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
