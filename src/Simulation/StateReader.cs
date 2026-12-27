@@ -111,6 +111,7 @@ internal static partial class StateCodec
         var daybook = new Daybook
         {
             Troubles = [.. saved.Troubles ?? []],
+            ReserveChanges = [.. saved.ReserveChanges ?? []],
             Closings = [.. (saved.Closings ?? []).Select(x => new Closing(x.Day, x.Stock.Length != stores.Stations.Count ? throw Invalid()
                 : stores.Stations.Keys.Zip(x.Stock).ToImmutableSortedDictionary(pair => pair.First, pair => Amounts(pair.Second)), [.. x.Troubles ?? []]))]
         };
@@ -137,7 +138,8 @@ internal static partial class StateCodec
         var offices = new Offices(scenario.Details);
         var news = new NewsRules(scenario, offices);
         var people = new PeopleRules(scenario, offices, news);
-        var rules = new OrderRules(map, offices, people);
+        var supply = new SupplyRules(scenario, offices, people, news);
+        var rules = new OrderRules(map, offices, people, supply);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
         // Each voyage has exactly one arrival, and waiting orders are due in the next minute.
@@ -205,7 +207,7 @@ internal static partial class StateCodec
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
             });
         return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
-            && new SupplyRules(scenario, offices, people, news).Fits(state, now) ? state : throw Invalid();
+            && supply.Fits(state, now) ? state : throw Invalid();
 
         ImmutableSortedDictionary<string, long> Amounts(long[] amounts) => amounts.Length != goods.Count ? throw Invalid()
             : goods.Zip(amounts).ToImmutableSortedDictionary(x => x.First, x => x.Second, StringComparer.Ordinal);

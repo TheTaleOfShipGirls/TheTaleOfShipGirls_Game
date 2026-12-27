@@ -233,6 +233,13 @@ public sealed record Stores
     internal Stores WithStock(StationId station, ImmutableSortedDictionary<string, long> stock) =>
         this with { Stations = Stations.SetItem(station, Stations[station] with { Stock = stock }) };
 
+    /// <summary>For a look-ahead of someone who has not heard what the station keeps back now.</summary>
+    internal Stores WithReserves(StationId station, ImmutableSortedDictionary<string, long> reserve) =>
+        this with { Stations = Stations.SetItem(station, Stations[station] with { Reserve = reserve }) };
+
+    /// <summary>For a look at one station, which without cargo and projects depends on no other.</summary>
+    internal Stores Only(StationId station) => this with { Stations = Stations.Where(x => x.Key == station).ToImmutableSortedDictionary() };
+
     /// <summary>Fuel for ships that sail without cargo. How much they burn is for the caller to say.</summary>
     public Stores Release(StationId station, long amount)
     {

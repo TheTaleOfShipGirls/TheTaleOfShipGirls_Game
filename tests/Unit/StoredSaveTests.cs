@@ -23,7 +23,7 @@ public class StoredSaveTests
     private static readonly Scenario Brief = Scenario.From(VoyageTests.TwoFleets() with { NewsDelay = 360, HistoryDays = 1 });
     /// <summary>With an economy, and news that take six hours.</summary>
     private static readonly Scenario Supplied = Scenario.From(SupplyTests.World(360));
-    private static Scenario WorldOf(string name) => name switch { "save-supply" => Supplied, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -103,6 +103,13 @@ public class StoredSaveTests
         Give(campaign, Fleet, new DispatchEscort(new("sh-a4"), new("st-a1")));
         campaign.AdvanceTo(new(7300));
         yield return ("save-supply", campaign);
+
+        // A station keeps back more, and the leader has not heard of it.
+        campaign = Campaign.Start(Supplied, 7);
+        campaign.AdvanceTo(new(1500));
+        Give(campaign, "po-a2", new SetFuelReserve(new("st-a2"), 77));
+        campaign.AdvanceTo(new(1600));
+        yield return ("save-reserve", campaign);
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -134,6 +141,7 @@ public class StoredSaveTests
     [InlineData("save-silent", "eef18dd8baccdefaeb1b8358d407dfbc9982e27bf830875673f8179a39c9b562")]
     [InlineData("save-cut", "080f5524afd9e7943298964f10519dd770e1c997d0f9d348375d4d93f8532722")]
     [InlineData("save-supply", "ea06735dcbac939b8f34784dc6d687602c3c623004108fb55bb411297e030b2e")]
+    [InlineData("save-reserve", "5dde6dfa86dd05ad0f65aa55d7af81191086d8cf485572fea18f127e79094627")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
