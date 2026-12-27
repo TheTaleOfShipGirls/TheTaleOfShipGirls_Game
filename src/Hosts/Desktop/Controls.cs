@@ -157,7 +157,7 @@ internal static class Patch
                 }
                 break;
             case (Act old, Act act):
-                (old.Text, old.Disabled, old.Do) = (act.Text, act.Disabled, act.Do);
+                (old.Text, old.Disabled, old.Do, old.AccessibilityName, old.Flat) = (act.Text, act.Disabled, act.Do, act.AccessibilityName, act.Flat);
                 break;
             case (Label old, Label label):
                 (old.Text, old.AutowrapMode, old.VerticalAlignment) = (label.Text, label.AutowrapMode, label.VerticalAlignment);
@@ -172,7 +172,7 @@ internal static class Patch
                 old.Nation = sign.Nation;
                 break;
             case (Sea old, Sea sea):
-                old.Show(sea.Map);
+                old.Show(sea.Map, sea.Ports, sea.Miles);
                 break;
         }
     }
