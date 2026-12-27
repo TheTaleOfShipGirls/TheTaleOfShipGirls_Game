@@ -145,11 +145,14 @@ public sealed class Campaign
     }
 
     /// <summary>
-    /// The code that would refuse this order if it were given now together with these others of the same office, or null.
+    /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
+    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port. The order
+    /// itself can then still be refused.
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {
-        var (trial, number) = Trial(state, order, others);
+        var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
+        var (trial, number) = Trial(news.WithUnheardInPort(supply.AsKnownTo(state, decider), decider), order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.
@@ -230,6 +233,18 @@ public sealed class Campaign
     /// the last closed day whose news have arrived. Null for anyone else.
     /// </summary>
     public StationReading? Read(string office, StationId station) => supply.Read(state, office, station);
+
+    /// <summary>Who holds a post, for all that a leader's office has been told. Null for a vacant post and for one of another government.</summary>
+    public string? HolderAsTold(string leadersOffice, string post) => offices.Find(leadersOffice) is { Kind: OfficeKind.Leader } leader
+        && offices.Find(post)?.Government == leader.Government ? news.PostsAsTold(state, leadersOffice).Holders.GetValueOrDefault(post) : null;
+
+    /// <summary>How a person stands with a leader, for all that the leader has been told.</summary>
+    public Standing StandingAsTold(string person, string leader) => news.TrustAsTold(state, person, leader) switch
+    {
+        < Trust.Start => Standing.Cooler,
+        > Trust.Start => Standing.Warmer,
+        _ => Standing.Unchanged
+    };
 
     /// <summary>
     /// The officers who could take a post, the best first. Only a leader's office reads abilities, and only of its own officers.

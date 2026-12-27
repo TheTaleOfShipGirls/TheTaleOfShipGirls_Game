@@ -15,8 +15,16 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
-- **No scenario with a news delay above 0 may use the screens yet.** The standing, the holders of posts and the reserve of a station are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
+- **No scenario with a news delay above 0 may use the screens yet.** What a station keeps back is read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
+
+## 2026-12-26 · What the leader has heard, and no more
+
+Three things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found them.
+
+- **The check before an order** called it refused because the ship had sailed unheard. It now answers for all that the person who decides has heard. The order itself is still refused.
+- **Who holds a post, and how someone stands with the leader,** came from the present state. Both are now worked out from the events she was told of. The save did not change.
+- **In the port where she is, she sees which ships are gone.** Before, the fuel was that of the minute and the list of ships was not.
 
 ## 2026-12-26 · Stations make, use and lack goods
 
@@ -33,7 +41,7 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
-- The four faults that [ADR-0012](adr/0012-news-takes-time.md) listed for a news delay above 0 are closed in the window. A delay is still not ready to be played: the standing, the holders of posts and the forecast read the present state.
+- The four faults that [ADR-0012](adr/0012-news-takes-time.md) listed for a news delay above 0 are closed in the window. A delay is still not ready to be played: the standing, the holders of posts and the forecast read the present state. The entry on what the leader has heard closes these three.
 - After old days are cut, the end of a run no longer says whose doing a broken promise was. The order that broke it may be gone. The harbour's log and an officer's page say that older days are not kept.
 - The orders list shows every command. Before, an appointment by the leader's office ended the window with an error. A second convoy of hers is no longer taken for the first.
 

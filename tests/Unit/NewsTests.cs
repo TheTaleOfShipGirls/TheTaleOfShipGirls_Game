@@ -160,14 +160,24 @@ public class NewsTests
     public void That_she_sailed_as_promised_is_seen_only_where_she_sails(string leader, long heard)
     {
         var file = With(Sample(), Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) });
-        var campaign = Sailed(false, file with
+        file = file with
         {
             Stations = [.. file.Stations.Select(x => x with { Fuel = 500 })],
             Fixture = file.Fixture! with { Convoys = [.. file.Fixture.Convoys, new("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a1", "sh-a3"])] }
-        }, WithoutHer, Leader);
+        };
+        var campaign = Sailed(false, file, WithoutHer, Leader);
         Give(campaign, 15200, Chief, new AnswerLetter(Letter, LetterAnswer.Promise));
         if (leader == "is away") Give(campaign, 15300, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
         Give(campaign, 17000, FleetPost, new SailConvoy(new("cv-2"), leader == "sails with her" ? [new("sh-a1"), new("sh-a2")] : [new("sh-a1")]));
+        // The officer thinks better of her from that minute on, and she knows when she hears of it.
+        var news = new NewsRules(Scenario.From(file), new(file));
+        (int Is, int Told) Trust() => (campaign.State.Society.TrustOf(Officer, Chief).Value, news.TrustAsTold(campaign.State, Officer, Chief));
+        var before = Trust().Is;
+        At(campaign, 17000);
+        Assert.Equal((before + 4, heard == 17000 ? before + 4 : before), Trust());
+        Assert.Equal((before + 4, heard == 17000 ? before + 4 : before), (At(campaign, 17359).State.Society.TrustOf(Officer, Chief).Value, Trust().Told));
+        At(campaign, 17360);
+        Assert.Equal((before + 4, before + 4), Trust());
         At(campaign, 20000);
         Assert.Equal(heard, Assert.Single(campaign.Reports(Chief), x => x.Reason == Reasons.SailedInConvoy).Told.Minutes);
         Assert.Equal(17000, Assert.Single(campaign.Reports(Officer), x => x.Reason == Reasons.SailedInConvoy).Told.Minutes);
@@ -575,5 +585,129 @@ public class NewsTests
         var told = facts.Reports.Where(x => x.Facts.Ship == "sh-a1").ToList();
         Assert.Equal([EventKind.Arrived, EventKind.Departed], told.Select(x => x.Kind));
         Assert.Equal("st-a2", facts.PortOf(file.Escorts.Single(x => x.Id == "sh-a1")));
+    }
+
+    /// <summary>The fleet sends a ship on its own order, and the leader is in the other port. An order to that ship looks possible to her until the news arrive.</summary>
+    [Fact]
+    public void A_refusal_does_not_tell_of_a_sailing_that_is_still_news()
+    {
+        var file = LeaderAt("st-a2", 1440);
+        var campaign = Start(file);
+        var order = new DispatchEscort(new("sh-a3"), new("st-a2"));
+        Give(campaign, 14411, FleetPost, order);
+        At(campaign, 14412);
+        Assert.Null(Seen(campaign, file).RefusalOf(order));
+        // The fleet's own office sent her.
+        Assert.Equal(OrderCodes.UnderWay, campaign.Preview(new Order(FleetPost, 9, order)));
+        Assert.Null(Seen(At(campaign, 15610), file).RefusalOf(order));
+        // She sees the ship come in, before the news that it left.
+        Assert.Equal(OrderCodes.AlreadyThere, Seen(At(campaign, 15611), file).RefusalOf(order));
+    }
+
+    /// <summary>20 t may leave the port and each ship takes 12. The first one sails unheard, so the second has too little.</summary>
+    [Fact]
+    public void A_refusal_does_not_tell_of_fuel_that_an_unheard_ship_took()
+    {
+        var file = LeaderAt("st-a2");
+        file = file with { Stations = [.. file.Stations.Select(x => x.Id == "st-a1" ? x with { Fuel = 80, FuelReserve = 60 } : x)] };
+        var campaign = Start(file);
+        Give(campaign, 1000, FleetPost, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        var second = new DispatchEscort(new("sh-a5"), new("st-a2"));
+        Assert.Null(Seen(At(campaign, 1359), file).RefusalOf(second));
+        Assert.Equal(OrderCodes.FuelReserve, campaign.Preview(second));
+        Assert.Equal(OrderCodes.FuelReserve, Seen(At(campaign, 1360), file).RefusalOf(second));
+    }
+
+    [Fact]
+    public void A_refusal_does_not_tell_of_a_convoy_that_is_still_news()
+    {
+        var file = LeaderAt("st-a2");
+        var campaign = Start(file);
+        Give(campaign, 14400, FleetPost, Both);
+        At(campaign, 14500);
+        Order Instructed(Command command) => new(FleetPost, 9, command) { InstructedBy = Leader };
+        // She may give the order. It is refused when it acts.
+        Assert.Null(campaign.Preview(Instructed(Both)));
+        Assert.Null(campaign.Preview(Instructed(new DispatchEscort(new("sh-a2"), new("st-a2")))));
+        Assert.Equal(OrderCodes.ConvoySailed, campaign.Preview(new Order(FleetPost, 9, Both)));
+        Give(campaign, 14501, FleetPost, Both, instructed: Leader);
+        At(campaign, 14501);
+        Assert.Equal(OrderCodes.ConvoySailed, Assert.IsType<OrderRefused>(campaign.View().Log[^1]).Code);
+        Assert.Equal(OrderCodes.ConvoySailed, At(campaign, 14760).Preview(Instructed(Both)));
+    }
+
+    /// <summary>ch-a1 is to take the post in the other port and sails there with the convoy. She arrives at 15600.</summary>
+    [Fact]
+    public void The_leader_reads_of_a_new_holder_when_the_news_arrive()
+    {
+        var file = LeaderAt("st-a1", 1440);
+        file = file with { Fixture = file.Fixture! with { Meetings = [] }, Posts = [.. file.Posts.Select(x => x.Id == Harbor ? x with { Holder = Officer } : x)] };
+        var campaign = Start(file);
+        Give(campaign, 10, Leader, new AppointOfficer(Officer, Receiver));
+        Give(campaign, 14400, FleetPost, Both);
+        At(campaign, 15605);
+        Assert.Equal((null, Officer), (Holder(Harbor), Holder(Receiver)));
+        // Her old post is vacant only when she has taken the new one.
+        Assert.Equal((Officer, Commander), (Told(Harbor), Told(Receiver)));
+        At(campaign, 17039);
+        Assert.Equal((Officer, Commander), (Told(Harbor), Told(Receiver)));
+        At(campaign, 17040);
+        Assert.Equal((null, Officer), (Told(Harbor), Told(Receiver)));
+        Assert.Null(campaign.HolderAsTold("leader:gov-b", Receiver));
+        Assert.Null(campaign.HolderAsTold(FleetPost, Receiver));
+
+        string? Holder(string post) => campaign.View().People.Posts.Single(x => x.Id == post).Holder;
+        string? Told(string post) => Seen(campaign, file).HolderOf(file.Posts.Single(x => x.Id == post));
+    }
+
+    /// <summary>The leader broke the promise to the port: one ship too few, or a convoy that sailed too late. Its commander minds at 15840.</summary>
+    [Theory]
+    [InlineData(14400, true)]
+    [InlineData(15000, false)]
+    public void The_leader_reads_how_someone_stands_with_her_when_the_news_arrive(long sails, bool isShort)
+    {
+        var file = LeaderAt("st-a1");
+        file = file with { Fixture = file.Fixture! with { Meetings = [] } };
+        var campaign = Start(file);
+        Give(campaign, sails, FleetPost, isShort ? WithoutHer : Both, instructed: Leader);
+        At(campaign, 15839);
+        Assert.Empty(campaign.View().People.Standings);
+        At(campaign, 15840);
+        Assert.Equal([new StandingView(Commander, Chief, Standing.Cooler)], campaign.View().People.Standings);
+        Assert.Equal(Standing.Unchanged, Seen(campaign, file).StandingOf(Commander));
+        Assert.Equal(Standing.Unchanged, Seen(At(campaign, 16199), file).StandingOf(Commander));
+        Assert.Equal(Standing.Cooler, Seen(At(campaign, 16200), file).StandingOf(Commander));
+    }
+
+    /// <summary>Another officer takes the post before the leader hears that the promise to it was broken.</summary>
+    [Fact]
+    public void Whoever_held_the_post_then_is_the_one_who_minds()
+    {
+        var file = LeaderAt("st-a1");
+        file = file with { Fixture = file.Fixture! with { Meetings = [] }, Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a3" ? x with { Station = "st-a2" } : x)] };
+        var campaign = Start(file);
+        Give(campaign, 15000, FleetPost, Both, instructed: Leader);
+        Give(campaign, 15850, Leader, new AppointOfficer("ch-a2", Receiver));
+        At(campaign, 15900);
+        Assert.Equal("ch-a2", campaign.View().People.Posts.Single(x => x.Id == Receiver).Holder);
+        Assert.Equal((Standing.Unchanged, Standing.Unchanged), (campaign.StandingAsTold(Commander, Chief), campaign.StandingAsTold("ch-a2", Chief)));
+        At(campaign, 16200);
+        Assert.Equal((Standing.Cooler, Standing.Unchanged), (campaign.StandingAsTold(Commander, Chief), campaign.StandingAsTold("ch-a2", Chief)));
+    }
+
+    /// <summary>She sails aboard sh-a4 to the port that sh-a3 has left meanwhile.</summary>
+    [Fact]
+    public void In_a_port_the_leader_sees_which_ships_are_gone()
+    {
+        var file = With(LeaderAt("st-a2", 1440), Chief, x => x with { Station = null, Escort = "sh-a4", Abilities = new(9, 9, 9) });
+        file = With(file, Commander, x => x with { Escort = "sh-a2" });
+        var campaign = Start(file);
+        Give(campaign, 14400, FleetPost, new DispatchEscort(new("sh-a4"), new("st-a1")));
+        Give(campaign, 14800, FleetPost, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        var gone = file.Escorts.Single(x => x.Id == "sh-a3");
+        Assert.Equal((null, "st-a1"), (Seen(At(campaign, 15599), file).LeadersPort, Seen(campaign, file).PortOf(gone)));
+        Assert.Equal(("st-a1", null), (Seen(At(campaign, 15600), file).LeadersPort, Seen(campaign, file).PortOf(gone)));
+        // The fuel is that of this minute, too.
+        Assert.Equal(campaign.View().Stations.Single(x => x.Id.Value == "st-a1").Fuel, Seen(campaign, file).Stock("st-a1")!.Fuel);
     }
 }
