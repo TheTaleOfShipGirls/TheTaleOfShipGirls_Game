@@ -78,10 +78,11 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
         : promise.Outcome == Outcome.Open || IsTold(EventKind.PromiseJudged, promise.Id) ? promise : promise with { Outcome = Outcome.Open, Supplied = 0 };
 
     private bool IsTold(EventKind kind, string subject) => Reports.Any(x => x.Kind == kind && x.Facts.Subject == subject);
-    public Standing StandingOf(string person) =>
-        campaign.View().People.Standings.FirstOrDefault(x => x.From == person && x.To == Leader)?.Standing ?? Standing.Unchanged;
+    /// <summary>Without what is still news to come.</summary>
+    public Standing StandingOf(string person) => campaign.StandingAsTold(person, Leader);
 
-    public string? HolderOf(Post post) => IsOwn(post) ? campaign.View().People.Posts.Single(x => x.Id == post.Id).Holder : null;
+    /// <summary>The newest holder she was told of.</summary>
+    public string? HolderOf(Post post) => campaign.HolderAsTold(LeadersOffice, post.Id);
 
     /// <summary>All goods of her own station as she last heard of them, and the day they are from. Null for another government's.</summary>
     public StationReading? Read(string station) => campaign.Read(LeadersOffice, new(station));
@@ -96,12 +97,22 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>What ships burn.</summary>
     private string ShipGood => world.Economy?.Plan.ShipGood ?? "fuel";
 
-    /// <summary>The port her ship lies in, or null at sea, as she last heard of it. Where at sea, and until when, is not told.</summary>
-    public string? PortOf(Ship ship) => !ShipsOfHers.Contains(ship) ? throw new ArgumentException("Another government's ship.", nameof(ship))
-        : LastMove(ship, Reports) is { } move ? move.Facts.Station : ship.Station;
+    /// <summary>
+    /// The port her ship lies in, or null at sea, as she last heard of it. Where at sea, and until when, is not told. In the port
+    /// where she is herself, she sees who is there and who is gone.
+    /// </summary>
+    public string? PortOf(Ship ship)
+    {
+        if (!ShipsOfHers.Contains(ship)) throw new ArgumentException("Another government's ship.", nameof(ship));
+        var heard = PortHeard(ship);
+        if (LeadersPort is not { } here) return heard;
+        return campaign.View().Escorts.Single(x => x.Id.Value == ship.Id).Station?.Value == here ? here : heard == here ? null : heard;
+    }
+
+    private string? PortHeard(Ship ship) => LastMove(ship, Reports) is { } move ? move.Facts.Station : ship.Station;
 
     /// <summary>The station the leader is at, or null at sea.</summary>
-    public string? LeadersPort => world.Characters.Single(x => x.Id == Leader) is { Escort: { } aboard } ? PortOf(ShipsOfHers.Single(x => x.Id == aboard))
+    public string? LeadersPort => world.Characters.Single(x => x.Id == Leader) is { Escort: { } aboard } ? PortHeard(ShipsOfHers.Single(x => x.Id == aboard))
         : world.Characters.Single(x => x.Id == Leader).Station;
 
     /// <summary>The last time a ship sailed or arrived, for all these reports say.</summary>
