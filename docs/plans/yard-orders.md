@@ -52,6 +52,8 @@ With `samples/supply.json`, whose figures are invented. `st-a1` has a yard, 40 o
 
 ## Choices
 
+- **Cargo is ordered by the office of the station that sends it.** Merchant ships that belong to no fleet carry it, and they sail alone unless a fleet orders an escort. Every sailing of a warship stays an order of her fleet, which the leader can instruct.
+- **Merchant ships are a capacity and not ships with names:** for each station, how much may leave in one sailing, as data, with one speed and one use of fuel for all of them. It is simpler, because nobody commands or repairs them yet. The Economy module allows it: a convoy without cargo ships of its own counts as one. The price: a loss at sea takes the whole cargo and not a share. When battles need single merchant ships, the capacity is divided into them.
 - **The order names the fleet.** Otherwise a rule would have to guess it, or a ship would lie somewhere without an office that can send her.
 - **The hull's class says how the ship sails.** `HullClass` gets an optional speed and use of fuel. A class without them, as in older files, ends in part A's report and gives no ship. A file that names only one of the two is refused.
 - **Her identifier is made and not drawn:** the class with a running number, the first that no one in the scenario or the game has. The save holds the ships that were built. Names for her come later, with the persons aboard.
