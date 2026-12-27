@@ -76,7 +76,12 @@ public enum EventKind
     Overtaken,
     /// <summary>A station begins to lack a good, or its works or yard to wait for one. The reason says which.</summary>
     ShortageBegan,
-    ShortageEnded
+    ShortageEnded,
+    /// <summary>The subject is the class of the hull.</summary>
+    HullLaidDown,
+    HullFinished,
+    ProjectBegun,
+    ProjectEnded
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>
@@ -137,6 +142,8 @@ public sealed record EventFacts
     public long? Missing { get; init; }
     /// <summary>How many days in a row closed with a shortage that has ended.</summary>
     public long? Days { get; init; }
+    /// <summary>The fleet that a new hull will join.</summary>
+    public string? Fleet { get; init; }
     public string? Subject { get; init; }
     public string? Outcome { get; init; }
 }

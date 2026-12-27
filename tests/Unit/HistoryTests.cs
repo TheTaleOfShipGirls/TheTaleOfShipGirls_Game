@@ -210,7 +210,7 @@ public class HistoryTests
             {
                 for (var count = random.Next(3); count > 0; count--)
                 {
-                    var (office, command, way, by) = Draw(random);
+                    var (office, command, way, by) = Draw(random, hasEconomy);
                     Assert.Equal(both[1].Preview(command, office), both[0].Preview(command, office));
                     foreach (var campaign in both) Give(campaign, office, command, way == 1 ? Leader : null, way == 2 ? Leader : null, by);
                 }
@@ -234,18 +234,18 @@ public class HistoryTests
             Assert.True(both[0].View().Log.Count < both[1].View().Log.Count);
         }
         // Otherwise the test would say little.
-        Assert.Equal([], Enum.GetValues<EventKind>().Except(kinds).Except(hasEconomy ? [] : [EventKind.ShortageBegan, EventKind.ShortageEnded]));
+        Assert.Equal([], Enum.GetValues<EventKind>().Except(kinds).Except(hasEconomy ? [] : YardTests.OnlyWithAnEconomy));
         Assert.InRange(afterCut, 50, reloads);
 
         static Demonstration Demo(Scenario scenario) => new(scenario, default, "gov-a", 14400, "di-1", 14999, 43200);
     }
 
     /// <param name="Way">1 if her leader told the office to give it, 2 if the leader was asked and silent.</param>
-    private static (string Office, Command Command, int Way, Decider By) Draw(Random random)
+    private static (string Office, Command Command, int Way, Decider By) Draw(Random random, bool hasEconomy)
     {
         var ship = $"sh-a{random.Next(1, 6)}";
         var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
-        var (office, command) = random.Next(10) switch
+        var (office, command) = random.Next(hasEconomy ? 14 : 10) switch
         {
             0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
             1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
@@ -253,15 +253,18 @@ public class HistoryTests
             2 or 9 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", Fleet, Other], 1)[0])),
             3 => (Chief, new AnswerLetter($"letter:me-{random.Next(1, 3)}", (LetterAnswer)random.Next(1, 3))),
             4 => (Leader, new SetFleetDelegation(new("fl-d"), random.Next(2) == 0)),
+            10 => ("po-a1", new LayDownHull(new("st-a1"), "escort", new(random.Next(2) == 0 ? "fl-a" : "fl-d"))),
+            11 => ("po-a2", new SetReserve(new("st-a2"), random.Next(2) == 0 ? "supplies" : "fuel", random.Next(40))),
+            12 => (Leader, new BeginProject(new(random.Next(2) == 0 ? "st-a1" : "st-a2"))),
             _ => ((string, Command))(fleet, Send(ship, random.Next(2) == 0 ? "st-a1" : "st-a2"))
         };
-        var way = office is Fleet or Other ? random.Next(3) : 0;
+        var way = office is Fleet or Other or "po-a1" or "po-a2" ? random.Next(3) : 0;
         return (office, command, way, random.Next(2) == 0 ? Decider.Player : Decider.Ai);
     }
 
     private static ScenarioV2 Promising(int days, int delay, bool hasEconomy)
     {
-        var file = World(days, delay, hasEconomy);
+        var file = hasEconomy ? YardTests.Building(World(days, delay, true)) : World(days, delay);
         return file with
         {
             Fixture = file.Fixture! with
@@ -298,7 +301,7 @@ public class HistoryTests
             {
                 for (var count = random.Next(3); count > 0; count--)
                 {
-                    var (office, command, way, by) = Draw(random);
+                    var (office, command, way, by) = Draw(random, hasEconomy);
                     foreach (var campaign in all) Give(campaign, office, command, way == 1 ? Leader : null, way == 2 ? Leader : null, by);
                 }
                 if (random.Next(6) == 0) Assert.Single(all.Select(x => x.Disrupt("di-1")).Distinct().ToList());
@@ -335,7 +338,9 @@ public class HistoryTests
                 Assert.Equal((two?.Day, two?.IsPresent), (one?.Day, one?.IsPresent));
                 Assert.Equal(two?.Goods, one?.Goods);
                 Assert.Equal(two?.Troubles, one?.Troubles);
+                Assert.Equal(two?.Hull, one?.Hull);
             }
+        Assert.Equal(whole.Project(Leader), cut.Project(Leader));
         Assert.Equal(b.DelegatedFleets, a.DelegatedFleets);
         Assert.Equal(b.Convoys.Select(x => (x.Id, x.Departed, x.Planned, x.Arrives)), a.Convoys.Select(x => (x.Id, x.Departed, x.Planned, x.Arrives)));
         Assert.Equal(b.People.Posts, a.People.Posts);

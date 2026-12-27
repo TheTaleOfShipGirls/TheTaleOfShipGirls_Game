@@ -49,7 +49,7 @@ The sample `supply.json`, whose news take 360 minutes. The leader is at `st-a1`.
 ## Risks
 
 - **Older saves of format 6 still load.** They only lack the changes that were on the way. The format keeps its number, because a file without the list is a file without such changes.
-- A yard that builds uses a good too. No order lays down a hull yet. Part 3 has to say what the leader has heard of a yard, and then the days count it.
+- A yard that builds uses a good too. Since [the orders for a station](yard-orders.md) the days count a hull that the reader has heard of.
 
 ## Not here
 

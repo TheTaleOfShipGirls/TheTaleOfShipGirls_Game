@@ -53,7 +53,16 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 /// <summary>What an office may read of a station of its government. News take time, so it can be older than what is there now.</summary>
 /// <param name="Day">The day whose close the figures are from, 0 for the start. Null if the scenario has no economy.</param>
 /// <param name="IsPresent">The figures are those of this minute. Otherwise the stock of the fuel is what the last ship left that sailed since and was heard of. Her report says it, so it can lack what others took before her.</param>
-public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard);
+public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull = null);
+
+/// <summary>What a yard builds, as far as the office has heard.</summary>
+/// <param name="Class">The class of the hull.</param>
+/// <param name="DaysDone">At the close of the day that the reading is from. 0 for a hull that was laid down since.</param>
+public sealed record HullReading(string Class, string Fleet, int DaysDone, int Days);
+
+/// <param name="Station">It receives the yield.</param>
+/// <param name="DaysDone">All of them once it has ended.</param>
+public sealed record ProjectReading(StationId Station, int DaysDone, int Days, string Good, long Amount);
 
 /// <param name="Name">The identifier, if the scenario gives no name.</param>
 /// <param name="Day">The last closed day that the stock contains. Later than that of the reading if a ship was heard to sail since. Null without an economy.</param>
@@ -88,6 +97,8 @@ public static class EconomyCodes
     public const string CargoShips = "CARGO_SHIPS";
     public const string NoYard = "NO_YARD";
     public const string YardBusy = "YARD_BUSY";
+    /// <summary>A hull for a fleet of another government.</summary>
+    public const string ForeignFleet = "FOREIGN_FLEET";
     /// <summary>The order names no government.</summary>
     public const string NoGovernment = "NO_GOVERNMENT";
     public const string ProjectTaken = "PROJECT_TAKEN";
