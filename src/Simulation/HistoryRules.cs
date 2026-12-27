@@ -131,7 +131,8 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
                 .Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.OrderBy(sailed => sailed.Time).ThenByDescending(sailed => sailed.Facts.FuelLeft).Last().Id)));
             // A reader knows of a hull by the report that she was laid down, until a close that has been told holds the yard.
             numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
-                .Where(x => x.Kind == EventKind.HullLaidDown && state.Stores.Stations[new(x.Facts.Station!)].Job?.Order?.Since == x.Time.Minutes)).Select(x => x.Id));
+                .Where(x => x.Kind == EventKind.HullLaidDown
+                    && state.Stores.Stations.Any(yard => yard.Key.Value == x.Facts.Station && yard.Value.Job?.Order?.Since == x.Time.Minutes))).Select(x => x.Id));
         }
         return numbers;
     }
@@ -152,7 +153,8 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
             && history.Kept.Select((item, index) => item.Id == history.First + index).All(fits => fits)
             && times.Zip(times.Skip(1)).All(pair => pair.First <= pair.Second)
             && times.Concat(state.Log.Select(x => x.Time)).All(time => History.DayOf(time) >= Math.Max(history.Since, today - Days))
-            && history.Held.Values.All(x => x.Id >= 1 && x.Id < history.First && History.DayOf(x.Time) < history.Since)
+            && history.Held.Values.All(x => x.Id >= 1 && x.Id < history.First && History.DayOf(x.Time) < history.Since
+                && (x.Kind != EventKind.HullLaidDown || state.Stores.Stations.Keys.Any(station => station.Value == x.Facts.Station)))
             && history.Held.Values.Zip(history.Held.Values.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time)
             && Needed(state, history.Since, history.First).All(number => history.Find(number) is not null);
 

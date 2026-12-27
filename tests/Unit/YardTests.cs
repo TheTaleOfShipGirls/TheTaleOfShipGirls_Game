@@ -406,6 +406,24 @@ public class YardTests
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Encoding.UTF8.GetBytes(file.ToJsonString()))).Message);
     }
 
+    /// <summary>A report that is held beside the kept days names its station too, and a save can be damaged there.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("zz")]
+    public void A_held_report_of_a_hull_needs_its_station(string? station)
+    {
+        var scenario = Scenario.From(Sample(1440));
+        var campaign = Campaign.Start(scenario, 7);
+        campaign.MostRecords = 0;
+        var file = JsonNode.Parse(At(Give(campaign, Yard, Escort), Day + 60).Save())!;
+        _ = Campaign.Load(scenario, Encoding.UTF8.GetBytes(file.ToJsonString()));
+        var held = file["state"]!["held"]!.AsArray().Single(x => (string?)x!["facts"]!["station"] == "st-a1" && x["facts"]!["fleet"] is not null)!;
+        held["facts"]!["station"] = station;
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Encoding.UTF8.GetBytes(file.ToJsonString()))).Message);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(360)]
