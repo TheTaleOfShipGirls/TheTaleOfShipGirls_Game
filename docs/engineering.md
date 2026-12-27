@@ -18,6 +18,10 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** The standing, the holders of posts and the reserve of a station are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
 
+## 2026-12-26 · A busy machine does not fail the window checks
+
+- **The limit of a scene is 900 seconds and no longer 450.** Beside other heavy work the convoy check had once run into the limit. It had not become slower: side by side on one Mac, without a window, the versions before and after pull request 58 took 115.7 seconds each. A scene that really hangs is now found up to 7.5 minutes later. A hosted job ends its step after 15 minutes in any case, and then without the script's own message.
+
 ## 2026-12-26 · Stations make, use and lack goods
 
 Pull request 47, the first part of the [economy](plans/economy-wiring.md).
