@@ -20,7 +20,9 @@ Until now everyone who is told of an event reads it in the same minute, however 
 | A meeting is judged | Both, because both know the hour |
 | She sailed in a convoy, as promised | She, and the leader only in that port or in that convoy |
 | A letter, or the answer to it | The writer, and whoever is in the same port. Nobody has to be told that the time for an answer has passed |
-| A hull is laid down or finished, a project ends | Whoever gave or decided the order, and whoever is in that port, with its office |
+| A hull is laid down | Whoever gave or decided the order, and whoever is in that port, with its office |
+| A hull is finished, a project ends | Whoever is in that port, with its office. The leader who begins a project can count its days, so she always reads how far it is |
+| A project begins | The leader's office, which orders it. The port that receives the yield hears of it later |
 | An officer takes a post | She, and whoever is in that port, with its office |
 | An appointment, an order refused or replaced | Everyone concerned, wherever they are. An order still reaches its office without delay |
 

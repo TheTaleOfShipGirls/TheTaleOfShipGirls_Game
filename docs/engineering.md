@@ -11,7 +11,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
-- Loading trusts the reasons, facts and exact readers of saved events, and trust values. See ADR-0006.
+- Loading trusts the reasons, facts and exact readers of saved events, trust values, and what a save says of projects and, without a news delay, of hulls. See ADR-0006.
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.

@@ -42,7 +42,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
 
     public CampaignState LayDown(CampaignState state, SimTime now, Order order, LayDownHull lay) => Tell(state with
     {
-        Stores = state.Stores.LayDown(lay.Station, lay.Hull, offices.GovernmentOf(lay.Station), new(lay.Fleet.Value, now.Minutes, order.DecidingOffice))
+        Stores = state.Stores.LayDown(lay.Station, lay.Hull, offices.GovernmentOf(lay.Station), new(lay.Fleet.Value, now.Minutes))
     }, now, EventKind.HullLaidDown, order, PeopleRules.ByWhom(order), lay.Fleet.Value, lay.Station.Value, lay.Hull);
 
     public CampaignState BeginProject(CampaignState state, SimTime now, Order order, StationId station)
@@ -100,18 +100,26 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     }
 
     /// <summary>
-    /// A hull that was laid down since this closing, if one of these readers decided it or has had time to hear of it. No day's work
-    /// on her has been told yet.
+    /// A hull that was laid down since this closing, if one of these readers has the report. Whoever gave or decided the order has it at
+    /// once, and so has who was in the port, who keeps it after leaving. No day's work on her has been told yet.
     /// </summary>
-    private YardJob? LaidSince(CampaignState state, StationId station, Closing? closing, params IReadOnlyCollection<string> readers) =>
+    private static YardJob? LaidSince(CampaignState state, StationId station, Closing? closing, params IReadOnlyCollection<string> readers) =>
         state.Stores.Stations[station].Job is { Order: { } order } job && order.Since >= (closing?.Day ?? 0) * SimTime.MinutesPerDay
-            && (order.Since + news.Delay <= state.Schedule.Now.Minutes || readers.Contains(order.By)) ? job with { DaysDone = 0 } : null;
+            && HasReport(state, station, EventKind.HullLaidDown, order.Since, readers) ? job with { DaysDone = 0 } : null;
+
+    /// <summary>Whether one of these has read that the yard did this since a minute.</summary>
+    private static bool HasReport(CampaignState state, StationId station, EventKind kind, long since, IReadOnlyCollection<string> readers) =>
+        readers.SelectMany(reader => RecentlyTold(state.Knowledge.Of(reader), since)).Select(x => state.Events[x.Event])
+            .Any(x => x.Kind == kind && x.Facts.Station == station.Value && x.Time.Minutes >= since);
 
     /// <summary>Yards begin to work on a hull with the close of the day in which she was laid down.</summary>
     private static Stores Begin(Stores stores, IEnumerable<KeyValuePair<StationId, YardJob>> laid, long day) => laid
         .Where(x => History.DayOf(new(x.Value.Order!.Since)) + 1 == day).Aggregate(stores, (all, x) => all.WithJob(x.Key, x.Value));
 
-    /// <summary>What a government has done of its project. Only its leader's office reads it, and that office begins it.</summary>
+    /// <summary>
+    /// What a government has done of its project. Only its leader's office reads it. It reads the present, because that office begins
+    /// the project and nothing holds it up, so she can count the days.
+    /// </summary>
     public ProjectReading? Project(CampaignState state, string reader) => offices.Find(reader) is { Kind: OfficeKind.Leader } office
         && state.Stores.Projects.GetValueOrDefault(office.Government) is { } project && state.Stores.Rules.Project is { } terms
             ? new(project.Receiver, project.DaysDone, terms.Days, terms.Good, terms.Amount) : null;
@@ -170,7 +178,8 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         {
             (stock, reserve, var closing) = (Told(state, office.Government)[station], ReserveAsTold(state, station, reader), LastHeard(state));
             if (closing is not null) (day, troubles) = (closing.Day, closing.Troubles);
-            job = LaidSince(state, station, closing, reader) ?? closing?.Jobs.GetValueOrDefault(station);
+            job = LaidSince(state, station, closing, reader)
+                ?? (HasReport(state, station, EventKind.HullFinished, (closing?.Day ?? 0) * SimTime.MinutesPerDay + 1, [reader]) ? null : closing?.Jobs.GetValueOrDefault(station));
             fuelDay = Sailings(state, [reader], closing).LastOrDefault(x => x.Facts.From == station.Value) is { } sailed ? History.DayOf(sailed.Time) : day;
         }
         var rules = state.Stores.Rules;
@@ -279,8 +288,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             && (new BuildTerms(job.Days, job.PerDay) is var terms && (terms == hull.Terms || terms == hull.AfterProject))
             // Every day since then was one of work at most.
             && order.Since >= 1 && order.Since <= until && job.DaysDone >= 0 && job.DaysDone < job.Days && job.DaysDone <= day - History.DayOf(new(order.Since))
-            && order.Fleet is not null && state.Fleet.HasFleet(new(order.Fleet)) && offices.GovernmentOf(new FleetId(order.Fleet)) == offices.GovernmentOf(x.Key)
-            && (order.By == offices.PostOf(x.Key.Value) || order.By == Offices.LeaderOf(offices.GovernmentOf(x.Key))));
+            && order.Fleet is not null && state.Fleet.HasFleet(new(order.Fleet)) && offices.GovernmentOf(new FleetId(order.Fleet)) == offices.GovernmentOf(x.Key));
 
         bool AreTroubles(ImmutableList<Trouble> troubles, long day, ImmutableSortedDictionary<StationId, YardJob> jobs) => troubles.All(x => Daybook.IsTrouble(x.Code) && x.Since >= 1 && x.Since <= day
             && rules.Stations.TryGetValue(new(x.Station), out var station) && (x.Code switch

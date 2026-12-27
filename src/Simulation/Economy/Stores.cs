@@ -17,8 +17,7 @@ public sealed record YardJob(string Hull, int DaysDone, int Days, long PerDay, Y
 
 /// <param name="Fleet">The one that the hull will join.</param>
 /// <param name="Since">The minute in which she was laid down.</param>
-/// <param name="By">The office that decided it.</param>
-public sealed record YardOrder(string Fleet, long Since, string By);
+public sealed record YardOrder(string Fleet, long Since);
 
 /// <summary>What each cargo ship of a convoy still has aboard. A ship can be empty if there was too little to go round.</summary>
 public sealed record Cargo(StationId To, ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, long>> Ships)

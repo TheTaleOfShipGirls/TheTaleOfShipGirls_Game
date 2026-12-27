@@ -103,7 +103,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
     /// The numbers of all events before the first kept one that the present refers to, and of some others: what people remember, the last sailing and the delays of every ship and
     /// convoy, an appointment that waits, what broke an open meeting, news on the way, all that a leader heard of a convoy, and what
     /// she had last heard of each ship and of the fuel in each station when the kept days began. A report of a kept day looks back to that.
-    /// If news take time, the last sailing from each station that anyone had read of.
+    /// If news take time, the last sailing from each station that anyone had read of, and that a hull was laid down which is still being built.
     /// A convoy sails once, so that is a few events for each.
     /// </summary>
     public HashSet<long> Needed(CampaignState state, long since, long first)
@@ -126,8 +126,13 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         // In a look-ahead everyone counts the fuel that the last sailing she has read of left behind. Without a delay she knows the stock.
         // Where days close, she counts from a closing no older than yesterday's, so an older sailing says nothing. That spares a long search.
         if (scenario.Details is { NewsDelay: > 0 } file && (file.Economy is null || since >= History.DayOf(state.Schedule.Now)))
+        {
             numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
                 .Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.OrderBy(sailed => sailed.Time).ThenByDescending(sailed => sailed.Facts.FuelLeft).Last().Id)));
+            // A reader knows of a hull by the report that she was laid down, until a close that has been told holds the yard.
+            numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
+                .Where(x => x.Kind == EventKind.HullLaidDown && state.Stores.Stations[new(x.Facts.Station!)].Job?.Order?.Since == x.Time.Minutes)).Select(x => x.Id));
+        }
         return numbers;
     }
 
