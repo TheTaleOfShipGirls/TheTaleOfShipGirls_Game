@@ -117,7 +117,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
         // Whoever has heard that cargo sailed counts on it, until it is heard to have landed.
         numbers.UnionWith(state.Stores.Cargo.Values.Select(x => x.Voyage!.Event));
-        numbers.UnionWith(state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.CargoArrived).Select(x => x.Cause).OfType<long>());
+        numbers.UnionWith(state.Knowledge.OnTheWay.Keys.Select(x => state.Events.Find(x)).Where(x => x?.Kind == EventKind.CargoArrived).Select(x => x!.Cause).OfType<long>());
         foreach (var leader in state.Knowledge.Readers.Values.Where(x => offices.Find(x.Id) is { } office && (office.Kind == OfficeKind.Leader || offices.LeaderIn(office.Government) == x.Id)))
         {
             var heard = Early(leader.Known, since).Select(x => (Item: state.Events[x.Event], IsOlder: History.DayOf(x.Told) < since))

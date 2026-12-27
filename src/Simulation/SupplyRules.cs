@@ -216,7 +216,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         {
             Schedule = isHidden.Aggregate(state.Schedule, (schedule, x) => schedule.Cancel(new CargoDue(x))),
             Stores = stores.Stations.Where(x => offices.GovernmentOf(x.Key) == government && !IsThere(state, person, x.Key))
-                .Aggregate(state.Stores.WithCargo(isHidden, (from, sent) => offices.GovernmentOf(from) != government || IsThere(state, person, from) || Know(state, hers, sent.Event)), (all, x) => all.WithStock(x.Key, x.Value.Stock).WithReserves(x.Key, ReserveAsTold(state, x.Key, hers)).WithJob(x.Key, x.Value.Job))
+                .Aggregate(state.Stores.WithCargo(isHidden, (from, sent) => offices.GovernmentOf(from) != government || IsThere(state, person, from) || Know(state, hers, sent.Event) || HasLanded(state, hers, sent.Event)), (all, x) => all.WithStock(x.Key, x.Value.Stock).WithReserves(x.Key, ReserveAsTold(state, x.Key, hers)).WithJob(x.Key, x.Value.Job))
         };
     }
 
@@ -249,6 +249,10 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     /// <summary>Cargo at sea of which these know that it sailed.</summary>
     private IEnumerable<Cargo> AtSea(CampaignState state, IReadOnlyCollection<string> readers) =>
         state.Stores.Cargo.Values.Where(x => Know(state, readers, x.Voyage!.Event));
+
+    /// <summary>On a short way the word of a landing can be there before that of the sailing, and it tells of both. Of today's sailings.</summary>
+    private static bool HasLanded(CampaignState state, IEnumerable<string> readers, long sailing) => readers
+        .SelectMany(reader => RecentlyTold(state.Knowledge.Of(reader), state.Stores.Day * SimTime.MinutesPerDay)).Select(x => state.Events[x.Event]).Any(x => x.Kind == EventKind.CargoArrived && x.Cause == sailing);
 
     private bool Know(CampaignState state, IEnumerable<string> readers, long item) => readers.Any(reader => news.Knows(state, reader, item));
 

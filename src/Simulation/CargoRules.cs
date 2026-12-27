@@ -66,6 +66,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         var records = state.Events.All.Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived).ToList();
         if (!records.All(IsRecord)) return false;
         var sailed = records.Where(x => x.Kind == EventKind.CargoSailed).ToList();
+        if (sailed.GroupBy(x => (x.Facts.From, History.DayOf(x.Time))).Any(day => day.Sum(x => x.Facts.Goods!.Amounts.Values.Sum()) > rules.ShippingFrom(new(day.Key.From!)))) return false;
         var due = state.Schedule.Pending.Where(x => x.Value is CargoDue).Select(x => (Id: ((CargoDue)x.Value).Cargo, x.Key.Time.Minutes)).Order();
         // The day that is open is always kept, and so is what sailed on it.
         return due.SequenceEqual(stores.Cargo.Select(x => (x.Key, x.Value.Voyage!.Arrives.Minutes)))
@@ -85,7 +86,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
             && (item.Kind == EventKind.CargoSailed ? facts.To : facts.Station) is { } to && rules.Stations.ContainsKey(new(to))
             && offices.GovernmentOf(new StationId(from)) == offices.GovernmentOf(new StationId(to)) && map.Distance(new(from), new(to)) is { } miles
             && (item.Kind == EventKind.CargoSailed
-                ? facts.Subject == Stores.NameOf(new(from), new(to), item.Time).Value && facts.Planned == Arrival(stores, item.Time, miles)
+                ? facts.Subject == Stores.NameOf(new(from), new(to), item.Time).Value && facts.Planned == Arrival(stores, item.Time, miles) && facts.Fuel == FuelFor(stores, miles)
                     && left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys.Append(stores.ShipGood).Distinct().Order(StringComparer.Ordinal))
                 : left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys) && item.Cause is { } cause && (cause < state.Events.First || cause < item.Id)
                     && (state.Events.Find(cause) is not { } start || start.Kind == EventKind.CargoSailed && start.Facts.Subject == facts.Subject && start.Facts.Planned == item.Time && goods.Equals(start.Facts.Goods)));

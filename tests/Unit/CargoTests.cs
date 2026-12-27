@@ -230,6 +230,15 @@ public class CargoTests
         Assert.All(new[] { Harbor, Fleet, Leader, "po-b1" }, office => Assert.Equal(OrderCodes.NotAuthorized, campaign.Preview(Send(5), office)));
         Assert.Null(campaign.Preview(Send(5), Yard));
         Assert.Equal(OrderCodes.Text, campaign.Submit(new(Yard, 1, new SendCargo(Home, Away, null!))).Rejection);
+        // Each is refused on the record too, whatever kind of office gave it.
+        string[] others = [Harbor, Fleet, Leader, "ch-a1"];
+        foreach (var office in others)
+        {
+            Assert.Equal(OrderCodes.NotAuthorized, campaign.Preview(new Order(office, 1, Send(5))));
+            Give(campaign, office, Send(5));
+        }
+        At(campaign, 1);
+        Assert.Equal(others.Order(), campaign.View().Log.OfType<OrderRefused>().Where(x => x.Code == OrderCodes.NotAuthorized).Select(x => x.Order.Issuer).Order());
     }
 
     /// <summary>Without a plan for shipping a station sends nothing, and older files stay as they are.</summary>
@@ -393,6 +402,108 @@ public class CargoTests
         }
     }
 
+    /// <summary>
+    /// Random sailings, some of which land in the minute of a close. Once an office has heard of all of them, each good runs short on
+    /// the day that it was told.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void The_days_that_are_told_come_true(int delay)
+    {
+        const int days = 45;
+        var (landedAtClose, asked) = (0, 0);
+        for (var seed = 0; seed < 25; seed++)
+        {
+            var random = new Random(seed);
+            var miles = random.Next(20, 700);
+            var way = (miles * 60L + 7) / 8;
+            var file = Sample(delay, random.Next(2) == 0 ? "st-a1" : "st-a2");
+            var scenario = Scenario.From(file with { Routes = [.. file.Routes.Select(x => x with { DistanceNm = miles })] });
+            var (campaign, truth) = (Campaign.Start(scenario, 7), Campaign.Start(scenario, 7));
+            var minute = 0L;
+            for (var round = 0; round < 4; round++)
+            {
+                minute += random.Next(1, 1500);
+                // One that lands in the first minute of a day.
+                if (random.Next(2) == 0) minute = ((minute + way) / Day + 1) * Day - way - 1;
+                foreach (var play in new[] { campaign, truth })
+                    Give(At(play, minute), Yard, new SendCargo(Home, Away, Of(("supplies", 5 + round), ("fuel", 3))));
+            }
+            minute += delay + 1;
+            At(campaign, minute);
+            landedAtClose += campaign.State.Events.All.Count(x => x.Kind == EventKind.CargoSailed && x.Facts.Planned!.Value.Minutes % Day == 0);
+            var first = new Dictionary<(string Office, StationId Station, string Good), long>();
+            var stations = new[] { (Leader, Home), (Leader, Away), (Yard, Home), (Harbor, Away) };
+            var from = stations.ToDictionary(x => x, x => campaign.Read(x.Item1, x.Item2)!.Day!.Value);
+            foreach (var (office, station) in stations)
+                foreach (var trouble in campaign.Read(office, station)!.Troubles.Where(x => x.Code == EconomyCodes.Short)) first.Add((office, station, trouble.Good), trouble.Since);
+            var closings = truth.State.Stores.Day;
+            for (var day = 1L; day <= days; day++)
+            {
+                // Closed days before now are those of the record.
+                if (day > closings) At(truth, day * Day);
+                foreach (var pair in stations.Where(x => day > from[x]))
+                    foreach (var trouble in truth.State.Daybook.Troubles.Where(x => x.Station == pair.Item2.Value && x.Code == EconomyCodes.Short && x.Since == day))
+                        first.TryAdd((pair.Item1, pair.Item2, trouble.Good), day);
+            }
+            foreach (var (office, station) in stations)
+            {
+                Assert.Equal(first.Where(x => x.Key.Office == office && x.Key.Station == station).Select(x => (x.Key.Good, x.Value)).Order(),
+                    campaign.ShortDays(office, station)!.Where(x => x.Day <= days).Select(x => (x.Good, x.Day)).Order());
+                asked++;
+            }
+        }
+        Assert.Equal(100, asked);
+        Assert.InRange(landedAtClose, 10, 100);
+    }
+
+    /// <summary>The way takes 60 minutes and the news 360. Who has seen the landing knows that something sailed on this day.</summary>
+    [Fact]
+    public void A_landing_tells_of_its_sailing()
+    {
+        var file = Sample(360, "st-a2");
+        var campaign = Start(file with { Routes = [.. file.Routes.Select(x => x with { DistanceNm = 8 })] });
+        string? Check(long amount) => campaign.Preview(new Order(Yard, 99, Send(amount)) { InstructedBy = Leader });
+        At(Give(At(campaign, 1500), Yard, Send(50)), 1560);
+        Assert.Null(Check(20));
+        At(campaign, 1561);
+        Assert.Equal((EconomyCodes.ShippingCapacity, EconomyCodes.ShippingBusy), (Check(20), Check(5)));
+        Assert.Null(At(campaign, 2 * Day).Preview(new Order(Yard, 99, Send(20)) { InstructedBy = Leader }));
+    }
+
+    [Fact]
+    public void The_check_counts_cargo_that_lands_in_the_minute_of_the_order()
+    {
+        var campaign = At(Give(Start(), Yard, new SendCargo(Home, Away, Of(("steel", 5)))), 1799);
+        var back = new SendCargo(Away, Home, Of(("steel", 5)));
+        Assert.Equal(EconomyCodes.CargoReserve, campaign.Preview(back));
+        Assert.Null(At(campaign, 1800).Preview(back));
+        At(Give(campaign, Harbor, back), 1801);
+        Assert.Equal((0L, 1), (Stock(campaign, Away, "steel"), campaign.State.Stores.Cargo.Count));
+    }
+
+    /// <summary>The leader saw the cargo sail, and enters the port after it landed and before the news of that reach her.</summary>
+    [Fact]
+    public void Whoever_comes_into_the_port_sees_the_cargo_ashore()
+    {
+        var file = Sample();
+        var campaign = Start(file with
+        {
+            Fixture = null,
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a4", Abilities = new(10, 10, 10) } : x.Escort == "sh-a4" ? x with { Escort = "sh-a2" } : x)]
+        });
+        Give(campaign, Fleet, new DispatchEscort(new("sh-a4"), Home));
+        Give(At(campaign, 1440), Yard, Send(60));
+        Give(At(campaign, 2099), Fleet, new DispatchEscort(new("sh-a4"), Away));
+        Assert.Single(At(campaign, 3270).Read(Leader, Away)!.Incoming);
+        var reading = At(campaign, 3300).Read(Leader, Away)!;
+        Assert.True(reading.IsPresent);
+        Assert.Empty(reading.Incoming);
+        Assert.Equal((126, 21), (reading.Goods.Single(x => x.Good == "supplies").Stock, Short(campaign, Leader)));
+    }
+
     // Saves
 
     /// <summary>One cargo has landed, one is at sea since yesterday and one since today.</summary>
@@ -436,6 +547,7 @@ public class CargoTests
     [InlineData("from", "\"st-x\"")]
     [InlineData("from", "\"st-b1\"")]
     [InlineData("subject", "\"cargo:st-a1:st-a2:9\"")]
+    [InlineData("fuel", "9")]
     public void A_damaged_record_is_refused(string field, string? value)
     {
         foreach (var isArrival in new[] { false, true })
@@ -445,6 +557,23 @@ public class CargoTests
                 if (value is null) Assert.True(facts.Remove(field)); else facts[field] = JsonNode.Parse(value);
             });
     }
+
+    /// <summary>9 may leave in a day. The three places agree with each other, and not with that.</summary>
+    [Fact]
+    public void More_than_the_capacity_is_refused() => Refused(state =>
+    {
+        var sent = state["sent"]![0]!;
+        sent["amount"] = 10;
+        foreach (var goods in new[] { state["cargo"]!.AsArray().Single(x => (long)x!["event"]! == (long)sent["event"]!)!["goods"]!, state["events"]!.AsArray().Single(x => (long)x!["id"]! == (long)sent["event"]!)!["facts"]!["goods"]! })
+            goods["ore"] = 6;
+    });
+
+    /// <summary>No cargo is needed for this one, only news on the way.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    [InlineData(999)]
+    public void News_of_an_event_that_is_not_there_are_refused(int item) => Refused(state => state["news"]![0]!["event"] = item);
 
     [Fact]
     public void Cargo_needs_its_minute_in_the_schedule() => Refused(state =>

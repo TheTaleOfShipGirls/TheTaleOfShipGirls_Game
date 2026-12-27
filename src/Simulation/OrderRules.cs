@@ -74,10 +74,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         // One order acts for each office and subject: an instruction first, then the newest.
         var acting = orders.GroupBy(order => Key(state, order))
             .ToDictionary(group => group.Key, group => group.OrderBy(order => order.InstructedBy is not null).ThenBy(order => order.Number).Last());
-        // Cargo leaves after the warships, so it never takes the fuel that one of them was ordered to sail with.
+        // A station's cargo leaves after the warships, so it never takes the fuel that one of them was ordered to sail with.
         foreach (var (kind, isCargo) in new[] { (OfficeKind.Leader, false), (OfficeKind.Station, false), (OfficeKind.Fleet, false), (OfficeKind.Station, true), (OfficeKind.Person, false) })
         {
-            var given = orders.Where(order => offices.Find(order.Issuer)!.Kind == kind && order.Command is SendCargo == isCargo)
+            var given = orders.Where(order => offices.Find(order.Issuer)!.Kind == kind && (kind != OfficeKind.Station || order.Command is SendCargo == isCargo))
                 .OrderBy(order => order.Issuer, StringComparer.Ordinal)
                 .ThenByDescending(order => order.InstructedBy is not null).ThenBy(order => order.Number).ToList();
             if (kind == OfficeKind.Fleet) (state, given) = RankFleets(state, now, given, acting.Values);
