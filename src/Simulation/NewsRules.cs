@@ -133,41 +133,33 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// tells of all. News of a minute come at its end.
     /// </summary>
     /// <param name="now">The minute that is played. The clock of the state stands still until the whole step is done.</param>
-    public bool IsUnheard(CampaignState state, SimTime now, string person, long departure)
+    public bool IsUnheard(CampaignState state, SimTime now, string person, long departure) =>
+        Delay > 0 && state.Events[departure] is { } sailed && sailed.Time.Plus(Delay) >= now && Unheard(state, person, [sailed]).Count > 0;
+
+    /// <summary>Those of these sailings, oldest first, that are still news to come for this person. The record is walked once for all of them.</summary>
+    private List<EventRecord> Unheard(CampaignState state, string person, IEnumerable<EventRecord> sailings)
     {
-        if (Delay == 0 || state.Events[departure] is not { } sailed || sailed.Time.Plus(Delay) < now || HasHeard(state, person, sailed)) return false;
-        var ships = ShipsOf(state, sailed);
-        return (StationOf(state, person) is not { } here || here == sailed.Facts.From || !ships.Any(x => state.Fleet.Escorts[x].Station?.Value == here))
-            && !MovesAfter(state, departure).Any(x => ships.Contains(new(x.Facts.Ship!)) && HasHeard(state, person, x));
+        var open = sailings.Where(x => !HasHeard(state, person, x)).Select(x => (Sailed: x, Ships: ShipsOf(state, x))).ToList();
+        if (open.Count == 0) return [];
+        var (here, ships) = (StationOf(state, person), open.SelectMany(x => x.Ships).ToHashSet());
+        // The newest move of each ship that she knows of, and the convoys of which she knows that a ship sailed.
+        var (known, sailed) = (new Dictionary<EscortId, long>(), new HashSet<string>(StringComparer.Ordinal));
+        // By index, because a copy of a long record takes milliseconds. The ships of a convoy sail in the same minute.
+        var kept = state.Events.Kept;
+        for (var index = kept.Count - 1; index >= 0 && kept[index].Time >= open[0].Sailed.Time; index--)
+        {
+            var move = kept[index];
+            if (move.Kind is not (EventKind.Departed or EventKind.Arrived) || new EscortId(move.Facts.Ship!) is var ship && !ships.Contains(ship) || !HasHeard(state, person, move)) continue;
+            known.TryAdd(ship, move.Id);
+            if (move is { Kind: EventKind.Departed, Facts.Convoy: { } convoy }) sailed.Add(convoy);
+        }
+        return [.. open.Where(x => !(x.Sailed.Facts.Convoy is { } convoy && sailed.Contains(convoy)) && !x.Ships.Any(ship => known.GetValueOrDefault(ship) > x.Sailed.Id
+            || here is not null && here != x.Sailed.Facts.From && state.Fleet.Escorts[ship].Station?.Value == here)).Select(x => x.Sailed)];
     }
 
     /// <summary>The ship of a sailing, and all others if it was a convoy's.</summary>
     private static ImmutableArray<EscortId> ShipsOf(CampaignState state, EventRecord sailed) =>
         sailed.Facts.Convoy is { } convoy && state.Convoys.Voyages.GetValueOrDefault(new(convoy)) is { } voyage ? voyage.Escorts : [new(sailed.Facts.Ship!)];
-
-    /// <summary>Sailings and arrivals after this event, newest first. By index, because a copy of a long record takes milliseconds.</summary>
-    private static IEnumerable<EventRecord> MovesAfter(CampaignState state, long number)
-    {
-        var kept = state.Events.Kept;
-        for (var index = kept.Count - 1; index >= 0 && kept[index].Id > number; index--)
-            if (kept[index].Kind is EventKind.Departed or EventKind.Arrived) yield return kept[index];
-    }
-
-    /// <summary>Every sailing that is still news to come for this person, oldest first. The record is walked once for all of them.</summary>
-    private List<EventRecord> Unheard(CampaignState state, string person)
-    {
-        var open = state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.Departed && !HasHeard(state, person, x)).ToList();
-        if (open.Count == 0) return open;
-        var (here, ships) = (StationOf(state, person), open.Select(x => x.Facts.Ship!).ToHashSet(StringComparer.Ordinal));
-        // The newest move of each ship that she knows of.
-        var known = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var move in MovesAfter(state, open[0].Id))
-            if (ships.Contains(move.Facts.Ship!) && !known.ContainsKey(move.Facts.Ship!) && HasHeard(state, person, move)) known.Add(move.Facts.Ship!, move.Id);
-        bool IsKnown(EventRecord sailed) => known.GetValueOrDefault(sailed.Facts.Ship!) > sailed.Id
-            || here is not null && here != sailed.Facts.From && state.Fleet.Escorts[new(sailed.Facts.Ship!)].Station?.Value == here;
-        var seen = open.Where(x => x.Facts.Convoy is not null && IsKnown(x)).Select(x => x.Facts.Convoy).ToHashSet();
-        return [.. open.Where(x => !IsKnown(x) && !(x.Facts.Convoy is { } convoy && seen.Contains(convoy)))];
-    }
 
     /// <summary>Whether she, or an office that she holds, has read of an event.</summary>
     private bool HasHeard(CampaignState state, string person, EventRecord item) => Knows(state, person, item.Id, item.Time)
@@ -212,7 +204,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     public CampaignState WithoutUnheard(CampaignState state, string? person)
     {
         if (Delay == 0 || person is null) return state;
-        var unheard = Unheard(state, person);
+        var unheard = Unheard(state, person, state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.Departed));
         // A ship can sail more than once in the time that news take. The first of these sailings tells where she lay.
         var ports = unheard.DistinctBy(x => x.Facts.Ship).ToDictionary(x => new EscortId(x.Facts.Ship!), x => new StationId(x.Facts.From!));
         var convoys = unheard.Select(x => x.Facts.Convoy).OfType<string>().Select(x => new ConvoyId(x)).ToHashSet();

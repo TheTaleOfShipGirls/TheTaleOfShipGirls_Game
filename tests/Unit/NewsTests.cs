@@ -841,6 +841,27 @@ public class NewsTests
         Assert.Equal(Outcome.Kept, campaign.View().People.Promises.Single().Outcome);
     }
 
+    /// <summary>
+    /// She commands another fleet and is aboard one ship of the convoy. She hears of that ship at once and never of the other one. Her
+    /// meeting is in the port where the convoy arrives.
+    /// </summary>
+    [Fact]
+    public void An_officer_aboard_a_convoy_knows_that_all_of_it_sailed()
+    {
+        var file = With(VoyageTests.TwoFleets() with { NewsDelay = 1440 }, Chief, x => x with { Station = null, Escort = "sh-a4", Abilities = new(9, 9, 9) });
+        file = With(file, Commander, x => x with { Escort = "sh-a2" });
+        file = file with { Fixture = file.Fixture! with { Meetings = [new("me-1", "st-a2", 15120, Chief, Officer)] } };
+        var campaign = Start(file);
+        Give(campaign, 14400, FleetPost, Both);
+        foreach (var minute in new[] { 14400, 14401, 15000, 15119 })
+        {
+            At(campaign, minute);
+            var order = new Order("po-ad", 9, new DispatchEscort(new("sh-a3"), new("st-a2")));
+            Assert.Null(campaign.Preview(order));
+            _ = campaign.Forecast(order);
+        }
+    }
+
     /// <summary>She sails to her new post and takes it at 1210. To the leader she still waits for it.</summary>
     [Fact]
     public void A_check_of_an_appointment_does_not_tell_that_she_took_the_post()
