@@ -324,6 +324,33 @@ public class SupplyTests
         Assert.Equal((176, 188, 176), (Stock(campaign, Home, "fuel"), Known(campaign, file, "ch-a4"), Known(campaign, file, "ch-a0")));
     }
 
+    /// <summary>
+    /// Where days close, only the sailings since yesterday's close count. With a cut by number even yesterday can go. Her ship leaves
+    /// the yard on that day and then leaves the other port too, before the eyes of the leader, so nothing else keeps the first sailing.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30_000)]
+    public void With_an_economy_too_what_an_officer_read_of_the_fuel_outlives_the_cut(int most)
+    {
+        var file = World(360);
+        file = file with
+        {
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = "st-a2" } : x)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a5" ? x with { Station = "st-a2" } : x)],
+            Fixture = file.Fixture! with { Meetings = [], Convoys = [file.Fixture.Convoys[0]] }
+        };
+        var campaign = Campaign.Start(Scenario.From(file), 7);
+        campaign.MostRecords = most;
+        Give(At(campaign, Day), Fleet, Send("sh-a1"));
+        Give(At(campaign, Day + 900), "po-ad", Send("sh-a3"));
+        Give(At(campaign, Day + 1210), Fleet, Send("sh-a1", "st-a1"));
+        At(campaign, 2 * Day);
+        Assert.Equal(most == 0 ? 2 : 0, campaign.State.Events.Since);
+        Assert.Equal((500 - 8 - 24, 500 - 8 - 12), (Stock(campaign, Home, "fuel"), Known(campaign, file, "ch-a4")));
+        Assert.Equal(campaign.Save(), Campaign.Load(Scenario.From(file), campaign.Save()).Save());
+    }
+
     [Fact]
     public void A_look_ahead_puts_a_sailing_in_the_minute_of_a_close_after_it()
     {
