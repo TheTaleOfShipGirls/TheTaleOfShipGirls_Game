@@ -50,7 +50,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     {
         var before = state.Stores.Stations[station].Reserve[good];
         state = state with { Stores = state.Stores.WithReserve(station, good, amount) };
-        return news.Delay == 0 || before == amount ? state : state with
+        // Even the same amount is worth keeping while an earlier change is on its way: whoever decided it knows it now.
+        var isNews = before != amount || state.Daybook.ReserveChanges.Any(x => x.Station == station.Value && x.Good == good && IsUnheard(x, now));
+        return news.Delay == 0 || !isNews ? state : state with
         {
             Daybook = state.Daybook with { ReserveChanges = [.. state.Daybook.ReserveChanges.Where(x => IsUnheard(x, now)), new(station.Value, good, now.Minutes, before, by)] }
         };
@@ -202,7 +204,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         var due = state.Schedule.Pending.Where(x => x.Value is DayDue).Select(x => x.Key.Time.Minutes).ToList();
         var shortages = state.Events.All.Where(x => x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).ToList();
         var changes = daybook.ReserveChanges;
-        if (!(news.Delay == 0 ? changes.IsEmpty : changes.All(x => x is { Before: >= 0, Time: >= 0, By: not null } && offices.Find(x.By) is not null && x.Time <= now.Minutes && rules.Stations.ContainsKey(new(x.Station)) && x.Good == state.Stores.ShipGood)
+        if (!(news.Delay == 0 ? changes.IsEmpty : changes.All(x => x is { Before: >= 0, Time: >= 0, By: not null } && x.Time <= now.Minutes && rules.Stations.ContainsKey(new(x.Station)) && (x.By == offices.PostOf(x.Station) || x.By == Offices.LeaderOf(offices.GovernmentOf(new StationId(x.Station)))) && x.Good == state.Stores.ShipGood)
             && changes.Zip(changes.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time))) return false;
         // What a sailing left is what everyone who hears of it counts from.
         if (state.Events.All.Any(x => x.Kind == EventKind.Departed && x.Facts.FuelLeft is null or < 0)) return false;
