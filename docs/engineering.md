@@ -40,6 +40,11 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - **Saves have format 6 and rules 7, and older ones are refused.** All ten stored saves, and 31 more from the runs of the samples, are the same as before if a script outside the game renames the fuel and the phases in them.
 - The phases of a minute have new numbers with room between them, so the next one does not break saves by its number.
 
+## 2026-12-26 · A hand test for a player's own world
+
+- The [checklist](hand-test.md) now goes on with the world map, its colours and list, pictures of officers, and a file that does not say whose the land is. A script tried the main steps in a window with a world of 96 stations. The review found that the map does not take keys after a button was pressed, so the step says how to reach it.
+- **A check in a window can wait for ever for a drawn picture.** It happened three times during this walk, not always at the same place, with the program idle. When the script asked for the drawing itself, it ran through. The likely cause is that macOS draws nothing for a window that is covered, but nobody saw that. The checks are unchanged.
+
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.

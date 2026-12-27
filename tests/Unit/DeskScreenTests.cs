@@ -645,8 +645,10 @@ public class DeskScreenTests
     /// <summary>What every screen offers to open.</summary>
     private static List<Link> LinksOf(Desk.Desk desk)
     {
-        List<Link> links = [.. desk.Promises.Select(x => x.Link), .. desk.Inbox.SelectMany(x => x.Items).Select(x => x.Target), .. desk.Journal.Links];
-        foreach (var (place, id) in new[] { (Place.Convoy, "cv-1"), (Place.Person, "ch-a1"), (Place.Person, "ch-a3"), (Place.Fleet, "fl-a"), (Place.Station, "st-a1"), (Place.Station, "st-a2") }) links.AddRange(desk.Panel(place, id)!.Links);
+        List<Link> links = [.. desk.Promises.Select(x => x.Link), .. desk.Inbox.SelectMany(x => x.Items).Select(x => x.Target), .. desk.Journal.Links,
+            .. Enum.GetValues<ListKind>().SelectMany(x => desk.List(x)).SelectMany(x => x.Actions).Select(x => x.Link).OfType<Link>(),
+            .. new[] { desk.Top.HereLink, desk.Top.NextLink }.OfType<Link>()];
+        foreach (var (place, id) in new[] { (Place.Convoy, "cv-1"), (Place.Person, "ch-a1"), (Place.Person, "ch-a2"), (Place.Person, "ch-a3"), (Place.Person, "ch-a4"), (Place.Fleet, "fl-a"), (Place.Station, "st-a1"), (Place.Station, "st-a2") }) links.AddRange(desk.Panel(place, id)!.Links);
         foreach (var item in desk.Inbox.SelectMany(x => x.Items).Where(x => x.Target.Place == Place.Reading)) links.AddRange(desk.Read(item.Key)!.Links);
         return [.. links.Distinct()];
     }
