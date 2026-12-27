@@ -172,7 +172,7 @@ internal static class Patch
                 old.Nation = sign.Nation;
                 break;
             case (Sea old, Sea sea):
-                old.Show(sea.Map, sea.Ports, sea.Miles);
+                old.Show(sea.Map, sea.Ports, sea.Names, sea.Turn);
                 break;
         }
     }

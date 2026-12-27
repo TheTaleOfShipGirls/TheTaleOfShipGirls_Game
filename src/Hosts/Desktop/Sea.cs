@@ -4,7 +4,7 @@ using Maritime.Desk;
 namespace Maritime.Desktop;
 
 /// <summary>Draws routes, station signs and distances. Names and the convoy are buttons on top of it.</summary>
-public partial class Sea : Control
+public partial class Sea : MapHand
 {
     private static readonly Color[] Fills = [new("8ccbff"), new("f4c76f"), new("f5a3b5")];
 
@@ -13,19 +13,33 @@ public partial class Sea : Control
     /// <summary>Where the ports lie.</summary>
     public PortMap Ports { get; private set; } = null!;
 
-    /// <summary>On a world, where the miles of a route are written, as a share of the drawing.</summary>
-    public IReadOnlyList<(Vector2 At, string Text)> Miles { get; private set; } = [];
+    /// <summary>On a world, what found room. Null on the sample's drawing.</summary>
+    public MapNames? Names { get; private set; }
+
+    /// <summary>Takes what the player wants to look at.</summary>
+    public Action<MapLook?>? Turn { get; private set; }
+
+    /// <summary>For the notes and the legend, at the lower edge.</summary>
+    public const int NotesHeight = 82;
 
     /// <summary>Between which points the last drawing marked a convoy.</summary>
     public List<(Vector2 From, Vector2 To)> Marked { get; } = [];
 
-    public Sea() => MouseFilter = MouseFilterEnum.Pass;
+    public Sea() => (MouseFilter, ClipContents) = (MouseFilterEnum.Pass, true);
 
-    public void Show(MapScreen map, PortMap ports, IReadOnlyList<(Vector2 At, string Text)> miles)
+    public void Show(MapScreen map, PortMap ports, MapNames? names, Action<MapLook?>? turn)
     {
-        (Map, Ports, Miles) = (map, ports, miles);
+        (Map, Ports, Names, Turn) = (map, ports, names, turn);
+        FocusMode = IsStill ? FocusModeEnum.None : FocusModeEnum.All;
+        MouseDefaultCursorShape = ports.Look is null ? CursorShape.Arrow : CursorShape.Drag;
         QueueRedraw();
     }
+
+    protected override bool IsStill => Turn is null;
+
+    protected override void Zoom(float factor, Vector2 pointer) => Turn!(Ports.Zoomed(factor, pointer.X, pointer.Y));
+
+    protected override void Pan(Vector2 pixels) => Turn!(Ports.Moved(pixels.X, pixels.Y));
 
     public override void _Draw()
     {
@@ -39,9 +53,16 @@ public partial class Sea : Control
             var (from, to) = (Point(pieces[0][0]), Point(pieces[0][^1]));
             DrawString(GetThemeDefaultFont(), from.Lerp(to, from.X == to.X ? 0.5f : 0.05f) + new Vector2(8, -8), $"{route.Miles} nmi", fontSize: Look.Small, modulate: Look.Light);
         }
-        foreach (var (at, text) in Miles) DrawString(GetThemeDefaultFont(), at * Size, text, fontSize: Look.Small, modulate: Look.Light);
-        // Its name may have to stand beside it.
-        if (Ports.IsOnWorld && Map.Convoy.IsAtSea && Ports.Convoy is { } convoy) DrawCircle(Point(convoy), 6, Look.Amber, antialiased: true);
+        if (Names is not null)
+        {
+            foreach (var (x, y, text) in Names.Miles) DrawString(GetThemeDefaultFont(), new((float)x, (float)y), text, fontSize: Look.Small, modulate: Look.Light);
+            // A sign that cannot be pressed would mislead. Below lie the notes and the legend, and no route may run through them.
+            foreach (var port in Names.Ports.OrderBy(x => x.Station.IsYours)) Sign(Point(Ports.Ports[port.Station.Id]), port.Station.Mark);
+            if (Map.Convoy.IsAtSea && Names.Convoy is not null) DrawCircle(Point(Ports.Convoy!.Value), 6, Look.Amber, antialiased: true);
+            if (Ports.Look is not null) DrawRect(new(0, Size.Y - NotesHeight, Size.X, NotesHeight), Look.Water);
+            if (HasFocus()) DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+            return;
+        }
         // The leader's own signs lie on top.
         foreach (var station in Map.Stations.OrderBy(x => x.IsYours)) if (Ports.Ports.TryGetValue(station.Id, out var at)) Sign(Point(at), station.Mark);
     }

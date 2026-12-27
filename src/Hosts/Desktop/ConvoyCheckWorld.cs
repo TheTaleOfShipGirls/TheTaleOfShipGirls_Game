@@ -43,6 +43,7 @@ internal sealed partial class ConvoyCheck
         }
         await EveryPixel();
         await OwnPorts();
+        await ManyPorts();
         await Refusals();
     }
 
@@ -293,6 +294,117 @@ internal sealed partial class ConvoyCheck
         Expect(Says("Convoy CV-1"), "and tells where it goes");
         await CloseTop();
         await Leave();
+        Directory.Delete(folder, recursive: true);
+        scene.LoadWorld(null);
+        scene.GoToStart();
+    }
+
+    /// <summary>A run with 100 ports: the player comes nearer until she can read them, by mouse and by keys.</summary>
+    private async Task ManyPorts()
+    {
+        var random = new Random(7);
+        // The convoy's two ports first, then the other four of the sample and 94 more.
+        string[] ids = [.. new[] { "st-a1", "st-a2", "st-b1", "st-b2", "st-c1", "st-c2" }, .. Enumerable.Range(7, 94).Select(x => $"many-{x}")];
+        var stations = ids.Select((id, index) =>
+        {
+            var (latitude, longitude) = index < 2 ? (10 + 5 * index, -170 + 25 * index) : (random.Next(-50, 60), random.Next(-175, 175));
+            return FormattableString.Invariant($$"""{"id":"{{id}}","name":"Port {{index}}","position":[{{latitude}},{{longitude}}],"zone":"z","nation":"n"}""");
+        });
+        var folder = Directory.CreateTempSubdirectory("world-check-").FullName;
+        var file = Path.Combine(folder, "world.json");
+        File.WriteAllText(file, $$"""{"schemaVersion":1,"view":{"north":70,"south":-60,"west":0},"land":[],"zones":[{"id":"z","name":"Sea","anchor":[0,170],"outline":[[50,140],[50,220],[-50,220],[-50,140]]}],"nations":[{"id":"n","name":"Nation"}],"stations":[{{string.Join(',', stations)}}],"routes":[]}""");
+        scene.LoadWorld(file);
+        scene.GoToStart();
+        scene.MoreOnMap = map => map with { Stations = [.. map.Stations, .. ids.Skip(6).Select((id, index) => new StationMark(id, $"Invented {index}", "Many", 'D', false, null, null, null))] };
+        Sea Drawing() => All().OfType<Sea>().Single();
+        int Named() => Drawing().Names!.Ports.Count(x => x.Text != "");
+        bool Shows(string id) => Drawing().Names!.Ports.Any(x => x.Station.Id == id);
+        async Task Wheel(MouseButton way, Vector2 at)
+        {
+            foreach (var pressed in new[] { true, false }) Push(new InputEventMouseButton { Position = at, ButtonIndex = way, Pressed = pressed, Factor = 1 });
+            await Frames(1);
+        }
+
+        foreach (var keyboard in new[] { false, true })
+        {
+            byKeyboard = keyboard;
+            await Use("calm");
+            await Look("many-1-whole");
+            var (whole, corner) = (Drawing().Names!, Drawing().GetGlobalRect().Position);
+            Expect(whole.Ports.Count == 100 && Named() < 70 && Says("no name for want of room"), $"the whole map has all signs and too little room, {Named()} names");
+            Expect(Drawing().GetChildren().OfType<Act>().Count(x => Patch.KeyOf(x)!.StartsWith("station-", StringComparison.Ordinal)) == 100, "each sign has a button");
+            // Nearer around a port in the middle of the map.
+            var chosen = whole.Ports.MinBy(x => On(Drawing(), Drawing().Ports.Ports[x.Station.Id]).DistanceTo(Drawing().Size / 2))!.Station.Id;
+            var at = On(Drawing(), Drawing().Ports.Ports[chosen]);
+            if (keyboard)
+            {
+                for (var i = 0; scene.FocusKey() != "sea"; i++)
+                {
+                    Expect(i < 40, "Tab reaches the map");
+                    await Press(Key.Tab);
+                }
+                for (var i = 0; i < 20 && (i < 6 || Named() < Drawing().Names!.Ports.Count); i++)
+                {
+                    Push(new InputEventKey { Keycode = Key.Plus, Unicode = '+', Pressed = true });
+                    await Frames(1);
+                }
+                Expect(scene.FocusKey() == "sea", "the focus stays on the map");
+            }
+            else
+            {
+                // Over a sign, where a button lies.
+                for (var i = 0; i < 20 && (i < 6 || Named() < Drawing().Names!.Ports.Count); i++) await Wheel(MouseButton.WheelUp, corner + at);
+                Expect(On(Drawing(), Drawing().Ports.Ports[chosen]).DistanceTo(at) < 1, "the port under the pointer stays there");
+            }
+            Expect(scene.MapLook is not null && Drawing().Names!.Outside > 0 && Says("outside this view"), "comes nearer, and says how many ports are out of sight");
+            Expect(Named() == Drawing().Names!.Ports.Count, $"every port in sight has its name, {Named()} of {Drawing().Names!.Ports.Count}");
+            await Look("many-2-near");
+            var look = scene.MapLook!;
+            if (keyboard)
+            {
+                foreach (var (key, x, y) in new[] { (Key.Right, 1, 0), (Key.Down, 0, 1), (Key.Left, -1, 0), (Key.Up, 0, -1) })
+                {
+                    var before = scene.MapLook!.Middle;
+                    await Press(key);
+                    Expect(Math.Sign(Math.Round(scene.MapLook!.Middle.X - before.X, 6)) == x && Math.Sign(Math.Round(scene.MapLook.Middle.Y - before.Y, 6)) == y && scene.FocusKey() == "sea", $"{key} moves the map and nothing else");
+                }
+                Push(new InputEventKey { Keycode = Key.Minus, Unicode = '-', Pressed = true });
+                await Frames(1);
+                Expect(scene.MapLook!.Scale < look.Scale, "- goes farther away");
+            }
+            else
+            {
+                // Where no button lies.
+                var free = Enumerable.Range(0, 40).SelectMany(x => Enumerable.Range(4, 12).Select(y => new Vector2(20 + x * 25, y * 30))).First(x => !Drawing().GetChildren().OfType<Control>().Any(y => new Rect2(y.Position, y.Size).HasPoint(x)));
+                Mouse(corner + free, true);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                for (var step = 1; step <= 10; step++) Push(new InputEventMouseMotion { Position = corner + free + new Vector2(12, 7) * step, Relative = new(12, 7), ButtonMask = MouseButtonMask.Left });
+                GD.Print($"A step of a drag with 100 ports took {clock.Elapsed.TotalMilliseconds / 10:F1} ms.");
+                Push(new InputEventMouseButton { Position = corner + free + new Vector2(120, 70), ButtonIndex = MouseButton.Left });
+                await Frames(2);
+                Expect(!Has("panel") && Math.Abs((look.Middle.X - scene.MapLook!.Middle.X) * look.Scale - 120) < 0.1 && Math.Abs((look.Middle.Y - scene.MapLook.Middle.Y) * look.Scale - 70) < 0.1, "a drag takes the map with it and opens nothing");
+            }
+            await Use("map-out");
+            await Use("map-in");
+            await Use("map-convoy");
+            Expect(Has("convoy") && Shows("st-a1"), "the convoy is brought into sight");
+            await Look("many-3-convoy");
+            // A port at the other end, from the list.
+            var far = new[] { "st-a2", "st-b1", "st-b2", "st-c1", "st-c2" }.First(x => !Shows(x));
+            await Press(Key.T);
+            await Use($"row-{far}");
+            await Use($"act-{far}-0");
+            Expect(Has("panel") && Shows(far), $"{far} comes into sight when it is opened from the list");
+            await Look("many-4-opened");
+            await CloseTop();
+            if (Has("list")) await CloseTop();
+            await Use("map-all");
+            Expect(scene.MapLook is null && Drawing().Names!.Outside == 0, "shows the whole map again");
+            await Use("map-in");
+            await Leave();
+            Expect(scene.MapLook is null, "the next run starts with the whole map");
+        }
+        scene.MoreOnMap = null;
         Directory.Delete(folder, recursive: true);
         scene.LoadWorld(null);
         scene.GoToStart();

@@ -200,7 +200,7 @@ public partial class Convoy : Control
 
     internal void GoToStart()
     {
-        showsWorld = false;
+        (showsWorld, look, opened) = (false, null, null);
         (screen, Desk, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
         urgent.Clear();
@@ -437,6 +437,7 @@ public partial class Convoy : Control
         else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Control>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
         // A panel that opens beside a list is what was opened last.
         var isBeside = next is { List: not null, Panel: not null, Window: null } && next.Panel != view.Panel;
+        if (next.Panel != view.Panel) opened = next.Panel;
         view = next;
         if (next.Window == Window.Reading) Desk!.Read(next.Id);
         Refresh();
@@ -590,7 +591,8 @@ public partial class Convoy : Control
         // The control that had the focus is gone, and the player did not ask for that. The next Enter may be meant
         // for it, so it must meet something that decides nothing.
         if (focus is not null && (focus.StartsWith("news-", StringComparison.Ordinal) || focus.StartsWith("next-", StringComparison.Ordinal)) && dialog == Dialog.None) Focus("speed-0");
-        else Focus(focus);
+        // A port that has gone out of sight leaves the focus on the map.
+        else Focus(focus?.StartsWith("station-", StringComparison.Ordinal) == true && Find<Sea>(this, "sea") is not null ? "sea" : focus);
     }
 
     /// <summary>Keep text readable on high-density displays.</summary>
