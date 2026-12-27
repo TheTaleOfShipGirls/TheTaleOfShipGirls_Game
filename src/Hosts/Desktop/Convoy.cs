@@ -411,7 +411,11 @@ public partial class Convoy : Control
                 break;
             default:
                 // The same place under another text is the same panel.
-                Go(new(link with { Text = "" }, false, null, "", view.List));
+                opened = link with { Text = "" };
+                var next = new View(opened, false, null, "", view.List);
+                // It is open already, but the map may have been moved away from it.
+                if (next == view) Refresh();
+                else Go(next);
                 break;
         }
     }
@@ -437,7 +441,6 @@ public partial class Convoy : Control
         else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Control>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
         // A panel that opens beside a list is what was opened last.
         var isBeside = next is { List: not null, Panel: not null, Window: null } && next.Panel != view.Panel;
-        if (next.Panel != view.Panel) opened = next.Panel;
         view = next;
         if (next.Window == Window.Reading) Desk!.Read(next.Id);
         Refresh();
@@ -539,6 +542,8 @@ public partial class Convoy : Control
             control.GrabFocus();
             unsettled = 2;
         }
+        // A port or the convoy that has gone out of sight leaves the focus on the map.
+        else if ((key == "convoy" || key?.StartsWith("station-", StringComparison.Ordinal) == true) && Find<Sea>(this, "sea") is { } sea && CanFocus(sea)) sea.GrabFocus();
         else FocusFirst();
     }
 
@@ -591,8 +596,7 @@ public partial class Convoy : Control
         // The control that had the focus is gone, and the player did not ask for that. The next Enter may be meant
         // for it, so it must meet something that decides nothing.
         if (focus is not null && (focus.StartsWith("news-", StringComparison.Ordinal) || focus.StartsWith("next-", StringComparison.Ordinal)) && dialog == Dialog.None) Focus("speed-0");
-        // A port that has gone out of sight leaves the focus on the map.
-        else Focus(focus?.StartsWith("station-", StringComparison.Ordinal) == true && Find<Sea>(this, "sea") is not null ? "sea" : focus);
+        else Focus(focus);
     }
 
     /// <summary>Keep text readable on high-density displays.</summary>

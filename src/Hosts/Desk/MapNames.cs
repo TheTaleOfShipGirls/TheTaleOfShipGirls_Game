@@ -19,6 +19,8 @@ public sealed class MapNames
 {
     /// <summary>From a sign to its name, and half of a sign.</summary>
     private const double Off = 24, HalfSign = 19;
+    /// <summary>Of a sign as it is drawn.</summary>
+    public const int Radius = 15;
 
     private readonly PortMap ports;
     private readonly double top, bottom;
@@ -76,6 +78,16 @@ public sealed class MapNames
 
     /// <summary>Those in sight, in the order of the list.</summary>
     public IReadOnlyList<PortName> Ports { get; }
+
+    /// <summary>The same in the order in which their signs are drawn: the leader's own lie on top.</summary>
+    public IEnumerable<PortName> Signs => Ports.OrderBy(x => x.Station.IsYours);
+
+    /// <summary>The port whose sign is seen at this pixel, or else the nearest one that is just beside it. Null if there is none.</summary>
+    public StationMark? SignAt(double x, double y)
+    {
+        var near = Signs.Select(port => (port.Station, Far: Math.Sqrt(Math.Pow(ports.Ports[port.Station.Id].X * ports.Width - x, 2) + Math.Pow(ports.Ports[port.Station.Id].Y * ports.Height - y, 2)))).Where(port => port.Far <= HalfSign).ToList();
+        return near.LastOrDefault(port => port.Far <= Radius).Station ?? near.OrderBy(port => port.Far).FirstOrDefault().Station;
+    }
 
     /// <summary>How many ports have a place that is out of sight.</summary>
     public int Outside { get; }

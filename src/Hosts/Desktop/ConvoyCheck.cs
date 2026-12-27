@@ -833,6 +833,8 @@ internal sealed partial class ConvoyCheck
         return true;
     }
 
+    private static bool IsConvoyOn(Control one, Control other) => Patch.KeyOf(one) == "convoy" && Patch.KeyOf(other)?.StartsWith("station-", StringComparison.Ordinal) == true;
+
     /// <summary>The sign of a port without a name. Neighbours on a large world lie where they lie, until the player comes nearer.</summary>
     private static bool IsBareSign(Control control) => control is Act { Flat: true };
 
@@ -871,7 +873,7 @@ internal sealed partial class ConvoyCheck
         var isConvoyOver = All().OfType<Sea>().Any(x => x.Names is { IsConvoyOverOthers: true });
         var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>()).ToList();
         foreach (var (one, other) in signs.SelectMany((x, i) => signs.Skip(i + 1).Select(y => (x, y))))
-            Expect((IsBareSign(one) && IsBareSign(other)) || (isConvoyOver && new[] { one, other }.Any(x => Patch.KeyOf(x) == "convoy")) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
+            Expect((IsBareSign(one) && IsBareSign(other)) || (isConvoyOver && (IsConvoyOn(one, other) || IsConvoyOn(other, one))) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
         foreach (var drawn in All().OfType<Sea>())
         {
             var way = drawn.Map.Convoy;

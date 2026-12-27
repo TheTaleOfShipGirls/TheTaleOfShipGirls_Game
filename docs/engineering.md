@@ -23,10 +23,11 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 Pull request 62.
 
 - **The player comes nearer and moves the map.** The signs keep their size, so names find room. `PortMap` works out the view and `MapNames` the names. Neither has an engine in it, so unit tests run them with 100 invented ports: each one can be brought to a view that shows its name.
-- **A port has a sign only where it can be pressed.** Under the tools, the line of news and the notes it has none, and the note counts it as outside the view.
+- **A press opens the sign that is seen.** Signs lie on each other in a crowd, so the map itself decides by what it draws on top. Under the tools, the line of news and the notes a port has no sign, and the note counts it as outside the view.
 - **The whole map is still crowded.** With the check's 100 ports 77 have no name there, signs lie on each other, and the convoy may cover some. That is what coming nearer is for.
-- A step of a drag builds the screen anew. With 100 ports it took 1 to 3 milliseconds, so nothing is kept between steps.
-- The check adds 94 ports to the map alone, because no scenario that comes with the program has so many. Their pages were not opened.
+- A step of a drag builds the screen anew. With 100 ports that took 1 to 3 milliseconds without the drawing itself, so nothing is kept between steps.
+- Left as it is: a drag that begins on a name does not move the map, a port near the western edge can stay under an open list, and the miles of a route are written only if the middle of its middle leg is in sight.
+- The check adds 100 ports to the map alone, because no scenario that comes with the program has so many. Their pages were not opened.
 
 ## 2026-12-26 · Stations make, use and lack goods
 

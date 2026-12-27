@@ -30,14 +30,9 @@ public partial class Convoy
         if (view.Window is not null || view.HasSide) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         var names = ports.IsOnWorld ? NameOnWorld(sea, map, ports, size) : null;
         if (names is null) NameOnSample(sea, map, ports);
-        var notes = new List<string>();
-        if (ports.Missing.Count > 0) notes.Add($"Not on this map, because no loaded world names {(ports.Missing.Count == 1 ? "it" : "them")}: {string.Join(", ", ports.Missing.Take(3))}{(ports.Missing.Count > 3 ? $" and {ports.Missing.Count - 3} more" : "")}. Stations (T) has all ports.");
-        var unnamed = names?.Ports.Count(x => x.Text == "") ?? 0;
-        if (unnamed > 0) notes.Add($"{unnamed} {(unnamed == 1 ? "port has" : "ports have")} no name for want of room. Come nearer with + or the wheel, or press a sign.");
-        if (names?.Outside > 0) notes.Add($"{names.Outside} {(names.Outside == 1 ? "port lies" : "ports lie")} outside this view. Drag the map, or use Stations (T).");
-        if (notes.Count > 0)
+        if (Notes(ports, names, size.X - 24) is { Count: > 0 } notes)
         {
-            var note = Say(string.Join(notes.Count > 2 ? " " : "\n", notes), "OnDark").Sized(Small).Keyed("map-note").At(0, 1, 1, 1, 12, -34, -12, -34);
+            var note = Say(string.Join("\n", notes), "OnDark").Sized(Small).Keyed("map-note").At(0, 1, 1, 1, 12, -34, -12, -34);
             note.GrowVertical = GrowDirection.Begin;
             sea.AddChild(note);
         }
@@ -49,7 +44,27 @@ public partial class Convoy
         return sea;
     }
 
-    private Act PortButton(StationMark station, string text) => Press($"station-{station.Id}", text, () => Follow(new(Place.Station, station.Id, station.Name)), "OnMap");
+    /// <summary>What the map does not show. At most two lines, because there is room for no more below the ports.</summary>
+    private List<string> Notes(PortMap ports, MapNames? names, float width)
+    {
+        var notes = new List<string>();
+        var (missing, unnamed, outside) = (ports.Missing, names?.Ports.Count(x => x.Text == "") ?? 0, names?.Outside ?? 0);
+        if (missing.Count > 0)
+        {
+            var full = $"Not on this map, because no loaded world names {(missing.Count == 1 ? "it" : "them")}: {string.Join(", ", missing.Take(3))}{(missing.Count > 3 ? $" and {missing.Count - 3} more" : "")}. Stations (T) has all ports.";
+            // Beside a panel the names may not fit.
+            notes.Add(GetThemeDefaultFont().GetStringSize(full, fontSize: Small).X <= width || names is null ? full
+                : $"{missing.Count} {(missing.Count == 1 ? "port is" : "ports are")} not on this map, because no loaded world names {(missing.Count == 1 ? "it" : "them")}. See Stations (T).");
+        }
+        if (unnamed > 0 && outside > 0) notes.Add($"{unnamed} without a name for want of room, {outside} outside this view. Come nearer, drag the map, or use Stations (T).");
+        else if (unnamed > 0) notes.Add($"{unnamed} {(unnamed == 1 ? "port has" : "ports have")} no name for want of room. Come nearer with + or the wheel, or press a sign.");
+        else if (outside > 0) notes.Add($"{outside} {(outside == 1 ? "port lies" : "ports lie")} outside this view. Drag the map, or use Stations (T).");
+        return notes;
+    }
+
+    private Act PortButton(StationMark station, string text) => Press($"station-{station.Id}", text, () => OpenPort(station), "OnMap");
+
+    private void OpenPort(StationMark station) => Follow(new(Place.Station, station.Id, station.Name));
 
     private static string AboutPort(StationMark station) =>
         station.Name + (station.IsYours ? $"\n{station.Commander} · {station.Fuel} t fuel\n{station.ShipsInPort} in port" : $"\n{station.Government}");
@@ -60,7 +75,7 @@ public partial class Convoy
     /// <summary>The drawing of the sample has a free side for each name.</summary>
     private void NameOnSample(Sea sea, MapScreen map, PortMap ports)
     {
-        sea.Show(map, ports, null, null);
+        sea.Show(map, ports, null, null, null);
         foreach (var station in map.Stations)
         {
             if (!ports.Ports.TryGetValue(station.Id, out var place)) continue;
@@ -110,12 +125,13 @@ public partial class Convoy
         }
         var marker = ConvoyButton(map.Convoy);
         var names = new MapNames(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker.Text, Needs, x => GetThemeDefaultFont().GetStringSize(x, fontSize: Small).X);
-        sea.Show(map, ports, names, LookAt);
+        sea.Show(map, ports, names, LookAt, OpenPort);
         foreach (var (button, box) in tools) sea.AddChild(Put(button, box));
         foreach (var port in names.Ports)
         {
             var button = PortButton(port.Station, port.Text);
-            if (port.Text == "") (button.AccessibilityName, button.Flat) = (port.Station.Name, true);
+            // The map itself takes a press on a sign, because it knows which one lies on top. This button is for the keys.
+            if (port.Text == "") (button.AccessibilityName, button.Flat, button.MouseFilter) = (port.Station.Name, true, MouseFilterEnum.Ignore);
             sea.AddChild(Put(button, port.Box));
         }
         // Without a place it stands in a corner.
@@ -142,11 +158,13 @@ public partial class Convoy
         Refresh();
     }
 
-    /// <summary>What the player has just opened comes into sight, if the map does not show it: between a list on the left and the panel.</summary>
+    /// <summary>What the player has just opened comes into sight, if the map does not show it well inside: between a list on the left and the panel.</summary>
     private PortMap WithOpened(PortMap ports, MapScreen map, Vector2 size)
     {
-        if (opened is not { } link) return ports;
+        var link = opened;
         opened = null;
+        // It can have been closed again while the world map was shown.
+        if (link is null || link != view.Panel) return ports;
         var place = link.Place == Place.Convoy ? ports.Convoy : ports.Ports.TryGetValue(link.Id, out var at) ? at : null;
         if (ports.Look is null || place is not { } wanted) return ports;
         var left = view.HasSide ? InboxWidth : 0;

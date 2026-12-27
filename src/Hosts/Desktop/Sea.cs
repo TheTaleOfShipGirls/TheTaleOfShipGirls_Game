@@ -19,6 +19,9 @@ public partial class Sea : MapHand
     /// <summary>Takes what the player wants to look at.</summary>
     public Action<MapLook?>? Turn { get; private set; }
 
+    /// <summary>Opens the port whose sign was pressed.</summary>
+    public Action<StationMark>? Open { get; private set; }
+
     /// <summary>For the notes and the legend, at the lower edge.</summary>
     public const int NotesHeight = 82;
 
@@ -27,9 +30,9 @@ public partial class Sea : MapHand
 
     public Sea() => (MouseFilter, ClipContents) = (MouseFilterEnum.Pass, true);
 
-    public void Show(MapScreen map, PortMap ports, MapNames? names, Action<MapLook?>? turn)
+    public void Show(MapScreen map, PortMap ports, MapNames? names, Action<MapLook?>? turn, Action<StationMark>? open)
     {
-        (Map, Ports, Names, Turn) = (map, ports, names, turn);
+        (Map, Ports, Names, Turn, Open) = (map, ports, names, turn, open);
         FocusMode = IsStill ? FocusModeEnum.None : FocusModeEnum.All;
         MouseDefaultCursorShape = ports.Look is null ? CursorShape.Arrow : CursorShape.Drag;
         QueueRedraw();
@@ -40,6 +43,12 @@ public partial class Sea : MapHand
     protected override void Zoom(float factor, Vector2 pointer) => Turn!(Ports.Zoomed(factor, pointer.X, pointer.Y));
 
     protected override void Pan(Vector2 pixels) => Turn!(Ports.Moved(pixels.X, pixels.Y));
+
+    /// <summary>By what is drawn, because signs can lie on each other.</summary>
+    protected override void Pick(Vector2 at)
+    {
+        if (Names?.SignAt(at.X, at.Y) is { } port) Open!(port);
+    }
 
     public override void _Draw()
     {
@@ -57,7 +66,7 @@ public partial class Sea : MapHand
         {
             foreach (var (x, y, text) in Names.Miles) DrawString(GetThemeDefaultFont(), new((float)x, (float)y), text, fontSize: Look.Small, modulate: Look.Light);
             // A sign that cannot be pressed would mislead. Below lie the notes and the legend, and no route may run through them.
-            foreach (var port in Names.Ports.OrderBy(x => x.Station.IsYours)) Sign(Point(Ports.Ports[port.Station.Id]), port.Station.Mark);
+            foreach (var port in Names.Signs) Sign(Point(Ports.Ports[port.Station.Id]), port.Station.Mark);
             if (Map.Convoy.IsAtSea && Names.Convoy is not null) DrawCircle(Point(Ports.Convoy!.Value), 6, Look.Amber, antialiased: true);
             if (Ports.Look is not null) DrawRect(new(0, Size.Y - NotesHeight, Size.X, NotesHeight), Look.Water);
             if (HasFocus()) DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
@@ -87,7 +96,7 @@ public partial class Sea : MapHand
     /// <summary>Each government has its own letter and colour, and the first three a shape of their own.</summary>
     private void Sign(Vector2 at, char mark)
     {
-        const int size = 15;
+        const int size = MapNames.Radius;
         var index = mark - 'A';
         var fill = index < Fills.Length ? Fills[index] : Globe.ColorOf(index);
         if (index % 3 == 0) DrawCircle(at, size, fill, antialiased: true);

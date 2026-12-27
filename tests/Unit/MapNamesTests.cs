@@ -41,6 +41,8 @@ public class MapNamesTests
 
     private static MapNames Names(PortMap map, MapScreen? run = null) => new(run ?? Run, map, Top, Bottom, [Tools], x => $"{x.Name}\nNation", "Convoy", Button, x => x.Length * 7);
 
+    private static readonly MapScreen InPort = Screen(100, "p0");
+
     /// <summary>About what the letters of the window take.</summary>
     private static (double, double) Button(string text)
     {
@@ -94,12 +96,24 @@ public class MapNamesTests
     [Fact]
     public void Nothing_lies_on_anything_in_any_view()
     {
-        foreach (var map in Views(200).Prepend(Map()))
+        var (free, over) = (false, false);
+        // At sea, and in the port of the first.
+        foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Append((new PortMap(InPort, World, Wide, High), InPort)))
         {
-            var names = Names(map);
+            var names = Names(map, run);
             var signs = names.Ports.Select(x => (x.Station.Id, Box: new Box(Pixel(map, x.Station.Id).X - 19, Pixel(map, x.Station.Id).Y - 19, 38, 38))).ToList();
             var texts = names.Ports.Where(x => x.Text != "").Select(x => (x.Station.Id, x.Box)).ToList();
             Assert.Equal(100, names.Ports.Count + names.Outside);
+            var miles = names.Miles.Select(x => new Box(x.X, x.Y - 14, x.Text.Length * 7, 20)).ToList();
+            Assert.All(miles, x => Assert.DoesNotContain(texts.Select(y => y.Box).Concat(signs.Select(y => y.Box)).Append(Tools), x.Meets));
+            Assert.All(miles.SelectMany((x, i) => miles.Skip(i + 1).Select(y => (x, y))), x => Assert.False(x.x.Meets(x.y)));
+            if (names.Convoy is { } convoy)
+            {
+                // It may lie over ports if it has to, and says so.
+                var isOver = texts.Any(x => x.Box.Meets(convoy)) || signs.Any(x => x.Box.Meets(convoy));
+                Assert.True(!isOver || names.IsConvoyOverOthers);
+                (free, over) = (free || !isOver, over || isOver);
+            }
             for (var index = 0; index < texts.Count; index++)
             {
                 var (id, box) = texts[index];
@@ -109,6 +123,23 @@ public class MapNamesTests
             }
             Assert.All(signs, x => Assert.True(x.Box.X >= 0 && x.Box.X + 38 <= Wide && x.Box.Y >= Top && x.Box.Y + 38 <= Bottom && !x.Box.Meets(Tools), $"the sign of {x.Id} can be pressed"));
         }
+        Assert.True(free && over, "the convoy was seen with room and without");
+    }
+
+    [Fact]
+    public void A_press_opens_the_sign_that_is_seen()
+    {
+        // Hers is first in the list and is drawn last. The three lie 10 pixels from each other.
+        var run = Screen(3);
+        var names = new MapNames(run, new(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]), Wide, High), Top, Bottom, [], x => x.Name, "Convoy", Button, x => 1);
+        var at = new PortMap(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]), Wide, High);
+        var (x, y) = Pixel(at, "p0");
+
+        Assert.Equal(["p1", "p2", "p0"], names.Signs.Select(x => x.Station.Id));
+        Assert.Equal("p0", names.SignAt(x + 10, y)!.Id);
+        Assert.Equal("p2", names.SignAt(x + 17, y)!.Id);
+        Assert.Equal("p0", names.SignAt(x - 18, y)!.Id);
+        Assert.Null(names.SignAt(x - 20, y));
     }
 
     [Fact]

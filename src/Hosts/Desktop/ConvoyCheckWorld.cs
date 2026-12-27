@@ -303,8 +303,8 @@ internal sealed partial class ConvoyCheck
     private async Task ManyPorts()
     {
         var random = new Random(7);
-        // The convoy's two ports first, then the other four of the sample and 94 more.
-        string[] ids = [.. new[] { "st-a1", "st-a2", "st-b1", "st-b2", "st-c1", "st-c2" }, .. Enumerable.Range(7, 94).Select(x => $"many-{x}")];
+        // The convoy's two ports first, then two others of the sample and 96 more. The file does not name six ports of the run.
+        string[] ids = [.. new[] { "st-a1", "st-a2", "st-b1", "st-c1" }, .. Enumerable.Range(5, 96).Select(x => $"many-{x}")];
         var stations = ids.Select((id, index) =>
         {
             var (latitude, longitude) = index < 2 ? (10 + 5 * index, -170 + 25 * index) : (random.Next(-50, 60), random.Next(-175, 175));
@@ -315,7 +315,7 @@ internal sealed partial class ConvoyCheck
         File.WriteAllText(file, $$"""{"schemaVersion":1,"view":{"north":70,"south":-60,"west":0},"land":[],"zones":[{"id":"z","name":"Sea","anchor":[0,170],"outline":[[50,140],[50,220],[-50,220],[-50,140]]}],"nations":[{"id":"n","name":"Nation"}],"stations":[{{string.Join(',', stations)}}],"routes":[]}""");
         scene.LoadWorld(file);
         scene.GoToStart();
-        scene.MoreOnMap = map => map with { Stations = [.. map.Stations, .. ids.Skip(6).Select((id, index) => new StationMark(id, $"Invented {index}", "Many", 'D', false, null, null, null))] };
+        scene.MoreOnMap = map => map with { Stations = [.. map.Stations, .. ids.Skip(4).Concat(["lost-1", "lost-2", "lost-3", "lost-4"]).Select((id, index) => new StationMark(id, id.StartsWith("lost", StringComparison.Ordinal) ? $"Forgotten Harbour {index}" : $"Invented {index}", "Many", 'D', false, null, null, null))] };
         Sea Drawing() => All().OfType<Sea>().Single();
         int Named() => Drawing().Names!.Ports.Count(x => x.Text != "");
         bool Shows(string id) => Drawing().Names!.Ports.Any(x => x.Station.Id == id);
@@ -333,6 +333,14 @@ internal sealed partial class ConvoyCheck
             var (whole, corner) = (Drawing().Names!, Drawing().GetGlobalRect().Position);
             Expect(whole.Ports.Count == 100 && Named() < 70 && Says("no name for want of room"), $"the whole map has all signs and too little room, {Named()} names");
             Expect(Drawing().GetChildren().OfType<Act>().Count(x => Patch.KeyOf(x)!.StartsWith("station-", StringComparison.Ordinal)) == 100, "each sign has a button");
+            if (!keyboard)
+            {
+                Expect(whole.Ports.Any(x => x.Station.Id != "st-a1" && On(Drawing(), Drawing().Ports.Ports[x.Station.Id]).DistanceTo(On(Drawing(), Drawing().Ports.Ports["st-a1"])) < 15), "another sign lies under her own");
+                await Tap(corner + On(Drawing(), Drawing().Ports.Ports["st-a1"]));
+                Expect(Has("panel") && Says("Amber Quay"), "a press opens the port whose sign is on top");
+                await Look("many-2-crowded");
+                await CloseTop();
+            }
             // Nearer around a port in the middle of the map.
             var chosen = whole.Ports.MinBy(x => On(Drawing(), Drawing().Ports.Ports[x.Station.Id]).DistanceTo(Drawing().Size / 2))!.Station.Id;
             var at = On(Drawing(), Drawing().Ports.Ports[chosen]);
@@ -358,7 +366,7 @@ internal sealed partial class ConvoyCheck
             }
             Expect(scene.MapLook is not null && Drawing().Names!.Outside > 0 && Says("outside this view"), "comes nearer, and says how many ports are out of sight");
             Expect(Named() == Drawing().Names!.Ports.Count, $"every port in sight has its name, {Named()} of {Drawing().Names!.Ports.Count}");
-            await Look("many-2-near");
+            await Look("many-3-near");
             var look = scene.MapLook!;
             if (keyboard)
             {
@@ -388,16 +396,54 @@ internal sealed partial class ConvoyCheck
             await Use("map-in");
             await Use("map-convoy");
             Expect(Has("convoy") && Shows("st-a1"), "the convoy is brought into sight");
-            await Look("many-3-convoy");
+            await Look("many-4-convoy");
             // A port at the other end, from the list.
-            var far = new[] { "st-a2", "st-b1", "st-b2", "st-c1", "st-c2" }.First(x => !Shows(x));
+            var far = new[] { "st-b1", "st-c1" }.First(x => !Shows(x));
             await Press(Key.T);
             await Use($"row-{far}");
             await Use($"act-{far}-0");
-            Expect(Has("panel") && Shows(far), $"{far} comes into sight when it is opened from the list");
-            await Look("many-4-opened");
+            Expect(Has("panel") && Shows(far) && On(Drawing(), Drawing().Ports.Ports[far]).X > Convoy.InboxWidth, $"{far} comes into sight beside the list when it is opened from there");
+            await Look("many-5-opened");
             await CloseTop();
             if (Has("list")) await CloseTop();
+            // Its panel is open already, and the map is elsewhere.
+            await Use($"station-{far}");
+            await Use("map-convoy");
+            Expect(Has("panel") && !Shows(far), "the map can leave what is open");
+            await Look("many-6-left");
+            await Press(Key.T);
+            if (!Has($"act-{far}-0")) await Use($"row-{far}");
+            await Use($"act-{far}-0");
+            Expect(Shows(far), $"{far} comes back into sight");
+            await CloseTop();
+            if (Has("list")) await CloseTop();
+            if (Has("panel")) await CloseTop();
+            // Opened and closed on the world map, it does not move this one.
+            await Use("map-convoy");
+            var kept = scene.MapLook;
+            await Press(Key.M);
+            scene.Follow(new(Place.Station, far, ""));
+            await Frames(2);
+            await CloseTop();
+            await Press(Key.M);
+            Expect(scene.MapLook == kept && !Has("panel"), "what was closed again does not move the map");
+            // The focus stays on the map when what had it is out of sight.
+            Convoy.Find<Act>(scene, "convoy")!.GrabFocus();
+            for (var i = 0; i < 40 && Has("convoy"); i++)
+            {
+                await Wheel(MouseButton.WheelUp, corner + Drawing().Size / 2 + new Vector2(200, 0));
+                Drawing().Turn!(Drawing().Ports.Moved(-100, 0));
+                await Frames(1);
+            }
+            Expect(!Has("convoy") && scene.FocusKey() == "sea", $"the focus stays on the map, not on {scene.FocusKey()}");
+            // At sea, seen from near.
+            await Use(Next);
+            await Use("pick-convoy-0");
+            await Use("confirm");
+            await To(14999);
+            await Use("map-convoy");
+            Expect(Has("convoy") && Desk.Map.Convoy.IsAtSea, "the convoy is found at sea");
+            await Look("many-7-sea");
             await Use("map-all");
             Expect(scene.MapLook is null && Drawing().Names!.Outside == 0, "shows the whole map again");
             await Use("map-in");
