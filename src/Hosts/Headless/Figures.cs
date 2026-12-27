@@ -154,6 +154,9 @@ internal static class Figures
         return new JsonScenarioSource(allowFixture: true).Load(file);
     }
 
+    /// <summary>In milliseconds, on the machine of docs/figures.md. No check fails on it, because a time depends on what else runs.</summary>
+    private const double MidnightTarget = 50;
+
     /// <summary>
     /// The size of the whole world: 96 stations in 7 nations, and 300 ships with an officer each. Every ship sails to
     /// and fro without a pause, or a tenth of them do. Sea zones are not part of a campaign yet.
@@ -169,10 +172,11 @@ internal static class Figures
             for (var i = 0; i < SimTime.MinutesPerDay; i++) idle.AdvanceTo(idle.Now.Plus(1));
         });
         Line($"an empty day, minute by minute: {empty.TotalMilliseconds:F2} ms");
-        foreach (var (busy, distance) in new[] { (ships / 10, 600), (ships, 600), (ships, 150) })
+        foreach (var (busy, distance, hasEconomy) in new[] { (ships / 10, 600, false), (ships, 600, false), (ships, 600, true), (ships, 150, false), (ships, 150, true) })
         {
             scenario = WholeWorld(nations, stations, ships, distance);
-            Line($"-- {busy} ships at sea, a voyage takes {distance / 15} hours");
+            if (hasEconomy) scenario = WithEconomy(scenario);
+            Line($"-- {busy} ships at sea, a voyage takes {distance / 15} hours{(hasEconomy ? ", with an economy" : "")}");
             var campaign = Campaign.Start(scenario, 7);
             var midnights = new List<double>();
             var traffic = Shuttle(campaign, stations, busy, distance, midnights);
@@ -187,7 +191,9 @@ internal static class Figures
             Line($"{busy} ships at sea, from there to the end of the year: {Time(() => { for (var day = 32; day <= year; day++) traffic(day); }).TotalSeconds:F1} s");
             Report(scenario, campaign, "leader:n-0");
             var kept = midnights.TakeLast(year - 31).Order().ToList();
-            Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {kept[kept.Count * 95 / 100]:F1} ms, longest {kept[^1]:F1} ms");
+            var most = kept[kept.Count * 95 / 100];
+            Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {most:F1} ms, longest {kept[^1]:F1} ms. "
+                + $"Target of {MidnightTarget} ms for 95 of 100: {(most <= MidnightTarget ? "met" : "NOT MET")}");
         }
     }
 
@@ -206,6 +212,28 @@ internal static class Figures
             [.. hulls.Select(x => new Character($"ch-{x:D3}", NationOf(x % stations), [], $"sh-{x:D3}"))],
             [.. places.Select(x => new Post($"ps-{x:D2}", Post.StationKind, $"st-{x:D2}", null)),
                 .. places.Select(x => new Post($"pf-{x:D2}", Post.FleetKind, $"fl-{x:D2}", $"ch-{x:D3}"))]));
+    }
+
+    /// <summary>Five goods. Every third station has works that wait for iron on most days, and a port in six runs out of supplies for ever. News take six hours.</summary>
+    private static Scenario WithEconomy(Scenario world)
+    {
+        static Dictionary<string, long> Of(params (string Good, long Amount)[] goods) => goods.ToDictionary(x => x.Good, x => x.Amount);
+        var file = world.Details!;
+        var plan = new EconomyPlan(["essence", "fuel", "iron", "steel", "supplies"], "fuel", "supplies",
+        [
+            new("yard", Of(("iron", 2), ("supplies", 20)), Of(("fuel", 5), ("supplies", 15)), Of(("fuel", 1_000_000), ("supplies", 200)), Of(("fuel", 50)),
+                Of(("iron", 90), ("steel", 100_000), ("supplies", 900)), true, 4),
+            new("port", Of(("supplies", 9)), Of(("fuel", 3), ("supplies", 7)), Of(("fuel", 1_000_000), ("supplies", 100)), Of(("fuel", 20)), Of(("supplies", 300)), false, 0)
+        ], [], new("iron", 5, "steel", 2));
+        return Scenario.From(file with
+        {
+            SchemaVersion = ScenarioV2.WithAbilities,
+            Fitness = new(new(5, 5), new(5, 5)),
+            NewsDelay = 360,
+            Characters = [.. file.Characters.Select(x => x with { Abilities = new(10, 10, 10) })],
+            Stations = [.. file.Stations.Select(x => x with { Fuel = null, FuelReserve = null })],
+            Economy = new(plan, [.. file.Stations.Select((x, i) => i % 3 == 0 ? new EconomyStation(x.Id, "yard") : new EconomyStation(x.Id, "port", i % 6 == 1 ? Of(("supplies", 6)) : null))])
+        });
     }
 
     /// <summary>The next station of the same nation, or the one before at the end of the chain.</summary>

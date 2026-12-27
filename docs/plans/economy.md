@@ -1,8 +1,8 @@
 # The inside of the Economy module
 
-Status: built, 2026-12-25, and not yet called by the game. The names of types and calls were agreed with the owner of the campaign's core before any rule was written.
+Status: built, 2026-12-25. The game closes days with it since 2026-12-26, see [how it joins](economy-wiring.md). Its orders are not called yet. The names of types and calls were agreed with the owner of the campaign's core before any rule was written.
 
-**Goal.** Stations hold goods, use and make them each day, turn iron into steel and build hulls. All of it is pure functions over one immutable state, tested alone. Nothing in the game calls it yet: wiring it into the campaign, saves, orders and screens is a later change by another author.
+**Goal.** Stations hold goods, use and make them each day, turn iron into steel and build hulls. All of it is pure functions over one immutable state, tested alone. This plan ends there. Wiring it into the campaign, saves, orders and screens is a later change by another author.
 
 ## Rules
 
@@ -66,4 +66,4 @@ One year of 96 stations through the module alone, Release build, Apple M5, .NET 
 
 ## Left out
 
-More than one hull at a time, trade, money, workers, repair, a reader for a data file, and everything outside the module. The existing `Supply` stays as it is until the wiring replaces it.
+More than one hull at a time, trade, money, workers, repair, a reader for a data file, and everything outside the module. The module `Supply`, which held only fuel, stayed until the wiring replaced it.

@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
 using Maritime.Simulation.People;
-using Maritime.Simulation.Supply;
 
 namespace Maritime.Simulation;
 
@@ -17,6 +17,9 @@ internal sealed record DisruptionDue(string Disruption) : CampaignEvent;
 internal sealed record PromiseDue(string Promise) : CampaignEvent;
 internal sealed record CommitmentDue(string Commitment) : CampaignEvent;
 internal sealed record LetterDue(string Letter) : CampaignEvent;
+
+/// <summary>A day of the economy closes.</summary>
+internal sealed record DayDue : CampaignEvent;
 
 /// <summary>News of this event arrive.</summary>
 internal sealed record NewsDue(long Event) : CampaignEvent;
@@ -34,7 +37,9 @@ internal sealed record CampaignState(
     /// <summary>In the sequence they were given.</summary>
     ImmutableList<Order> Waiting,
     Convoys Convoys,
-    FuelStores Fuel,
+    Stores Stores,
+    /// <summary>Empty without an economy.</summary>
+    Daybook Daybook,
     /// <summary>By fleet. A fleet without an entry has priority 0.</summary>
     ImmutableSortedDictionary<string, int> Priorities,
     /// <summary>Fleets whose convoys sail without asking the leader.</summary>

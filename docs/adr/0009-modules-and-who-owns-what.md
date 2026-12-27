@@ -14,7 +14,7 @@ One program, split into modules. Each module is the only writer of its state. Ot
 | Kernel | Clock, order of events, random streams, the record of what happened, saves | `Simulation/Kernel`. The record and saves are still above the modules |
 | World | Land, sea zones, stations, routes, who controls a station | `Simulation/World`: routes of a scenario and the check of a world file. Control does not change yet |
 | Government | Nations, offices and what each may order, war and peace, factions | `Simulation/Government`: offices, who holds a post and who is appointed to one |
-| Economy | Stocks, cargo, production, yards, research | `Simulation/Supply`: fuel only |
+| Economy | Stocks, cargo, production, yards, research | `Simulation/Economy`: stocks and their days. Cargo, yards and research have rules, and no order calls them yet |
 | Operations | Fleets, hulls, voyages, convoys | `Simulation/Operations` |
 | People | Officers, trust, promises, letters, memory | `Simulation/People` holds the state. Most of its rules are in `PeopleRules.cs`, above the modules |
 | Intelligence | Who knows what, and since when | `Simulation/Intelligence`: what each reader knows, and what a report shows. Who is told is still decided in `PeopleRules.cs` |

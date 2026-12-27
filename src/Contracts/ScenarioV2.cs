@@ -4,6 +4,7 @@ namespace Maritime;
 /// <param name="Fitness">Exactly in version 3. So is NewsDelay.</param>
 /// <param name="NewsDelay">Minutes until news reach whoever was not there.</param>
 /// <param name="HistoryDays">Whole days of the record that a campaign keeps, 30 if there is none. Only in version 3.</param>
+/// <param name="Economy">Null if stations only have fuel, which nothing refills. Only in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
     IReadOnlyDictionary<string, string> Names,
@@ -18,7 +19,8 @@ public sealed record ScenarioV2(
     Fixture? Fixture = null,
     Fitness? Fitness = null,
     int? NewsDelay = null,
-    int? HistoryDays = null)
+    int? HistoryDays = null,
+    EconomyBlock? Economy = null)
 {
     public const int Version = 2, WithAbilities = 3;
 }
@@ -35,8 +37,8 @@ public sealed record Abilities(int Tactics, int Logistics, int Administration);
 public sealed record Government(string Id, string? Leader);
 public sealed record Faction(string Id, string Government);
 
-/// <summary>Fuel in whole tonnes. The reserve is what the station keeps back from departing ships.</summary>
-public sealed record Station(string Id, string Government, int Fuel, int FuelReserve);
+/// <summary>Fuel in whole tonnes. The reserve is what the station keeps back from departing ships. With an economy its class says both.</summary>
+public sealed record Station(string Id, string Government, int? Fuel = null, int? FuelReserve = null);
 public sealed record FleetEntry(string Id, string Government);
 
 /// <summary>One speed, and the fuel use at that speed in thousandths of a tonne per nautical mile.</summary>

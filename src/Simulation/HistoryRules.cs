@@ -103,6 +103,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
     /// The numbers of all events before the first kept one that the present refers to, and of some others: what people remember, the last sailing and the delays of every ship and
     /// convoy, an appointment that waits, what broke an open meeting, news on the way, all that a leader heard of a convoy, and what
     /// she had last heard of each ship and of the fuel in each station when the kept days began. A report of a kept day looks back to that.
+    /// If news take time, the last sailing from each station that anyone had read of.
     /// A convoy sails once, so that is a few events for each.
     /// </summary>
     public HashSet<long> Needed(CampaignState state, long since, long first)
@@ -122,6 +123,10 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
             numbers.UnionWith(moves.GroupBy(x => x.Facts.Ship).Select(x => x.Last().Id));
             numbers.UnionWith(moves.Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.Last().Id));
         }
+        // In a look-ahead everyone counts the fuel that the last sailing she has read of left behind. Without a delay she knows the stock.
+        if (scenario.Details?.NewsDelay > 0)
+            numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
+                .Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.OrderBy(sailed => sailed.Time).ThenByDescending(sailed => sailed.Facts.FuelLeft).Last().Id)));
         return numbers;
     }
 

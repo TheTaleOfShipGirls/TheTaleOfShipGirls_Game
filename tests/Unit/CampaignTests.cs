@@ -181,7 +181,7 @@ public class CampaignTests
             ["last orders"] = state with { LastOrders = state.LastOrders.Clear() },
             ["log"] = state with { Log = state.Log.Clear() },
             ["waiting orders"] = state with { Waiting = [new("player", 1, Sail)] },
-            ["fuel"] = state with { Fuel = convoy.Fuel },
+            ["fuel"] = state with { Stores = convoy.Stores },
             ["convoys"] = state with { Convoys = convoy.Convoys },
             ["priorities"] = state with { Priorities = state.Priorities.Add("fl-a", 1) },
             ["disruptions"] = state with { Disruptions = state.Disruptions.Add("di-1") }

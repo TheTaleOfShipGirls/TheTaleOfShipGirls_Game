@@ -83,13 +83,18 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public string? HolderOf(Post post) => IsOwn(post) ? campaign.View().People.Posts.Single(x => x.Id == post.Id).Holder : null;
 
+    /// <summary>All goods of her own station as she last heard of them, and the day they are from. Null for another government's.</summary>
+    public StationReading? Read(string station) => campaign.Read(LeadersOffice, new(station));
+
     /// <summary>The fuel of her own station as she last heard of it, and its reserve. Null for another government's.</summary>
     public StationView? Stock(string station) => !IsOwnStation(station) ? null
         : campaign.View().Stations.Single(x => x.Id.Value == station) with
         {
-            // Nothing refills a station, so of two departures in one minute the later one left less.
-            Fuel = Reports.Where(x => x.Facts.FuelLeft is not null && x.Facts.From == station).OrderBy(x => x.Time).ThenByDescending(x => x.Facts.FuelLeft).LastOrDefault()?.Facts.FuelLeft ?? world.Stations.Single(x => x.Id == station).Fuel
+            Fuel = Read(station)!.Goods.Single(x => x.Good == ShipGood).Stock
         };
+
+    /// <summary>What ships burn.</summary>
+    private string ShipGood => world.Economy?.Plan.ShipGood ?? "fuel";
 
     /// <summary>The port her ship lies in, or null at sea, as she last heard of it. Where at sea, and until when, is not told.</summary>
     public string? PortOf(Ship ship) => !ShipsOfHers.Contains(ship) ? throw new ArgumentException("Another government's ship.", nameof(ship))

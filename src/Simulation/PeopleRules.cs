@@ -146,7 +146,7 @@ internal sealed class PeopleRules
                 state = Record(state, now, EventKind.Assigned, order, null, facts with { Ship = ship, Person = PersonOf(ship), Outcome = sails ? "ADDED" : "WITHDRAWN" },
                     [.. Told(PersonOf(ship), reason), .. Desks(state, reason, post, leader, offices.PostOf(plan.From), offices.PostOf(plan.To))]);
             }
-        var left = state.Fuel.Stations[voyage.From].Tonnes;
+        var left = state.Stores.Stations[voyage.From].Stock[state.Stores.ShipGood];
         var (reference, wasSilent, first) = (Offices.Reference(order), order.AskedLeader is not null, Next(state));
         foreach (var (ship, fuel) in ships.Zip(charges))
         {
@@ -372,7 +372,7 @@ internal sealed class PeopleRules
             [.. Desks(state, reason, [.. new[] { order.Issuer, order.DecidingOffice }.Distinct()])]);
 
     /// <param name="about">The order that led to the event, if it is not the event's own.</param>
-    private CampaignState Record(CampaignState state, SimTime now, EventKind kind, Order? order, long? cause, EventFacts facts, Observer[] told, string? about = null) =>
+    public CampaignState Record(CampaignState state, SimTime now, EventKind kind, Order? order, long? cause, EventFacts facts, Observer[] told, string? about = null) =>
         Add(state, new(Next(state), kind, now, order?.DecidedBy ?? default,
             order is null ? facts : facts with { Office = order.Issuer, Given = now.Plus(-1) }, order is null ? null : Offices.Reference(order), cause), told, about, order);
 
@@ -391,7 +391,7 @@ internal sealed class PeopleRules
     private static string ByLeader(bool wasSilent) => wasSilent ? Reasons.LeaderSilent : Reasons.ByLeader;
     private string? PersonOf(string ship) => personOf.GetValueOrDefault(ship);
     private static Observer[] Told(string? person, string reason) => person is null ? [] : [new(person, reason)];
-    private IEnumerable<Observer> Desks(CampaignState state, string reason, params string[] ids) => ids.Select(id => Desk(state, id, reason));
+    public IEnumerable<Observer> Desks(CampaignState state, string reason, params string[] ids) => ids.Select(id => Desk(state, id, reason));
     private Observer Desk(CampaignState state, string id, string reason) => new(id, reason, HolderOf(state, id));
 
     public static string Code(Enum value) => string.Concat(value.ToString().Select((c, i) => char.IsUpper(c) && i > 0 ? $"_{c}" : $"{char.ToUpperInvariant(c)}"));
