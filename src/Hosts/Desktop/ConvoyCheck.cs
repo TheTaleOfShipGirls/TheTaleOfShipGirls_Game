@@ -832,6 +832,8 @@ internal sealed partial class ConvoyCheck
         return true;
     }
 
+    private static Vector2 On(Sea sea, Maritime.Desk.ChartPoint share) => new Vector2((float)share.X, (float)share.Y) * sea.Size;
+
     /// <summary>Nothing may be cut off, too small, or lie over its neighbour.</summary>
     private async Task Look(string name)
     {
@@ -868,13 +870,13 @@ internal sealed partial class ConvoyCheck
         foreach (var drawn in All().OfType<Sea>())
         {
             var way = drawn.Map.Convoy;
-            var ends = new[] { Sea.PlaceOf(way.From) * drawn.Size, Sea.PlaceOf(way.To) * drawn.Size };
-            Expect(drawn.Marked.Count == (way.IsAtSea ? 1 : 0) && drawn.Marked.All(x => ends.Contains(x.From) && ends.Contains(x.To) && x.From != x.To), $"{name}: marks the convoy's route while it is at sea");
+            var ends = new[] { way.From, way.To }.Where(drawn.Ports.Ports.ContainsKey).Select(x => On(drawn, drawn.Ports.Ports[x])).ToList();
+            Expect(drawn.Ports.IsOnWorld || ends.Count == 2, $"{name}: the sample has a place for both ends of the route");
+            Expect(drawn.Marked.Count == (way.IsAtSea && ends.Count == 2 ? 1 : 0) && drawn.Marked.All(x => ends.Contains(x.From) && ends.Contains(x.To) && x.From != x.To), $"{name}: marks the convoy's route while it is at sea");
         }
-        if (Desk is { } desk && Convoy.Find<Act>(scene, "convoy") is { } marker && desk.Map.Convoy is { IsAtSea: true } convoy)
+        if (Desk is { } desk && Convoy.Find<Act>(scene, "convoy") is { } marker && desk.Map.Convoy is { IsAtSea: true } convoy && marker.GetParent() is Sea { Ports.IsOnWorld: false } sea)
         {
-            var sea = (Sea)marker.GetParent();
-            var middle = sea.GetGlobalRect().Position + (Sea.PlaceOf(convoy.From) + Sea.PlaceOf(convoy.To)) / 2 * sea.Size;
+            var middle = sea.GetGlobalRect().Position + (On(sea, sea.Ports.Ports[convoy.From]) + On(sea, sea.Ports.Ports[convoy.To])) / 2;
             Expect(marker.GetGlobalRect().GetCenter().DistanceTo(middle) < 2, $"{name}: the convoy stands at the middle of its route");
         }
         // Whatever was opened last must lie on top. The pointer finds what covers it.

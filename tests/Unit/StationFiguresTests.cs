@@ -139,6 +139,22 @@ public class StationFiguresTests
         Assert.Equal((60, campaign.Read(Leader, Away)!.Goods.Single(x => x.IsShipFuel).Stock), (facts.Stock(Away.Value)!.Reserve, facts.Stock(Away.Value)!.Fuel));
     }
 
+    /// <summary>The port keeps back 120 on its own, and before she hears of it she orders the same.</summary>
+    [Fact]
+    public void A_leader_knows_her_order_even_if_it_changes_nothing()
+    {
+        var campaign = Start(Sample());
+        Give(campaign, Harbor, new SetFuelReserve(Away, 120));
+        Assert.Equal(20, Fuel(At(campaign, 5)).Reserve);
+        Assert.Null(campaign.Submit(new(Harbor, 2, new SetFuelReserve(Away, 120)) { InstructedBy = Leader }).Rejection);
+        Assert.Equal(120, Fuel(At(campaign, 6)).Reserve);
+        Assert.Equal(OrderCodes.FuelReserve, campaign.Preview(new Order(Fleet, 1, new DispatchEscort(new("sh-a4"), Home)) { InstructedBy = Leader }));
+        // The same amount again, when nothing is on its way, is not kept.
+        At(campaign, 1000);
+        Give(campaign, Harbor, new SetFuelReserve(Away, 120));
+        Assert.Equal(2, At(campaign, 1001).State.Daybook.ReserveChanges.Count);
+    }
+
     /// <summary>The port uses 5 iron a day and makes 5 for the next, but opens with none. So only day 1 is short.</summary>
     [Fact]
     public void The_days_start_from_the_troubles_she_has_heard_of()
@@ -353,6 +369,8 @@ public class StationFiguresTests
     [InlineData("time", -1)]
     [InlineData("before", -1)]
     [InlineData("by", "nobody")]
+    [InlineData("by", "leader:gov-b")]
+    [InlineData("by", "po-af")]
     public void A_save_with_an_impossible_change_is_refused(string field, object value)
     {
         var scenario = Scenario.From(Sample());

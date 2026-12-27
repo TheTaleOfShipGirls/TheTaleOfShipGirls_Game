@@ -55,6 +55,14 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - The [checklist](hand-test.md) now goes on with the world map, its colours and list, pictures of officers, and a file that does not say whose the land is. A script tried the main steps in a window with a world of 96 stations. The review found that the map does not take keys after a button was pressed, so the step says how to reach it.
 - **A check in a window can wait for ever for a drawn picture.** It happened three times during this walk, not always at the same place, with the program idle. When the script asked for the drawing itself, it ran through. The likely cause is that macOS draws nothing for a window that is covered, but nobody saw that. The checks are unchanged.
 
+## 2026-12-26 · The map of a run takes its ports from the player's world
+
+- A scenario holds no positions, and the window knew only the six ports of the sample. It now matches the identifiers of stations with the loaded world file. `PortMap` decides where everything lies and has no engine in it, so unit tests reach it.
+- **True and made-up places are never mixed.** As soon as the world names one port of the run, those that it does not name are said to be missing.
+- **The program's own sample world is left out.** It names the sample's six ports as well, and following it would have changed how the sample looks.
+- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played.
+- The window still opens only the convoy sample. A run of another scenario needs a way to open one.
+
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
