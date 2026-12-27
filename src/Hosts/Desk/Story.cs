@@ -106,5 +106,20 @@ internal sealed class Story
             : $"at sea between {NameOf(last.Facts.From!)} and {NameOf(last.Facts.To!)}, since {At(last.Time)}";
     }
 
+    /// <summary>
+    /// Where a ship of hers is now. In the port where the leader is herself, she sees who is there and who is gone, and that
+    /// can be ahead of every report.
+    /// </summary>
+    public string WhereNow(Ship ship)
+    {
+        if (GoneFrom(ship) is { } left) return $"gone from {NameOf(left)}, and no report says where to yet";
+        return facts.PortOf(ship) is { } port && port != PortTold(ship) ? $"{NameOf(port)}, as you can see" : Whereabouts(ship);
+    }
+
+    /// <summary>The leader's own port, if the reports still have the ship there and she is not. Null otherwise.</summary>
+    public string? GoneFrom(Ship ship) => facts.PortOf(ship) is null ? PortTold(ship) : null;
+
+    private string? PortTold(Ship ship) => LeaderFacts.LastMove(ship, Told) is { } last ? last.Facts.Station : ship.Station;
+
     private Report[] Of(EventKind kind) => [.. convoy.Where(x => x.Kind == kind)];
 }
