@@ -73,6 +73,9 @@ public sealed record LayDownHull(StationId Station, string Hull, FleetId Fleet) 
 /// <param name="Station">It receives what the project yields.</param>
 public sealed record BeginProject(StationId Station) : Command;
 
+/// <summary>Send goods to another station with merchant ships. No escort goes with them.</summary>
+public sealed record SendCargo(StationId From, StationId To, GoodAmounts Goods) : Command;
+
 /// <summary>A higher number goes first when fleets of one government want the same fuel. The default is 0.</summary>
 public sealed record SetFleetPriority(FleetId Fleet, int Priority) : Command;
 

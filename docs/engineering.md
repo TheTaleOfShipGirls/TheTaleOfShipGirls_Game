@@ -16,8 +16,17 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
-- **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part still loads those of format 6. The next two may not, and then a save is refused with a sentence. No release has been made yet.
-- Ships cannot visit another government. No order loads cargo yet, so nothing relieves a shortage. A finished hull is only reported.
+- **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and one sailing of cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
+- Ships cannot visit another government. Cargo sails only when an office orders it, one sailing at a time, so a larger world still runs dry until there are [standing shipments](plans/cargo.md). Nothing sinks it yet. A finished hull is only reported.
+
+## 2026-12-27 · A station sends goods to another
+
+B1 of the plan for [cargo](plans/cargo.md): one sailing, ordered by the office of the station that sends.
+
+- **The merchant ships are a capacity.** A scenario gives them one speed and one use of fuel, and each station an amount for a day that all its sailings share. No ship of them has a name, and no warship goes along.
+- **A cargo changes two stocks during a day.** Before, only a sailing warship did. The record of a sailing and of a landing says what the station then holds of each good, and whoever counts a stock from the news goes on from there. Cargo that a reader knows to have sailed counts on the day it is due, also while the news of its landing are on their way.
+- **The name of a sailing is made of the stations and the day.** A running number, as planned first, would have had gaps that tell of sailings nobody has reported.
+- **An older save of format 6 still loads.** A scenario without shipping sends nothing.
 
 ## 2026-12-27 · A station keeps back, builds and researches
 

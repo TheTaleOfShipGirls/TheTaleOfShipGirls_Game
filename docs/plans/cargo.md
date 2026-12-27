@@ -1,6 +1,6 @@
 # Cargo between stations
 
-Status: planned and accepted, 2026-12-27. Part B of the [orders for a station](yard-orders.md). No code yet.
+Status: B1 is built, 2026-12-27. B2 is planned and accepted. Part B of the [orders for a station](yard-orders.md).
 
 **Goal.** A shortage at one station ends because another one sent the good. A larger world keeps going without a person who gives every order.
 
@@ -63,26 +63,29 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 - **No escort is needed, and none can be given yet.** A warship sails only by an order of her fleet. Until battles exist nothing attacks a cargo, so nothing sinks.
 - **The planned convoys of a scenario stay without cargo.** The Economy module could load them, but no order would say what.
 - **Two orders of one minute for different destinations both act.** For the same destination the newer replaces the older.
-- **A sailing gets an identifier that is made:** `cargo:` and a running number. The save holds the number.
+- **A sailing gets an identifier that is made** from the two stations and the day, for example `cargo:st-a1:st-a2:2`. There is one a day to each destination, so it names one sailing. The first plan had a running number. A gap in it would have told a reader of sailings that she has not heard of.
 - **A cargo above the full mark is credited whole,** as the module does today.
 - **In one minute** cargo arrives with the ships, then the day closes, then warships take their fuel, then cargo leaves. So a cargo never takes the fuel that a warship ordered in the same minute.
 - **What is known of a stock gets harder.** Until now only a sailing warship changed a stock within a day, and she told how much fuel was left. A sailing and an arrival of cargo tell the same for each of their goods. Whoever has heard of it counts from there. This is the risky part of B1.
 - **The days until a shortage count the cargo that the reader has heard of,** on the day it is due. Of standing shipments they count those that the reader knows, as long as the last known stock of the sender allows it.
-- **A reading lists what is on its way to a station:** from where, which goods, and when it is due.
+- **A reading lists what is on its way to a station:** from where, which goods, and when it is due. Cargo stays in the list until the reader hears that it landed, so for the leader it can be past its hour.
+- **What the station then holds is told to the leader's office only,** like the fuel that a warship leaves. A port hears what comes, and not how much the sender has.
 - **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size and the midnight are measured again before B2 is handed over.
 
 ## The save
 
-Cargo at sea, the running number, what each station has sent on the present day and where to, and the standing shipments in their order. If they can be absent, saves of format 6 still load, as in part A.
+B1 adds the cargo at sea and what each station has sent on the present day and where to. Both may be absent, so saves of format 6 still load, as in part A. Loading compares them with the record of what sailed. B2 adds the standing shipments in their order.
 
 ## Tests besides
+
+The division of a day belongs to B2, and the others are there.
 
 - **Nothing is lost:** in random plays, what is in stock and at sea changes only by what is made, used and burnt.
 - The division of a day: random shipments, stocks, reserves and capacities against a second calculation written apart from the code. No capacity is passed, no reserve touched, and the order of the file decides.
 - Every refusal, alone and on the leader's word. The check before an order says the same.
 - Pairs of random plays that differ in one unheard sailing: no answer to the leader or to the receiving station differs before the news arrive.
 - Random campaigns with cargo: reloads, cuts and other steps of the clock change nothing.
-- Damaged saves: a cargo without an arrival, or due in the past, to another government, of an unknown good, or with the number of a later one.
+- Damaged saves: a cargo without an arrival, or due in the past, to another government, of an unknown good, or with the event of another one.
 
 ## Not here
 

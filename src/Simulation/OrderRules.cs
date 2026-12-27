@@ -7,7 +7,7 @@ using Maritime.Simulation.World;
 namespace Maritime.Simulation;
 
 /// <summary>Carries out the orders of one minute. See docs/adr/0005-offices-and-voyages.md.</summary>
-internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people, SupplyRules supply)
+internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people, SupplyRules supply, CargoRules cargo)
 {
     /// <summary>The code for an order that could never be handled, or null. A save may not contain one either.</summary>
     public string? Unacceptable(Order order)
@@ -24,7 +24,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
 
     /// <summary>A v1 world has no fuel, convoys or offices to command.</summary>
     public bool IsKnown(Command command) =>
-        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetReserve or LayDownHull or BeginProject or SetFleetPriority or SetFleetDelegation or AppointOfficer
+        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetReserve or LayDownHull or BeginProject or SendCargo or SetFleetPriority or SetFleetDelegation or AppointOfficer
             or AnswerLetter { Answer: LetterAnswer.Explain or LetterAnswer.Promise });
 
     public static IEnumerable<string?> Texts(Command command) => command switch
@@ -35,6 +35,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         SetReserve reserve => [reserve.Station.Value, reserve.Good],
         LayDownHull lay => [lay.Station.Value, lay.Hull, lay.Fleet.Value],
         BeginProject begin => [begin.Station.Value],
+        SendCargo send => [send.From.Value, send.To.Value, .. send.Goods?.Amounts.Keys ?? (IEnumerable<string?>)[null]],
         SetFleetPriority priority => [priority.Fleet.Value],
         SetFleetDelegation delegation => [delegation.Fleet.Value],
         AppointOfficer appoint => [appoint.Officer, appoint.Post],
@@ -59,6 +60,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             LayDownHull lay => state.Stores.LayDownRefusal(lay.Station, lay.Hull)
                 ?? (offices.GovernmentOf(lay.Fleet) != offices.GovernmentOf(lay.Station) ? EconomyCodes.ForeignFleet : null),
             BeginProject begin => state.Stores.ResearchRefusal(offices.GovernmentOf(begin.Station), begin.Station),
+            SendCargo send => cargo.Refusal(state, send),
             _ => people.Refusal(state, command)
         };
     }
@@ -72,9 +74,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         // One order acts for each office and subject: an instruction first, then the newest.
         var acting = orders.GroupBy(order => Key(state, order))
             .ToDictionary(group => group.Key, group => group.OrderBy(order => order.InstructedBy is not null).ThenBy(order => order.Number).Last());
-        foreach (var kind in new[] { OfficeKind.Leader, OfficeKind.Station, OfficeKind.Fleet, OfficeKind.Person })
+        // Cargo leaves after the warships, so it never takes the fuel that one of them was ordered to sail with.
+        foreach (var (kind, isCargo) in new[] { (OfficeKind.Leader, false), (OfficeKind.Station, false), (OfficeKind.Fleet, false), (OfficeKind.Station, true), (OfficeKind.Person, false) })
         {
-            var given = orders.Where(order => offices.Find(order.Issuer)!.Kind == kind)
+            var given = orders.Where(order => offices.Find(order.Issuer)!.Kind == kind && order.Command is SendCargo == isCargo)
                 .OrderBy(order => order.Issuer, StringComparer.Ordinal)
                 .ThenByDescending(order => order.InstructedBy is not null).ThenBy(order => order.Number).ToList();
             if (kind == OfficeKind.Fleet) (state, given) = RankFleets(state, now, given, acting.Values);
@@ -88,12 +91,13 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return state;
     }
 
-    /// <summary>One order acts for each of these. A station keeps back each good by itself, and a government has one project.</summary>
-    private static (string Issuer, (string Kind, string Id), string? Good) Key(CampaignState state, Order order) => order.Command switch
+    /// <summary>One order acts for each of these. A station keeps back each good by itself and sends to each other one, and a government has one project.</summary>
+    private static (string Issuer, (string Kind, string Id), string? Of) Key(CampaignState state, Order order) => order.Command switch
     {
         SetFuelReserve => (order.Issuer, Offices.Subject(order.Command), state.Stores.ShipGood),
         SetReserve reserve => (order.Issuer, Offices.Subject(order.Command), reserve.Good),
         BeginProject => (order.Issuer, ("project", ""), null),
+        SendCargo send => (order.Issuer, Offices.Subject(order.Command), send.To.Value),
         _ => (order.Issuer, Offices.Subject(order.Command), null)
     };
 
@@ -195,6 +199,8 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 return supply.LayDown(state, now, order, lay);
             case BeginProject begin:
                 return supply.BeginProject(state, now, order, begin.Station);
+            case SendCargo send:
+                return cargo.Send(state, now, order, send);
             case SetFleetPriority { Fleet: var ranked, Priority: var priority }:
                 // The default is not stored, so equal states stay equal.
                 return state with
@@ -217,7 +223,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         (command is SailConvoy sail ? sail.Escorts : [((DispatchEscort)command).Escort])
             .Any(ship => state.Fleet.Escorts[ship].Voyage?.Departed == now);
 
-    /// <summary>The only place that takes fuel from a station.</summary>
+    /// <summary>The only place that takes fuel for warships.</summary>
     private CampaignState Refuel(CampaignState state, SimTime now, Order order, ImmutableArray<EscortId> ships, Operations.Voyage voyage)
     {
         ImmutableArray<long> charges = [.. ships.Select(ship => state.Fleet.FuelFor(ship, map.Distance(voyage.From, voyage.To)!.Value))];
@@ -250,6 +256,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         SetReserve reserve => !state.Stores.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
         LayDownHull lay => !state.Stores.Stations.ContainsKey(lay.Station) ? OrderCodes.UnknownStation : !state.Fleet.HasFleet(lay.Fleet) ? OrderCodes.UnknownFleet : null,
         BeginProject begin => !state.Stores.Stations.ContainsKey(begin.Station) ? OrderCodes.UnknownStation : null,
+        SendCargo send => !state.Stores.Stations.ContainsKey(send.From) || !state.Stores.Stations.ContainsKey(send.To) ? OrderCodes.UnknownStation : null,
         SetFleetPriority priority => !state.Fleet.HasFleet(priority.Fleet) ? OrderCodes.UnknownFleet : null,
         SetFleetDelegation delegation => !state.Fleet.HasFleet(delegation.Fleet) ? OrderCodes.UnknownFleet : null,
         AppointOfficer or AnswerLetter => people.Unknown(state, office, command),

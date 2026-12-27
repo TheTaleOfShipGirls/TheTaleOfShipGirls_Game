@@ -139,16 +139,17 @@
       "workGood": "supplies",
       "classes": [
         {"id": "yard", "makes": {"supplies": 16}, "uses": {"fuel": 5, "supplies": 11}, "opening": {"fuel": 420, "steel": 40, "supplies": 120, "iron": 63},
-          "reserve": {"fuel": 60, "supplies": 30}, "full": {"fuel": 900, "steel": 200, "supplies": 400, "iron": 300}, "hasYard": true, "worksPerDay": 4},
+          "reserve": {"fuel": 60, "supplies": 30}, "full": {"fuel": 900, "steel": 200, "supplies": 400, "iron": 300}, "hasYard": true, "worksPerDay": 4, "shippingPerDay": 60},
         {"id": "port", "makes": {}, "uses": {"fuel": 3, "supplies": 7}, "opening": {"fuel": 120, "supplies": 80},
-          "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250}, "hasYard": false, "worksPerDay": 0},
+          "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250}, "hasYard": false, "worksPerDay": 0, "shippingPerDay": 60},
         {"id": "ore port", "makes": {"iron": 13}, "uses": {"fuel": 3, "supplies": 7}, "opening": {"fuel": 120, "supplies": 160, "iron": 90},
-          "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250, "iron": 350}, "hasYard": false, "worksPerDay": 0}
+          "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250, "iron": 350}, "hasYard": false, "worksPerDay": 0, "shippingPerDay": 60}
       ],
       "works": {"input": "iron", "inputAmount": 5, "output": "steel", "outputAmount": 2},
       "hulls": [{"id": "escort", "material": "steel", "terms": {"days": 9, "perDay": 5}, "afterProject": {"days": 6, "perDay": 8}}],
       "project": {"days": 21, "good": "essence", "amount": 8},
       "awakening": {"good": "essence", "amount": 4},
+      "shipping": {"speedKnots": 8, "burnMilliPerNm": 40},
       "labels": [{"good": "fuel", "name": "Fuel"}, {"good": "steel", "name": "Steel"}, {"good": "supplies", "name": "Supplies"},
         {"good": "iron", "name": "Iron"}, {"good": "essence", "name": "Essence", "unit": "vials"}]
     },

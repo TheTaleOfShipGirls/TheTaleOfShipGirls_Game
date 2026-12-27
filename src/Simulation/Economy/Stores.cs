@@ -20,10 +20,21 @@ public sealed record YardJob(string Hull, int DaysDone, int Days, long PerDay, Y
 public sealed record YardOrder(string Fleet, long Since);
 
 /// <summary>What each cargo ship of a convoy still has aboard. A ship can be empty if there was too little to go round.</summary>
-public sealed record Cargo(StationId To, ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, long>> Ships)
+/// <param name="Voyage">Of merchant ships that sail by themselves. They count as one ship. Null for a convoy.</param>
+public sealed record Cargo(StationId To, ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, long>> Ships, CargoVoyage? Voyage = null)
 {
+    public GoodAmounts Goods => new(Ships.Values.SelectMany(x => x).GroupBy(x => x.Key).Select(x => KeyValuePair.Create(x.Key, x.Sum(share => share.Value))));
+
     public long Total(string good) => Ships.Values.Sum(share => share.GetValueOrDefault(good));
 }
+
+/// <summary>What the campaign wants to know of a sailing. The module only carries it.</summary>
+/// <param name="Event">The number of its record.</param>
+public sealed record CargoVoyage(StationId From, SimTime Departed, SimTime Arrives, long Event);
+
+/// <summary>What left one station for another on the day that is open.</summary>
+/// <param name="Amount">Of all goods together.</param>
+public sealed record CargoSent(long Amount, long Event);
 
 /// <summary>A project that has ended stays here with all its days done.</summary>
 public sealed record Project(StationId Receiver, int DaysDone);
@@ -44,6 +55,9 @@ public sealed record Stores
     public long Day { get; private init; }
     public ImmutableSortedDictionary<StationId, StationStores> Stations { get; private init; } = ImmutableSortedDictionary<StationId, StationStores>.Empty;
     public ImmutableSortedDictionary<ConvoyId, Cargo> Cargo { get; private init; } = ImmutableSortedDictionary<ConvoyId, Cargo>.Empty;
+
+    /// <summary>Of the day that is open. The next one begins empty.</summary>
+    public ImmutableSortedDictionary<(StationId From, StationId To), CargoSent> Sent { get; private init; } = ImmutableSortedDictionary<(StationId, StationId), CargoSent>.Empty;
 
     /// <summary>One for each government that ever began one.</summary>
     public ImmutableSortedDictionary<string, Project> Projects { get; private init; } = ImmutableSortedDictionary.Create<string, Project>(StringComparer.Ordinal);
@@ -71,11 +85,11 @@ public sealed record Stores
         IEnumerable<KeyValuePair<ConvoyId, Cargo>> cargo, IEnumerable<KeyValuePair<string, Project>> projects) =>
         Restore(EconomyRules.From(plan, stations), day, stores, cargo, projects);
 
-    /// <summary>No order loads cargo yet, so a save has none.</summary>
     /// <exception cref="InvalidDataException">The saved stocks do not fit the scenario.</exception>
-    public static Stores Restore(Scenario scenario, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores, IEnumerable<KeyValuePair<string, Project>> projects)
+    public static Stores Restore(Scenario scenario, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores, IEnumerable<KeyValuePair<string, Project>> projects,
+        IEnumerable<Cargo> cargo, IEnumerable<KeyValuePair<(StationId, StationId), CargoSent>> sent)
     {
-        var restored = Restore(RulesOf(scenario), day, stores, [], projects);
+        var restored = Restore(RulesOf(scenario), day, stores, cargo.Select(x => KeyValuePair.Create(NameOf(x.Voyage!.From, x.To, x.Voyage.Departed), x)), projects) with { Sent = sent.ToImmutableSortedDictionary() };
         // Nothing refills a station without an economy.
         return restored.Rules.ClosesDays || restored.Stations.All(x => x.Value.Stock.All(stock => stock.Value <= restored.Rules.Stations[x.Key].Opening[stock.Key]))
             ? restored : throw new InvalidDataException(SaveCodes.Invalid);
@@ -208,6 +222,35 @@ public sealed record Stores
             [.. share.Select(x => new EconomyEntry(day, EconomyCodes.CargoLost, convoy.Value, x.Key, x.Value, Ship: ship))]);
     }
 
+    /// <summary>A colon never appears in an identifier. To each station there is one sailing a day, so this names it and tells of no other.</summary>
+    internal static ConvoyId NameOf(StationId from, StationId to, SimTime departed) => new($"cargo:{from}:{to}:{departed.Minutes / SimTime.MinutesPerDay + 1}");
+
+    /// <summary>Both stations exist, and there is a way between them.</summary>
+    /// <param name="fuel">What the sailing burns.</param>
+    internal string? SendRefusal(StationId from, StationId to, IReadOnlyDictionary<string, long> goods, long fuel)
+    {
+        if (goods.Keys.Any(good => !Rules.Goods.Contains(good))) return EconomyCodes.UnknownGood;
+        if (goods.Count == 0 || goods.Values.Any(amount => amount <= 0)) return OrderCodes.Amount;
+        var room = Rules.ShippingFrom(from) - Sent.Where(x => x.Key.From == from).Sum(x => x.Value.Amount);
+        foreach (var amount in goods.Values)
+        {
+            if (amount > room) return EconomyCodes.ShippingCapacity;
+            room -= amount;
+        }
+        if (Sent.ContainsKey((from, to))) return EconomyCodes.ShippingBusy;
+        return fuel > Stations[from].Free(ShipGood) ? OrderCodes.FuelReserve
+            : goods.Any(x => x.Value > Stations[from].Free(x.Key) - (x.Key == ShipGood ? fuel : 0)) ? EconomyCodes.CargoReserve : null;
+    }
+
+    /// <summary>Merchant ships leave with these goods. The fuel for the whole way is burnt.</summary>
+    internal (Stores Next, ConvoyId Name) Send(StationId to, IReadOnlyDictionary<string, long> goods, long fuel, CargoVoyage voyage)
+    {
+        Allow(SendRefusal(voyage.From, to, goods, fuel));
+        var name = NameOf(voyage.From, to, voyage.Departed);
+        var next = Load(name, voyage.From, to, goods, [name.Value], fuel);
+        return (next with { Cargo = next.Cargo.SetItem(name, next.Cargo[name] with { Voyage = voyage }), Sent = Sent.Add((voyage.From, to), new(goods.Values.Sum(), voyage.Event)) }, name);
+    }
+
     private (Stores Next, Cargo Cargo) Take(ConvoyId convoy, long day)
     {
         Expect(day);
@@ -247,8 +290,15 @@ public sealed record Stores
     internal Stores WithJob(StationId station, YardJob? job) =>
         this with { Stations = Stations.SetItem(station, Stations[station] with { Job = job }) };
 
+    /// <summary>For a look-ahead of someone who has not heard of every sailing.</summary>
+    internal Stores WithCargo(IEnumerable<ConvoyId> hidden, Func<StationId, CargoSent, bool> isSent) => this with
+    {
+        Cargo = Cargo.RemoveRange(hidden),
+        Sent = Sent.RemoveRange(Sent.Where(x => !isSent(x.Key.From, x.Value)).Select(x => x.Key))
+    };
+
     /// <summary>For a look at one station, which without cargo and projects depends on no other.</summary>
-    internal Stores Only(StationId station) => this with { Projects = Projects.Clear(), Stations = Stations.Where(x => x.Key == station).ToImmutableSortedDictionary() };
+    internal Stores Only(StationId station) => this with { Cargo = Cargo.Clear(), Sent = Sent.Clear(), Projects = Projects.Clear(), Stations = Stations.Where(x => x.Key == station).ToImmutableSortedDictionary() };
 
     /// <summary>Fuel for ships that sail without cargo. How much they burn is for the caller to say.</summary>
     public Stores Release(StationId station, long amount)
@@ -330,7 +380,7 @@ public sealed record Stores
             stations[next.Receiver] = stations[next.Receiver].Add(Rules.Project!.Good, Rules.Project.Amount);
             entries.Add(new(day, EconomyCodes.ProjectComplete, government));
         }
-        return (this with { Day = day, Stations = stations.ToImmutable(), Projects = projects.ToImmutable() }, entries.ToImmutable());
+        return (this with { Day = day, Sent = Sent.Clear(), Stations = stations.ToImmutable(), Projects = projects.ToImmutable() }, entries.ToImmutable());
     }
 
     private StationStores Work(StationId id, StationStores station, long day, ImmutableArray<EconomyEntry>.Builder entries)

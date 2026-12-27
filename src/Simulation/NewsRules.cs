@@ -80,8 +80,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var sailing = item.Kind == EventKind.CommitmentJudged ? ShipOf(state, facts.Person!)!.Voyage : null;
         var place = item.Kind switch
         {
-            EventKind.Departed or EventKind.Assigned => facts.From,
-            EventKind.Arrived or EventKind.ShortageBegan or EventKind.ShortageEnded or EventKind.HullLaidDown or EventKind.HullFinished or EventKind.ProjectEnded => facts.Station,
+            EventKind.Departed or EventKind.Assigned or EventKind.CargoSailed => facts.From,
+            EventKind.Arrived or EventKind.CargoArrived or EventKind.ShortageBegan or EventKind.ShortageEnded or EventKind.HullLaidDown or EventKind.HullFinished or EventKind.ProjectEnded => facts.Station,
             EventKind.PromiseJudged => state.Convoys.Plans[new(facts.Convoy!)].To,
             EventKind.TookPost or EventKind.LetterSent => StationOf(state, facts.Person!),
             EventKind.LetterClosed => StationOf(state, own!.Issuer),

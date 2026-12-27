@@ -48,13 +48,14 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | --- | --- |
 | `plan.goods` | The names of all goods |
 | `plan.shipGood`, `plan.workGood` | What ships burn. What a station needs to work at all: if it is short of it, its works and its yard rest that day |
-| `plan.classes[]` | `id`, and for each station of the class: `makes` and `uses` a day, `opening` (the stock at the start), `reserve` (kept back from departing ships at the start), `full` (it makes no more above this), `hasYard`, and `worksPerDay`, the most its works put out in a day. All are required |
+| `plan.classes[]` | `id`, and for each station of the class: `makes` and `uses` a day, `opening` (the stock at the start), `reserve` (kept back from departing ships at the start), `full` (it makes no more above this), `hasYard`, and `worksPerDay`, the most its works put out in a day. All are required. Optional is `shippingPerDay`, the most that may leave as cargo in a day, all goods and destinations together. Without it nothing leaves, and with it the plan needs `shipping` |
 | `plan.works` | Optional. One batch of the works: `input`, `inputAmount`, `output`, `outputAmount` |
-| `plan.hulls[]` | Required, can be empty. `id`, `material`, and `terms` and `afterProject`, each with `days` and `perDay`: what a hull takes before and after its government's project. No order lays one down yet |
-| `plan.project` | Optional. `days`, and then `amount` of `good`. No order begins it yet |
+| `plan.hulls[]` | Required, can be empty. `id`, `material`, and `terms` and `afterProject`, each with `days` and `perDay`: what a hull takes before and after its government's project. |
+| `plan.project` | Optional. `days`, and then `amount` of `good`. |
 | `plan.awakening` | Optional. `good` and `amount` that an awakening costs. Nothing awakens yet |
+| `plan.shipping` | Optional. The merchant ships that carry cargo: `speedKnots`, and `burnMilliPerNm`, thousandths of the fuel for each nautical mile. A sailing burns the fuel for the whole way when it leaves, rounded up |
 | `plan.labels[]` | Optional. `good`, the `name` that is shown for it, and optionally its `unit`. Without them the identifier is shown, and `t`. They never affect a result, and they may change under a saved campaign |
-| `stations[]` | `id` and `class`, once for every station of the scenario. Optional are its own `makes` and its own `opening`, which replace the class's figure for the goods they name, and its own `worksPerDay` |
+| `stations[]` | `id` and `class`, once for every station of the scenario. Optional are its own `makes` and its own `opening`, which replace the class's figure for the goods they name, and its own `worksPerDay` and `shippingPerDay` |
 
 - A station that makes a good needs a `full` above 0 for it, and works need one for what they put out.
 - Names of goods and classes are not blank and have no outer spaces, line breaks or control characters. Their order in the file does not matter.
@@ -88,6 +89,7 @@ A developer format for tests and comparisons, not for published data. It has no 
 | Keep fuel back | `issuer`, `station`, `fuelReserve`: whole tonnes | The post of that station |
 | Keep any good back | `issuer`, `station`, `good`, `amount` | The post of that station. For what ships burn it is the same order as the one above |
 | Lay down a hull | `issuer`, `station`, `hull`: its class, `fleet`: the one it will join | The post of that station |
+| Send cargo | `issuer`, `station`, `destination`, `cargo`: an object from good to amount | The post of `station` |
 | Begin the project | `issuer`, `project`: the station that receives the yield | The leader |
 | Rank a fleet | `issuer`, `fleet`, `priority`: any integer, higher first, 0 at the start | The leader |
 | Delegate a fleet | `issuer`, `fleet`, `delegation`: `delegated`, or `limited` as at the start | The leader |
@@ -102,7 +104,7 @@ A developer format for tests and comparisons, not for published data. It has no 
 
 Exit 1 reports `INVALID_REPLAY` for a malformed file and `REPLAY_TIME` for times that are out of order or leave an order no time to act. `ORDER_ISSUER` means a blank issuer, or in v2 one that is no office or character. Other codes that stop a replay are `ORDER_COMMAND` (not available in v1), `ORDER_INSTRUCTION` (`instructedBy` or `askedLeader` for something other than a post, for another government's leader, or both at once), `ORDER_TEXT`, `UNKNOWN_DISRUPTION` and `DISRUPTION_USED`. An order that cannot be carried out is logged with its reason, for example `NO_ROUTE`, and the replay continues.
 
-Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1: `UNKNOWN_ESCORT`, `UNKNOWN_STATION`, `ESCORT_UNDER_WAY`, `ALREADY_THERE` and `NO_ROUTE`. Orders for a station add `UNKNOWN_GOOD`, `UNKNOWN_HULL_CLASS`, `NO_YARD`, `YARD_BUSY`, `FOREIGN_FLEET`, `NO_PROJECT` and `PROJECT_TAKEN`.
+Reasons in v2: `NOT_AUTHORIZED`, `UNKNOWN_CONVOY`, `CONVOY_SAILED`, `CONVOY_ESCORTS` (none, repeated, or of another fleet), `ESCORT_ELSEWHERE`, `SHIP_COMMITTED` (another order of that minute took her), `FUEL_RESERVE`, `FOREIGN_DESTINATION` (a station of another government, which she could not leave), `UNKNOWN_FLEET`, `ORDER_AMOUNT`, `OFFICE_VACANT`, `UNKNOWN_OFFICER`, `UNKNOWN_POST`, `NOT_AN_OFFICER`, `ALREADY_APPOINTED`, `UNKNOWN_LETTER` (not written, or to someone else), `ALREADY_ANSWERED` and `EXPIRED`, besides those of v1: `UNKNOWN_ESCORT`, `UNKNOWN_STATION`, `ESCORT_UNDER_WAY`, `ALREADY_THERE` and `NO_ROUTE`. Orders for a station add `UNKNOWN_GOOD`, `UNKNOWN_HULL_CLASS`, `NO_YARD`, `YARD_BUSY`, `FOREIGN_FLEET`, `NO_PROJECT` and `PROJECT_TAKEN`. Cargo adds `NO_SHIPPING` (nothing may leave that station), `SHIPPING_CAPACITY` (more than may still leave that day), `SHIPPING_BUSY` (cargo has left for that station that day) and `CARGO_RESERVE`. It asks for them in this order: `NO_SHIPPING`, `ALREADY_THERE`, `FOREIGN_DESTINATION`, `NO_ROUTE`, `UNKNOWN_GOOD`, `ORDER_AMOUNT`, `SHIPPING_CAPACITY`, `SHIPPING_BUSY`, `FUEL_RESERVE`, `CARGO_RESERVE`. The state output does not show cargo at sea yet.
 
 # World file v1
 

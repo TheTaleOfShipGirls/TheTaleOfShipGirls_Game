@@ -81,7 +81,10 @@ public enum EventKind
     HullLaidDown,
     HullFinished,
     ProjectBegun,
-    ProjectEnded
+    ProjectEnded,
+    /// <summary>The subject is the name of the cargo.</summary>
+    CargoSailed,
+    CargoArrived
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>
@@ -93,6 +96,7 @@ public static class Reasons
     public const string ByOffice = "ORDERED_BY_OFFICE";
     public const string ConvoySailed = "CONVOY_SAILED";
     public const string ShipSailed = "SHIP_SAILED";
+    public const string CargoSailed = "CARGO_SAILED";
     public const string InTime = "ARRIVED_IN_TIME";
     public const string DelayedAtSea = "DELAYED_AT_SEA";
     public const string RouteInterrupted = "ROUTE_INTERRUPTED";
@@ -138,6 +142,10 @@ public sealed record EventFacts
     /// <summary>Tonnes in the station after the whole order. Only for the leader's office.</summary>
     public long? FuelLeft { get; init; }
     public string? Good { get; init; }
+    /// <summary>What a cargo contains.</summary>
+    public GoodAmounts? Goods { get; init; }
+    /// <summary>What the station then holds of these goods, and of the fuel if cargo sailed. Only for the leader's office.</summary>
+    public GoodAmounts? Left { get; init; }
     /// <summary>What was missing on the first day of a shortage. Null for works and yards.</summary>
     public long? Missing { get; init; }
     /// <summary>How many days in a row closed with a shortage that has ended.</summary>
