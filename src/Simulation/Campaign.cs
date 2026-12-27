@@ -130,7 +130,7 @@ public sealed class Campaign
 
     /// <summary>
     /// The code that would refuse this command if it were given now, or null. An order acts in the next
-    /// minute, after its escorts may have arrived. Orders still waiting are ignored. Name an office to
+    /// minute, after its escorts may have arrived and a day may have closed. Orders still waiting are ignored. Name an office to
     /// check its authority too.
     /// </summary>
     public string? Preview(Command command, string? office = null)
@@ -141,7 +141,7 @@ public sealed class Campaign
         var ships = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => ImmutableArray<EscortId>.Empty };
         var fleet = ships.Distinct().Where(ship => state.Fleet.Escorts.TryGetValue(ship, out var found) && found.Voyage?.Arrives == next)
             .Aggregate(state.Fleet, (moved, ship) => moved.Arrive(ship, next));
-        return rules.Refusal(state with { Fleet = fleet }, office, command);
+        return rules.Refusal(state with { Fleet = fleet, Stores = supply.StoresAt(state, next) }, office, command);
     }
 
     /// <summary>

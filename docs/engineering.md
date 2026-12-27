@@ -29,13 +29,14 @@ The core's half of the [station's page](plans/station-figures.md).
 
 ## 2026-12-26 · What the leader has heard, and no more
 
-Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more.
+Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more. A second round of the review found that the repair itself had made the check slow in a large world with a delay of a day: it copied the whole record for each unheard sailing. Now it walks the record once.
 
 - **The check before an order** called it refused because the ship had sailed unheard. It now answers for all that the person who decides has heard, vacant posts included. The order itself is still refused.
 - **A forecast** said that a promise would be missed because a ship it needed had left unheard. The check and the forecast now try an order from the same state: without anything that is still news.
 - The first version took back only the oldest unheard sailing of a ship. An independent review sent a ship out twice within one delay, and the check stopped with an error. Now all of them are taken back. A random test compares pairs of plays that differ in one unheard order.
 - **Who holds a post, and how someone stands with the leader,** came from the present state. Both are now worked out from the events she was told of. The save did not change.
 - **In the port where she is, she sees which ships are gone.** Before, the fuel was that of the minute and the list of ships was not.
+- **Left from the review of the economy:** a save with a departure that does not say what fuel it left is refused, where before a reading stopped with an error. The check of a single command in the last minute of a day counts the close of that day.
 
 ## 2026-12-26 · Stations make, use and lack goods
 
@@ -48,6 +49,11 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - **A forecast no longer tells of a sailing that the person has not heard of.** It counted the fuel of such ships. That fault was older, see [ADR-0012](adr/0012-news-takes-time.md). The first mend made every officer count what the leader had read. The review found that an officer then forgot her own ships, and that a day was lost between a close and its news. Both have tests.
 - **Saves have format 6 and rules 7, and older ones are refused.** All ten stored saves, and 31 more from the runs of the samples, are the same as before if a script outside the game renames the fuel and the phases in them.
 - The phases of a minute have new numbers with room between them, so the next one does not break saves by its number.
+
+## 2026-12-26 · A hand test for a player's own world
+
+- The [checklist](hand-test.md) now goes on with the world map, its colours and list, pictures of officers, and a file that does not say whose the land is. A script tried the main steps in a window with a world of 96 stations. The review found that the map does not take keys after a button was pressed, so the step says how to reach it.
+- **A check in a window can wait for ever for a drawn picture.** It happened three times during this walk, not always at the same place, with the program idle. When the script asked for the drawing itself, it ran through. The likely cause is that macOS draws nothing for a window that is covered, but nobody saw that. The checks are unchanged.
 
 ## 2026-12-26 · Leftovers on the screens
 

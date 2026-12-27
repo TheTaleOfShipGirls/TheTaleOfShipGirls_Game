@@ -17,6 +17,10 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         Schedule = state.Schedule.Add(new(SimTime.MinutesPerDay), Phase.DayEnd, "", new DayDue())
     };
 
+    /// <summary>What an order finds that acts in this minute, which is the next one: a day that ends then has closed before it.</summary>
+    public Stores StoresAt(CampaignState state, SimTime next) =>
+        closesDays && next.Minutes % SimTime.MinutesPerDay == 0 ? state.Stores.CloseDay(History.DayOf(next)).Next : state.Stores;
+
     /// <summary>After arrivals and losses and before orders, in the first minute of the next day.</summary>
     public CampaignState Close(CampaignState state, SimTime now)
     {
@@ -200,6 +204,8 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         var changes = daybook.ReserveChanges;
         if (!(news.Delay == 0 ? changes.IsEmpty : changes.All(x => x is { Before: >= 0, Time: >= 0, By: not null } && offices.Find(x.By) is not null && x.Time <= now.Minutes && rules.Stations.ContainsKey(new(x.Station)) && x.Good == state.Stores.ShipGood)
             && changes.Zip(changes.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time))) return false;
+        // What a sailing left is what everyone who hears of it counts from.
+        if (state.Events.All.Any(x => x.Kind == EventKind.Departed && x.Facts.FuelLeft is null or < 0)) return false;
         if (!closesDays) return state.Stores.Day == 0 && due.Count == 0 && daybook is { Troubles.IsEmpty: true, Closings.IsEmpty: true } && shortages.Count == 0;
         return state.Stores.Day == today && due.SequenceEqual([(today + 1) * SimTime.MinutesPerDay])
             && AreTroubles(daybook.Troubles, today) && daybook.IsInOrder

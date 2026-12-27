@@ -52,7 +52,7 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 
 /// <summary>What an office may read of a station of its government. News take time, so it can be older than what is there now.</summary>
 /// <param name="Day">The day whose close the figures are from, 0 for the start. Null if the scenario has no economy.</param>
-/// <param name="IsPresent">The figures are those of this minute. Otherwise ships that left since and were heard of are counted, and nothing else.</param>
+/// <param name="IsPresent">The figures are those of this minute. Otherwise the stock of the fuel is what the last ship left that sailed since and was heard of. Her report says it, so it can lack what others took before her.</param>
 public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard);
 
 /// <param name="Name">The identifier, if the scenario gives no name.</param>
