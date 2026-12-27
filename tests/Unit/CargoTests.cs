@@ -402,6 +402,18 @@ public class CargoTests
         }
     }
 
+    /// <summary>Without cargo the port is short on day 12. This one lands in the minute in which that day closes, and counts for it.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void Cargo_that_lands_at_the_close_is_in_time(int delay)
+    {
+        var campaign = At(Give(At(Start(Sample(delay)), 12 * Day - 1801), Yard, Send(60)), 12 * Day - 1800 + delay);
+        for (var minute = campaign.Now.Minutes; minute < 15 * Day; minute += 60)
+            Assert.Equal((minute, 21, 21), (minute, Short(At(campaign, minute), Leader), Short(campaign, Harbor)));
+    }
+
     /// <summary>
     /// Random sailings, some of which land in the minute of a close. Once an office has heard of all of them, each good runs short on
     /// the day that it was told.
@@ -574,6 +586,36 @@ public class CargoTests
     [InlineData(7)]
     [InlineData(999)]
     public void News_of_an_event_that_is_not_there_are_refused(int item) => Refused(state => state["news"]![0]!["event"] = item);
+
+    [Fact]
+    public void Cargo_that_was_due_needs_its_landing() => Refused(state =>
+        state["events"]!.AsArray().Single(x => (int)x!["kind"]! == (int)EventKind.CargoArrived)!["kind"] = (int)EventKind.ShortageEnded);
+
+    /// <summary>
+    /// The leader told the port to send, and saw the cargo land an hour later where she is. The office that receives it knew at
+    /// once, because its holder is in the other port. So no news are on the way that would hold the sailing when midnight cuts its day.
+    /// </summary>
+    [Fact]
+    public void What_a_sailing_left_is_known_after_its_day_was_cut()
+    {
+        var file = Sample(1440);
+        file = file with
+        {
+            Fixture = null,
+            Routes = [.. file.Routes.Select(x => x with { DistanceNm = 8 })],
+            Posts = [.. file.Posts.Select(x => x.Id switch { "po-a1" => x with { Holder = "ch-a3" }, "po-a2" => x with { Holder = "ch-a2" }, _ => x })]
+        };
+        var campaign = Start(file);
+        campaign.MostRecords = 0;
+        Give(At(campaign, 2000), Harbor, new SendCargo(Away, Home, Of(("supplies", 5))), Leader);
+        Assert.Equal(68, Left(At(campaign, 2061)));
+        Assert.Equal(68, Left(At(campaign, 2 * Day - 1)));
+        Assert.Equal(68, Left(At(campaign, 2 * Day + 10)));
+        campaign = Campaign.Load(Scenario.From(file), campaign.Save());
+        Assert.Equal(68, Left(campaign));
+
+        static long Left(Campaign campaign) => campaign.Read(Leader, Away)!.Goods.Single(x => x.Good == "supplies").Stock;
+    }
 
     [Fact]
     public void Cargo_needs_its_minute_in_the_schedule() => Refused(state =>
