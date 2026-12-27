@@ -32,7 +32,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         var stations = facts.World.Stations.Select(x =>
         {
             var stock = facts.Stock(x.Id);
-            return new StationMark(x.Id, story.NameOf(x.Id), story.NameOf(x.Government), (char)('A' + governments.IndexOf(x.Government)), stock is not null,
+            return new StationMark(x.Id, story.NameOf(x.Id), story.NameOf(x.Government), MarkOf(governments.IndexOf(x.Government)), stock is not null,
                 stock is null ? null : story.HolderName(CommandOf(x.Id)), stock?.Fuel, stock is null ? null : ShipsIn(x.Id).Count());
         });
         var atSea = story.Sailed is not null && story.Arrived is null;
@@ -42,6 +42,9 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         return new([.. stations], [.. routes], new(story.Plan.Id, story.Name, story.Plan.From, story.Plan.To, story.Status, story.Departures.Count,
             atSea ? null : story.Arrived is null ? story.Plan.From : story.Plan.To, story.Share));
     }
+
+    /// <summary>There are more nations than letters in a large scenario. The rest share a dot, and their names tell them apart.</summary>
+    private static char MarkOf(int government) => government < 26 ? (char)('A' + government) : '•';
 
     public string Introduction() => $"You lead the {story.NameOf(facts.Government)}. {story.NameOf(story.Plan.Fleet)} is to sail {story.Name}, "
         + $"and you promised to meet {story.NameOf(story.Officer)} at {story.NameOf(story.Meeting.Station!)}.";

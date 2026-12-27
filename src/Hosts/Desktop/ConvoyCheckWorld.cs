@@ -42,6 +42,7 @@ internal sealed partial class ConvoyCheck
             await FollowConvoy("interrupted");
         }
         await EveryPixel();
+        await OwnPorts();
         await Refusals();
     }
 
@@ -221,6 +222,80 @@ internal sealed partial class ConvoyCheck
         Expect(Globe.Station?.Id == "st-a2", "a press works while the clock runs");
         await Press(Key.P);
         await Leave();
+    }
+
+    /// <summary>A run on a world of the player's: the ports lie where that world has them, and one that it does not name is said to be missing.</summary>
+    private async Task OwnPorts()
+    {
+        const string first = """{"id":"st-a1","name":"One","position":[20,170],"zone":"z","nation":"n"},{"id":"st-a2","name":"Two","position":[-10,-170],"zone":"z","nation":"n"}""",
+            near = """,{"id":"st-b1","name":"Three","position":[-10.1,-170],"zone":"z","nation":"n"},{"id":"st-b2","name":"Four","position":[25,-150],"zone":"z","nation":"n"},{"id":"st-c1","name":"Five","position":[-25,150],"zone":"z","nation":"n"}""";
+        var folder = Directory.CreateTempSubdirectory("world-check-").FullName;
+        var file = Path.Combine(folder, "world.json");
+        void Load(string stations)
+        {
+            File.WriteAllText(file, """{"schemaVersion":1,"view":{"north":60,"south":-60,"west":0},"land":[],"zones":[{"id":"z","name":"Sea","anchor":[0,170],"outline":[[50,140],[50,220],[-50,220],[-50,140]]}],"nations":[{"id":"n","name":"Nation"}],"stations":[STATIONS],"routes":[ROUTES]}"""
+                .Replace("STATIONS", stations).Replace("ROUTES", stations.Contains("st-a2") ? """{"from":"st-a1","to":"st-a2","waypoints":[[0,175]]}""" : ""));
+            scene.LoadWorld(file);
+            scene.GoToStart();
+            Expect(scene.World is not null, "the world of the check can be used");
+        }
+        Sea Drawing() => All().OfType<Sea>().Single();
+        Vector2 Sign(string id) => On(Drawing(), Drawing().Ports.Ports[id]);
+
+        byKeyboard = false;
+        await Use("calm");
+        Expect(!Drawing().Ports.IsOnWorld && Drawing().Ports.Missing.Count == 0 && !Has("map-note") && Drawing().Ports.Ports["st-a1"] == new Maritime.Desk.ChartPoint(0.27f, 0.22f), "the program's own world leaves the drawing of the sample as it is");
+        await Leave();
+        Load(first + near);
+        foreach (var keyboard in new[] { false, true })
+        {
+            byKeyboard = keyboard;
+            await Use("calm");
+            await Look("ports-1-start");
+            Expect(Drawing().Ports.IsOnWorld && Sign("st-a1").X < Sign("st-a2").X && Sign("st-a2").X < Sign("st-b2").X && Sign("st-c1").X < Sign("st-a1").X, "ports on both sides of the date line lie side by side");
+            Expect(Sign("st-b2").Y < Sign("st-a1").Y && Sign("st-a1").Y < Sign("st-a2").Y && Sign("st-a2").Y < Sign("st-c1").Y, "north is up");
+            Expect(Has("map-note") && Says("no loaded world names it: Ashmouth") && !Has("station-st-c2"), "a port that the world does not name is said to be missing");
+            foreach (var id in new[] { "st-a1", "st-a2", "st-b1", "st-b2", "st-c1" })
+            {
+                await Use($"station-{id}");
+                Expect(Has("panel") && scene.FocusKey() is not null, $"{id} can be opened on the map");
+                if (id == "st-a1") await Look("ports-2-panel");
+                await CloseTop();
+            }
+            await Press(Key.T);
+            Expect(All().OfType<Label>().Any(x => x.Text.Contains("Ashmouth", StringComparison.Ordinal)), "the missing port is in the list");
+            await CloseTop();
+            await Use(Next);
+            await Use("pick-convoy-0");
+            await Use("confirm");
+            await To(14999);
+            var early = Drawing().Ports.Convoy!.Value;
+            await To(15300);
+            var late = Drawing().Ports.Convoy!.Value;
+            await Look("ports-3-sea");
+            Expect(late.Y > early.Y && late != early && Drawing().Marked.Count == 1, "the convoy goes along its route by the plan");
+            await To(17000);
+            Expect(Drawing().Ports.Convoy == Drawing().Ports.Ports["st-a2"], "it lies at the port when its arrival was told");
+            await Look("ports-4-arrived");
+            await Leave();
+        }
+        byKeyboard = false;
+        Load(first[..first.IndexOf(",{", StringComparison.Ordinal)]);
+        await Use("calm");
+        Expect(Drawing().Ports.Ports.Count == 1 && Says("Saltmere") && Says("and 2 more"), "one port alone has a place, and the others are named");
+        await Use(Next);
+        await Use("pick-convoy-0");
+        await Use("confirm");
+        await To(15000);
+        Expect(Drawing().Ports.Convoy is null && Has("convoy"), "a convoy to a port without a place can still be opened");
+        await Look("ports-5-one");
+        await Use("convoy");
+        Expect(Says("Convoy CV-1"), "and tells where it goes");
+        await CloseTop();
+        await Leave();
+        Directory.Delete(folder, recursive: true);
+        scene.LoadWorld(null);
+        scene.GoToStart();
     }
 
     private async Task Refusals()

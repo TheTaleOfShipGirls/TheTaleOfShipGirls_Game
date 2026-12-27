@@ -93,45 +93,6 @@ public partial class Convoy
         return sheet;
     }
 
-    private Control MapView()
-    {
-        var map = Desk!.Map;
-        var sea = new Sea().Keyed("sea").At(0, 0, 1, 1, RailWidth, toX: view.Panel is null ? 0 : -PanelWidth);
-        sea.Show(map);
-        // What lies under a window or the inbox cannot be reached with Tab.
-        if (view.Window is not null || view.HasSide) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        foreach (var station in map.Stations)
-        {
-            var place = Sea.PlaceOf(station.Id);
-            var text = station.Name + (station.IsYours ? $"\n{station.Commander} · {station.Fuel} t fuel\n{station.ShipsInPort} in port" : $"\n{station.Government}");
-            var button = Press($"station-{station.Id}", text, () => Follow(new(Place.Station, station.Id, station.Name)), "OnMap").At(place.X, place.Y, place.X, place.Y);
-            // Beside or above the sign, where no route runs.
-            if (station.Id == "st-b1") (button.GrowHorizontal, button.GrowVertical, button.OffsetLeft, button.OffsetRight) = (GrowDirection.Begin, GrowDirection.Both, -24, -24);
-            else if (station.Id.StartsWith("st-c", StringComparison.Ordinal)) (button.GrowHorizontal, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, 24, 24);
-            else (button.GrowHorizontal, button.GrowVertical, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, GrowDirection.Begin, -24, -24);
-            sea.AddChild(button);
-        }
-        var convoy = map.Convoy;
-        var (from, to) = (Sea.PlaceOf(convoy.From), Sea.PlaceOf(convoy.To));
-        // At sea it stands at the middle of the route, because nobody has told the leader where it is.
-        var at = convoy.Port is { } port ? Sea.PlaceOf(port) : (from + to) / 2;
-        var marker = Press("convoy", $"{convoy.Name} · {convoy.Status}" + (convoy.Escorts > 0 ? $"\n{convoy.Escorts} escort{(convoy.Escorts == 1 ? "" : "s")}" : ""),
-            () => Follow(new(Place.Convoy, convoy.Id, convoy.Name)), "Dark").At(at.X, at.Y, at.X, at.Y);
-        if (convoy.IsAtSea) (marker.GrowHorizontal, marker.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
-        else
-        {
-            // Below the station, towards the middle of the drawing.
-            var side = at.X < 0.5f ? 22 : -22;
-            marker.GrowHorizontal = side > 0 ? GrowDirection.End : GrowDirection.Begin;
-            (marker.OffsetLeft, marker.OffsetRight, marker.OffsetTop, marker.OffsetBottom) = (side, side, 14, 14);
-        }
-        sea.AddChild(marker);
-        var key = map.Stations.GroupBy(x => x.Mark).Select(x => $"{x.Key} {x.First().Government}{(x.First().IsYours ? ", yours" : "")}");
-        sea.AddChild(Row(Say(string.Join("     ", key) + "    ", "OnDark", wraps: false), new RouteSign(), Say("route with your convoy", "OnDark", wraps: false))
-            .Keyed("legend").At(0, 1, 0, 1, 12, -30, 12, -6));
-        return sea;
-    }
-
     private Control? PanelView(float top, float height)
     {
         if (view.Panel is not { } link || Desk!.Panel(link.Place, link.Id) is not { } panel) return null;
