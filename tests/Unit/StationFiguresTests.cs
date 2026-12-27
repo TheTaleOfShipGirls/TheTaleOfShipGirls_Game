@@ -217,6 +217,47 @@ public class StationFiguresTests
         Assert.True(told > 1000 && past > 1000 && never > 1000, $"{told} {past} {never}");
     }
 
+    /// <summary>Pairs of random plays that differ in one order: a sailing, or what the port keeps back. The leader is in the other port.</summary>
+    [Fact]
+    public void As_long_as_her_reports_are_the_same_so_is_the_page()
+    {
+        string[] ships = ["sh-a1", "sh-a2", "sh-a3", "sh-a4", "sh-a5"];
+        int sailings = 0, reserves = 0;
+        for (var seed = 0; seed < 60; seed++)
+        {
+            var random = new Random(seed);
+            var file = Sample() with { NewsDelay = seed % 2 == 0 ? 360 : 1440, Fixture = null };
+            var (one, two) = (Start(file), Start(file));
+            var (minute, extra) = (0L, random.Next(2, 10));
+            for (var round = 0; round < 16; round++)
+            {
+                minute += random.Next(1, 700);
+                foreach (var campaign in new[] { one, two }) At(campaign, minute);
+                var isReserve = random.Next(3) == 0;
+                Command command = isReserve ? new SetFuelReserve(Away, random.Next(0, 60)) : new DispatchEscort(new(ships[random.Next(5)]), random.Next(2) == 0 ? Home : Away);
+                var office = isReserve ? Harbor : Fleet;
+                foreach (var campaign in round == extra ? [two] : new[] { one, two }) campaign.Submit(new(office, campaign.NextNumber(office), command));
+                foreach (var ask in new[] { minute + 1, minute + random.Next(2, 400) })
+                {
+                    minute = ask;
+                    foreach (var campaign in new[] { one, two }) At(campaign, minute);
+                    if (Read(one) != Read(two)) continue;
+                    var (left, right) = (one.Read(Leader, Away)!, two.Read(Leader, Away)!);
+                    Assert.Equal(left.Goods.Select(x => (x.Good, x.Stock, x.Day)), right.Goods.Select(x => (x.Good, x.Stock, x.Day)));
+                    Assert.Equal(one.ShortDays(Leader, Away)!, two.ShortDays(Leader, Away)!);
+                    if (one.State.Stores.Stations[Away].Stock["fuel"] != two.State.Stores.Stations[Away].Stock["fuel"]) sailings++;
+                    // What is kept back is in no report. Its news arrive after the delay all the same.
+                    if (round != extra || !isReserve || minute >= two.State.Daybook.ReserveChanges.LastOrDefault()?.Time + file.NewsDelay) continue;
+                    Assert.Equal(left.Goods.Select(x => x.Reserve), right.Goods.Select(x => x.Reserve));
+                    if (one.State.Stores.Stations[Away].Reserve["fuel"] != two.State.Stores.Stations[Away].Reserve["fuel"]) reserves++;
+                }
+            }
+        }
+        Assert.True(sailings > 10 && reserves > 10, $"{sailings} {reserves}");
+
+        static string Read(Campaign campaign) => string.Join('\n', campaign.Reports(Leader).Concat(campaign.Reports("ch-a0")).Select(x => $"{x.Kind} {x.Time.Minutes} {x.Told.Minutes} {x.Facts}"));
+    }
+
     // The file
 
     [Fact]
