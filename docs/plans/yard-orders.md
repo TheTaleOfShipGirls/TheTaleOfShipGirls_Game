@@ -60,7 +60,7 @@ With `samples/supply.json`, whose figures are invented. `st-a1` has a yard, 40 o
 - **She is a ship without a character.** An officer is her ship, so a hull has to exist first. An awakening gives a hull her character, and that order comes later. Until then she sails by her fleet's order, and has no post, abilities, trust or letters. Part C checks every rule that reads a ship's character with a ship that has none: forecasts, standings, reports and the links of the pages.
 - **Ships come from the state and no longer from the scenario alone.** This is the risky part of C: the fleet, the offices, the check of a save and the screens take the list from the scenario today. One place will hold it.
 - **News.** Four events for part A: a hull laid down and finished, a project begun and ended. The station's office and the leader's hear of them, as of a shortage. A finished ship is shown to the leader only once that news has arrived.
-- **What an office reads of a yard** is the class, the days done and the days in all, as of the day of the reading. Of a hull that was laid down since, she reads 0 days. `ShortDays` counts the steel of a yard that the office has heard of, which closes the gap named in [station-figures](station-figures.md).
+- **What an office reads of a yard** is the class, the days done and the days in all, as of the day of the reading. Of a hull that was laid down since, she reads 0 days. `ShortDays` counts the steel of a yard that the office has heard of, which closes the gap named in [station-figures](station-figures.md). It leaves out what a project will yield.
 - **Reserves of all goods** use the list of changes that exists for fuel.
 
 ## The save

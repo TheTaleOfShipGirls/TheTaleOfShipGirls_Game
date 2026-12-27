@@ -236,7 +236,7 @@ public sealed class Campaign
 
     /// <summary>
     /// The first day on which the station will lack each good it uses, or since when it does, for all that this office has heard. The
-    /// days are played on without cargo and without sailings to come. A good that lasts longer than a year is left out. Null for
+    /// days are played on without cargo, without sailings to come and without what a project yields. A good that lasts longer than a year is left out. Null for
     /// whoever may not read of the station. It plays a year, so ask for one station and not for a whole map.
     /// </summary>
     public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);

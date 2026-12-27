@@ -214,6 +214,67 @@ public class YardTests
 
     // What an office hears
 
+    /// <summary>She was in the port when the hull was laid down, or finished, and has the report. She keeps that knowledge when she sails.</summary>
+    [Fact]
+    public void A_leader_who_leaves_the_port_still_knows_what_she_read_of_the_yard()
+    {
+        var file = Sample(1440);
+        file = file with
+        {
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) } : x)]
+        };
+        var second = new Order(Yard, 9, Escort) { InstructedBy = Leader };
+        var campaign = At(Start(file), 100);
+        At(Give(campaign, Yard, Escort), 101);
+        At(Give(campaign, "po-af", new DispatchEscort(new("sh-a2"), Away)), 110);
+        Assert.Equal((new("escort", "fl-a", 0, 9), EconomyCodes.YardBusy), (Hull(campaign), campaign.Preview(second)));
+        // The day of the report is cut at midnight, and it is still needed.
+        campaign.MostRecords = 0;
+        campaign = Campaign.Load(Scenario.From(file), At(campaign, Day + 60).Save());
+        Assert.Equal(1, campaign.State.Events.Since);
+        Assert.Equal((new("escort", "fl-a", 0, 9), EconomyCodes.YardBusy), (Hull(campaign), campaign.Preview(second)));
+
+        // This time she stays until the hull is finished, and sails then. The next hull is laid down behind her back.
+        campaign = At(Give(Start(file), Yard, Escort), 9 * Day);
+        At(Give(campaign, "po-af", new DispatchEscort(new("sh-a2"), Away)), 9 * Day + 1);
+        Assert.Equal((null, null), (Hull(campaign), campaign.Preview(second)));
+        At(Give(campaign, Yard, Escort), 9 * Day + 2);
+        Assert.Equal((null, null), (Hull(campaign), campaign.Preview(second)));
+        Assert.Equal(0, Hull(At(campaign, 10 * Day + 2))!.DaysDone);
+    }
+
+    /// <summary>The leader was asked and did not answer. The hull then counts as her choice, and she reads of it at once.</summary>
+    [Fact]
+    public void A_leader_who_was_silent_knows_the_hull_that_was_laid_down_by_default()
+    {
+        var campaign = Start();
+        Assert.Null(campaign.Submit(new(Yard, 1, Escort) { AskedLeader = Leader }).Rejection);
+        Assert.Equal(new("escort", "fl-a", 0, 9), Hull(At(campaign, 1)));
+    }
+
+    /// <summary>The project yields fuel at the close of day 2. Until the news arrive, a check by the leader does not count it.</summary>
+    [Fact]
+    public void A_check_does_not_tell_that_a_yield_is_there()
+    {
+        var file = Sample();
+        var plan = file.Economy!.Plan;
+        file = file with
+        {
+            Economy = file.Economy with
+            {
+                Plan = plan with
+                {
+                    Classes = [.. plan.Classes.Select(x => x.HasYard ? x with { Opening = new Dictionary<string, long>(x.Opening) { ["fuel"] = 75 } } : x)],
+                    Project = new(2, "fuel", 300)
+                }
+            }
+        };
+        var campaign = Give(Start(file), Leader, new BeginProject(Home));
+        var order = new Order("po-af", 1, new DispatchEscort(new("sh-a1"), Away)) { InstructedBy = Leader };
+        foreach (var (minute, code) in new[] { (Day + 100, OrderCodes.FuelReserve), (2 * Day + 359, OrderCodes.FuelReserve), (2 * Day + 360, null) })
+            Assert.Equal((minute, code), (minute, At(campaign, minute).Preview(order)));
+    }
+
     /// <summary>What a station keeps back of any good is heard like what it keeps back of fuel.</summary>
     [Fact]
     public void A_reserve_of_any_good_is_heard_when_its_news_arrive()
@@ -306,7 +367,7 @@ public class YardTests
         { "stocks/0/job", "hull", "\"raft\"" }, { "stocks/0/job", "hull", null }, { "stocks/0/job", "daysDone", "5" }, { "stocks/0/job", "daysDone", "-1" },
         { "stocks/0/job", "days", "10" }, { "stocks/0/job", "perDay", "0" }, { "stocks/0/job", "order", null },
         { "stocks/0/job/order", "fleet", "\"fl-b\"" }, { "stocks/0/job/order", "fleet", "\"fl-x\"" }, { "stocks/0/job/order", "fleet", null },
-        { "stocks/0/job/order", "since", "0" }, { "stocks/0/job/order", "since", "5771" }, { "stocks/0/job/order", "by", "\"po-a2\"" }, { "stocks/0/job/order", "by", null },
+        { "stocks/0/job/order", "since", "0" }, { "stocks/0/job/order", "since", "5771" },
         { "stocks/0", "job", null }, { "closings/1", "jobs", null }, { "closings/1/jobs/0", "station", "\"st-a2\"" }, { "closings/1/jobs/0", "station", null }, { "closings/1/jobs/0", "job", null },
         { "closings/0/jobs/0/job", "daysDone", "4" }, { "closings/0/jobs/0/job/order", "since", "4321" }, { "closings/1/jobs", "0", "null" },
         { "projects/0", "government", "\"gov-x\"" }, { "projects/0", "government", null }, { "projects/0", "station", "\"st-b1\"" }, { "projects/0", "station", "\"st-x\"" }, { "projects/0", "station", null },
@@ -332,6 +393,17 @@ public class YardTests
             file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
             return Encoding.UTF8.GetBytes(file.ToJsonString());
         }
+    }
+
+    /// <summary>Without a delay no closing is kept beside the yard, so its own check has to notice the fleet.</summary>
+    [Fact]
+    public void A_hull_for_a_foreign_fleet_is_refused_without_a_delay_too()
+    {
+        var scenario = Scenario.From(Sample(0));
+        var file = JsonNode.Parse(Busy(0).Save())!;
+        file["state"]!["stocks"]![0]!["job"]!["order"]!["fleet"] = "fl-b";
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Encoding.UTF8.GetBytes(file.ToJsonString()))).Message);
     }
 
     [Theory]
