@@ -15,7 +15,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
     WorksRecipe? Works, ImmutableSortedDictionary<string, HullClass> Hulls, ProjectTerms? Project, GoodPrice? Awakening, ShippingTerms? Shipping)
 {
     /// <summary>Keeps every sum of a long campaign far from overflow.</summary>
-    private const long Most = 1_000_000;
+    internal const long Most = 1_000_000;
 
     /// <summary>Stocks of one good that nothing refills, as large as a scenario likes. No day ever closes.</summary>
     public static EconomyRules FuelOnly(IEnumerable<Station> stations)

@@ -472,6 +472,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         SetFuelReserve reserve => $"Keep {reserve.Tonnes} t of fuel back at {story.NameOf(reserve.Station.Value)}",
         SetReserve reserve => $"Keep {reserve.Amount} of {reserve.Good} back at {story.NameOf(reserve.Station.Value)}",
         LayDownHull lay => $"Lay down a hull ({lay.Hull}) at {story.NameOf(lay.Station.Value)} for {story.NameOf(lay.Fleet.Value)}",
+        SetShipment { Amount: 0 } set => $"End the daily shipments of {set.Good} from {story.NameOf(set.From.Value)} to {story.NameOf(set.To.Value)}",
+        SetShipment set => $"Send {set.Amount} {set.Good} from {story.NameOf(set.From.Value)} to {story.NameOf(set.To.Value)} every day",
         SendCargo send => $"Send {send.Goods} from {story.NameOf(send.From.Value)} to {story.NameOf(send.To.Value)}",
         BeginProject begin => $"Begin the project for {story.NameOf(begin.Station.Value)}",
         SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",

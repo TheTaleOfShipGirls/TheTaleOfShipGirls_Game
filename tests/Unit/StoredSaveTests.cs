@@ -27,7 +27,9 @@ public class StoredSaveTests
     private static readonly Scenario Building = Scenario.From(YardTests.Building(SupplyTests.World(360)));
     /// <summary>With merchant ships.</summary>
     private static readonly Scenario Trading = Scenario.From(CargoTests.Shipping(SupplyTests.World(360)));
-    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    /// <summary>With shipments that stand from the start.</summary>
+    private static readonly Scenario Shipping = Scenario.From(ShipmentTests.World);
+    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -131,6 +133,9 @@ public class StoredSaveTests
         campaign = CargoTests.Busy(Trading);
         Give(campaign, "po-a2", new SendCargo(new("st-a2"), new("st-a1"), CargoTests.Of(("supplies", 2))));
         yield return ("save-cargo", campaign);
+
+        // Two shipments sail each day. One has ended and another was raised, of which nobody has heard, and an order for a third waits.
+        yield return ("save-shipments", ShipmentTests.Busy());
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -165,6 +170,7 @@ public class StoredSaveTests
     [InlineData("save-reserve", "5dde6dfa86dd05ad0f65aa55d7af81191086d8cf485572fea18f127e79094627")]
     [InlineData("save-yard", "203541a7ca5839a900b1b5247ad9c801c25f59836934db80c03a029dd5ca2770")]
     [InlineData("save-cargo", "8d958ac11d7ab54184477249cfc722dbbd7c5e0e6abe3f71b710303d60f5671c")]
+    [InlineData("save-shipments", "TODO")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
@@ -329,7 +335,7 @@ public class StoredSaveTests
         Assert.Equal([LetterAnswer.Explain, LetterAnswer.Promise], orders.Select(x => x.Command).OfType<AnswerLetter>().Select(x => x.Answer).Distinct().Order());
         Assert.Equal([Decider.Player, Decider.Ai], orders.Select(x => x.DecidedBy).Distinct().Order());
         Assert.Equal(Enum.GetValues<Decider>(), states.SelectMany(x => x.Events.All).Select(x => x.DecidedBy).Distinct().Order());
-        Assert.Equal(Enum.GetValues<Phase>().Except([Phase.Planning]), states.SelectMany(x => x.Schedule.Pending.Keys).Select(x => x.Phase).Distinct().Order());
+        Assert.Equal(Enum.GetValues<Phase>().Except([Phase.Planning, Phase.Shipment]), states.SelectMany(x => x.Schedule.Pending.Keys).Select(x => x.Phase).Distinct().Order());
         // A new kind of named value has to be added above or in the next test. Deeds are weighed within their minute and never saved.
         Assert.Equal(["CommitmentKind", "Decider", "Deed", "EventKind", "LetterAnswer", "Outcome", "Phase"], Named(typeof(CampaignState), []).Select(x => x.Name).Distinct().Order(StringComparer.Ordinal));
 

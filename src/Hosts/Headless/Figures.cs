@@ -172,11 +172,13 @@ internal static class Figures
             for (var i = 0; i < SimTime.MinutesPerDay; i++) idle.AdvanceTo(idle.Now.Plus(1));
         });
         Line($"an empty day, minute by minute: {empty.TotalMilliseconds:F2} ms");
-        foreach (var (busy, distance, hasEconomy) in new[] { (ships / 10, 600, false), (ships, 600, false), (ships, 600, true), (ships, 150, false), (ships, 150, true) })
+        foreach (var (busy, distance, hasEconomy, hasShipments) in new[] { (ships / 10, 600, false, false), (ships, 600, false, false), (ships / 10, 600, true, false), (ships / 10, 600, true, true), (ships, 600, true, false), (ships, 600, true, true),
+            (ships, 150, false, false), (ships, 150, true, false), (ships, 150, true, true) })
         {
             scenario = WholeWorld(nations, stations, ships, distance);
             if (hasEconomy) scenario = WithEconomy(scenario);
-            Line($"-- {busy} ships at sea, a voyage takes {distance / 15} hours{(hasEconomy ? ", with an economy" : "")}");
+            if (hasShipments) scenario = WithShipments(scenario);
+            Line($"-- {busy} ships at sea, a voyage takes {distance / 15} hours{(hasEconomy ? ", with an economy" : "")}{(hasShipments ? $", with {scenario.Details!.Economy!.Shipments!.Length} shipments a day" : "")}");
             var campaign = Campaign.Start(scenario, 7);
             var midnights = new List<double>();
             var traffic = Shuttle(campaign, stations, busy, distance, midnights);
@@ -190,6 +192,13 @@ internal static class Figures
             Line($"{busy} ships at sea, day 31: {Time(() => traffic(31)).TotalMilliseconds:F1} ms");
             Line($"{busy} ships at sea, from there to the end of the year: {Time(() => { for (var day = 32; day <= year; day++) traffic(day); }).TotalSeconds:F1} s");
             Report(scenario, campaign, "leader:n-0");
+            if (hasEconomy)
+            {
+                var order = new Order("ps-00", 99_999, new SetReserve(new("st-00"), "supplies", 1)) { InstructedBy = "leader:n-0" };
+                Line($"the leader: {campaign.Reports("leader:n-0").Count:N0} reports, {campaign.Reports("leader:n-0").Count(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived):N0} of cargo, "
+                    + $"a page of a station {Several(() => campaign.Read("leader:n-0", new("st-00")))}, its days until a shortage {Several(() => campaign.ShortDays("leader:n-0", new("st-00")))}, "
+                    + $"the check of an order {Several(() => campaign.Preview(order))}");
+            }
             var kept = midnights.TakeLast(year - 31).Order().ToList();
             var most = kept[kept.Count * 95 / 100];
             Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {most:F1} ms, longest {kept[^1]:F1} ms. "
@@ -233,6 +242,21 @@ internal static class Figures
             Characters = [.. file.Characters.Select(x => x with { Abilities = new(10, 10, 10) })],
             Stations = [.. file.Stations.Select(x => x with { Fuel = null, FuelReserve = null })],
             Economy = new(plan, [.. file.Stations.Select((x, i) => i % 3 == 0 ? new EconomyStation(x.Id, "yard") : new EconomyStation(x.Id, "port", i % 6 == 1 ? Of(("supplies", 6)) : null))])
+        });
+    }
+
+    /// <summary>Every station sends a little to each of its neighbours every day, so each hangs on all others of its nation.</summary>
+    private static Scenario WithShipments(Scenario world)
+    {
+        var file = world.Details!;
+        var economy = file.Economy!;
+        return Scenario.From(file with
+        {
+            Economy = economy with
+            {
+                Plan = economy.Plan with { Shipping = new(8, 40), Classes = [.. economy.Plan.Classes.Select(x => x with { ShippingPerDay = 60 })] },
+                Shipments = [.. file.Routes.Select(x => new Shipment(x.From, x.To, "supplies", 2))]
+            }
         });
     }
 

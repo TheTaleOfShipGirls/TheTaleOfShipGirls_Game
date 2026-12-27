@@ -42,7 +42,11 @@ public sealed record GoodLabel(string Good, string Name, string? Unit = null);
 
 /// <summary>The part of a scenario that makes stocks change each day.</summary>
 /// <param name="Stations">One entry for every station of the scenario.</param>
-public sealed record EconomyBlock(EconomyPlan Plan, EconomyStation[] Stations);
+/// <param name="Shipments">Those that stand at the start. For each station the first one listed has the first turn.</param>
+public sealed record EconomyBlock(EconomyPlan Plan, EconomyStation[] Stations, Shipment[]? Shipments = null);
+
+/// <summary>A standing shipment: one station sends another this much of a good every day, as far as its stock and its merchant ships allow.</summary>
+public sealed record Shipment(string From, string To, string Good, long Amount);
 
 /// <param name="Makes">A day, up to the full mark.</param>
 /// <param name="Uses">A day, down to nothing.</param>
@@ -83,7 +87,8 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 /// <param name="IsPresent">The figures are those of this minute. Otherwise a stock is what the last sailing or landing since then left that was heard of. Its report says it, so it can contain what others did before.</param>
 /// <param name="ShippingPerDay">The most that may leave as cargo in a day. 0 if nothing may.</param>
 /// <param name="Incoming">Cargo of which the office has heard that it sailed, and not yet that it arrived. The earliest first.</param>
-public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, IReadOnlyList<CargoReading> Incoming);
+/// <param name="Shipments">Standing shipments of which the office has heard: first those that leave here in the order of their turns, then those that come here.</param>
+public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments);
 
 /// <summary>Cargo on its way to a station.</summary>
 public sealed record CargoReading(StationId From, GoodAmounts Goods, SimTime Due);

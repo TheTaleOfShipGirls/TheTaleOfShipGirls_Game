@@ -34,8 +34,8 @@ public sealed class Campaign
         news = new(scenario, offices);
         history = new(scenario, offices);
         people = new(scenario, offices, news);
-        supply = new(scenario, offices, people, news);
         cargo = new(map, offices, people);
+        supply = new(scenario, offices, people, news, cargo);
         rules = new(map, offices, people, supply, cargo);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
@@ -238,7 +238,9 @@ public sealed class Campaign
 
     /// <summary>
     /// The first day on which the station will lack each good it uses, or since when it does, for all that this office has heard. The
-    /// days are played on with the cargo of which this office has heard that it sailed. Later sailings and what a project yields are left out. A good that lasts longer than a year is left out. Null for
+    /// days are played on with the cargo of which this office has heard that it sailed, and with the standing shipments it has heard of. A leader's
+    /// office lets them take what the sender has, as far as it knows. A station does not know what others have, so it counts on the
+    /// whole amounts. What else will be ordered and what a project yields are left out. A good that lasts longer than a year is left out. Null for
     /// whoever may not read of the station. It plays a year, so ask for one station and not for a whole map.
     /// </summary>
     public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);
@@ -351,6 +353,8 @@ public sealed class Campaign
                 return supply.Close(before, now);
             case CargoDue due:
                 return cargo.Arrive(before, now, due.Cargo);
+            case ShipmentsDue:
+                return cargo.SendShipments(before, now);
             case NewsDue due:
                 return news.Deliver(before, due.Event);
             default:

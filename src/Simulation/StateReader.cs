@@ -111,11 +111,12 @@ internal static partial class StateCodec
             (saved.Projects ?? []).Select(item => KeyValuePair.Create(item.Government, new Project(new(item.Station), item.DaysDone))),
             (saved.Cargo ?? []).Select(item => new Cargo(new(item.To), ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, long>>.Empty.Add(Stores.NameOf(new(item.From), new(item.To), new(item.Departed)).Value, item.Goods.Amounts),
                 new(new(item.From), new(item.Departed), new(item.Arrives), item.Event))),
-            (saved.Sent ?? []).Select(item => KeyValuePair.Create((new StationId(item.From), new StationId(item.To)), new CargoSent(item.Amount, item.Event))));
+            (saved.Sent ?? []).Select(item => KeyValuePair.Create((new StationId(item.From), new StationId(item.To)), new CargoSent(item.Amount, item.Event))), saved.Shipments ?? []);
         var daybook = new Daybook
         {
             Troubles = [.. saved.Troubles ?? []],
             ReserveChanges = [.. saved.ReserveChanges ?? []],
+            ShipmentChanges = [.. saved.ShipmentChanges ?? []],
             Closings = [.. (saved.Closings ?? []).Select(x => new Closing(x.Day, x.Stock.Length != stores.Stations.Count ? throw Invalid()
                 : stores.Stations.Keys.Zip(x.Stock).ToImmutableSortedDictionary(pair => pair.First, pair => Amounts(pair.Second)), [.. x.Troubles ?? []],
                 (x.Jobs ?? []).ToImmutableSortedDictionary(job => new StationId(job.Station), job => job.Job)))]
@@ -143,8 +144,8 @@ internal static partial class StateCodec
         var offices = new Offices(scenario.Details);
         var news = new NewsRules(scenario, offices);
         var people = new PeopleRules(scenario, offices, news);
-        var supply = new SupplyRules(scenario, offices, people, news);
         var cargo = new CargoRules(map, offices, people);
+        var supply = new SupplyRules(scenario, offices, people, news, cargo);
         var rules = new OrderRules(map, offices, people, supply, cargo);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
@@ -258,6 +259,7 @@ internal static partial class StateCodec
         { Convoy: { } convoy, Escorts: { } escorts } => new SailConvoy(new(convoy), escorts.Select(ship => new EscortId(ship))),
         { Station: { } from, Destination: { } to, Goods: { } goods } => new SendCargo(new(from), new(to), goods),
         { Station: { } station, Reserve: { } reserve } => new SetFuelReserve(new(station), reserve),
+        { Station: { } from, Destination: { } to, Good: { } good, Amount: { } amount } => new SetShipment(new(from), new(to), good, amount),
         { Station: { } station, Good: { } good, Amount: { } amount } => new SetReserve(new(station), good, amount),
         { Station: { } station, Hull: { } hull, Fleet: { } fleet } => new LayDownHull(new(station), hull, new(fleet)),
         { Project: { } station } => new BeginProject(new(station)),

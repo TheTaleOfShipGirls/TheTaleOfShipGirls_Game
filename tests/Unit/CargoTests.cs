@@ -22,7 +22,7 @@ public class CargoTests
         }
     };
 
-    private static ScenarioV2 Sample(int delay = 360, string leaderAt = "st-a1")
+    internal static ScenarioV2 Sample(int delay = 360, string leaderAt = "st-a1")
     {
         using var stream = File.OpenRead(Repo.PathTo("samples/supply.json"));
         var file = new JsonScenarioSource(allowFixture: true).Load(stream).Details!;
@@ -30,7 +30,7 @@ public class CargoTests
     }
 
     /// <summary>A second port of the same government, as far from the yard as the first. The two ports have no route between them.</summary>
-    private static ScenarioV2 ThreePorts()
+    internal static ScenarioV2 ThreePorts()
     {
         var file = Sample();
         return file with

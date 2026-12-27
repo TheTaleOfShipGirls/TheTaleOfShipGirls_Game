@@ -415,6 +415,16 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     assert told == [
         "Day 2 00:01  CARGO_SAILED ORDERED_BY_OFFICE | subject cargo:st-a1:st-a2:2 | from st-a1 | to st-a2 | planned Day 3 06:01 | fuel 10 | goods 60 supplies | leaves 405 fuel, 65 supplies | office po-a1 | given Day 2 00:00",
         "Day 3 06:01  CARGO_ARRIVED CARGO_RECEIVED | told Day 3 12:01 | subject cargo:st-a1:st-a2:2 | from st-a1 | station st-a2 | goods 60 supplies | leaves 126 supplies"], ran
+    # A shipment that stands: set in the last minute of a day, it sails in the first of the next, and its end stops the third.
+    standing = {"atMinute": 1439, "issuer": "po-a1", "station": "st-a1", "destination": "st-a2", "good": "supplies", "amount": 5}
+    cargo.write_text(json.dumps({"seed": 7, "untilMinute": 4400, "orders": [standing, standing | {"atMinute": 4000, "amount": 0}]}))
+    ran = subprocess.run(["dotnet", host, "--fixture", "replay", root / "samples/supply.json", cargo, "--reports", "po-a1"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    told = [re.sub(r"^\d+\. ", "", line).split(" | planned")[0] for line in ran.stdout.splitlines() if "CARGO" in line]
+    assert told == [f"Day {day} 00:00  CARGO_SAILED STANDING_SHIPMENT | subject cargo:st-a1:st-a2:{day} | from st-a1 | to st-a2" for day in (2, 3)], ran
+    for part in [{"good": None}, {"amount": None}, {"destination": None, "station": None}, {"fuelReserve": 3}, {"hull": "escort"}, {"escort": "sh-a1"}, {"amount": "5"}]:
+        path_wrong = Path(directory) / "wrong-shipment.json"
+        path_wrong.write_text(json.dumps({"seed": 7, "untilMinute": 1450, "orders": [standing | part]}))
+        check(path_wrong, 1, "INVALID_REPLAY", "--fixture", "replay", root / "samples/supply.json")
     for part in [{"escort": "sh-a1"}, {"amount": 3}, {"good": "steel"}, {"cargo": None}, {"cargo": {"supplies": "5"}}, {"station": None}, {"hull": "escort"}]:
         path_wrong = Path(directory) / "wrong-cargo.json"
         path_wrong.write_text(json.dumps({"seed": 7, "untilMinute": 1450, "orders": [shipment | part]}))
