@@ -18,6 +18,16 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** The standing, the holders of posts and the reserve of a station are read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
 - Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
 
+## 2026-12-26 · The map of a run can be read with 100 ports
+
+Pull request 62.
+
+- **The player comes nearer and moves the map.** The signs keep their size, so names find room. `PortMap` works out the view and `MapNames` the names. Neither has an engine in it, so unit tests run them with 100 invented ports: each one can be brought to a view that shows its name.
+- **A port has a sign only where it can be pressed.** Under the tools, the line of news and the notes it has none, and the note counts it as outside the view.
+- **The whole map is still crowded.** With the check's 100 ports 77 have no name there, signs lie on each other, and the convoy may cover some. That is what coming nearer is for.
+- A step of a drag builds the screen anew. With 100 ports it took 1 to 3 milliseconds, so nothing is kept between steps.
+- The check adds 94 ports to the map alone, because no scenario that comes with the program has so many. Their pages were not opened.
+
 ## 2026-12-26 · Stations make, use and lack goods
 
 Pull request 47, the first part of the [economy](plans/economy-wiring.md).
@@ -40,7 +50,7 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - A scenario holds no positions, and the window knew only the six ports of the sample. It now matches the identifiers of stations with the loaded world file. `PortMap` decides where everything lies and has no engine in it, so unit tests reach it.
 - **True and made-up places are never mixed.** As soon as the world names one port of the run, those that it does not name are said to be missing.
 - **The program's own sample world is left out.** It names the sample's six ports as well, and following it would have changed how the sample looks.
-- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played.
+- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played. It has one now, see above.
 - The window still opens only the convoy sample. A run of another scenario needs a way to open one.
 
 ## 2026-12-26 · Leftovers on the screens

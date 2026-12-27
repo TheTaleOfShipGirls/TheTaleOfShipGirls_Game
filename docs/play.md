@@ -59,6 +59,8 @@ Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-
 
 **The map of a run** goes by your world too. If your world file names any port of the run, by the same identifier, the ports, routes and the convoy lie where that world has them. A port that it does not name is not drawn: a line at the lower edge says which, and **Stations** still has it. If it names none, the convoy sample keeps its own drawing. The world that comes with the program changes nothing there.
 
+On a large world the whole map has no room for every name, and a line at the lower edge says how many are missing. Come nearer with the wheel, a pinch or the **+** button, and drag the map to move it. Without a mouse, press `Tab` until the map has a frame, then use `+`, `-` and the arrow keys. Your own ports get their names first, then those nearest to the middle. **Whole map** goes back, and **Show the convoy** finds it. A port that you open from **Stations** comes into sight by itself. The convoy sample's own drawing does not zoom.
+
 Land has the colour of the nation whose station it goes with, and a tinted sea is home waters: one nation has at least two stations there and no other has any. A plain sea is nobody's. Press land or sea to read whose it is. Each colour is in the list at the lower right.
 
 **To always play with a world of your own,** put its file, named `world.json`, into the folder that holds the `saves` folder. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/world.json`. The first page says which world is loaded and where the program looked. If your file cannot be used, the page names it, says why and opens the sample.
