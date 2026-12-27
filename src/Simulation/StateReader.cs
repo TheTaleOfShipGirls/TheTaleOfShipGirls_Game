@@ -77,7 +77,7 @@ internal static partial class StateCodec
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
-            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles)) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
+            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles) || HasGap(x.Jobs)) || HasGap(saved.Projects) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
             || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Held) || HasGap(saved.Refused) || HasGap(saved.ConvoyOrders) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
             || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)
@@ -107,12 +107,15 @@ internal static partial class StateCodec
                 new(item.Departed), new(item.Arrives), item.Delay, item.By))));
         var goods = Stores.From(scenario).Rules.Goods;
         var stores = Stores.Restore(scenario, scenario.Details?.Economy is null ? 0 : History.DayOf(now), (saved.Stocks ?? []).Select(
-            item => KeyValuePair.Create(new StationId(item.Station), new StationStores(Amounts(item.Stock), Amounts(item.Reserve), null))));
+            item => KeyValuePair.Create(new StationId(item.Station), new StationStores(Amounts(item.Stock), Amounts(item.Reserve), item.Job))),
+            (saved.Projects ?? []).Select(item => KeyValuePair.Create(item.Government, new Project(new(item.Station), item.DaysDone))));
         var daybook = new Daybook
         {
             Troubles = [.. saved.Troubles ?? []],
+            ReserveChanges = [.. saved.ReserveChanges ?? []],
             Closings = [.. (saved.Closings ?? []).Select(x => new Closing(x.Day, x.Stock.Length != stores.Stations.Count ? throw Invalid()
-                : stores.Stations.Keys.Zip(x.Stock).ToImmutableSortedDictionary(pair => pair.First, pair => Amounts(pair.Second)), [.. x.Troubles ?? []]))]
+                : stores.Stations.Keys.Zip(x.Stock).ToImmutableSortedDictionary(pair => pair.First, pair => Amounts(pair.Second)), [.. x.Troubles ?? []],
+                (x.Jobs ?? []).ToImmutableSortedDictionary(job => new StationId(job.Station), job => job.Job)))]
         };
         var priorities = (saved.Priorities ?? []).ToImmutableSortedDictionary(item => item.Fleet, item => item.Priority, StringComparer.Ordinal);
         var delegated = (saved.Delegated ?? []).ToImmutableSortedSet(StringComparer.Ordinal);
@@ -137,7 +140,8 @@ internal static partial class StateCodec
         var offices = new Offices(scenario.Details);
         var news = new NewsRules(scenario, offices);
         var people = new PeopleRules(scenario, offices, news);
-        var rules = new OrderRules(map, offices, people);
+        var supply = new SupplyRules(scenario, offices, people, news);
+        var rules = new OrderRules(map, offices, people, supply);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
         // Each voyage has exactly one arrival, and waiting orders are due in the next minute.
@@ -205,7 +209,7 @@ internal static partial class StateCodec
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
             });
         return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
-            && new SupplyRules(scenario, offices, people, news).Fits(state, now) ? state : throw Invalid();
+            && supply.Fits(state, now) ? state : throw Invalid();
 
         ImmutableSortedDictionary<string, long> Amounts(long[] amounts) => amounts.Length != goods.Count ? throw Invalid()
             : goods.Zip(amounts).ToImmutableSortedDictionary(x => x.First, x => x.Second, StringComparer.Ordinal);
@@ -247,6 +251,9 @@ internal static partial class StateCodec
         { Escort: { } escort, Destination: { } destination } => new DispatchEscort(new(escort), new(destination)),
         { Convoy: { } convoy, Escorts: { } escorts } => new SailConvoy(new(convoy), escorts.Select(ship => new EscortId(ship))),
         { Station: { } station, Reserve: { } reserve } => new SetFuelReserve(new(station), reserve),
+        { Station: { } station, Good: { } good, Amount: { } amount } => new SetReserve(new(station), good, amount),
+        { Station: { } station, Hull: { } hull, Fleet: { } fleet } => new LayDownHull(new(station), hull, new(fleet)),
+        { Project: { } station } => new BeginProject(new(station)),
         { Fleet: { } fleet, Priority: { } priority } => new SetFleetPriority(new(fleet), priority),
         { Fleet: { } fleet, Delegated: { } isDelegated } => new SetFleetDelegation(new(fleet), isDelegated),
         { Officer: { } officer, Post: { } post } => new AppointOfficer(officer, post),

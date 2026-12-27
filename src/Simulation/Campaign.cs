@@ -34,7 +34,7 @@ public sealed class Campaign
         history = new(scenario, offices);
         people = new(scenario, offices, news);
         supply = new(scenario, offices, people, news);
-        rules = new(map, offices, people);
+        rules = new(map, offices, people, supply);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -233,6 +233,16 @@ public sealed class Campaign
     /// the last closed day whose news have arrived. Null for anyone else.
     /// </summary>
     public StationReading? Read(string office, StationId station) => supply.Read(state, office, station);
+
+    /// <summary>
+    /// The first day on which the station will lack each good it uses, or since when it does, for all that this office has heard. The
+    /// days are played on without cargo, without sailings to come and without what a project yields. A good that lasts longer than a year is left out. Null for
+    /// whoever may not read of the station. It plays a year, so ask for one station and not for a whole map.
+    /// </summary>
+    public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);
+
+    /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
+    public ProjectReading? Project(string office) => supply.Project(state, office);
 
     /// <summary>Who holds a post, for all that a leader's office has been told. Null for a vacant post and for one of another government.</summary>
     public string? HolderAsTold(string leadersOffice, string post) => offices.Find(leadersOffice) is { Kind: OfficeKind.Leader } leader

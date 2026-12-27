@@ -89,13 +89,7 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     /// <summary>The fuel of her own station as she last heard of it, and its reserve. Null for another government's.</summary>
     public StationView? Stock(string station) => !IsOwnStation(station) ? null
-        : campaign.View().Stations.Single(x => x.Id.Value == station) with
-        {
-            Fuel = Read(station)!.Goods.Single(x => x.Good == ShipGood).Stock
-        };
-
-    /// <summary>What ships burn.</summary>
-    private string ShipGood => world.Economy?.Plan.ShipGood ?? "fuel";
+        : Read(station)!.Goods.Single(x => x.IsShipFuel) is var fuel ? new(new(station), fuel.Stock, fuel.Reserve) : null;
 
     /// <summary>
     /// The port her ship lies in, or null at sea, as she last heard of it. Where at sea, and until when, is not told. In the port

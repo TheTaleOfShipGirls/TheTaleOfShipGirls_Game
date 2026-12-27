@@ -7,7 +7,13 @@ namespace Maritime.Simulation.Economy;
 public sealed record Trouble(string Station, string Code, string Good, long Since);
 
 /// <summary>The stocks at the end of a day, or at the start for day 0.</summary>
-public sealed record Closing(long Day, ImmutableSortedDictionary<StationId, ImmutableSortedDictionary<string, long>> Stock, ImmutableList<Trouble> Troubles);
+/// <param name="Jobs">Of the yards that build.</param>
+public sealed record Closing(long Day, ImmutableSortedDictionary<StationId, ImmutableSortedDictionary<string, long>> Stock, ImmutableList<Trouble> Troubles, ImmutableSortedDictionary<StationId, YardJob> Jobs);
+
+/// <summary>A station was ordered to keep back an amount of a good. It can be the same as before while an earlier change is still news.</summary>
+/// <param name="Before">What it kept back until then.</param>
+/// <param name="By">The office that decided it.</param>
+public sealed record ReserveChange(string Station, string Good, long Time, long Before, string By);
 
 /// <summary>What the days leave behind: which troubles are open, and the last closings for whoever has not heard of the present.</summary>
 public sealed record Daybook
@@ -17,6 +23,9 @@ public sealed record Daybook
 
     /// <summary>Of the last closed day and the day before, oldest first. Empty where news take no time.</summary>
     public ImmutableList<Closing> Closings { get; init; } = [];
+
+    /// <summary>Changes of what stations keep back, oldest first. The next change drops those whose news have arrived. Empty where news take no time.</summary>
+    public ImmutableList<ReserveChange> ReserveChanges { get; init; } = [];
 
     /// <summary>
     /// The troubles after a day has closed, which of them are new with what was missing, and which are over. A station without

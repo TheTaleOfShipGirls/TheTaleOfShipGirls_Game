@@ -148,7 +148,9 @@
       "works": {"input": "iron", "inputAmount": 5, "output": "steel", "outputAmount": 2},
       "hulls": [{"id": "escort", "material": "steel", "terms": {"days": 9, "perDay": 5}, "afterProject": {"days": 6, "perDay": 8}}],
       "project": {"days": 21, "good": "essence", "amount": 8},
-      "awakening": {"good": "essence", "amount": 4}
+      "awakening": {"good": "essence", "amount": 4},
+      "labels": [{"good": "fuel", "name": "Fuel"}, {"good": "steel", "name": "Steel"}, {"good": "supplies", "name": "Supplies"},
+        {"good": "iron", "name": "Iron"}, {"good": "essence", "name": "Essence", "unit": "vials"}]
     },
     "stations": [
       {"id": "st-a1", "class": "yard"},

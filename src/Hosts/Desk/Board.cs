@@ -470,6 +470,9 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         AnswerLetter answer => $"Answer {(facts.Letters.FirstOrDefault(x => x.Id == answer.Letter) is { } letter ? $"{story.NameOf(letter.From)}'s letter" : "a letter you do not have")}: {(answer.Answer == LetterAnswer.Explain ? "explain" : "promise")}",
         AppointOfficer appoint => $"Appoint {story.NameOf(appoint.Officer)} to command {(facts.World.Posts.FirstOrDefault(x => x.Id == appoint.Post) is { } post ? story.NameOf(post.Of) : appoint.Post)}",
         SetFuelReserve reserve => $"Keep {reserve.Tonnes} t of fuel back at {story.NameOf(reserve.Station.Value)}",
+        SetReserve reserve => $"Keep {reserve.Amount} of {reserve.Good} back at {story.NameOf(reserve.Station.Value)}",
+        LayDownHull lay => $"Lay down a hull ({lay.Hull}) at {story.NameOf(lay.Station.Value)} for {story.NameOf(lay.Fleet.Value)}",
+        BeginProject begin => $"Begin the project for {story.NameOf(begin.Station.Value)}",
         SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",
         SetFleetDelegation delegation => $"{(delegation.IsDelegated ? "Let" : "No longer let")} {story.NameOf(delegation.Fleet.Value)} decide on its convoys alone",
         _ => throw new NotSupportedException(command.GetType().Name)

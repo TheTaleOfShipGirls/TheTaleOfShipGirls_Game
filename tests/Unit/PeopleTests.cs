@@ -1269,6 +1269,6 @@ public class PeopleTests
             kinds.UnionWith(plain.State.Events.Kept.Select(x => x.Kind));
         }
         // Shortages need an economy. HistoryTests plays such campaigns.
-        Assert.Equal([EventKind.ShortageBegan, EventKind.ShortageEnded], Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));
+        Assert.Equal(YardTests.OnlyWithAnEconomy, Enum.GetValues<EventKind>().Where(kind => !kinds.Contains(kind)));
     }
 }

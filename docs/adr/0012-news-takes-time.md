@@ -20,6 +20,9 @@ Until now everyone who is told of an event reads it in the same minute, however 
 | A meeting is judged | Both, because both know the hour |
 | She sailed in a convoy, as promised | She, and the leader only in that port or in that convoy |
 | A letter, or the answer to it | The writer, and whoever is in the same port. Nobody has to be told that the time for an answer has passed |
+| A hull is laid down | Whoever gave or decided the order, and whoever is in that port, with its office |
+| A hull is finished, a project ends | Whoever is in that port, with its office. The leader who begins a project can count its days, so she always reads how far it is |
+| A project begins | The leader's office, which orders it. The port that receives the yield hears of it later |
 | An officer takes a post | She, and whoever is in that port, with its office |
 | An appointment, an order refused or replaced | Everyone concerned, wherever they are. An order still reaches its office without delay |
 
@@ -58,4 +61,4 @@ A sailing that is still news is not shown either: whatever depends on it is left
   - A station's report crashes if the leader is aboard the late convoy and hears of its arrival before the missed promise. *It no longer did when this was checked. Now one report tells of both.*
   - Some links from the promises and the inbox open "Nothing to read", because they look for a report by the time of the event and not by the time it was told. *Both now use one list of these reports.*
   - An officer's letter can leave out a sentence about the delay. *She was aboard and says it.*
-- **Where the window looks.** A ship's port, a station's fuel, letters, and the outcomes of promises and commitments are shown as the leader last heard of them. Standings and the holders of posts too, since 2026-12-26, and in the port where the leader is she sees which ships are gone. Orders and a station's reserve are still read from the present state. The reserve is to be kept with each closing when the economy next changes the save. Its own run has 0. The panels of the next pull request have to read what was told.
+- **Where the window looks.** A ship's port, a station's fuel, letters, and the outcomes of promises and commitments are shown as the leader last heard of them. Standings and the holders of posts too, since 2026-12-26, and in the port where the leader is she sees which ships are gone. What a station keeps back is heard like news since the same day: the state holds the changes that can still be on the way, until the next change drops the old ones. The office that decided a change knows it at once. Orders are still read from the present state. Its own run has 0. The panels of the next pull request have to read what was told.
