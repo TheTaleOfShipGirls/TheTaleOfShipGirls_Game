@@ -56,8 +56,8 @@ With `samples/supply.json`, whose figures are invented. `st-a1` has a yard, 40 o
 - **Merchant ships are a capacity and not ships with names:** for each station, how much may leave in one sailing, as data, with one speed and one use of fuel for all of them. It is simpler, because nobody commands or repairs them yet. The Economy module allows it: a convoy without cargo ships of its own counts as one. The price: a loss at sea takes the whole cargo and not a share. When battles need single merchant ships, the capacity is divided into them.
 - **The order names the fleet.** Otherwise a rule would have to guess it, or a ship would lie somewhere without an office that can send her.
 - **The hull's class says how the ship sails.** `HullClass` gets an optional speed and use of fuel. A class without them, as in older files, ends in part A's report and gives no ship. A file that names only one of the two is refused.
-- **Her identifier is made and not drawn:** the class with a running number, the first that no one in the scenario or the game has. The save holds the ships that were built. Names for her come later, with the persons aboard.
-- **She has no commander,** like other ships without one. She can sail alone or with others. Who goes aboard is a later order.
+- **Her identifier is made and not drawn:** the class with a running number, the first that no one in the scenario or the game has. The save holds the ships that were built.
+- **She is a ship without a character.** An officer is her ship, so a hull has to exist first. An awakening gives a hull her character, and that order comes later. Until then she sails by her fleet's order, and has no post, abilities, trust or letters. Part C checks every rule that reads a ship's character with a ship that has none: forecasts, standings, reports and the links of the pages.
 - **Ships come from the state and no longer from the scenario alone.** This is the risky part of C: the fleet, the offices, the check of a save and the screens take the list from the scenario today. One place will hold it.
 - **News.** Three events for part A: a hull laid down, a hull finished, and a project begun or ended. The station's office and the leader's hear of them, as of a shortage. A finished ship is shown to the leader only once that news has arrived.
 - **What an office reads of a yard** is the class, the days done and the days in all, as of the day of the reading. `ShortDays` counts the steel of a yard that the office has heard of, which closes the gap named in [station-figures](station-figures.md).
@@ -65,7 +65,7 @@ With `samples/supply.json`, whose figures are invented. `st-a1` has a yard, 40 o
 
 ## The save
 
-Part A adds the yard's job and the projects, and the form gets a new number. Older saves are refused with the sentence that exists. Part B adds the cargo at sea, and part C the ships that were built.
+Part A adds the yard's job and the projects, and the form gets a new number. Older saves are refused with the sentence that exists. Part B adds the cargo at sea, and part C the ships that were built. **Saves are not kept across these three parts.**
 
 ## Tests besides
 
@@ -76,7 +76,7 @@ Part A adds the yard's job and the projects, and the form gets a new number. Old
 
 ## Not here
 
-Workers and money, a second hull at a yard, repair, stopping or changing an order, the price of an awakening, a name for the project and for the hull's class, and who may use a yard that has changed hands.
+Workers and money, a second hull at a yard, repair, stopping or changing an order, the awakening of a hull and its price, a name for the project and for the hull's class, and who may use a yard that has changed hands.
 
 ## Open, with the answer this plan takes
 
