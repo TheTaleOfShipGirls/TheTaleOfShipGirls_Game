@@ -92,11 +92,8 @@ public partial class Convoy
         var font = GetThemeDefaultFont();
         foreach (var port in ports.Ports.Values) room.Hold(port.X * size.X - HalfSign, port.Y * size.Y - HalfSign, 2 * HalfSign, 2 * HalfSign);
         var marker = ConvoyButton(map.Convoy);
-        if (ports.Convoy is null)
-        {
-            var wanted = Wanted(marker.Text);
-            room.Hold(12, 48, wanted.X, wanted.Y);
-        }
+        // In port it stands still and comes first. At sea it comes last, or the names would jump as it passes.
+        if (ports.Convoy is null || !map.Convoy.IsAtSea) PutConvoy();
         var unnamed = 0;
         var buttons = new Dictionary<string, Act>();
         foreach (var station in map.Stations.Where(x => ports.Ports.ContainsKey(x.Id)).OrderBy(x => !x.IsYours))
@@ -128,19 +125,26 @@ public partial class Convoy
             }
         }
         room = free;
-        if (ports.Convoy is not { } at) marker.At(0, 0, 0, 0, 12, 48, 12, 48);
-        else if (!Put(marker, at, map.Convoy.IsAtSea))
-        {
-            // It has to be somewhere, so it may cover a name.
-            var wanted = Wanted(marker.Text);
-            var corner = new Vector2(Math.Clamp((float)at.X * size.X - wanted.X / 2, 0, Math.Max(0, size.X - wanted.X)), Math.Clamp((float)at.Y * size.Y + Off, NewsHeight + 6, Math.Max(NewsHeight + 6, size.Y - 82 - wanted.Y)));
-            marker.At(0, 0, 0, 0, corner.X, corner.Y, corner.X + wanted.X, corner.Y + wanted.Y);
-        }
+        if (ports.Convoy is not null && map.Convoy.IsAtSea) PutConvoy();
         sea.Show(map, ports, miles);
         // In the order of the list, so that Tab does not jump when a name finds room.
         foreach (var station in map.Stations) if (buttons.TryGetValue(station.Id, out var button)) sea.AddChild(button);
         sea.AddChild(marker);
         return unnamed;
+
+        void PutConvoy()
+        {
+            var wanted = Wanted(marker.Text);
+            var corner = new Vector2(12, 48);
+            if (ports.Convoy is { } at)
+            {
+                if (Put(marker, at, map.Convoy.IsAtSea)) return;
+                // It has to be somewhere, so it may cover a name.
+                corner = new(Math.Clamp((float)at.X * size.X - wanted.X / 2, 0, Math.Max(0, size.X - wanted.X)), Math.Clamp((float)at.Y * size.Y + Off, NewsHeight + 6, Math.Max(NewsHeight + 6, size.Y - 82 - wanted.Y)));
+            }
+            room.Hold(corner.X, corner.Y, wanted.X, wanted.Y);
+            marker.At(0, 0, 0, 0, corner.X, corner.Y, corner.X + wanted.X, corner.Y + wanted.Y);
+        }
 
         Vector2 Wanted(string text)
         {
