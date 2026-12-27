@@ -20,9 +20,11 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-26 · What the leader has heard, and no more
 
-Three things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found them.
+Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more.
 
-- **The check before an order** called it refused because the ship had sailed unheard. It now answers for all that the person who decides has heard. The order itself is still refused.
+- **The check before an order** called it refused because the ship had sailed unheard. It now answers for all that the person who decides has heard, vacant posts included. The order itself is still refused.
+- **A forecast** said that a promise would be missed because a ship it needed had left unheard. The check and the forecast now try an order from the same state: without anything that is still news.
+- The first version took back only the oldest unheard sailing of a ship. An independent review sent a ship out twice within one delay, and the check stopped with an error. Now all of them are taken back. A random test compares pairs of plays that differ in one unheard order.
 - **Who holds a post, and how someone stands with the leader,** came from the present state. Both are now worked out from the events she was told of. The save did not change.
 - **In the port where she is, she sees which ships are gone.** Before, the fuel was that of the minute and the list of ships was not.
 
