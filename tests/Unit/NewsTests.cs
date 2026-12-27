@@ -821,6 +821,45 @@ public class NewsTests
             Assert.Equal(campaign.State.Society.TrustOf(other, Chief).Value, news.TrustAsTold(campaign.State, other, Chief));
     }
 
+    /// <summary>The leader sees only one ship of a convoy come in again. So the convoy has sailed, and its promise is not in doubt.</summary>
+    [Theory]
+    [InlineData("sh-a1")]
+    [InlineData("sh-a2")]
+    public void One_ship_of_a_convoy_tells_of_all(string seen)
+    {
+        var file = With(Near(LeaderAt("st-a2", 1440)), Chief, x => x with { Station = null, Escort = "sh-a4", Abilities = new(9, 9, 9) });
+        file = With(file, Commander, x => x with { Escort = "sh-a2" });
+        var campaign = Start(file);
+        Give(campaign, 14000, FleetPost, Both);
+        Give(campaign, 14290, FleetPost, new DispatchEscort(new("sh-a4"), new("st-a1")));
+        Give(campaign, 14310, FleetPost, new DispatchEscort(new(seen), new("st-a1")));
+        At(campaign, 14615);
+        // The promise is shown, and as one that is kept.
+        Assert.Equal(Outcome.Kept, Seen(campaign, file).Expect(new DispatchEscort(new("sh-a3"), new("st-a2"))).Single(x => x.Id == "pr-1").Outcome);
+        Assert.Equal(OrderCodes.ConvoySailed, Seen(campaign, file).RefusalOf(WithoutHer));
+        At(campaign, 15840);
+        Assert.Equal(Outcome.Kept, campaign.View().People.Promises.Single().Outcome);
+    }
+
+    /// <summary>She sails to her new post and takes it at 1210. To the leader she still waits for it.</summary>
+    [Fact]
+    public void A_check_of_an_appointment_does_not_tell_that_she_took_the_post()
+    {
+        var file = LeaderAt("st-a1", 1440);
+        var campaign = Start(file);
+        var order = new AppointOfficer("ch-a2", Receiver);
+        Give(campaign, 10, Leader, order);
+        Give(campaign, 10, FleetPost, new DispatchEscort(new("sh-a3"), new("st-a2")));
+        foreach (var minute in new[] { 1209, 1210, 1211, 2000, 2649, 2650, 3000 })
+        {
+            At(campaign, minute);
+            Assert.Equal(minute >= 1210, campaign.View().People.Posts.Single(x => x.Id == Receiver).Holder == "ch-a2");
+            Assert.Equal(OrderCodes.AlreadyAppointed, campaign.Preview(new Order(Leader, 9, order)));
+            // Another officer can be appointed instead of her, as before.
+            Assert.Null(campaign.Preview(new Order(Leader, 9, new AppointOfficer(FleetCommander, Receiver))));
+        }
+    }
+
     /// <summary>
     /// Pairs of random plays that differ in one order of the fleet. As long as the leader has read the same reports, no order she
     /// tries may answer differently, and nothing she expects may turn out otherwise. An item may only be left out.
@@ -828,7 +867,7 @@ public class NewsTests
     [Fact]
     public void As_long_as_her_reports_are_the_same_so_are_the_answers_to_the_leader()
     {
-        string[] ships = ["sh-a1", "sh-a2", "sh-a3", "sh-a4", "sh-a5"], ports = ["st-a1", "st-a2"];
+        string[] ships = ["sh-a1", "sh-a2", "sh-a3", "sh-a4", "sh-a5"], ports = ["st-a1", "st-a2"], officers = [Officer, "ch-a2", Commander, FleetCommander], posts = [Harbor, Receiver, FleetPost];
         int same = 0, hidden = 0;
         for (var seed = 0; seed < 60; seed++)
         {
@@ -836,6 +875,8 @@ public class NewsTests
             var file = LeaderAt(ports[seed % 2], seed % 3 == 0 ? 360 : 1440);
             file = file with { Stations = [.. file.Stations.Select(x => x with { Fuel = 400 })] };
             if (seed % 4 != 0) file = Near(file);
+            // In every fifth play she travels aboard a ship.
+            if (seed % 5 == 0) file = With(file, Chief, x => x with { Station = null, Escort = "sh-a2", Abilities = new(9, 9, 9) });
             var (one, two) = (Start(file), Start(file));
             var (minute, extra) = (14000L, random.Next(1, 12));
             for (var round = 0; round < 25; round++)
@@ -844,6 +885,11 @@ public class NewsTests
                 foreach (var campaign in new[] { one, two }) At(campaign, minute);
                 Command command = random.Next(4) == 0 ? new SailConvoy(new("cv-1"), [new(ships[random.Next(2)])]) : new DispatchEscort(new(ships[random.Next(5)]), new(ports[random.Next(2)]));
                 foreach (var campaign in round == extra ? [two] : new[] { one, two }) campaign.Submit(new(FleetPost, campaign.NextNumber(FleetPost), command));
+                if (random.Next(5) == 0)
+                {
+                    var appoint = new AppointOfficer(officers[random.Next(4)], posts[random.Next(3)]);
+                    foreach (var campaign in new[] { one, two }) campaign.Submit(new(Leader, campaign.NextNumber(Leader), appoint));
+                }
                 minute += random.Next(1, 4);
                 foreach (var campaign in new[] { one, two }) At(campaign, minute);
                 var (left, right) = (Seen(one, file), Seen(two, file));
@@ -857,6 +903,12 @@ public class NewsTests
                         if (expected.Item2.FirstOrDefault(x => x.Id == item.Id) is { } other) Assert.True(item == other, $"{seed} at {minute}: {tried} makes {item} or {other}");
                     same++;
                     if (one.Checksum() != two.Checksum()) hidden++;
+                }
+                if (!isSame) continue;
+                foreach (var officer in officers)
+                {
+                    var order = new Order(Leader, 9, new AppointOfficer(officer, posts[random.Next(3)]));
+                    Assert.True(one.Preview(order) == two.Preview(order), $"{seed} at {minute}: {order.Command} is {one.Preview(order)} or {two.Preview(order)}");
                 }
             }
         }

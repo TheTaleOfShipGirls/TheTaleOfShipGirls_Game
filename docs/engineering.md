@@ -20,7 +20,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 ## 2026-12-26 · What the leader has heard, and no more
 
-Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more.
+Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more. A second round of the review found that the repair itself had made the check slow in a large world with a delay of a day: it copied the whole record for each unheard sailing. Now it walks the record once.
 
 - **The check before an order** called it refused because the ship had sailed unheard. It now answers for all that the person who decides has heard, vacant posts included. The order itself is still refused.
 - **A forecast** said that a promise would be missed because a ship it needed had left unheard. The check and the forecast now try an order from the same state: without anything that is still news.
