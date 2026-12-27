@@ -192,7 +192,8 @@ public class SupplyTests
         Assert.True(campaign.State.Daybook is { Troubles.IsEmpty: true, Closings.IsEmpty: true });
         var read = campaign.Read(Leader, Away)!;
         Assert.Null(read.Day);
-        Assert.Equal(new GoodReading("fuel", 28, 20, null, 0, 0), Assert.Single(read.Goods));
+        Assert.Equal(new GoodReading("fuel", "fuel", "t", 28, null, 20, null, 0, 0, 0, 0, true), Assert.Single(read.Goods));
+        Assert.Empty(campaign.ShortDays(Leader, Away)!);
     }
 
     // Orders

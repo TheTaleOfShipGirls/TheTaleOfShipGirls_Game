@@ -8,6 +8,7 @@ namespace Maritime.Simulation;
 /// <summary>Closes the days of the economy, says who hears of it, and what an office may read of a station.</summary>
 internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRules people, NewsRules news)
 {
+    private const int DaysAhead = 365;
     private readonly bool closesDays = scenario.Details?.Economy is not null;
 
     public CampaignState Begin(CampaignState state) => !closesDays ? state : Remember(state) with
@@ -39,24 +40,87 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         Daybook = state.Daybook.With(new(state.Stores.Day, state.Stores.Stations.ToImmutableSortedDictionary(x => x.Key, x => x.Value.Stock), state.Daybook.Troubles))
     };
 
+    /// <summary>The station keeps back this much from now on. The others hear of it later.</summary>
+    public CampaignState KeepBack(CampaignState state, SimTime now, StationId station, string good, long amount)
+    {
+        var before = state.Stores.Stations[station].Reserve[good];
+        state = state with { Stores = state.Stores.WithReserve(station, good, amount) };
+        return news.Delay == 0 || before == amount ? state : state with
+        {
+            Daybook = state.Daybook with { ReserveChanges = [.. state.Daybook.ReserveChanges.Where(x => IsUnheard(x, now)), new(station.Value, good, now.Minutes, before)] }
+        };
+    }
+
     // Asking
+
+    private bool IsUnheard(ReserveChange change, SimTime now) => change.Time + news.Delay > now.Minutes;
+
+    /// <summary>What a station keeps back, for all that has been heard elsewhere: the present without the changes that are still news to come.</summary>
+    private ImmutableSortedDictionary<string, long> ReserveAsTold(CampaignState state, StationId station) => state.Daybook.ReserveChanges
+        .Where(x => x.Station == station.Value && IsUnheard(x, state.Schedule.Now)).Reverse()
+        .Aggregate(state.Stores.Stations[station].Reserve, (reserve, x) => reserve.SetItem(x.Good, x.Before));
+
+    /// <summary>Only the leader's office and the station's own read of a station, and only of one of their government.</summary>
+    private Office? Reader(CampaignState state, string reader, StationId station) =>
+        state.Stores.Stations.ContainsKey(station) && offices.Find(reader) is { } office && offices.GovernmentOf(station) == office.Government
+            && (office.Kind == OfficeKind.Leader || office.Kind == OfficeKind.Station && office.Of == station.Value) ? office : null;
+
+    private bool ReadsPresent(CampaignState state, Office office, string reader, StationId station) =>
+        news.Delay == 0 || office.Kind == OfficeKind.Station || people.HolderOf(state, reader) is { } person && IsThere(state, person, station);
+
+    /// <summary>The first day on which each good will be short, or since when it is, if that comes within a year. Null for whoever may not read of the station.</summary>
+    public IReadOnlyList<ShortDay>? ShortDays(CampaignState state, string reader, StationId station)
+    {
+        if (Reader(state, reader, station) is not { } office) return null;
+        if (!closesDays) return [];
+        var (stores, troubles, sailings) = (state.Stores.Only(station), state.Daybook.Troubles, new Queue<EventRecord>());
+        if (!ReadsPresent(state, office, reader, station))
+        {
+            var closing = LastHeard(state);
+            (stores, troubles) = (state.Stores.AsAt(closing?.Day ?? 0, closing?.Stock).Only(station), closing?.Troubles ?? []);
+            sailings = new(Sailings(state, [reader], closing).Where(x => x.Facts.From == station.Value));
+        }
+        var days = troubles.Where(x => x.Station == station.Value && x.Code == EconomyCodes.Short).ToDictionary(x => x.Good, x => x.Since, StringComparer.Ordinal);
+        for (var day = stores.Day + 1; day <= state.Stores.Day + DaysAhead; day++)
+        {
+            stores = Sail(stores, sailings, day * SimTime.MinutesPerDay);
+            (stores, var entries) = stores.CloseDay(day);
+            foreach (var entry in entries.Where(x => x.Code == EconomyCodes.Short)) days.TryAdd(entry.Good!, day);
+        }
+        return [.. days.OrderBy(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => new ShortDay(x.Key, x.Value))];
+    }
+
+    /// <summary>Take off what ships that sailed before this minute left.</summary>
+    private static Stores Sail(Stores stores, Queue<EventRecord> sailings, long before)
+    {
+        while (sailings.TryPeek(out var next) && next.Time.Minutes < before)
+        {
+            var (from, left) = (new StationId(sailings.Dequeue().Facts.From!), next.Facts.FuelLeft!.Value);
+            stores = stores.WithStock(from, stores.Stations[from].Stock.SetItem(stores.ShipGood, left));
+        }
+        return stores;
+    }
 
     /// <summary>What the leader's office or the station's own reads. Null for anyone else.</summary>
     public StationReading? Read(CampaignState state, string reader, StationId station)
     {
-        if (!state.Stores.Stations.TryGetValue(station, out var present) || offices.Find(reader) is not { } office || offices.GovernmentOf(station) != office.Government
-            || !(office.Kind == OfficeKind.Leader || office.Kind == OfficeKind.Station && office.Of == station.Value)) return null;
-        var isPresent = news.Delay == 0 || office.Kind == OfficeKind.Station || people.HolderOf(state, reader) is { } person && IsThere(state, person, station);
-        var (stock, day, troubles) = (present.Stock, state.Stores.Day, state.Daybook.Troubles);
+        if (Reader(state, reader, station) is not { } office) return null;
+        var present = state.Stores.Stations[station];
+        var isPresent = ReadsPresent(state, office, reader, station);
+        var (stock, day, troubles, reserve, fuelDay) = (present.Stock, state.Stores.Day, state.Daybook.Troubles, present.Reserve, state.Stores.Day);
         if (!isPresent)
         {
-            (stock, var closing) = (Told(state, office.Government)[station], LastHeard(state));
+            (stock, reserve, var closing) = (Told(state, office.Government)[station], ReserveAsTold(state, station), LastHeard(state));
             if (closing is not null) (day, troubles) = (closing.Day, closing.Troubles);
+            fuelDay = Sailings(state, [reader], closing).LastOrDefault(x => x.Facts.From == station.Value) is { } sailed ? History.DayOf(sailed.Time) : day;
         }
-        var figures = state.Stores.Rules.Stations[station];
+        var rules = state.Stores.Rules;
+        var figures = rules.Stations[station];
         return new(station, closesDays ? day : null, isPresent,
-            [.. stock.Select(x => new GoodReading(x.Key, x.Value, present.Reserve[x.Key], closesDays ? figures.Full[x.Key] : null, figures.Makes.GetValueOrDefault(x.Key), figures.Uses.GetValueOrDefault(x.Key)))],
-            [.. troubles.Where(x => x.Station == station.Value).Select(x => new TroubleReading(x.Code, x.Good, x.Since))]);
+            [.. stock.Select(x => new GoodReading(x.Key, rules.NameOf(x.Key), rules.UnitOf(x.Key), x.Value, !closesDays ? null : x.Key == rules.ShipGood ? fuelDay : day,
+                reserve[x.Key], closesDays ? figures.Full[x.Key] : null, figures.Makes.GetValueOrDefault(x.Key), figures.Uses.GetValueOrDefault(x.Key),
+                rules.WorksOn(station, x.Key).Take, rules.WorksOn(station, x.Key).Put, x.Key == rules.ShipGood))],
+            [.. troubles.Where(x => x.Station == station.Value).Select(x => new TroubleReading(x.Code, x.Good, x.Since))], figures.HasYard);
     }
 
     /// <summary>
@@ -74,24 +138,14 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         for (var day = stores.Day + 1; day <= state.Stores.Day; day++)
         {
             // A ship that sails in the minute of a close leaves after it.
-            Sail(day * SimTime.MinutesPerDay);
-            (stores, _) = stores.CloseDay(day);
+            (stores, _) = Sail(stores, sailings, day * SimTime.MinutesPerDay).CloseDay(day);
         }
-        Sail(long.MaxValue);
+        stores = Sail(stores, sailings, long.MaxValue);
         return state with
         {
             Stores = stores.Stations.Where(x => offices.GovernmentOf(x.Key) == government && !IsThere(state, person, x.Key))
-                .Aggregate(state.Stores, (all, x) => all.WithStock(x.Key, x.Value.Stock))
+                .Aggregate(state.Stores, (all, x) => all.WithStock(x.Key, x.Value.Stock).WithReserves(x.Key, ReserveAsTold(state, x.Key)))
         };
-
-        void Sail(long before)
-        {
-            while (sailings.TryPeek(out var next) && next.Time.Minutes < before)
-            {
-                var (from, left) = (new StationId(sailings.Dequeue().Facts.From!), next.Facts.FuelLeft!.Value);
-                stores = stores.WithStock(from, stores.Stations[from].Stock.SetItem(stores.ShipGood, left));
-            }
-        }
     }
 
     /// <summary>She sees the stock, or holds the office that keeps it.</summary>
@@ -126,6 +180,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         var (today, daybook, rules) = (History.DayOf(now), state.Daybook, state.Stores.Rules);
         var due = state.Schedule.Pending.Where(x => x.Value is DayDue).Select(x => x.Key.Time.Minutes).ToList();
         var shortages = state.Events.All.Where(x => x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).ToList();
+        var changes = daybook.ReserveChanges;
+        if (!(news.Delay == 0 ? changes.IsEmpty : changes.All(x => x is { Before: >= 0, Time: >= 0 } && x.Time <= now.Minutes && rules.Stations.ContainsKey(new(x.Station)) && rules.Goods.Contains(x.Good))
+            && changes.Zip(changes.Skip(1)).All(pair => pair.First.Time <= pair.Second.Time))) return false;
         if (!closesDays) return state.Stores.Day == 0 && due.Count == 0 && daybook is { Troubles.IsEmpty: true, Closings.IsEmpty: true } && shortages.Count == 0;
         return state.Stores.Day == today && due.SequenceEqual([(today + 1) * SimTime.MinutesPerDay])
             && AreTroubles(daybook.Troubles, today) && daybook.IsInOrder

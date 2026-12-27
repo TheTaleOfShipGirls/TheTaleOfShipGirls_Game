@@ -15,8 +15,17 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
-- **No scenario with a news delay above 0 may use the screens yet.** What a station keeps back is read from the present state. [ADR-0012](adr/0012-news-takes-time.md) lists them. The convoy sample has no delay.
+- **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
 - Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
+
+## 2026-12-26 · When a good runs short, and what is kept back
+
+The core's half of the [station's page](plans/station-figures.md).
+
+- **`Campaign.ShortDays` tells the first day on which a station will lack a good,** for all that the asking office has heard. It plays the days on with the rules of the game, because a sum beside them went wrong with full marks and works.
+- **What a station keeps back travels like news.** The state holds only the changes whose news can still be on the way, so it also works without an economy. The first thought was to keep it with each closed day, but without an economy no day closes. Older saves of format 6 still load.
+- A reading also says what the works take and put out, how old each stock is, which good ships burn and whether there is a yard.
+- A scenario can give a station its own opening stock, and a good a name and a unit.
 
 ## 2026-12-26 · What the leader has heard, and no more
 

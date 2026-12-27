@@ -6,7 +6,7 @@ using Maritime.Simulation.World;
 namespace Maritime.Simulation;
 
 /// <summary>Carries out the orders of one minute. See docs/adr/0005-offices-and-voyages.md.</summary>
-internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people)
+internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people, SupplyRules supply)
 {
     /// <summary>The code for an order that could never be handled, or null. A save may not contain one either.</summary>
     public string? Unacceptable(Order order)
@@ -171,7 +171,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                     Schedule = state.Schedule.Add(started.Arrives, Phase.Completion, convoy.Value, new ConvoyDue(convoy))
                 }, now, order, escorts, fleet.Escorts[escorts[0]].Voyage!);
             case SetFuelReserve { Station: var station, Tonnes: var tonnes }:
-                return state with { Stores = state.Stores.WithReserve(station, state.Stores.ShipGood, tonnes) };
+                return supply.KeepBack(state, now, station, state.Stores.ShipGood, tonnes);
             case SetFleetPriority { Fleet: var ranked, Priority: var priority }:
                 // The default is not stored, so equal states stay equal.
                 return state with

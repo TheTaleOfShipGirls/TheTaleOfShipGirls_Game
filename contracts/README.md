@@ -53,7 +53,8 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `plan.hulls[]` | Required, can be empty. `id`, `material`, and `terms` and `afterProject`, each with `days` and `perDay`: what a hull takes before and after its government's project. No order lays one down yet |
 | `plan.project` | Optional. `days`, and then `amount` of `good`. No order begins it yet |
 | `plan.awakening` | Optional. `good` and `amount` that an awakening costs. Nothing awakens yet |
-| `stations[]` | `id` and `class`, once for every station of the scenario. Optional are its own `makes`, which replaces the class's figure for the goods it names, and its own `worksPerDay` |
+| `plan.labels[]` | Optional. `good`, the `name` that is shown for it, and optionally its `unit`. Without them the identifier is shown, and `t`. They never affect a result, and they may change under a saved campaign |
+| `stations[]` | `id` and `class`, once for every station of the scenario. Optional are its own `makes` and its own `opening`, which replace the class's figure for the goods they name, and its own `worksPerDay` |
 
 - A station that makes a good needs a `full` above 0 for it, and works need one for what they put out.
 - Names of goods and classes are not blank and have no outer spaces, line breaks or control characters. Their order in the file does not matter.
