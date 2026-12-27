@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Economy;
 using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
@@ -44,7 +45,7 @@ internal static partial class StateCodec
             List(state.Waiting.Select(Save)),
             List(state.Convoys.Voyages.Select(pair => new SavedConvoy(pair.Key.Value, [.. pair.Value.Escorts.Select(ship => ship.Value)],
                 pair.Value.Departed.Minutes, pair.Value.Arrives.Minutes, pair.Value.Delay, pair.Value.By))),
-            List(state.Fuel.Stations.Select(pair => new SavedStock(pair.Key.Value, pair.Value.Tonnes, pair.Value.Reserve))),
+            List(state.Stores.Stations.Select(pair => new SavedStock(pair.Key.Value, [.. pair.Value.Stock.Values], [.. pair.Value.Reserve.Values]))),
             List(state.Priorities.Select(pair => new SavedPriority(pair.Key, pair.Value))),
             List(state.Delegated),
             List(state.Disruptions),
@@ -66,7 +67,9 @@ internal static partial class StateCodec
             state.Events.Part,
             state.Events.EffectsPart,
             List(state.Events.Refused.Select(x => new SavedCount(x.Key, x.Value))),
-            List(state.Events.ConvoyOrders.Values.Select(Save))), Options);
+            List(state.Events.ConvoyOrders.Values.Select(Save)),
+            List(state.Daybook.Troubles),
+            List(state.Daybook.Closings.Select(x => new SavedClosing(x.Day, [.. x.Stock.Values.Select(stock => stock.Values.ToArray())], List(x.Troubles))))), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -144,6 +147,12 @@ internal static partial class StateCodec
         Escorts = Sorted(file.Escorts, x => x.Id),
         Characters = Sorted(file.Characters.Select(x => x with { Factions = Sorted(x.Factions, id => id), Picture = null }), x => x.Id),
         Posts = Sorted(file.Posts, x => x.Id),
+        Economy = file.Economy is not { Plan: var plan } economy ? null : new(plan with
+        {
+            Goods = Sorted(plan.Goods, x => x),
+            Classes = Sorted(plan.Classes.Select(x => x with { Makes = Sorted(x.Makes), Uses = Sorted(x.Uses), Opening = Sorted(x.Opening), Reserve = Sorted(x.Reserve), Full = Sorted(x.Full) }), x => x.Id),
+            Hulls = Sorted(plan.Hulls, x => x.Id)
+        }, Sorted(economy.Stations.Select(x => x with { Makes = x.Makes is { } own ? Sorted(own) : null }), x => x.Id)),
         Fixture = file.Fixture is not { } script ? null : new(
             Sorted(script.Convoys.Select(x => x with { Escorts = Sorted(x.Escorts, id => id) }), x => x.Id),
             Sorted(script.Promises, x => x.Id),
@@ -151,6 +160,7 @@ internal static partial class StateCodec
             Sorted(script.Disruptions, x => x.Id))
     }, Options);
 
+    private static ImmutableSortedDictionary<string, long> Sorted(IReadOnlyDictionary<string, long> amounts) => amounts.ToImmutableSortedDictionary(StringComparer.Ordinal);
     private static T[] Sorted<T>(IEnumerable<T> items, Func<T, string> id) => [.. items.OrderBy(id, StringComparer.Ordinal)];
     private static Route[] Sorted(Route[] routes) => [.. routes.OrderBy(route => route.From, StringComparer.Ordinal)
         .ThenBy(route => route.To, StringComparer.Ordinal)];
@@ -165,6 +175,7 @@ internal static partial class StateCodec
     private static SavedEvent Save(Kernel.EventKey key, CampaignEvent item) => item switch
     {
         OrdersDue => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence),
+        DayDue => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, DayEnd: true),
         EscortDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, due.Escort.Value),
         NewsDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, News: due.Event),
         ConvoyDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Convoy: due.Convoy.Value),
@@ -210,13 +221,14 @@ internal static partial class StateCodec
 internal sealed record SavedState(
     string Scenario, long Now, long LastSequence, ulong Seed, SavedStream[] Streams,
     SavedEscort[] Escorts, SavedEvent[] Pending, SavedOrder[] LastOrders, SavedEntry[] Log,
-    SavedOrder[]? Waiting = null, SavedConvoy[]? Convoys = null, SavedStock[]? Fuel = null,
+    SavedOrder[]? Waiting = null, SavedConvoy[]? Convoys = null, SavedStock[]? Stocks = null,
     SavedPriority[]? Priorities = null, string[]? Delegated = null, string[]? Disruptions = null,
     SavedPost[]? Posts = null, Commitment[]? Commitments = null, Letter[]? Letters = null,
     PromiseResult[]? Promises = null, Trust[]? Trusts = null, EventRecord[]? Events = null,
     Passage[]? Passages = null, ConvoyPassage[]? ConvoyPassages = null, SavedReader[]? Readers = null, SavedNews[]? News = null,
     long? FirstEvent = null, EventRecord[]? Held = null, long? Since = null, string? Part = null, string? EffectsPart = null,
-    SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null);
+    SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
+    Trouble[]? Troubles = null, SavedClosing[]? Closings = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);
@@ -228,11 +240,14 @@ internal sealed record SavedPost(string Id, string? Holder = null, string? Appoi
 /// <summary>One entry of the first three for each event. Numbers are those of the first reports, up to the last gap. Count is of all reports, if some were cut. As adds 1 for the office that gave the order and 2 for a leader's office.</summary>
 internal sealed record SavedReader(string Id, long[] Events, string[] Reasons, int[] As, string[]? Silences = null, long[]? Numbers = null, long? Count = null);
 internal sealed record SavedNews(long Event, string[] Readers, string[] Reasons, string? Order = null);
-internal sealed record SavedStock(string Station, int Tonnes, int Reserve);
+/// <summary>One amount for each good of the scenario, in the order of their names.</summary>
+internal sealed record SavedStock(string Station, long[] Stock, long[] Reserve);
+/// <summary>One row for each station, in the order of their identifiers.</summary>
+internal sealed record SavedClosing(long Day, long[][] Stock, Trouble[]? Troubles = null);
 internal sealed record SavedPriority(string Fleet, int Priority);
 internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,
     string? Escort = null, string? Convoy = null, string? Disruption = null,
-    string? Promise = null, string? Commitment = null, string? Letter = null, long? News = null);
+    string? Promise = null, string? Commitment = null, string? Letter = null, long? News = null, bool? DayEnd = null);
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,

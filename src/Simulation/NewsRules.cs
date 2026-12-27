@@ -81,7 +81,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var place = item.Kind switch
         {
             EventKind.Departed or EventKind.Assigned => facts.From,
-            EventKind.Arrived => facts.Station,
+            EventKind.Arrived or EventKind.ShortageBegan or EventKind.ShortageEnded => facts.Station,
             EventKind.PromiseJudged => state.Convoys.Plans[new(facts.Convoy!)].To,
             EventKind.TookPost or EventKind.LetterSent => StationOf(state, facts.Person!),
             EventKind.LetterClosed => StationOf(state, own!.Issuer),

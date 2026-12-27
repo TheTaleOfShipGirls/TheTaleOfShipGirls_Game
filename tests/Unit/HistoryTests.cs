@@ -14,10 +14,10 @@ public class HistoryTests
     private const long Day = SimTime.MinutesPerDay;
 
     /// <summary>Fuel for years.</summary>
-    private static ScenarioV2 World(int? days, int delay = 0)
+    private static ScenarioV2 World(int? days, int delay = 0, bool hasEconomy = false)
     {
         var file = VoyageTests.TwoFleets();
-        return file with { HistoryDays = days, NewsDelay = delay, Stations = [.. file.Stations.Select(x => x with { Fuel = 1_000_000 })] };
+        return hasEconomy ? SupplyTests.World(delay, days, 1_000_000) : file with { HistoryDays = days, NewsDelay = delay, Stations = [.. file.Stations.Select(x => x with { Fuel = 1_000_000 })] };
     }
 
     private static Campaign Start(int? days, int delay = 0) => Kept(Campaign.Start(Scenario.From(World(days, delay)), 7));
@@ -193,14 +193,17 @@ public class HistoryTests
     [InlineData(3, null, 360)]
     [InlineData(30, 12, 0)]
     [InlineData(30, 0, 1440)]
-    public void Random_campaigns_go_on_as_if_nothing_had_been_cut(int days, int? most, int delay)
+    [InlineData(1, null, 0, true)]
+    [InlineData(1, null, 360, true)]
+    [InlineData(30, 0, 1440, true)]
+    public void Random_campaigns_go_on_as_if_nothing_had_been_cut(int days, int? most, int delay, bool hasEconomy = false)
     {
         var random = new Random(days * 31 + delay + (most ?? 0));
         var kinds = new HashSet<EventKind>();
         var (reloads, afterCut) = (0, 0);
         for (var trial = 0; trial < 12; trial++)
         {
-            var (cut, whole) = (Scenario.From(Promising(days, delay)), Scenario.From(Promising(3650, delay)));
+            var (cut, whole) = (Scenario.From(Promising(days, delay, hasEconomy)), Scenario.From(Promising(3650, delay, hasEconomy)));
             Campaign[] both = [Campaign.Start(cut, 5), Campaign.Start(whole, 5)];
             if (most is { } number) both[0].MostRecords = number;
             for (var round = 0; round < 45; round++)
@@ -231,7 +234,7 @@ public class HistoryTests
             Assert.True(both[0].View().Log.Count < both[1].View().Log.Count);
         }
         // Otherwise the test would say little.
-        Assert.Equal([], Enum.GetValues<EventKind>().Except(kinds));
+        Assert.Equal([], Enum.GetValues<EventKind>().Except(kinds).Except(hasEconomy ? [] : [EventKind.ShortageBegan, EventKind.ShortageEnded]));
         Assert.InRange(afterCut, 50, reloads);
 
         static Demonstration Demo(Scenario scenario) => new(scenario, default, "gov-a", 14400, "di-1", 14999, 43200);
@@ -256,9 +259,9 @@ public class HistoryTests
         return (office, command, way, random.Next(2) == 0 ? Decider.Player : Decider.Ai);
     }
 
-    private static ScenarioV2 Promising(int days, int delay)
+    private static ScenarioV2 Promising(int days, int delay, bool hasEconomy)
     {
-        var file = World(days, delay);
+        var file = World(days, delay, hasEconomy);
         return file with
         {
             Fixture = file.Fixture! with
@@ -274,7 +277,8 @@ public class HistoryTests
     [InlineData(1, null, 0)]
     [InlineData(1, null, 1440)]
     [InlineData(30, 12, 360)]
-    public void The_steps_of_the_clock_change_nothing_in_random_campaigns(int days, int? most, int delay)
+    [InlineData(1, null, 360, true)]
+    public void The_steps_of_the_clock_change_nothing_in_random_campaigns(int days, int? most, int delay, bool hasEconomy = false)
     {
         long[] steps = [100_000, 1, 7, 311, 1440];
         const int reloaded = 3;
@@ -282,7 +286,7 @@ public class HistoryTests
         var cuts = 0;
         for (var trial = 0; trial < 8; trial++)
         {
-            var scenario = Scenario.From(Promising(days, delay));
+            var scenario = Scenario.From(Promising(days, delay, hasEconomy));
             Campaign Limited(Campaign campaign)
             {
                 if (most is { } number) campaign.MostRecords = number;
@@ -323,6 +327,15 @@ public class HistoryTests
         Assert.Equal(b.Escorts, a.Escorts);
         Assert.Equal(b.Pending, a.Pending);
         Assert.Equal(b.Stations, a.Stations);
+        Assert.Equal(whole.State.Daybook.Troubles, cut.State.Daybook.Troubles);
+        foreach (var station in b.Stations)
+            foreach (var office in new[] { Leader, "po-a1", "po-a2" })
+            {
+                var (one, two) = (cut.Read(office, station.Id), whole.Read(office, station.Id));
+                Assert.Equal((two?.Day, two?.IsPresent), (one?.Day, one?.IsPresent));
+                Assert.Equal(two?.Goods, one?.Goods);
+                Assert.Equal(two?.Troubles, one?.Troubles);
+            }
         Assert.Equal(b.DelegatedFleets, a.DelegatedFleets);
         Assert.Equal(b.Convoys.Select(x => (x.Id, x.Departed, x.Planned, x.Arrives)), a.Convoys.Select(x => (x.Id, x.Departed, x.Planned, x.Arrives)));
         Assert.Equal(b.People.Posts, a.People.Posts);

@@ -12,6 +12,10 @@ public sealed record SeenLetter(string Id, string From, string To, long Sent, lo
 public sealed record SeenTrust(string From, string To, int Value, string Shown);
 public sealed record SeenEntry(string Person, long Minute, string Kind, string? Outcome, string Reason);
 
+/// <summary>Only with an economy. Reserve is what the station keeps back.</summary>
+public sealed record SeenStock(string Station, string Good, long Amount, long Reserve);
+public sealed record SeenShortage(string Station, string Code, string Good, long Since);
+
 /// <summary>Result is CARRIED_OUT, REPLACED, WAITING or the code of a refusal. An order that waits has no minute.</summary>
 public sealed record SeenOrder(string Office, long Number, string? InstructedBy, string? AskedLeader, string DecidedBy, string Order, long? Minute, string Result);
 
@@ -28,7 +32,9 @@ public sealed record Observed(
     long Minute,
     SeenHistory History,
     IReadOnlyDictionary<string, string> Places,
-    IReadOnlyDictionary<string, int> Fuel,
+    IReadOnlyDictionary<string, long> Fuel,
+    IReadOnlyList<SeenStock> Stocks,
+    IReadOnlyList<SeenShortage> Shortages,
     IReadOnlyList<SeenDeparture> Departures,
     IReadOnlyList<SeenArrival> Arrivals,
     IReadOnlyList<SeenDelay> Delays,
@@ -62,6 +68,8 @@ public sealed record Observed(
             new(view.History.FromDay, view.History.Period, view.History.FromDay is null ? null : view.History.IsShorter ? "RECORDS" : "PERIOD"),
             PlacesIn(view),
             view.Stations.ToImmutableSortedDictionary(x => x.Id.Value, x => x.Fuel, StringComparer.Ordinal),
+            scenario.Details?.Economy is null ? [] : [.. campaign.State.Stores.Stations.SelectMany(x => x.Value.Stock.Select(stock => new SeenStock(x.Key.Value, stock.Key, stock.Value, x.Value.Reserve[stock.Key])))],
+            [.. campaign.State.Daybook.Troubles.Select(x => new SeenShortage(x.Station, x.Code, x.Good, x.Since))],
             [.. view.Log.OfType<EscortDeparted>().Select(x => new SeenDeparture(x.Escort.Value, x.Time.Minutes, x.Fuel))],
             [.. view.Log.OfType<EscortArrived>().Select(x => new SeenArrival(x.Escort.Value, x.Time.Minutes, x.Station.Value))],
             delays,

@@ -73,7 +73,10 @@ public enum EventKind
     LetterSent,
     LetterClosed,
     /// <summary>Someone else is appointed before she took the post.</summary>
-    Overtaken
+    Overtaken,
+    /// <summary>A station begins to lack a good, or its works or yard to wait for one. The reason says which.</summary>
+    ShortageBegan,
+    ShortageEnded
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>
@@ -128,7 +131,12 @@ public sealed record EventFacts
     /// <summary>Tonnes this ship took. Only for the leader's office.</summary>
     public long? Fuel { get; init; }
     /// <summary>Tonnes in the station after the whole order. Only for the leader's office.</summary>
-    public int? FuelLeft { get; init; }
+    public long? FuelLeft { get; init; }
+    public string? Good { get; init; }
+    /// <summary>What was missing on the first day of a shortage. Null for works and yards.</summary>
+    public long? Missing { get; init; }
+    /// <summary>How many days in a row closed with a shortage that has ended.</summary>
+    public long? Days { get; init; }
     public string? Subject { get; init; }
     public string? Outcome { get; init; }
 }

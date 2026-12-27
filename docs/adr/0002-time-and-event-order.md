@@ -8,7 +8,7 @@ Movement, orders and deadlines can fall on the same instant. The result must not
 
 ## Decision
 - Time is a whole number of minutes from the campaign start. The kernel jumps between scheduled events.
-- Events in one minute run in phases: completions, losses, commands, deadline defaults, planning, reports. Ties break by source identifier, then sequence number.
+- Events in one minute run in phases: completions, losses, the end of a day of the economy, commands, deadline defaults, planning, reports. Ties break by source identifier, then sequence number.
 - An event may schedule only a later phase of the same minute or a later minute, so every minute ends.
 - When the clock shows a minute, that minute is finished. New orders take effect in the next one, for every issuer. A view may preview them. A preview counts an arrival in that next minute and ignores orders already waiting.
 - Each issuer numbers its orders from 1. A repeated number never applies twice.

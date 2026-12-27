@@ -1,3 +1,5 @@
+using Maritime.Simulation.Economy;
+
 namespace Maritime.Simulation;
 
 /// <summary>The rules that only scenario v2 has. Stations, routes and escort positions are checked as in v1.</summary>
@@ -34,7 +36,14 @@ internal static class ScenarioV2Check
             .All(governments.ContainsKey), "GOVERNMENT");
         Require(file.Governments.All(x => x.Leader is null
             || characters.TryGetValue(x.Leader, out var leader) && leader.Government == x.Id), "LEADER");
-        Require(file.Stations.All(x => x.FuelReserve >= 0 && x.Fuel >= x.FuelReserve), "FUEL");
+        Require(file.Economy is null || file.SchemaVersion == ScenarioV2.WithAbilities, "ECONOMY");
+        // With an economy the class of a station says what it has.
+        Require(file.Stations.All(x => file.Economy is null ? x.FuelReserve >= 0 && x.Fuel >= x.FuelReserve : x is { Fuel: null, FuelReserve: null }), "FUEL");
+        if (file.Economy is { } economy)
+        {
+            Stores.Open(economy.Plan, economy.Stations);
+            Require(economy.Stations.Select(x => x.Id).ToHashSet().SetEquals(stations.Keys), "ECONOMY_STATIONS");
+        }
         Require(file.Escorts.All(x => fleets.ContainsKey(x.Fleet)), "FLEET");
         Require(file.Escorts.All(x => x.BurnMilliPerNm > 0), "BURN");
         // She could not refuel there and would never leave.
@@ -93,7 +102,7 @@ internal static class ScenarioV2Check
             Require(script.Disruptions.All(x => convoys.ContainsKey(x.Convoy) && x.Delay > 0), "DISRUPTION");
         }
         return $"Governments={governments.Count} Stations={stations.Count} Routes={file.Routes.Length} "
-            + $"Fleets={fleets.Count} Escorts={ships.Count} Characters={characters.Count}";
+            + $"Fleets={fleets.Count} Escorts={ships.Count} Characters={characters.Count}{(file.Economy is { } supply ? $" Goods={supply.Plan.Goods.Length}" : "")}";
 
         string GovernmentOf(Post post) => post.Kind == Post.StationKind ? stations[post.Of].Government : fleets[post.Of].Government;
     }

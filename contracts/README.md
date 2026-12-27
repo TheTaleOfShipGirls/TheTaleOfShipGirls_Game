@@ -22,7 +22,7 @@ JSON rules and number ranges are those of v1. Every field is required except `es
 | `names` | identifier → display name | Every entry belongs to an identifier in the file. An identifier without an entry is shown by its identifier. Two entries may share a name. Names are not blank, have no outer spaces, line breaks or control characters, and never affect a result |
 | `governments` | `id`, `leader` | The leader is a character of that government, or null |
 | `factions` | `id`, `government` | |
-| `stations` | `id`, `government`, `fuel`, `fuelReserve` | Whole tonnes, 0 ≤ `fuelReserve` ≤ `fuel`. A neutral port belongs to a government that takes no side |
+| `stations` | `id`, `government`, `fuel`, `fuelReserve` | Whole tonnes, 0 ≤ `fuelReserve` ≤ `fuel`. A file with an `economy` leaves both out. A neutral port belongs to a government that takes no side |
 | `routes` | `from`, `to`, `distanceNm` | As in v1 |
 | `fleets` | `id`, `government` | |
 | `escorts` | `id`, `fleet`, `station`, `speedKnots`, `burnMilliPerNm` | `speedKnots` is the one speed the ship sails at, and `burnMilliPerNm` is her fuel use at that speed, in thousandths of a tonne per nautical mile. Both are above 0. The government follows from the fleet, and it owns the station too |
@@ -38,8 +38,26 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `fitness` | Required. `fleet` has `tactics` and `logistics`, `station` has `logistics` and `administration`: how much each counts in such a post, in tenths. 0 to 10, and the two of one post add up to 10 |
 | `abilities` of a character | `tactics`, `logistics` and `administration`, each from 1 to 20. Required with `escort`, and not allowed without |
 | `historyDays` | Optional. Whole days of the record kept before today, 1 to 3650, and 30 without it. Older days are cut, and sooner if there are more than 30,000 records. See the [decision](../docs/adr/0010-how-history-stays-bounded.md) |
+| `economy` | Optional. Stations make and use goods each day, see below. Without it stations have fuel only, and nothing refills it |
 | `newsDelay` | Required. Minutes from 0 to 1440 until an event is known to those who were not there. See the [decision](../docs/adr/0012-news-takes-time.md) |
 | `picture` of a character | Optional. The name of a picture: 1 to 64 characters of `a-z`, `0-9` and `-`, without a dot. It never affects a result, and nothing checks that the picture exists |
+
+**`economy`** makes the stocks of stations change at the end of each day. [The sample](../samples/supply.json) has one, and the [plan of the module](../docs/plans/economy.md) says how a day is counted. Everything is data: a file names its own goods and classes, and no rule knows one by name. Amounts are whole numbers from 0 to 1,000,000. A list of amounts is an object from good to number, and a good it leaves out counts as 0.
+
+| Field | Meaning |
+| --- | --- |
+| `plan.goods` | The names of all goods |
+| `plan.shipGood`, `plan.workGood` | What ships burn. What a station needs to work at all: if it is short of it, its works and its yard rest that day |
+| `plan.classes[]` | `id`, and for each station of the class: `makes` and `uses` a day, `opening` (the stock at the start), `reserve` (kept back from departing ships at the start), `full` (it makes no more above this), `hasYard`, and `worksPerDay`, the most its works put out in a day. All are required |
+| `plan.works` | Optional. One batch of the works: `input`, `inputAmount`, `output`, `outputAmount` |
+| `plan.hulls[]` | Required, can be empty. `id`, `material`, and `terms` and `afterProject`, each with `days` and `perDay`: what a hull takes before and after its government's project. No order lays one down yet |
+| `plan.project` | Optional. `days`, and then `amount` of `good`. No order begins it yet |
+| `plan.awakening` | Optional. `good` and `amount` that an awakening costs. Nothing awakens yet |
+| `stations[]` | `id` and `class`, once for every station of the scenario. Optional are its own `makes`, which replaces the class's figure for the goods it names, and its own `worksPerDay` |
+
+- A station that makes a good needs a `full` above 0 for it, and works need one for what they put out.
+- Names of goods and classes are not blank and have no outer spaces, line breaks or control characters. Their order in the file does not matter.
+- Day 1 closes in minute 1,440, day 2 in minute 2,880 and so on, after arrivals and losses and before orders.
 
 `fixture` holds scripted test data. **Published files never contain it.** The reader reports `FIXTURE` if a well-formed file has the field at all, even as null, unless the host allows it, for example `Headless --fixture <scenario.json>`. `--fixture` also comes first for `replay` and `resume`. Minutes count from the campaign start, and every number is above 0.
 
@@ -50,7 +68,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `meetings` | `id`, `station`, `start`, `by`, `to` | The leader of the government that owns the station promised an officer of that government to meet her there. A leader without a ship must already be there |
 | `disruptions` | `id`, `convoy`, `delay` | Minutes. Does nothing until a script activates it |
 
-Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `FITNESS`, `NEWS`, `ABILITY`, `PICTURE`, `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`.
+Exit 1 reports one code: `INVALID_JSON` (malformed, or a field that is missing, unknown, repeated, of the wrong type or out of range), `VERSION`, `FIXTURE`, `INCOMPLETE`, `ID`, `NAME`, `ROUTE`, `DISTANCE`, `LOCATION`, `SPEED`, `GOVERNMENT`, `LEADER`, `FUEL`, `FLEET`, `BURN`, `FOREIGN` (a ship that starts in a station of another government), `PRESENCE` (not exactly one known location), `SHIP` (bound twice or to another government), `SHIPLESS` (neither a ship nor the leader), `FACTION`, `FITNESS`, `NEWS`, `ABILITY`, `PICTURE`, `ECONOMY` (the field in another version), `ECONOMY_STATIONS` (a station without an entry, or an entry without a station), `POST`, `HOLDER`, `CONVOY`, `PROMISE`, `MEETING` or `DISRUPTION`. A fault inside `economy` also says what is wrong, for example `ECONOMY_CLASS Station 'st-a1' has the unknown class 'town'.` Its codes are `ECONOMY_MISSING`, `ECONOMY_GOOD`, `ECONOMY_CLASS`, `ECONOMY_HULL`, `ECONOMY_STATION`, `ECONOMY_WORKS` and `ECONOMY_AMOUNT`.
 
 # Replay script
 
@@ -97,7 +115,7 @@ A point is `[latitude, longitude]` in degrees with at most three decimals, north
 | `nations` | `id`, `name` |
 | `stations` | `id`, `name`, `position`, `zone` (as written: whether the station lies in it is not checked), and `nation`: who holds it when the campaign starts |
 | `routes` | `from`, `to` and `waypoints` between them, which can be empty. One entry serves both directions. A leg goes the short way round the Earth |
-| `holdings` | Optional. Which station the land belongs to, in cells of one degree. At most one row for each `lat`, the southern edge of the row in whole degrees, with `runs` of `[west, east, station]` in whole degrees between -180 and 180. Rows and runs may come in any order. Runs of a row may touch but not overlap. Land across the date line needs two runs. The land follows whoever holds the station. Land without a run belongs to nobody. A game from before this field refuses a file that has it |
+| `holdings` | Optional. Which station the land belongs to, in cells of one degree. At most one row for each `lat`, the southern edge of the row in whole degrees, with `runs` of `[west, east, station]` in whole degrees between -180 and 180. Rows and runs may come in any order. Runs of a row may touch but not overlap. Land across the date line needs two runs. The land follows whoever holds the station. Land without a run belongs to nobody, except that a map may give a cell with no land in its middle to the holder beside it. A game from before this field refuses a file that has it |
 
 - An `id` occurs once in its list. Identifiers and names are not blank and have no outer spaces, line breaks or control characters.
 - The map is for looking at. It gives no distance to a rule, and a scenario still has its own stations and routes. The convoy of a run is shown if the world has stations with the same `id` as its two ports.
@@ -132,6 +150,14 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `history.limit` | text or null | What cut the days before that: `PERIOD`, or `RECORDS` if there were too many |
 | `places{}` | text | For every ship its station, or `from>to` at sea. Free names in a v1 world can contain `>` themselves |
 | `fuel{}` | number | For every station what it holds, the reserve included. Empty in a v1 world |
+| `stocks[].station` | text | One entry for each station and good. Empty without an economy, and then `fuel` has it all. With one, `fuel` repeats the amounts of `plan.shipGood`, whatever that good is called |
+| `stocks[].good` | text | |
+| `stocks[].amount` | number | What the station holds, the reserve included |
+| `stocks[].reserve` | number | What it keeps back |
+| `shortages[].station` | text | One entry for each shortage that is open now |
+| `shortages[].code` | text | `SHORT` (it used less than it needs), `WORKS_WAITING`, `YARD_WAITING` |
+| `shortages[].good` | text | What is missing |
+| `shortages[].since` | number | The first day that closed with it |
 | `departures[].ship` | text | One entry for each departure. Empty in a v1 world, which logs only arrivals |
 | `departures[].minute` | number | |
 | `departures[].fuel` | number | What this ship took for the whole voyage |
