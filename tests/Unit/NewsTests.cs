@@ -874,12 +874,12 @@ public class NewsTests
         file = file with
         {
             Routes = [.. file.Routes.Select(x => x with { DistanceNm = 60 })],
-            Fixture = file.Fixture! with { Meetings = [new("me-1", "st-a2", 14921, Chief, Officer)], Promises = [] }
+            Fixture = file.Fixture! with { Meetings = [new("me-1", "st-a2", 15120, Chief, Officer)], Promises = [] }
         };
         var campaign = Start(file);
-        Give(campaign, 13999, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
-        Give(campaign, 14309, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a1")));
-        Give(campaign, 14619, FleetPost, Both);
+        Give(campaign, 14000, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
+        Give(campaign, 14310, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a1")));
+        Give(campaign, 14620, FleetPost, Both);
         foreach (var minute in new[] { 14620, 14700, 14919 })
         {
             At(campaign, minute);
