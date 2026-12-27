@@ -88,7 +88,7 @@ public class StationFiguresTests
         // The next change drops the old ones.
         Give(campaign, Harbor, new SetFuelReserve(Away, 30));
         At(campaign, 20001);
-        Assert.Equal([new ReserveChange(Away.Value, "fuel", 20001, 27)], campaign.State.Daybook.ReserveChanges);
+        Assert.Equal([new ReserveChange(Away.Value, "fuel", 20001, 27, Harbor)], campaign.State.Daybook.ReserveChanges);
     }
 
     /// <summary>A leader who sees the port reads the present, and without a delay nothing is remembered.</summary>
@@ -115,6 +115,54 @@ public class StationFiguresTests
         var order = new Order(Fleet, 1, new DispatchEscort(new("sh-a4"), Home)) { InstructedBy = Leader };
         Assert.Null(At(campaign, 360).Preview(order));
         Assert.Equal(OrderCodes.FuelReserve, At(campaign, 361).Preview(order));
+    }
+
+    /// <summary>The leader orders 120, and then the port goes to 60 on its own. She knows her own order at once, and the other when its news arrive.</summary>
+    [Fact]
+    public void A_leader_knows_what_she_ordered_a_port_to_keep_back()
+    {
+        var campaign = Start(Sample());
+        Assert.Null(campaign.Submit(new(Harbor, 1, new SetFuelReserve(Away, 120)) { InstructedBy = Leader }).Rejection);
+        At(campaign, 1);
+        var order = new Order(Fleet, 1, new DispatchEscort(new("sh-a4"), Home)) { InstructedBy = Leader };
+        Assert.Equal((120, OrderCodes.FuelReserve), (Fuel(campaign).Reserve, campaign.Preview(order)));
+        At(campaign, 9);
+        Give(campaign, Harbor, new SetFuelReserve(Away, 60));
+        Assert.Equal((120, 60), (Fuel(At(campaign, 10)).Reserve, Fuel(campaign, Harbor).Reserve));
+        Assert.Equal(120, Fuel(At(campaign, 369)).Reserve);
+        Assert.Equal((60, null), (Fuel(At(campaign, 370)).Reserve, campaign.Preview(order)));
+        // Her desk says the same.
+        Give(campaign, Harbor, new SetFuelReserve(Away, 77));
+        At(campaign, 371);
+        var file = Sample();
+        var facts = new Desk.LeaderFacts(campaign, Desk.Demonstration.Convoy(Scenario.From(file), campaign.Save()));
+        Assert.Equal((60, campaign.Read(Leader, Away)!.Goods.Single(x => x.IsShipFuel).Stock), (facts.Stock(Away.Value)!.Reserve, facts.Stock(Away.Value)!.Fuel));
+    }
+
+    /// <summary>The port uses 5 iron a day and makes 5 for the next, but opens with none. So only day 1 is short.</summary>
+    [Fact]
+    public void The_days_start_from_the_troubles_she_has_heard_of()
+    {
+        static Dictionary<string, long> And(IReadOnlyDictionary<string, long>? goods, long iron) => new(goods ?? new Dictionary<string, long>()) { ["iron"] = iron };
+        var file = With(Sample(), plan => plan with
+        {
+            Classes = [.. plan.Classes.Select(x => x.Id != "port" ? x : x with { Uses = And(x.Uses, 5), Makes = And(x.Makes, 5), Full = And(x.Full, 50) })]
+        });
+        var campaign = At(Start(With(file, Away.Value, x => x with { Opening = new Dictionary<string, long> { ["iron"] = 0, ["supplies"] = 80 } }) with { NewsDelay = 1440 }), 2 * Day);
+        Assert.DoesNotContain(campaign.State.Daybook.Troubles, x => x.Station == Away.Value && x.Good == "iron");
+        Assert.Equal(1, campaign.Read(Leader, Away)!.Day);
+        Assert.Equal(1, campaign.ShortDays(Leader, Away)!.Single(x => x.Good == "iron").Day);
+        // Day 12 has no supplies, so nothing is made for day 13.
+        Assert.Equal([new("supplies", 12), new("iron", 13)], At(campaign, 3 * Day).ShortDays(Leader, Away)!.Take(2));
+    }
+
+    [Fact]
+    public void The_works_put_out_no_more_than_the_full_mark_allows()
+    {
+        var file = With(Sample(), plan => plan with { Classes = [.. plan.Classes.Select(x => x with { WorksPerDay = x.HasYard ? 9 : 0, Full = x.Full.ToDictionary(y => y.Key, y => y.Key == "steel" ? 5 : y.Value) })] });
+        var goods = Start(file).Read(Leader, Home)!.Goods;
+        // Two whole batches of 2 fit under 5.
+        Assert.Equal((4, 10), (goods.Single(x => x.Good == "steel").WorksPut, goods.Single(x => x.Good == "iron").WorksTake));
     }
 
     [Fact]
@@ -304,6 +352,7 @@ public class StationFiguresTests
     [InlineData("time", 99999)]
     [InlineData("time", -1)]
     [InlineData("before", -1)]
+    [InlineData("by", "nobody")]
     public void A_save_with_an_impossible_change_is_refused(string field, object value)
     {
         var scenario = Scenario.From(Sample());

@@ -22,7 +22,7 @@ Status: built, 2026-12-26. The core's half of part 2 of [the economy](economy-wi
 - **The day comes from playing the days on,** with the same `CloseDay` as the game. A second sum beside it would go wrong with full marks, with works, and with a station that lacks the good for work. It starts from what the office has heard, puts in the sailings it has heard of on their days, and knows of no cargo and no sailing to come. A year is the limit, because a good that lasts longer is no worry.
 - **The day can lie in the past.** By old figures a good may have run out already, and no news of it has come. The query says so and does not hide it.
 - **A good that is short already** has the first day of its trouble as its day.
-- **What is kept back is remembered as changes, not with each closing.** The save holds the changes whose news are still on the way: station, good, minute, and what was kept back before. What an office has heard is the present without them. So it also works without an economy, where no day closes, and a quiet campaign saves nothing more. The next change drops those whose news have arrived.
+- **What is kept back is remembered as changes, not with each closing.** The save holds station, good, minute, what was kept back before, and the office that decided it. What an office has heard is the newest amount that it decided itself or that had time to reach it. So it also works without an economy, where no day closes, and a quiet campaign saves nothing more. The next change drops those whose news have arrived.
 - In her own port, and in the station's own office, the present is read as before.
 - **A name is text, not an identifier.** The rules never look at it. It is checked like the other names of a scenario.
 

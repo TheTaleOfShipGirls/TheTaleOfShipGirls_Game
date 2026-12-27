@@ -23,7 +23,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 The core's half of the [station's page](plans/station-figures.md).
 
 - **`Campaign.ShortDays` tells the first day on which a station will lack a good,** for all that the asking office has heard. It plays the days on with the rules of the game, because a sum beside them went wrong with full marks and works.
-- **What a station keeps back travels like news.** The state holds only the changes whose news can still be on the way, so it also works without an economy. The first thought was to keep it with each closed day, but without an economy no day closes. Older saves of format 6 still load.
+- **What a station keeps back travels like news.** The state holds the last changes, and each new one drops those whose news have arrived, so it also works without an economy. The first thought was to keep it with each closed day, but without an economy no day closes. Older saves of format 6 still load.
 - A reading also says what the works take and put out, how old each stock is, which good ships burn and whether there is a yard.
 - A scenario can give a station its own opening stock, and a good a name and a unit.
 

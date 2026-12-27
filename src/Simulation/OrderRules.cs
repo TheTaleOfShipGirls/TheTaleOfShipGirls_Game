@@ -171,7 +171,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                     Schedule = state.Schedule.Add(started.Arrives, Phase.Completion, convoy.Value, new ConvoyDue(convoy))
                 }, now, order, escorts, fleet.Escorts[escorts[0]].Voyage!);
             case SetFuelReserve { Station: var station, Tonnes: var tonnes }:
-                return supply.KeepBack(state, now, station, state.Stores.ShipGood, tonnes);
+                return supply.KeepBack(state, now, station, state.Stores.ShipGood, tonnes, order.DecidingOffice);
             case SetFleetPriority { Fleet: var ranked, Priority: var priority }:
                 // The default is not stored, so equal states stay equal.
                 return state with

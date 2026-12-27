@@ -11,7 +11,8 @@ public sealed record Closing(long Day, ImmutableSortedDictionary<StationId, Immu
 
 /// <summary>A station began to keep back another amount of a good.</summary>
 /// <param name="Before">What it kept back until then.</param>
-public sealed record ReserveChange(string Station, string Good, long Time, long Before);
+/// <param name="By">The office that decided it.</param>
+public sealed record ReserveChange(string Station, string Good, long Time, long Before, string By);
 
 /// <summary>What the days leave behind: which troubles are open, and the last closings for whoever has not heard of the present.</summary>
 public sealed record Daybook
