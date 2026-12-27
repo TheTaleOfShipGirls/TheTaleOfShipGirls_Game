@@ -16,8 +16,18 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
-- **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** Each part changes their form, and an older save is refused with a sentence. No release has been made yet.
-- Ships cannot visit another government. No order lays down a hull, begins a project or loads cargo yet, so an economy only makes, uses and lacks.
+- **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part still loads those of format 6. The next two may not, and then a save is refused with a sentence. No release has been made yet.
+- Ships cannot visit another government. No order loads cargo yet, so nothing relieves a shortage. A finished hull is only reported.
+
+## 2026-12-27 · A station keeps back, builds and researches
+
+Part A of the [station orders](plans/yard-orders.md).
+
+- **Three orders:** keep back any good, lay down a hull for a fleet, and begin the government's one project. The station's office gives the first two, on its own or on the leader's word, and the leader the third.
+- **What a yard builds travels like news.** Each closed day that is remembered holds the yards too, so the leader reads a hull with the days of the last close she has heard of. A check before an order and the days until a shortage count the same hull, and no other.
+- **Two orders of one minute for different goods both act.** Fuel can be kept back with two orders, and of those the newer counts.
+- **The random plays found a save that could not be loaded:** the check of a save still knew fuel as the only good that can be kept back.
+- **An officer aboard a convoy knows that each of its ships was in port.** Before, the check of an order could stop with an error if one of them had sailed alone unheard. The leader was never affected.
 
 ## 2026-12-26 · When a good runs short, and what is kept back
 

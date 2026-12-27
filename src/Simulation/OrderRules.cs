@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.World;
@@ -23,7 +24,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
 
     /// <summary>A v1 world has no fuel, convoys or offices to command.</summary>
     public bool IsKnown(Command command) =>
-        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetFleetPriority or SetFleetDelegation or AppointOfficer
+        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetReserve or LayDownHull or BeginProject or SetFleetPriority or SetFleetDelegation or AppointOfficer
             or AnswerLetter { Answer: LetterAnswer.Explain or LetterAnswer.Promise });
 
     public static IEnumerable<string?> Texts(Command command) => command switch
@@ -31,6 +32,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         DispatchEscort dispatch => [dispatch.Escort.Value, dispatch.Destination.Value],
         SailConvoy sail => [sail.Convoy.Value, .. sail.Escorts.Select(ship => ship.Value)],
         SetFuelReserve reserve => [reserve.Station.Value],
+        SetReserve reserve => [reserve.Station.Value, reserve.Good],
+        LayDownHull lay => [lay.Station.Value, lay.Hull, lay.Fleet.Value],
+        BeginProject begin => [begin.Station.Value],
         SetFleetPriority priority => [priority.Fleet.Value],
         SetFleetDelegation delegation => [delegation.Fleet.Value],
         AppointOfficer appoint => [appoint.Officer, appoint.Post],
@@ -51,6 +55,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             SailConvoy sail => state.Convoys.Refusal(state.Fleet, sail.Convoy, sail.Escorts)
                 ?? DepartureRefusal(state, sail.Escorts[0], new(state.Convoys.Plans[sail.Convoy].To), sail),
             SetFuelReserve reserve => reserve.Tonnes < 0 ? OrderCodes.Amount : null,
+            SetReserve reserve => state.Stores.ReserveRefusal(reserve.Station, reserve.Good, reserve.Amount),
+            LayDownHull lay => state.Stores.LayDownRefusal(lay.Station, lay.Hull)
+                ?? (offices.GovernmentOf(lay.Fleet) != offices.GovernmentOf(lay.Station) ? EconomyCodes.ForeignFleet : null),
+            BeginProject begin => state.Stores.ResearchRefusal(offices.GovernmentOf(begin.Station), begin.Station),
             _ => people.Refusal(state, command)
         };
     }
@@ -62,7 +70,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         if (!offices.Exist) return orders.Aggregate(state, (next, order) => CarryOut(next, now, order));
 
         // One order acts for each office and subject: an instruction first, then the newest.
-        var acting = orders.GroupBy(order => (order.Issuer, Offices.Subject(order.Command)))
+        var acting = orders.GroupBy(order => Key(state, order))
             .ToDictionary(group => group.Key, group => group.OrderBy(order => order.InstructedBy is not null).ThenBy(order => order.Number).Last());
         foreach (var kind in new[] { OfficeKind.Leader, OfficeKind.Station, OfficeKind.Fleet, OfficeKind.Person })
         {
@@ -72,13 +80,22 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             if (kind == OfficeKind.Fleet) (state, given) = RankFleets(state, now, given, acting.Values);
             foreach (var order in given)
             {
-                var chosen = acting[(order.Issuer, Offices.Subject(order.Command))];
+                var chosen = acting[Key(state, order)];
                 state = chosen == order ? CarryOut(state, now, order) : people.NotCarriedOut(
                     state with { Log = state.Log.Add(new OrderReplaced(now, AsItCounts(state, order), chosen.Number)) }, now, AsItCounts(state, order), EventKind.Replaced, Reasons.NewerOrder);
             }
         }
         return state;
     }
+
+    /// <summary>One order acts for each of these. A station keeps back each good by itself, and a government has one project.</summary>
+    private static (string Issuer, (string Kind, string Id), string? Good) Key(CampaignState state, Order order) => order.Command switch
+    {
+        SetFuelReserve => (order.Issuer, Offices.Subject(order.Command), state.Stores.ShipGood),
+        SetReserve reserve => (order.Issuer, Offices.Subject(order.Command), reserve.Good),
+        BeginProject => (order.Issuer, ("project", ""), null),
+        _ => (order.Issuer, Offices.Subject(order.Command), null)
+    };
 
     /// <summary>
     /// Fleets of one government can want the same fuel. Priority decides, then a draw. All other fleets
@@ -172,6 +189,12 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 }, now, order, escorts, fleet.Escorts[escorts[0]].Voyage!);
             case SetFuelReserve { Station: var station, Tonnes: var tonnes }:
                 return supply.KeepBack(state, now, station, state.Stores.ShipGood, tonnes, order.DecidingOffice);
+            case SetReserve { Station: var store, Good: var good, Amount: var amount }:
+                return supply.KeepBack(state, now, store, good, amount, order.DecidingOffice);
+            case LayDownHull lay:
+                return supply.LayDown(state, now, order, lay);
+            case BeginProject begin:
+                return supply.BeginProject(state, now, order, begin.Station);
             case SetFleetPriority { Fleet: var ranked, Priority: var priority }:
                 // The default is not stored, so equal states stay equal.
                 return state with
@@ -224,6 +247,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         DispatchEscort dispatch => !state.Fleet.Escorts.ContainsKey(dispatch.Escort) ? OrderCodes.UnknownEscort : null,
         SailConvoy sail => !state.Convoys.Plans.ContainsKey(sail.Convoy) ? OrderCodes.UnknownConvoy : null,
         SetFuelReserve reserve => !state.Stores.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
+        SetReserve reserve => !state.Stores.Stations.ContainsKey(reserve.Station) ? OrderCodes.UnknownStation : null,
+        LayDownHull lay => !state.Stores.Stations.ContainsKey(lay.Station) ? OrderCodes.UnknownStation : !state.Fleet.HasFleet(lay.Fleet) ? OrderCodes.UnknownFleet : null,
+        BeginProject begin => !state.Stores.Stations.ContainsKey(begin.Station) ? OrderCodes.UnknownStation : null,
         SetFleetPriority priority => !state.Fleet.HasFleet(priority.Fleet) ? OrderCodes.UnknownFleet : null,
         SetFleetDelegation delegation => !state.Fleet.HasFleet(delegation.Fleet) ? OrderCodes.UnknownFleet : null,
         AppointOfficer or AnswerLetter => people.Unknown(state, office, command),

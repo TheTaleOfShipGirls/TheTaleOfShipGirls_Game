@@ -241,6 +241,9 @@ public sealed class Campaign
     /// </summary>
     public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);
 
+    /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
+    public ProjectReading? Project(string office) => supply.Project(state, office);
+
     /// <summary>Who holds a post, for all that a leader's office has been told. Null for a vacant post and for one of another government.</summary>
     public string? HolderAsTold(string leadersOffice, string post) => offices.Find(leadersOffice) is { Kind: OfficeKind.Leader } leader
         && offices.Find(post)?.Government == leader.Government ? news.PostsAsTold(state, leadersOffice).Holders.GetValueOrDefault(post) : null;

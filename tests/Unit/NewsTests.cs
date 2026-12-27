@@ -862,6 +862,33 @@ public class NewsTests
         }
     }
 
+    /// <summary>
+    /// The other ship sailed there and back alone before, and that is still news to her. She sees that the convoy sailed with it, so it
+    /// had come back. The check used to stop with an error.
+    /// </summary>
+    [Fact]
+    public void An_officer_aboard_a_convoy_knows_that_its_ships_were_in_port()
+    {
+        var file = With(VoyageTests.TwoFleets() with { NewsDelay = 1440 }, Chief, x => x with { Station = null, Escort = "sh-a4", Abilities = new(9, 9, 9) });
+        file = With(file, Commander, x => x with { Escort = "sh-a2" });
+        file = file with
+        {
+            Routes = [.. file.Routes.Select(x => x with { DistanceNm = 60 })],
+            Fixture = file.Fixture! with { Meetings = [new("me-1", "st-a2", 14921, Chief, Officer)], Promises = [] }
+        };
+        var campaign = Start(file);
+        Give(campaign, 13999, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a2")));
+        Give(campaign, 14309, FleetPost, new DispatchEscort(new("sh-a2"), new("st-a1")));
+        Give(campaign, 14619, FleetPost, Both);
+        foreach (var minute in new[] { 14620, 14700, 14919 })
+        {
+            At(campaign, minute);
+            var order = new Order("po-ad", 9, new DispatchEscort(new("sh-a3"), new("st-a2")));
+            Assert.Null(campaign.Preview(order));
+            _ = campaign.Forecast(order);
+        }
+    }
+
     /// <summary>She sails to her new post and takes it at 1210. To the leader she still waits for it.</summary>
     [Fact]
     public void A_check_of_an_appointment_does_not_tell_that_she_took_the_post()

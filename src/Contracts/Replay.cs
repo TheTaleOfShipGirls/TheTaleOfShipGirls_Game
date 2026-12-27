@@ -8,7 +8,7 @@ public sealed record ReplayOrder(
     long AtMinute, string? Issuer = null,
     string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null,
-    string? Station = null, int? FuelReserve = null,
+    string? Station = null, int? FuelReserve = null, string? Good = null, long? Amount = null, string? Hull = null, string? Project = null,
     string? Fleet = null, int? Priority = null,
     string? Officer = null, string? Post = null,
     string? Letter = null, string? Answer = null,
