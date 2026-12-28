@@ -36,7 +36,8 @@ public sealed partial class StateContractTests
         var all = typeof(OrderCodes).GetFields(BindingFlags.Public | BindingFlags.Static).Select(x => (string)x.GetRawConstantValue()!);
         string[] numbering = [OrderCodes.Duplicate, OrderCodes.Conflict, OrderCodes.Stale, OrderCodes.Gap];
         // The other codes of the economy belong to its file, its days or orders that do not exist yet.
-        string[] station = [EconomyCodes.UnknownGood, EconomyCodes.UnknownHullClass, EconomyCodes.NoYard, EconomyCodes.YardBusy, EconomyCodes.ForeignFleet, EconomyCodes.NoProject, EconomyCodes.ProjectTaken];
+        string[] station = [EconomyCodes.UnknownGood, EconomyCodes.UnknownHullClass, EconomyCodes.NoYard, EconomyCodes.YardBusy, EconomyCodes.ForeignFleet, EconomyCodes.NoProject, EconomyCodes.ProjectTaken,
+            EconomyCodes.NoShipping, EconomyCodes.ShippingCapacity, EconomyCodes.ShippingBusy, EconomyCodes.CargoReserve];
         var lines = Readme.Split('\n');
         var listed = new[] { "Exit 1 reports `INVALID_REPLAY`", "Reasons in v2: " }
             .SelectMany(start => Codes.Matches(lines.Single(line => line.StartsWith(start, StringComparison.Ordinal)))).Select(x => x.Groups[1].Value);

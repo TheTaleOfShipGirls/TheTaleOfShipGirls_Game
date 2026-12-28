@@ -21,6 +21,7 @@ public sealed class Campaign
     private readonly NewsRules news;
     private readonly HistoryRules history;
     private readonly SupplyRules supply;
+    private readonly CargoRules cargo;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -34,7 +35,8 @@ public sealed class Campaign
         history = new(scenario, offices);
         people = new(scenario, offices, news);
         supply = new(scenario, offices, people, news);
-        rules = new(map, offices, people, supply);
+        cargo = new(map, offices, people);
+        rules = new(map, offices, people, supply, cargo);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -236,7 +238,7 @@ public sealed class Campaign
 
     /// <summary>
     /// The first day on which the station will lack each good it uses, or since when it does, for all that this office has heard. The
-    /// days are played on without cargo, without sailings to come and without what a project yields. A good that lasts longer than a year is left out. Null for
+    /// days are played on with the cargo of which this office has heard that it sailed. Later sailings and what a project yields are left out. A good that lasts longer than a year is left out. Null for
     /// whoever may not read of the station. It plays a year, so ask for one station and not for a whole map.
     /// </summary>
     public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);
@@ -347,6 +349,8 @@ public sealed class Campaign
                 return people.EndMinute(before, now);
             case DayDue:
                 return supply.Close(before, now);
+            case CargoDue due:
+                return cargo.Arrive(before, now, due.Cargo);
             case NewsDue due:
                 return news.Deliver(before, due.Event);
             default:

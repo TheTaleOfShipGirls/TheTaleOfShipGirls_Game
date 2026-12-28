@@ -72,16 +72,17 @@ public sealed class Replay
     /// <summary>Exactly the fields of one command are present.</summary>
     private static Order Read(ReplayOrder order, long number)
     {
-        if (order.Issuer is null || new object?[] { order.Escort ?? order.Destination, order.Convoy ?? (object?)order.Escorts,
-            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? (object?)order.Amount, order.Project, (order.Hull is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer }
+        if (order.Issuer is null || new object?[] { order.Escort ?? (order.Cargo is null ? order.Destination : null), order.Convoy ?? (object?)order.Escorts,
+            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? order.Amount ?? (object?)order.Cargo, order.Project, (order.Hull is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer }
             .Count(field => field is not null) != 1) throw Malformed();
         return new(order.Issuer, number, order switch
         {
             { Escort: { } ship, Destination: { } destination } => new DispatchEscort(new(ship), new(destination)),
             { Convoy: { } id, Escorts: { } ships } => new SailConvoy(new(id), ships.Select(ship => new EscortId(ship))),
-            { Station: { } id, FuelReserve: { } tonnes, Good: null, Amount: null, Hull: null } => new SetFuelReserve(new(id), tonnes),
-            { Station: { } id, Good: { } good, Amount: { } amount, FuelReserve: null, Hull: null } => new SetReserve(new(id), good, amount),
-            { Station: { } id, Hull: { } hull, Fleet: { } fleet, FuelReserve: null, Good: null, Amount: null } => new LayDownHull(new(id), hull, new(fleet)),
+            { Station: { } id, Destination: { } to, Cargo: { } goods, FuelReserve: null, Good: null, Amount: null, Hull: null } => new SendCargo(new(id), new(to), new(goods)),
+            { Station: { } id, FuelReserve: { } tonnes, Cargo: null, Good: null, Amount: null, Hull: null } => new SetFuelReserve(new(id), tonnes),
+            { Station: { } id, Good: { } good, Amount: { } amount, FuelReserve: null, Cargo: null, Hull: null } => new SetReserve(new(id), good, amount),
+            { Station: { } id, Hull: { } hull, Fleet: { } fleet, FuelReserve: null, Cargo: null, Good: null, Amount: null } => new LayDownHull(new(id), hull, new(fleet)),
             { Project: { } id } => new BeginProject(new(id)),
             { Fleet: { } id, Priority: { } priority, Delegation: null } => new SetFleetPriority(new(id), priority),
             { Fleet: { } id, Priority: null, Delegation: "delegated" or "limited" } => new SetFleetDelegation(new(id), order.Delegation == "delegated"),
