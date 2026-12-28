@@ -104,6 +104,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
     /// convoy, an appointment that waits, what broke an open meeting, news on the way, all that a leader heard of a convoy, and what
     /// she had last heard of each ship and of the fuel in each station when the kept days began. A report of a kept day looks back to that.
     /// If news take time, the last sailing from each station that anyone had read of, and that a hull was laid down which is still being built.
+    /// Every sailing of cargo that is at sea, or whose landing is still news.
     /// A convoy sails once, so that is a few events for each.
     /// </summary>
     public HashSet<long> Needed(CampaignState state, long since, long first)
@@ -114,6 +115,9 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         numbers.UnionWith(state.Posts.Appointed.Values.Select(x => x.Event));
         numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open).Select(x => x.Cause?.Departure).OfType<long>());
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
+        // Whoever has heard that cargo sailed counts on it, until it is heard to have landed.
+        numbers.UnionWith(state.Stores.Cargo.Values.Select(x => x.Voyage!.Event));
+        numbers.UnionWith(state.Knowledge.OnTheWay.Keys.Select(x => state.Events.Find(x)).Where(x => x?.Kind == EventKind.CargoArrived).Select(x => x!.Cause).OfType<long>());
         foreach (var leader in state.Knowledge.Readers.Values.Where(x => offices.Find(x.Id) is { } office && (office.Kind == OfficeKind.Leader || offices.LeaderIn(office.Government) == x.Id)))
         {
             var heard = Early(leader.Known, since).Select(x => (Item: state.Events[x.Event], IsOlder: History.DayOf(x.Told) < since))
@@ -129,6 +133,10 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         {
             numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
                 .Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.OrderBy(sailed => sailed.Time).ThenByDescending(sailed => sailed.Facts.FuelLeft).Last().Id)));
+            // The same for each good that cargo took or brought.
+            numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
+                .Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived && x.Facts.Left is not null)
+                .SelectMany(x => x.Facts.Left!.Amounts.Keys.Select(good => (x.Id, Of: (x.Kind == EventKind.CargoSailed ? x.Facts.From : x.Facts.Station, good)))).GroupBy(x => x.Of).Select(x => x.Max(y => y.Id))));
             // A reader knows of a hull by the report that she was laid down, until a close that has been told holds the yard.
             numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
                 .Where(x => x.Kind == EventKind.HullLaidDown

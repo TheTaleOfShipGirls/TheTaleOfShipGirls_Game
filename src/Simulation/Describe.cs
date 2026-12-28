@@ -31,6 +31,7 @@ public static class Describe
         SetFuelReserve reserve => $"{reserve.Station} keeps {reserve.Tonnes} t",
         SetReserve reserve => $"{reserve.Station} keeps {reserve.Amount} of {reserve.Good}",
         LayDownHull lay => $"{lay.Station} lays down {lay.Hull} for {lay.Fleet}",
+        SendCargo send => $"{send.From} sends {send.Goods} to {send.To}",
         BeginProject begin => $"the project begins, for {begin.Station}",
         SetFleetPriority priority => $"{priority.Fleet} has priority {priority.Priority}",
         SetFleetDelegation delegation => $"{delegation.Fleet} is {(delegation.IsDelegated ? "delegated" : "limited")}",
@@ -47,7 +48,7 @@ public static class Describe
         [
             ("subject", facts.Subject), ("outcome", facts.Outcome), ("person", facts.Person), ("ship", facts.Ship), ("from", facts.From), ("to", facts.To),
             ("station", facts.Station), ("convoy", facts.Convoy), ("asked", facts.Asked), ("supplied", facts.Supplied), ("planned", facts.Planned),
-            ("deadline", facts.Deadline), ("fuel", facts.Fuel), ("left", facts.FuelLeft), ("good", facts.Good), ("missing", facts.Missing), ("days", facts.Days), ("fleet", facts.Fleet), ("office", facts.Office), ("given", facts.Given), ("order", report.OrderNumber)
+            ("deadline", facts.Deadline), ("fuel", facts.Fuel), ("left", facts.FuelLeft), ("good", facts.Good), ("goods", facts.Goods), ("leaves", facts.Left), ("missing", facts.Missing), ("days", facts.Days), ("fleet", facts.Fleet), ("office", facts.Office), ("given", facts.Given), ("order", report.OrderNumber)
         ];
         return $"{report.Number}. {report.Time}  {PeopleRules.Code(report.Kind)} {report.Reason}"
             + (report.Told == report.Time ? "" : $" | told {report.Told}")

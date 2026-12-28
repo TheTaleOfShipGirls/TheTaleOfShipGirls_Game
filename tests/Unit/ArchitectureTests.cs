@@ -114,7 +114,8 @@ public class ArchitectureTests
     /// </summary>
     [Fact]
     public void No_new_rules_gather_above_the_modules() => Assert.Equal(
-        ["Campaign.cs", "CampaignState.cs", "Comparison.cs", "Describe.cs", "HistoryRules.cs", "NewsRules.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs",
+        // A sailing of cargo takes from one module, measures its way in a second and asks a third who may know.
+        ["Campaign.cs", "CampaignState.cs", "CargoRules.cs", "Comparison.cs", "Describe.cs", "HistoryRules.cs", "NewsRules.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs",
             "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs",
             // The close of a day changes stocks, writes events and asks who holds an office.
             "SupplyRules.cs"],

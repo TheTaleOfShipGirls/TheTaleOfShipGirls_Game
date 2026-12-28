@@ -25,7 +25,9 @@ public class StoredSaveTests
     private static readonly Scenario Supplied = Scenario.From(SupplyTests.World(360));
     /// <summary>With steel in the yard and a project.</summary>
     private static readonly Scenario Building = Scenario.From(YardTests.Building(SupplyTests.World(360)));
-    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    /// <summary>With merchant ships.</summary>
+    private static readonly Scenario Trading = Scenario.From(CargoTests.Shipping(SupplyTests.World(360)));
+    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -124,6 +126,11 @@ public class StoredSaveTests
         campaign.AdvanceTo(new(10201));
         Give(campaign, "po-a1", new SetReserve(new("st-a1"), "plate", 44));
         yield return ("save-yard", campaign);
+
+        // One cargo has landed, one is at sea since yesterday and one since today, and an order for another waits.
+        campaign = CargoTests.Busy(Trading);
+        Give(campaign, "po-a2", new SendCargo(new("st-a2"), new("st-a1"), CargoTests.Of(("supplies", 2))));
+        yield return ("save-cargo", campaign);
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -157,6 +164,7 @@ public class StoredSaveTests
     [InlineData("save-supply", "ea06735dcbac939b8f34784dc6d687602c3c623004108fb55bb411297e030b2e")]
     [InlineData("save-reserve", "5dde6dfa86dd05ad0f65aa55d7af81191086d8cf485572fea18f127e79094627")]
     [InlineData("save-yard", "203541a7ca5839a900b1b5247ad9c801c25f59836934db80c03a029dd5ca2770")]
+    [InlineData("save-cargo", "8d958ac11d7ab54184477249cfc722dbbd7c5e0e6abe3f71b710303d60f5671c")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
@@ -221,10 +229,8 @@ public class StoredSaveTests
     {
         // Never changes in play, so it comes from the scenario or the seed.
         string[] still = ["Convoys.Plans", "Fleet.Escorts[].key", "Fleet.Fleets", "Fleet.SpeedKnots", "Fleet.Ships", "Stores.Rules", "Stores.Stations[].key", "Random.Seed"];
-        // No order loads cargo yet. A save has no place for it, so whoever writes that order adds one.
-        string[] later = ["Stores.Cargo"];
         // Used only within a minute, so nothing of it is there between two.
-        string[] passing = ["Schedule.Current", "Society.Deeds", .. later];
+        string[] passing = ["Schedule.Current", "Society.Deeds"];
         const string kind = " is ";
         // What a new value would hold if nothing ever set it.
         string[] unused = ["nothing", "empty", "0", "False"];
@@ -240,8 +246,8 @@ public class StoredSaveTests
         silent.AdvanceTo(new(16000));
         // A passage repeats what the departure says, without the fuel. These are not in it. Who holds an office is asked when news arrive.
         // A shortage is held after a cut only if its news arrive a day later. HistoryTests has that, and held facts are saved like kept ones.
-        // The same holds for what is told of a yard.
-        string[] shortage = ["Days", "Fleet", "Good", "Missing"];
+        // The same holds for what is told of a yard and of cargo.
+        string[] shortage = ["Days", "Fleet", "Good", "Goods", "Left", "Missing"];
         string[] never = [.. shortage.Select(x => $"Events.Held[].value.Facts.{x}"), "Knowledge.OnTheWay[].value.Readers[].Holder",
             .. shortage.Concat(["Fuel", "FuelLeft", "Outcome", "Station", "Subject"]).Order(StringComparer.Ordinal).Select(x => $"Passages.Ships[].value.Facts.{x}")];
         // Nor such an order that was replaced or refused: sh-a4 is at st-a2 already.

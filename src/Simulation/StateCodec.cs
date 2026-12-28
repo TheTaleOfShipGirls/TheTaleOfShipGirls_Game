@@ -26,7 +26,7 @@ internal static partial class StateCodec
         RespectRequiredConstructorParameters = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new Minutes() }
+        Converters = { new Minutes(), new Goods() }
     };
 
     public static byte[] Encode(string scenario, CampaignState state) => JsonSerializer.SerializeToUtf8Bytes(
@@ -71,7 +71,9 @@ internal static partial class StateCodec
             List(state.Daybook.Troubles),
             List(state.Daybook.Closings.Select(x => new SavedClosing(x.Day, [.. x.Stock.Values.Select(stock => stock.Values.ToArray())], List(x.Troubles), List(x.Jobs.Select(job => new SavedJob(job.Key.Value, job.Value)))))),
             List(state.Daybook.ReserveChanges),
-            List(state.Stores.Projects.Select(pair => new SavedProject(pair.Key, pair.Value.Receiver.Value, pair.Value.DaysDone)))), Options);
+            List(state.Stores.Projects.Select(pair => new SavedProject(pair.Key, pair.Value.Receiver.Value, pair.Value.DaysDone))),
+            List(state.Stores.Cargo.Values.Select(x => new SavedCargo(x.Voyage!.From.Value, x.To.Value, x.Voyage.Departed.Minutes, x.Voyage.Arrives.Minutes, x.Voyage.Event, x.Goods))),
+            List(state.Stores.Sent.Select(x => new SavedSent(x.Key.From.Value, x.Key.To.Value, x.Value.Amount, x.Value.Event)))), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -123,6 +125,17 @@ internal static partial class StateCodec
     {
         public override SimTime Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => new(reader.GetInt64());
         public override void Write(Utf8JsonWriter writer, SimTime value, JsonSerializerOptions options) => writer.WriteNumberValue(value.Minutes);
+    }
+
+    private sealed class Goods : JsonConverter<GoodAmounts>
+    {
+        public override GoodAmounts Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => new(JsonSerializer.Deserialize<Dictionary<string, long>>(ref reader, options) ?? throw new JsonException());
+        public override void Write(Utf8JsonWriter writer, GoodAmounts value, JsonSerializerOptions options)
+        {
+            writer.WriteStartObject();
+            foreach (var (good, amount) in value.Amounts) writer.WriteNumber(good, amount);
+            writer.WriteEndObject();
+        }
     }
 
     private static T[]? List<T>(IEnumerable<T> items) => items.ToArray() is { Length: > 0 } list ? list : null;
@@ -179,6 +192,7 @@ internal static partial class StateCodec
     {
         OrdersDue => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence),
         DayDue => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, DayEnd: true),
+        CargoDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Cargo: due.Cargo.Value),
         EscortDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, due.Escort.Value),
         NewsDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, News: due.Event),
         ConvoyDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Convoy: due.Convoy.Value),
@@ -197,6 +211,7 @@ internal static partial class StateCodec
         SetReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Good: reserve.Good, Amount: reserve.Amount),
         LayDownHull lay => new(order.Issuer, order.Number, Station: lay.Station.Value, Hull: lay.Hull, Fleet: lay.Fleet.Value),
         BeginProject begin => new(order.Issuer, order.Number, Project: begin.Station.Value),
+        SendCargo send => new(order.Issuer, order.Number, Destination: send.To.Value, Station: send.From.Value, Goods: send.Goods),
         SetFleetPriority priority => new(order.Issuer, order.Number, Fleet: priority.Fleet.Value, Priority: priority.Priority),
         SetFleetDelegation delegation => new(order.Issuer, order.Number, Fleet: delegation.Fleet.Value, Delegated: delegation.IsDelegated),
         AppointOfficer appoint => new(order.Issuer, order.Number, Officer: appoint.Officer, Post: appoint.Post),
@@ -235,7 +250,7 @@ internal sealed record SavedState(
     long? FirstEvent = null, EventRecord[]? Held = null, long? Since = null, string? Part = null, string? EffectsPart = null,
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
     Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null,
-    SavedProject[]? Projects = null);
+    SavedProject[]? Projects = null, SavedCargo[]? Cargo = null, SavedSent[]? Sent = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);
@@ -251,17 +266,21 @@ internal sealed record SavedNews(long Event, string[] Readers, string[] Reasons,
 internal sealed record SavedStock(string Station, long[] Stock, long[] Reserve, YardJob? Job = null);
 internal sealed record SavedJob(string Station, YardJob Job);
 internal sealed record SavedProject(string Government, string Station, int DaysDone);
+/// <summary>At sea.</summary>
+internal sealed record SavedCargo(string From, string To, long Departed, long Arrives, long Event, GoodAmounts Goods);
+/// <summary>On the day that is open.</summary>
+internal sealed record SavedSent(string From, string To, long Amount, long Event);
 /// <summary>One row for each station, in the order of their identifiers.</summary>
 internal sealed record SavedClosing(long Day, long[][] Stock, Trouble[]? Troubles = null, SavedJob[]? Jobs = null);
 internal sealed record SavedPriority(string Fleet, int Priority);
 internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,
     string? Escort = null, string? Convoy = null, string? Disruption = null,
-    string? Promise = null, string? Commitment = null, string? Letter = null, long? News = null, bool? DayEnd = null);
+    string? Promise = null, string? Commitment = null, string? Letter = null, long? News = null, bool? DayEnd = null, string? Cargo = null);
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,
     string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null, bool? Delegated = null,
-    string? Good = null, long? Amount = null, string? Hull = null, string? Project = null);
+    string? Good = null, long? Amount = null, string? Hull = null, string? Project = null, GoodAmounts? Goods = null);
 internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
     long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
     string? Disruption = null, string[]? Lots = null);

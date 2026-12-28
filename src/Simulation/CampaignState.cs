@@ -21,6 +21,9 @@ internal sealed record LetterDue(string Letter) : CampaignEvent;
 /// <summary>A day of the economy closes.</summary>
 internal sealed record DayDue : CampaignEvent;
 
+/// <summary>Merchant ships land their cargo.</summary>
+internal sealed record CargoDue(ConvoyId Cargo) : CampaignEvent;
+
 /// <summary>News of this event arrive.</summary>
 internal sealed record NewsDue(long Event) : CampaignEvent;
 
