@@ -86,9 +86,10 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 /// <param name="Day">The day whose close the figures are from, 0 for the start. Null if the scenario has no economy.</param>
 /// <param name="IsPresent">The figures are those of this minute. Otherwise a stock is what the last sailing or landing since then left that was heard of. Its report says it, so it can contain what others did before.</param>
 /// <param name="ShippingPerDay">The most that may leave as cargo in a day. 0 if nothing may.</param>
+/// <param name="ShippingUsed">How much of that has left on the day that is open, as far as the office has heard. What it does not know of can still refuse an order.</param>
 /// <param name="Incoming">Cargo of which the office has heard that it sailed, and not yet that it arrived. The earliest first.</param>
 /// <param name="Shipments">Standing shipments of which the office has heard: first those that leave here in the order of their turns, then those that come here.</param>
-public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments);
+public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, long ShippingUsed, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments);
 
 /// <summary>Cargo on its way to a station.</summary>
 public sealed record CargoReading(StationId From, GoodAmounts Goods, SimTime Due);

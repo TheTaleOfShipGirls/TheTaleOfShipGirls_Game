@@ -379,7 +379,7 @@ public class CargoTests
             foreach (var (office, station) in new[] { (Leader, Home), (Leader, Away), (Harbor, Away) })
             {
                 var reading = campaign.Read(office, station)!;
-                text.AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', campaign.ShortDays(office, station)!);
+                text.Append(reading.ShippingUsed).AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', campaign.ShortDays(office, station)!);
             }
             foreach (var amount in new[] { 1, 30, 60 }) text.Append(campaign.Preview(new Order(Yard, 99, Send(amount)) { InstructedBy = Leader })).Append('|');
             foreach (var office in new[] { Leader, Harbor }) text.AppendJoin('|', campaign.Reports(office).Select(x => $"{x.Kind} {x.Told.Minutes} {x.Facts}"));

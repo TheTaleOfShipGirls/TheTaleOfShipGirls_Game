@@ -289,7 +289,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
                 reserve[x.Key], closesDays ? figures.Full[x.Key] : null, figures.Makes.GetValueOrDefault(x.Key), figures.Uses.GetValueOrDefault(x.Key),
                 rules.WorksOn(station, x.Key).Take, rules.WorksOn(station, x.Key).Put, x.Key == rules.ShipGood))],
             [.. troubles.Where(x => x.Station == station.Value).Select(x => new TroubleReading(x.Code, x.Good, x.Since))], figures.HasYard, job is null ? null : new(job.Hull, job.Order!.Fleet, job.DaysDone, job.Days),
-            figures.ShippingPerDay, [.. AtSea(state, [reader]).Where(x => x.To == station).Select(x => new CargoReading(x.Voyage!.From, x.Goods, x.Voyage.Arrives))
+            figures.ShippingPerDay, state.Stores.Sent.Where(x => x.Key.From == station && (isPresent || Know(state, [reader], x.Value.Event) || HasLanded(state, [reader], x.Value.Event))).Sum(x => x.Value.Amount), [.. AtSea(state, [reader]).Where(x => x.To == station).Select(x => new CargoReading(x.Voyage!.From, x.Goods, x.Voyage.Arrives))
                 .Concat(isPresent ? [] : Overdue(state, [reader]).Where(x => x.Facts.Station == station.Value).Select(x => new CargoReading(new(x.Facts.From!), x.Facts.Goods!, x.Time))).OrderBy(x => x.Due).ThenBy(x => x.From)],
             [.. (isPresent ? state.Stores.ShipmentsFrom(station) : ShipmentsAsTold(state, station, [reader])), .. StationsOf(office.Government).Where(x => x != station).Order()
                 .SelectMany(x => office.Kind == OfficeKind.Leader && ReadsPresent(state, office, reader, x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, x, [reader])).Where(x => x.To == station.Value)]);

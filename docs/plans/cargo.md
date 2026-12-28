@@ -1,6 +1,6 @@
 # Cargo between stations
 
-Status: B1 is built, 2026-12-27. B2 is planned and accepted. Part B of the [orders for a station](yard-orders.md).
+Status: B1 is built, 2026-12-27, and B2, 2026-12-28. Part B of the [orders for a station](yard-orders.md).
 
 **Goal.** A shortage at one station ends because another one sent the good. A larger world keeps going without a person who gives every order.
 
@@ -67,18 +67,18 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 - **A cargo above the full mark is credited whole,** as the module does today.
 - **In one minute** cargo arrives with the ships, then the day closes, then warships take their fuel, then cargo leaves. So a cargo never takes the fuel that a warship ordered in the same minute.
 - **What is known of a stock gets harder.** Until now only a sailing warship changed a stock within a day, and she told how much fuel was left. A sailing and an arrival of cargo tell the same for each of their goods. Whoever has heard of it counts from there. This is the risky part of B1.
-- **The days until a shortage count the cargo that the reader has heard of,** on the day it is due. Of standing shipments they count those that the reader knows, as long as the last known stock of the sender allows it.
+- **The days until a shortage count the cargo that the reader has heard of,** on the day it is due. Of standing shipments they count those that the reader knows. **The leader's office lets each sailing take what its sender will have,** counted day by day from the last stocks that she has heard of, through all stations that feed it. **An office of a station counts on the whole amounts,** as far as the capacity of the sender allows. It does not know what others have, and a shorter day would tell it. This differs from the first plan, which had one rule for both.
+- **Whoever knows of a shipment expects its sailings.** Between a midnight and the news of it the leader counts what will have sailed, so a check of an order for the same port says `SHIPPING_BUSY` at once. If the yard did something else that she has not heard of, she is wrong until the news come.
+- **A reading says how much of the day's capacity has been used,** as far as the reader has heard.
 - **A reading lists what is on its way to a station:** from where, which goods, and when it is due. Cargo stays in the list until the reader hears that it landed, so for the leader it can be past its hour.
 - **What the station then holds is told to the leader's office only,** like the fuel that a warship leaves. A port hears what comes, and not how much the sender has.
-- **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size and the midnight are measured again before B2 is handed over.
+- **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size and the midnight were measured again, see the [figures](../figures.md).
 
 ## The save
 
-B1 adds the cargo at sea and what each station has sent on the present day and where to. Both may be absent, so saves of format 6 still load, as in part A. Loading compares them with the record of what sailed. B2 adds the standing shipments in their order.
+B1 adds the cargo at sea and what each station has sent on the present day and where to. Both may be absent, so saves of format 6 still load, as in part A. Loading compares them with the record of what sailed. B2 adds the standing shipments in their order and, where news take time, the changes that not everyone has heard of. Both may be absent as well.
 
 ## Tests besides
-
-The division of a day belongs to B2, and the others are there.
 
 - **Nothing is lost:** in random plays, what is in stock and at sea changes only by what is made, used and burnt.
 - The division of a day: random shipments, stocks, reserves and capacities against a second calculation written apart from the code. No capacity is passed, no reserve touched, and the order of the file decides.
@@ -95,4 +95,4 @@ Single merchant ships, losses at sea, escorts for cargo, several routes in one s
 
 1. **The limit is a capacity for a day, and one sailing a day to each destination.** The first draft allowed a station one sailing a day. A yard that supplies three ports could then have served one of them. A number of merchant ships that are away until they return would be closer to life, and can replace this rule later.
 2. **Standing shipments are part of this step,** as B2. Without them a larger world runs dry unless a person orders each sailing.
-3. **The leader hears of every sailing,** as of ships. Before B2 is handed over it is measured what 96 stations with standing shipments do to the 30,000 records and to her list of reports. If it is heavy, there is still one event for each sailing, and the screens gather them.
+3. **The leader hears of every sailing,** as of ships. It was measured what 96 stations with standing shipments do to the 30,000 records and to her list of reports, see the [figures](../figures.md). There is one event for each sailing, and the screens gather them.

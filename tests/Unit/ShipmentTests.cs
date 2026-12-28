@@ -268,6 +268,26 @@ public class ShipmentTests
         Assert.Equal([To(Away, 9), To(Away, 3, "fuel")], At(campaign, 2223).Read(Leader, Home)!.Shipments);
     }
 
+    /// <summary>Shipments and orders share the capacity of a day, and each reader sees of it what has been told.</summary>
+    [Fact]
+    public void What_has_left_today_is_read_as_the_news_arrive()
+    {
+        var campaign = At(Start(With(CargoTests.ThreePorts(), To(Away, 7)) with { Fixture = null, Characters = [.. CargoTests.ThreePorts().Characters.Select(x => x.Id == "ch-a0" ? x with { Station = "st-a2" } : x)] }), Day + 99);
+        Assert.Equal((7, 0), (UsedBy(Yard), UsedBy(Leader)));
+        At(Give(campaign, Yard, Send(11, Third)), Day + 100);
+        Assert.Equal((18, 0), (UsedBy(Yard), UsedBy(Leader)));
+        Assert.Equal((18, 7), (UsedAt(Day + 360), UsedBy(Leader)));
+        Assert.Equal((18, 7), (UsedAt(Day + 459), UsedBy(Leader)));
+        Assert.Equal((18, 18), (UsedAt(Day + 460), UsedBy(Leader)));
+        // A new day begins empty, and what sails in its first minute is news again.
+        Assert.Equal((18, 18), (UsedAt(2 * Day - 1), UsedBy(Leader)));
+        Assert.Equal((7, 0), (UsedAt(2 * Day), UsedBy(Leader)));
+        Assert.Equal(60, campaign.Read(Leader, Home)!.ShippingPerDay);
+
+        long UsedAt(long minute) => At(campaign, minute).Read(Yard, Home)!.ShippingUsed;
+        long UsedBy(string office) => campaign.Read(office, Home)!.ShippingUsed;
+    }
+
     /// <summary>Pairs of plays in which one yard sets another shipment. Until the news arrive, nothing that others can ask tells of it, although it may have sailed.</summary>
     [Fact]
     public void An_unheard_shipment_shows_nowhere()
@@ -305,7 +325,7 @@ public class ShipmentTests
             foreach (var (office, station) in new[] { (Leader, Home), (Leader, Away), (Harbor, Away) })
             {
                 var reading = campaign.Read(office, station)!;
-                text.AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', reading.Shipments).AppendJoin('|', campaign.ShortDays(office, station)!);
+                text.Append(reading.ShippingUsed).AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', reading.Shipments).AppendJoin('|', campaign.ShortDays(office, station)!);
             }
             foreach (var amount in new[] { 1, 30, 60 }) text.Append(campaign.Preview(new Order(Yard, 99, Send(amount)) { InstructedBy = Leader })).Append('|');
             foreach (var office in new[] { Leader, Harbor }) text.AppendJoin('|', campaign.Reports(office).Select(x => $"{x.Kind} {x.Told.Minutes} {x.Facts}"));
