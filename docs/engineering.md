@@ -15,9 +15,18 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
-- **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
+- **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own. It refuses such a scenario with a sentence. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part still loads those of format 6. The next two may not, and then a save is refused with a sentence. No release has been made yet.
 - Ships cannot visit another government. No order loads cargo yet, so nothing relieves a shortage. A finished hull is only reported.
+
+## 2026-12-28 · The window opens a scenario of the player's own
+
+Pull request 67. Plans: [the run](plans/scenario-window.md) and [the stores](plans/economy-panel.md).
+
+- **A second kind of run that only looks on.** The convoy's pages tell one scripted story, so they stay out of it. `IRun` is what both kinds share: the map, the lists and the panels.
+- **A station's page says what will run out and when.** The day comes from the core, which plays the days on. The page adds up nothing.
+- **Unchanged parts of the screen cost the most.** With 100 ports, looking up each ship's port again for each station and drawing an unchanged map again took most of a step. Both are now done once.
+- **Not in it yet:** orders, saves, an inbox, cargo, and scenarios with a news delay.
 
 ## 2026-12-27 · A station keeps back, builds and researches
 

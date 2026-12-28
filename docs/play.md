@@ -45,6 +45,7 @@ To stop on the way, save. **Resume the last save** on the first page goes on fro
 | `I` `O` `R` `J` | Inbox, orders, promises, journal |
 | `N` `F` `H` `T` | The lists of nations, fleets, ships and stations |
 | `M` | World map |
+| `G` | Go to what the line of news is about |
 | `Esc` | Close what was opened last |
 | `Tab`, `Enter` | Reach and press any button without a mouse |
 | `Cmd+S`, `Ctrl+S` | Save |
@@ -73,6 +74,39 @@ bash tools/play.sh -- --world /full/path/to/world.json
 
 ```bash
 open "build/Harbor Check.app" --args -- --world /full/path/to/world.json
+```
+
+## Look at a scenario of your own
+
+The window can open a [scenario file](../contracts/README.md) of yours, to look on. You lead one of its nations, let days pass, and see what your stations have, what will run out and when. Nothing can be ordered, so no ship sails, and the run cannot be saved.
+
+```bash
+bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
+```
+
+- The first page has the button **Your scenario** above everything else. If the file cannot be used, the page says why there.
+- `--government` takes the identifier of the nation you want to lead. Without it, you lead the first one in the file that has a leader.
+- The ports lie where your world file has the same identifiers. Without such a world they are not drawn, and **Stations** has them all.
+- The variables `MARITIME_SCENARIO` and `MARITIME_GOVERNMENT` do the same as the options.
+- **Refused:** a file whose news take time (`newsDelay` above 0), one of version 1, and one with scripted test data (`fixture`).
+
+A station of yours then reads like this, on the first day:
+
+```
+Stores     Now
+Supplies   80 t, 10 kept back. Uses 7 a day. Short on Day 12
+Fuel       120 t, 20 kept back. Uses 3 a day. Short on Day 41, sooner if ships load here
+Yard       None
+```
+
+What a shortage or a lack of material has stopped stands first, with a `!`. The sample `supply.json` is such a scenario, but it has test data and a news delay. This writes a copy without both to try:
+
+```bash
+python3 -c 'import json, os; s = json.load(open("samples/supply.json", encoding="utf-8")); s.pop("fixture"); s["newsDelay"] = 0; json.dump(s, open(os.path.expanduser("~/supply-to-look-at.json"), "w"))'
+```
+
+```bash
+bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 ```
 
 ## Pictures of officers

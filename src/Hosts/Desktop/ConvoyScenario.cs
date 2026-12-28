@@ -39,7 +39,8 @@ public partial class Convoy
             var scenario = new JsonScenarioSource().Load(file);
             var first = Watch.Open(scenario, government);
             (openScenario, scenarioNote) = (() => Watch.Open(scenario, government), first.Introduction);
-            GD.Print($"SCENARIO_OK {first.Introduction}");
+            // Counts, as for a world. The names of a player's own file do not belong in a log.
+            GD.Print($"SCENARIO_OK Governments={scenario.Details!.Governments.Length} Stations={first.Map.Stations.Count}");
         }
         catch (Exception error) when (IsFileProblem(error))
         {

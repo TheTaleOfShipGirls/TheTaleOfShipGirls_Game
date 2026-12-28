@@ -1,6 +1,6 @@
 # A scenario of your own in the window
 
-Status: in work, 2026-12-28. The stores on a station's page follow [their own plan](economy-panel.md).
+Status: built, 2026-12-28. The stores on a station's page follow [their own plan](economy-panel.md).
 
 **Goal.** A player opens the window with a scenario file, sees its ports where the player's world has them, lets days pass, and opens a station to see its stocks change.
 
@@ -30,14 +30,19 @@ Nobody gives orders in it, so no ship sails. What moves is the economy.
 - **`Watch`** in the desk layer is the run: it starts a campaign, advances it, and hands out the same records as the convoy's desk: top bar, map, lists, panels. It reads through `LeaderFacts`, so it shows what the leader was told and nothing else.
 - **`IRun`** is what both kinds of run have in common. The window draws the map, the lists and the panels from it, and asks for the convoy's desk only on the convoy's pages.
 - **A map without a convoy** is possible: `MapScreen.Convoy` can be null.
-- **`Stores`** writes the rows of a station's stocks, for both kinds of run.
+- **`Stores`** writes the rows of a station's stocks, for both kinds of run. `StationPage` puts them on the page, with what does not come from a convoy.
+
+**Different from the first plan:**
+
+- **The map stays as it is until a day closes.** With 100 ports a new one for each minute took most of a picture, although nothing on it had changed.
+- **`G` opens what the line of news is about**, in both kinds of run. With 100 ports the line was gone before `Tab` had passed them all.
 
 ## How it is proven
 
 | Criterion | Check |
 | --- | --- |
 | The figures on a page are those the campaign gives, on several days | Unit test with an invented scenario |
-| About 100 ports and ships open and keep a usable speed | A test makes such a scenario, and the time is measured |
+| About 100 ports and ships open and keep a usable speed | A unit test and the window check make such a scenario and print the time of a step. No limit is set for it, because the machines of the hosted checks differ |
 | Every refusal has its sentence | Unit test for each |
 | No page gives an order or names a convoy | Unit test over all pages and links of all governments |
 | It works with the mouse and with keys alone, and every text fits | The window check |
