@@ -29,6 +29,17 @@ Part A of the [station orders](plans/yard-orders.md).
 - **The random plays found a save that could not be loaded:** the check of a save still knew fuel as the only good that can be kept back.
 - **An officer aboard a convoy knows that each of its ships was in port.** Before, the check of an order could stop with an error if one of them had sailed alone unheard. The leader was never affected.
 
+## 2026-12-26 · The map of a run can be read with 100 ports
+
+Pull request 62.
+
+- **The player comes nearer and moves the map.** The signs keep their size, so names find room. `PortMap` works out the view and `MapNames` the names. Neither has an engine in it, so unit tests run them with 100 invented ports: each one can be brought to a view that shows its name.
+- **A press opens the sign that is seen.** Signs lie on each other in a crowd, so the map itself decides by what it draws on top. Under the tools, the line of news and the notes a port has no sign, and the note counts it as outside the view.
+- **The whole map is still crowded.** With the check's 100 ports 77 have no name there, signs lie on each other, and the convoy may cover some. That is what coming nearer is for.
+- A step of a drag builds the screen anew. With 100 ports that took 1 to 3 milliseconds without the drawing itself, so nothing is kept between steps.
+- Left as it is: a drag that begins on a name does not move the map, a port near the western edge can stay under an open list, and the miles of a route are written only if the middle of its middle leg is in sight.
+- The check adds 100 ports to the map alone, because no scenario that comes with the program has so many. Their pages were not opened.
+
 ## 2026-12-26 · When a good runs short, and what is kept back
 
 The core's half of the [station's page](plans/station-figures.md).
@@ -81,7 +92,7 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - A scenario holds no positions, and the window knew only the six ports of the sample. It now matches the identifiers of stations with the loaded world file. `PortMap` decides where everything lies and has no engine in it, so unit tests reach it.
 - **True and made-up places are never mixed.** As soon as the world names one port of the run, those that it does not name are said to be missing.
 - **The program's own sample world is left out.** It names the sample's six ports as well, and following it would have changed how the sample looks.
-- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played.
+- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played. It has one now, see above.
 - The window still opens only the convoy sample. A run of another scenario needs a way to open one.
 
 ## 2026-12-26 · Leftovers on the screens
