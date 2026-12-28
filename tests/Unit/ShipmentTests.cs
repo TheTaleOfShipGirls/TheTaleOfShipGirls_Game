@@ -364,6 +364,108 @@ public class ShipmentTests
         }
     }
 
+    /// <summary>Three ports of which each is reached from the yard, and a leader who stands in one of them and has no script to follow.</summary>
+    private static ScenarioV2 Ports(int delay, string leaderAt, int miles, params Shipment[] shipments)
+    {
+        var file = CargoTests.ThreePorts();
+        return With(file with
+        {
+            NewsDelay = delay,
+            Fixture = null,
+            Routes = [.. file.Routes.Select(x => (x.From, x.To) == (Home.Value, Away.Value) ? x with { DistanceNm = miles } : x)],
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = leaderAt } : x)]
+        }, shipments);
+    }
+
+    /// <summary>What sailed at midnight has left, whatever she has changed since. Its word is still on the way.</summary>
+    [Theory]
+    [InlineData("st-a2")]
+    [InlineData("st-a3")]
+    public void A_shipment_that_she_ends_after_its_sailing_has_still_sailed(string leaderAt)
+    {
+        var campaign = At(Start(Ports(360, leaderAt, 240, To(Away, 40), To(Third, 5))), 1450);
+        Give(campaign, Yard, Set(0), Leader);
+        At(Give(campaign, Yard, Set(0, Third), Leader), 1460);
+        var before = new[] { Home, Away, Third }.Select(x => string.Join(' ', campaign.ShortDays(Leader, x)!)).ToList();
+        Assert.Equal(before, [.. new[] { Home, Away, Third }.Select(x => string.Join(' ', At(campaign, 1801).ShortDays(Leader, x)!))]);
+        // 80 at the start, 7 used each day, and 40 that are on their way.
+        Assert.Equal(18, Short(campaign, Leader));
+    }
+
+    /// <summary>Nothing is expected of a midnight that has passed, if everything is known at once.</summary>
+    [Fact]
+    public void Without_a_delay_a_port_counts_only_what_has_sailed()
+    {
+        var campaign = At(Give(At(Start(CargoTests.Sample(0)), 7300), Yard, Set(5)), 7301);
+        Assert.Equal((23, 23), (Short(campaign, Leader), Short(campaign, Harbor)));
+    }
+
+    /// <summary>On a short way the word of the landing comes first. It tells what the sender gave.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void A_landing_tells_what_its_sender_no_longer_has(int delay)
+    {
+        var campaign = Start(Ports(delay, Away.Value, 32, To(Away, 40)));
+        At(Give(campaign, Yard, new SetReserve(Home, "supplies", 70), Leader), 1);
+        for (var minute = Day; minute < 2 * Day; minute += 60)
+            Assert.Equal(EconomyCodes.CargoReserve, At(campaign, minute).Preview(new Order(Yard, 99, Send(18, Third)) { InstructedBy = Leader }));
+    }
+
+    /// <summary>Whoever comes to a port sees what has left it today, and not only that something has.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void A_leader_who_comes_to_the_sender_knows_where_the_cargo_went(int delay)
+    {
+        var file = Ports(delay, Home.Value, 240, To(Away, 40));
+        // She is aboard a ship of her own, that lies in the port at first.
+        file = file with
+        {
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a2" ? x with { Station = Away.Value } : x)],
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a2", Abilities = new(5, 5, 5) } : x)]
+        };
+        var campaign = At(Give(At(Start(file), 299), Fleet, new DispatchEscort(new("sh-a2"), Home)), Day + 59);
+        Assert.Null(campaign.State.Fleet.Escorts[new("sh-a2")].Station);
+        var expected = Short(campaign, Leader);
+        Assert.Empty(campaign.Read(Leader, Away)!.Incoming);
+        At(campaign, Day + 60);
+        Assert.Equal(Home, campaign.State.Fleet.Escorts[new("sh-a2")].Station);
+        Assert.Equal((expected, 40), (Short(campaign, Leader), campaign.Read(Leader, Home)!.ShippingUsed));
+        Assert.Single(campaign.Read(Leader, Away)!.Incoming);
+        // No report has come yet.
+        Assert.DoesNotContain(campaign.Reports(Leader), x => x.Kind == EventKind.CargoSailed);
+    }
+
+    /// <summary>The check of an order in a world where she knows of every shipment is right in every minute, on short ways and long ones.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void On_short_ways_too_she_knows_what_there_is(int delay)
+    {
+        var random = new Random(delay);
+        var asked = new Dictionary<string, int>();
+        for (var trial = 0; trial < 25; trial++)
+        {
+            var scenario = Scenario.From(Ports(delay, random.GetItems(["st-a1", "st-a2", "st-a3"], 1)[0], random.Next(10, 300), To(Away, random.Next(5, 50)), To(Third, random.Next(1, 20))));
+            var campaign = Campaign.Start(scenario, 7);
+            At(Give(campaign, Yard, new SetReserve(Home, "supplies", random.Next(40, 110)), Leader), 1);
+            for (var ask = 1L + random.Next(500); ask < 9 * Day; ask += random.Next(1, 700))
+            {
+                // In the last minute of a day an order comes before the shipments of the next.
+                if (ask % Day == Day - 1) continue;
+                var order = new Order(Yard, 99, new SendCargo(Home, random.Next(2) == 0 ? Away : Third, CargoTests.Of((random.GetItems(["supplies", "steel"], 1)[0], random.Next(1, 30))))) { InstructedBy = Leader };
+                var told = At(campaign, ask).Preview(order);
+                var truth = Campaign.Load(scenario, campaign.Save());
+                truth.Submit(order with { Number = truth.NextNumber(Yard), DecidedBy = Decider.Player });
+                At(truth, ask + 1);
+                Assert.Equal(truth.State.Log.OfType<OrderRefused>().LastOrDefault(x => x.Time.Minutes == ask + 1)?.Code, told);
+                asked[told ?? "none"] = asked.GetValueOrDefault(told ?? "none") + 1;
+            }
+        }
+        Assert.True(asked.Count >= 3 && asked.Values.All(x => x > 10), string.Join(' ', asked));
+    }
+
     [Fact]
     public void A_leader_counts_on_what_the_sender_has_and_a_port_on_the_whole_amount()
     {
@@ -411,6 +513,15 @@ public class ShipmentTests
             Assert.Equal(At(whole, minute).Checksum(), steps.Checksum());
         }
         Assert.True(whole.State.Events.First > 1);
+    }
+
+    [Fact]
+    public void The_same_shipment_twice_is_refused()
+    {
+        var file = JsonNode.Parse(Start(World).Save())!;
+        file["state"]!["shipments"]!.AsArray().Add(file["state"]!["shipments"]![0]!.DeepClone());
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(World), Encoding.UTF8.GetBytes(file.ToJsonString()))).Message);
     }
 
     [Theory]

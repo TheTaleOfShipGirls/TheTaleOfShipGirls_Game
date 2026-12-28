@@ -57,6 +57,14 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>When a cargo left that landed at this time. Nothing delays it.</summary>
     public SimTime Departure(Stores stores, StationId from, StationId to, SimTime landed) => landed.Plus(-Fleet.TravelMinutes(Miles(from, to), stores.Rules.Shipping!.SpeedKnots));
 
+    /// <summary>What the sender of a cargo that landed no longer has: the goods and the fuel for the way.</summary>
+    public StockMove Given(Stores stores, EventRecord landing)
+    {
+        var (from, to) = (new StationId(landing.Facts.From!), new StationId(landing.Facts.Station!));
+        var goods = landing.Facts.Goods!.Amounts.Select(x => KeyValuePair.Create(x.Key, x.Value)).Append(KeyValuePair.Create(stores.ShipGood, FuelFor(stores, Miles(from, to))));
+        return new(Departure(stores, from, to, landing.Time).Minutes, false, from, new(goods.GroupBy(x => x.Key).Select(x => KeyValuePair.Create(x.Key, -x.Sum(y => y.Value)))), false);
+    }
+
     /// <param name="order">Null for a standing shipment.</param>
     public CampaignState Send(CampaignState state, SimTime now, Order? order, SendCargo send)
     {
@@ -129,7 +137,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
 
         bool IsRecord(EventRecord item) => item.Facts is { From: { } from, Goods: { } goods, Left: { } left } facts
             && rules.ShippingFrom(new(from)) is > 0 and var most && goods.Amounts.Count > 0 && goods.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value > 0 && x.Value <= most)
-            && left.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value >= 0)
+            && left.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value is >= 0 and <= Stores.MostOfOneGood)
             && (item.Kind == EventKind.CargoSailed ? facts.To : facts.Station) is { } to && rules.Stations.ContainsKey(new(to))
             && offices.GovernmentOf(new StationId(from)) == offices.GovernmentOf(new StationId(to)) && map.Distance(new(from), new(to)) is { } miles
             && (item.Kind == EventKind.CargoSailed

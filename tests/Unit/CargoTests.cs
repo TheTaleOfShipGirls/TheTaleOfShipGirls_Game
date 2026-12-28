@@ -638,6 +638,31 @@ public class CargoTests
         static long Left(Campaign campaign) => campaign.Read(Leader, Away)!.Goods.Single(x => x.Good == "supplies").Stock;
     }
 
+    /// <summary>The record, the cargo and the schedule agree on the hour, and not with the way.</summary>
+    [Fact]
+    public void Cargo_that_is_faster_than_its_way_is_refused() => Refused(state =>
+    {
+        var cargo = state["cargo"]![0]!;
+        var sailed = state["events"]!.AsArray().Single(x => (long)x!["id"]! == (long)cargo["event"]!)!["facts"]!;
+        var due = state["pending"]!.AsArray().Single(x => x!["cargo"] is { } name && (string)name! == (string)sailed["subject"]!)!;
+        Assert.Equal((long)cargo["arrives"]!, (long)due["time"]!);
+        var sooner = (long)due["time"]! - 1;
+        sailed["planned"] = sooner;
+        cargo["arrives"] = sooner;
+        due["time"] = sooner;
+    });
+
+    /// <summary>More than there can be would break the sum when she thinks of an order.</summary>
+    [Theory]
+    [InlineData(1_000_000_000_000_000_001)]
+    [InlineData(long.MaxValue)]
+    public void Too_much_in_a_remembered_day_or_a_report_is_refused(long amount)
+    {
+        Refused(state => state["closings"]![0]!["stock"]![0]![1] = amount);
+        foreach (var isArrival in new[] { false, true })
+            Refused(state => state["events"]!.AsArray().Select(x => x!["facts"]).OfType<JsonObject>().First(x => x["left"] is not null && x["station"] is null != isArrival)["left"]!["supplies"] = amount);
+    }
+
     [Fact]
     public void Cargo_needs_its_minute_in_the_schedule() => Refused(state =>
     {

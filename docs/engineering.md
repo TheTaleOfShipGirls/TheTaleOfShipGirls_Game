@@ -12,6 +12,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, trust values, and what a save says of projects and, without a news delay, of hulls. See ADR-0006.
+- A save that was changed by hand can still load and play on although its next save is refused: with another order number in the log, or a huge count of readers. A review found it with random damage. No save of the game is affected.
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
@@ -26,6 +27,8 @@ B2 of the plan for [cargo](plans/cargo.md): standing shipments, set by an order 
 - **They are a state and not repeated orders.** The log stays free of them, and each sailing is an event like any other.
 - **Who gets less is decided by the order in the file or of the orders.** A share for each would need fractions and a rule for what is left over.
 - **Who may know what a sender has** was open in the plan. The leader counts through all her stations. An office of a station counts on whole amounts, because a shorter count would tell it the stocks of others.
+- **A review found wrong numbers where a cargo lands before its sailing is told.** The sender was still thought to have the goods. Now the word of a landing counts for both ends. It also found that a port expected sailings of days long past if there is no news delay, and that a leader who arrives at a sender lost the cargo of the day. A test now compares the check of an order with the order itself, on short and long ways.
+- **Reading all 96 stations of one government takes less than half the time.** Before, each page built the changes of every station. In one program on a busy computer on battery it was about 34 ms, and now 14 ms, with the same answers. Only the ratio says something.
 - **They are kept beside the news.** As for what a station keeps back, a save holds the changes that can still be on their way.
 
 ## 2026-12-27 · A station sends goods to another
