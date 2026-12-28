@@ -434,48 +434,10 @@ public sealed record Stores
 
     private StationStores Work(StationId id, StationStores station, long day, ImmutableArray<EconomyEntry>.Builder entries)
     {
-        var figures = Rules.Stations[id];
-        var stock = station.Stock.ToBuilder();
-        var canWork = true;
-        foreach (var (good, use) in figures.Uses)
-        {
-            var missing = Math.Max(0, use - stock[good]);
-            stock[good] -= use - missing;
-            if (missing == 0) continue;
-            entries.Add(new(day, EconomyCodes.Short, id.Value, good, missing));
-            if (good == Rules.WorkGood) canWork = false;
-        }
-        if (!canWork) return station with { Stock = stock.ToImmutable() };
-
-        // The works come before what the station makes itself, so they run on yesterday's input.
-        if (Rules.Works is { } works)
-        {
-            var wanted = Math.Min(figures.WorksPerDay, Room(works.Output)) / works.OutputAmount;
-            var batches = Math.Min(wanted, stock[works.Input] / works.InputAmount);
-            stock[works.Input] -= batches * works.InputAmount;
-            stock[works.Output] += batches * works.OutputAmount;
-            if (batches < wanted) entries.Add(new(day, EconomyCodes.WorksWaiting, id.Value, works.Input));
-        }
-        foreach (var (good, makes) in figures.Makes) stock[good] += Math.Min(makes, Room(good));
-
-        var job = station.Job;
-        if (job is not null)
-        {
-            var material = Rules.Hulls[job.Hull].Material;
-            if (stock[material] < job.PerDay) entries.Add(new(day, EconomyCodes.YardWaiting, id.Value, material));
-            else
-            {
-                stock[material] -= job.PerDay;
-                job = job with { DaysDone = job.DaysDone + 1 };
-                if (job.DaysDone == job.Days)
-                {
-                    entries.Add(new(day, EconomyCodes.HullComplete, id.Value, Hull: job.Hull));
-                    job = null;
-                }
-            }
-        }
-        return station with { Stock = stock.ToImmutable(), Job = job };
-
-        long Room(string good) => Math.Max(0, figures.Full[good] - stock[good]);
+        long[] stock = [.. station.Stock.Values];
+        var (job, notes) = (station.Job, new List<DayNote>());
+        Rules.Work[id].Do(stock, ref job, notes);
+        foreach (var note in notes) entries.Add(new(day, note.Code, id.Value, note.Good, note.Amount, note.Hull));
+        return station with { Stock = station.Stock.SetItems(station.Stock.Keys.Zip(stock, KeyValuePair.Create)), Job = job };
     }
 }

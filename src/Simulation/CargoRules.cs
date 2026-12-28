@@ -47,6 +47,10 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         return stores;
     }
 
+    /// <summary>The ways of the standing shipments from here, in their turns.</summary>
+    public IEnumerable<ShippingWay> Ways(Stores stores, StationId from) => Turns(stores.ShipmentsFrom(from))
+        .Select(to => new ShippingWay(to, FuelFor(stores, Miles(from, to)), Arrival(stores, new(0), Miles(from, to)).Minutes));
+
     /// <summary>All goods for one station sail together, at the turn of the first.</summary>
     private static IEnumerable<StationId> Turns(ImmutableList<Shipment> shipments) => shipments.Select(x => new StationId(x.To)).Distinct();
 

@@ -196,7 +196,7 @@ internal static class Figures
             {
                 var order = new Order("ps-00", 99_999, new SetReserve(new("st-00"), "supplies", 1)) { InstructedBy = "leader:n-0" };
                 Line($"the leader: {campaign.Reports("leader:n-0").Count:N0} reports, {campaign.Reports("leader:n-0").Count(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived):N0} of cargo, "
-                    + $"a page of a station {Several(() => campaign.Read("leader:n-0", new("st-00")))}, its days until a shortage {Several(() => campaign.ShortDays("leader:n-0", new("st-00")))}, "
+                    + $"a page of a station {Several(() => campaign.Read("leader:n-0", new("st-00")))}, the days until a shortage of all her stations {Several(() => campaign.ShortDays("leader:n-0"))}, "
                     + $"the check of an order {Several(() => campaign.Preview(order))}");
             }
             var kept = midnights.TakeLast(year - 31).Order().ToList();

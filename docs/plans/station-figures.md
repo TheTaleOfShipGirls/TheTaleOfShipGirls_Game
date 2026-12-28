@@ -8,7 +8,7 @@ Status: built, 2026-12-26. The core's half of part 2 of [the economy](economy-wi
 
 | # | What | How it is read |
 | --- | --- | --- |
-| 1 | The first day on which each good will be short | A query of its own, `Campaign.ShortDays(office, station)`: good and day, for those that run short within a year. It plays days, so it is asked for a page and not for a map |
+| 1 | The first day on which each good will be short | A query of its own, `Campaign.ShortDays(office)` for all stations it may read, or `ShortDays(office, station)` for one: good and day, for those that run short within a year. It plays days, so it is asked for a page and not for a map |
 | 2 | What the works take and put out | `GoodReading.WorksTake` and `WorksPut`, a day, if they are not held up. With batches of 5 iron and 2 steel and works that put out 4 a day: 10 and 4 |
 | 3 | How old a stock is | `GoodReading.Day`: the last closed day that is in it. Later than the day of the reading if a sailing since then is known before the news of the close, as for a leader who sails away herself |
 | 4 | What is kept back, as heard | `GoodReading.Reserve` and every look-ahead. The save gets one optional list for this |

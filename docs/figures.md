@@ -51,6 +51,8 @@ All five cases met the target in all three rounds. During the second round the m
 | 300 ships, without | 26,422 | 5.2 MB | 1,628 |
 | 300 ships, with them | 29,056, kept from day 8 | 6.9 MB | 2,320, of which 1,008 of cargo |
 
+**The days until a shortage** were counted for one station at a time, and with shipments that means a year of the whole nation for every page. Now one question answers for all stations of an office, in plain numbers. On 2026-12-28 both ran in the same program, one after the other, for a nation of 14 stations: 4.9 ms now for all 14, and 276 ms before for one. The computer ran on battery beside other heavy work, so only the ratio says something.
+
 A shipment writes two records a day, one for the sailing and one for the landing. So a large world with both reaches the limit of 30,000 after about three weeks instead of 30 days, and older days are cut sooner.
 
 An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.

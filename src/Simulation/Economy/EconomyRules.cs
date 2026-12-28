@@ -29,6 +29,9 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
 
     public bool ClosesDays { get; init; } = true;
 
+    /// <summary>What each station does in a day.</summary>
+    internal ImmutableSortedDictionary<StationId, DayWork> Work { get; } = Stations.ToImmutableSortedDictionary(x => x.Key, x => new DayWork(Goods, WorkGood, x.Value, Works, Hulls));
+
     private ImmutableSortedDictionary<string, GoodLabel> Labels { get; init; } = ImmutableSortedDictionary.Create<string, GoodLabel>(StringComparer.Ordinal);
 
     public string NameOf(string good) => Labels.GetValueOrDefault(good)?.Name ?? good;
