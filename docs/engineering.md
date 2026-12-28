@@ -28,6 +28,7 @@ The first part of the plan for [moving fleets](plans/fleet-moves.md), see [ADR-0
 - **One order moves all ships of a fleet that lie in a station,** as fast as the slowest. The core also says what a move to each station would take and what would refuse it.
 - **Changed from the plan:** older saves still load, because the ways of the published samples stay as they are.
 - **The tests found that the pace of a ship was not saved.** Every save with a slowed ship at sea was refused when loaded.
+- **The review found that the check of an order told of an unheard delay.** That was so for every order, not only for a move. It now answers from what the leader has heard, like the offers and the forecast. It also found that a ship with an order of its own could hide that fuel is scarce, so that no draw was held.
 
 ## 2026-12-28 · A station sends goods every day
 
