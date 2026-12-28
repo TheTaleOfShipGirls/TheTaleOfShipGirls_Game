@@ -36,12 +36,23 @@ internal sealed class Stores(StationReading reading, EconomyPlan plan, Func<stri
     /// <summary>A station has a figure for every good of the scenario, also for those it has nothing to do with.</summary>
     private static bool IsUsed(GoodReading good) => good.Stock + good.Makes + good.Uses + good.WorksTake + good.WorksPut + (good.Full ?? 0) > 0;
 
-    /// <summary>What is still taken in on the next day. Use comes first, so it makes room.</summary>
-    private static long Room(GoodReading good) => (good.Full ?? long.MaxValue) - Math.Max(0, good.Stock - good.Uses);
+    /// <summary>What the next day does with each good, in the order of the game: use, then the works, then what the station makes itself.</summary>
+    private readonly (long Batches, bool AreWorksFull) works = Works(reading, plan);
 
-    /// <summary>What the works do on the next day if nothing holds them up. They put out whole batches only, as many as there is room for.</summary>
-    private long Batches => plan.Works is not { } works || stop is not null ? 0
-        : reading.Goods.Where(x => x.Good == works.Output).Select(x => Math.Min(x.WorksPut, Room(x)) / works.OutputAmount).SingleOrDefault();
+    private static (long, bool) Works(StationReading reading, EconomyPlan plan)
+    {
+        if (plan.Works is not { } recipe || reading.Goods.SingleOrDefault(x => x.Good == recipe.Output) is not { WorksPut: > 0 } output) return (0, false);
+        // Whole batches only.
+        var wanted = Math.Min(output.WorksPut, Room(output)) / recipe.OutputAmount;
+        return (Math.Min(wanted, Left(reading.Goods.Single(x => x.Good == recipe.Input)) / recipe.InputAmount), wanted == 0);
+    }
+
+    private static long Left(GoodReading good) => Math.Max(0, good.Stock - good.Uses);
+    private static long Room(GoodReading good) => Math.Max(0, (good.Full ?? long.MaxValue / 2) - Left(good));
+
+    /// <summary>What the works take makes room, and what they put out fills it.</summary>
+    private long MadeOf(GoodReading good) => Math.Min(good.Makes, Math.Max(0, Room(good)
+        + (good.WorksTake > 0 ? works.Batches * plan.Works!.InputAmount : 0) - (good.WorksPut > 0 ? works.Batches * plan.Works!.OutputAmount : 0)));
 
     private IEnumerable<string> Of(GoodReading good, IReadOnlyList<TroubleReading> troubles, long? day, SimTime now)
     {
@@ -55,11 +66,12 @@ internal sealed class Stores(StationReading reading, EconomyPlan plan, Func<stri
             };
         yield return $"{good.Stock} {good.Unit}{(good.Reserve > 0 ? $", {good.Reserve} kept back" : "")}";
         // As much as there is room for, because no more is made.
-        var makes = stop is null ? Math.Min(good.Makes, Room(good)) : 0;
+        var makes = stop is null ? MadeOf(good) : 0;
         if (makes > 0 || good.Uses > 0) yield return Capital(string.Join(" and ", new[] { makes > 0 ? $"makes {makes}" : null, good.Uses > 0 ? $"uses {good.Uses}" : null }.OfType<string>())) + " a day";
         if (good.Makes > 0 && stop is null && makes <= 0) yield return "Full, so no more is made";
-        if (good.WorksTake > 0 && Batches > 0) yield return $"The works take {Batches * plan.Works!.InputAmount} a day";
-        if (good.WorksPut > 0 && stop is null) yield return Batches > 0 ? $"The works put out {Batches * plan.Works!.OutputAmount} a day" : "Full, so the works stand";
+        if (good.WorksTake > 0 && stop is null && works.Batches > 0) yield return $"The works take {works.Batches * plan.Works!.InputAmount} a day";
+        if (good.WorksPut > 0 && stop is null)
+            yield return works.Batches > 0 ? $"The works put out {works.Batches * plan.Works!.OutputAmount} a day" : works.AreWorksFull ? "Full, so the works stand" : "The works wait";
         if (day is not { } first || troubles.Any(x => x.Code == EconomyCodes.Short)) yield break;
         // A day closes at its end. If it has passed without news of a shortage, the figures are old.
         yield return first * SimTime.MinutesPerDay <= now.Minutes ? $"By these figures short since Day {first}" : $"Short on Day {first}{(good.IsShipFuel ? ", sooner if ships load here" : "")}";

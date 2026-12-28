@@ -69,7 +69,8 @@ public class WatchTests
         var notice = Assert.Single(ToDay(run, 8));
         Assert.Equal(("The works at Amber Quay wait for Iron since Day 7", new Link(Place.Station, "st-a1", "")), (notice.Text, notice.Link));
         var page = Page(run, "st-a1");
-        Assert.Equal("Iron: ! The works wait for it since Day 7. 3 t. The works take 10 a day", page[page.IndexOf("Stores: Now, you are here") + 1]);
+        Assert.Equal("Iron: ! The works wait for it since Day 7. 3 t", page[page.IndexOf("Stores: Now, you are here") + 1]);
+        Assert.Contains("Steel: 64 t. The works wait", page);
         Assert.Empty(ToDay(run, 9));
     }
 
@@ -114,6 +115,27 @@ public class WatchTests
         ToDay(run, 2);
         Assert.Contains(Page(run, "st-a1"), x => x.StartsWith($"Iron: {300 - 5 * batches} t", StringComparison.Ordinal));
         Assert.Contains(Page(run, "st-a1"), x => x.StartsWith($"Steel: {steel + 2 * batches} t", StringComparison.Ordinal));
+    }
+
+    /// <summary>Every "makes" and "take" of a page, against the next day of the game. The works take iron before the station makes some, so there is room again.</summary>
+    [Theory]
+    [InlineData("iron", 13, 300, 0, 10)]
+    [InlineData("iron", 4, 298, 0, 4)]
+    [InlineData("steel", 9, 300, 193, 3)]
+    [InlineData("steel", 9, 0, 40, 9)]
+    public void A_good_that_the_works_handle_too_is_made_as_the_page_says(string good, int perDay, int iron, int steel, int makes)
+    {
+        var run = Open(sample =>
+        {
+            var station = sample["economy"]!["stations"]!.AsArray().Single(x => (string?)x!["id"] == "st-a1")!;
+            (station["makes"], station["opening"]) = (new JsonObject { [good] = perDay }, new JsonObject { ["iron"] = iron, ["steel"] = steel });
+        });
+        long Stock() => run.Campaign.Read("leader:gov-a", new("st-a1"))!.Goods.Single(x => x.Good == good).Stock;
+        var (row, before) = (Page(run, "st-a1").Single(x => x.StartsWith(good == "iron" ? "Iron" : "Steel", StringComparison.Ordinal)), Stock());
+        Assert.Contains($"Makes {makes} a day", row, StringComparison.Ordinal);
+        ToDay(run, 2);
+        var works = row.Contains("works take 10", StringComparison.Ordinal) ? -10 : row.Contains("works put out 4", StringComparison.Ordinal) ? 4 : 0;
+        Assert.Equal(before + makes + works, Stock());
     }
 
     [Fact]
