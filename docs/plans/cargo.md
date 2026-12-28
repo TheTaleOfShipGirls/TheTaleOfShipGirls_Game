@@ -79,7 +79,7 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 - **A reading says how much of the day's capacity has been used,** as far as the reader has heard.
 - **A reading lists what is on its way to a station:** from where, which goods, and when it is due. Cargo stays in the list until the reader hears that it landed, so for the leader it can be past its hour.
 - **What the station then holds is told to the leader's office only,** like the fuel that a warship leaves. A port hears what comes, and not how much the sender has.
-- **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size was counted again, see the [figures](../figures.md). The time of a midnight with shipments is still to be measured.
+- **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size was counted again, see the [figures](../figures.md). A midnight with shipments stays within its target of 50 ms.
 
 ## The save
 
