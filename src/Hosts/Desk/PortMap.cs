@@ -7,8 +7,10 @@ namespace Maritime.Desk;
 /// </summary>
 public sealed class PortMap
 {
+    /// <summary>How much nearer than the whole map, at least, a place is shown that the player asks for.</summary>
+    private const double Nearer = 4;
     /// <summary>Room for names and the legend around the ports, in pixels.</summary>
-    private const double Side = 110, Above = 110, Below = 100;
+    private const double Side = 110, Above = 110, Below = 104;
     /// <summary>Pixels for a degree at most, so that ports at one place do not blow the map up.</summary>
     private const double Closest = 200;
 
@@ -24,12 +26,14 @@ public sealed class PortMap
 
     private readonly WorldChart? world;
     private readonly Dictionary<string, ChartPoint> laid = [], raw = [];
-    private readonly double edge, left, top, scaleX = 1, scaleY = 1;
+    private readonly double edge, left, top, scale = 1, whole = 1;
 
     /// <param name="own">The world that the player loaded. Null for the program's own sample.</param>
     /// <param name="width">Of the drawing, in pixels, like the height.</param>
-    public PortMap(MapScreen map, WorldChart? own, double width, double height)
+    /// <param name="look">What the player looks at. Null for the whole map. The sample's drawing is always shown whole.</param>
+    public PortMap(MapScreen map, WorldChart? own, double width, double height, MapLook? look = null)
     {
+        (Width, Height) = (width, height);
         var here = map.Stations.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         raw = own?.Stations.Where(x => here.Contains(x.Id)).ToDictionary(x => x.Id, x => x.Point) ?? [];
         if (raw.Count > 0)
@@ -46,10 +50,16 @@ public sealed class PortMap
                 else if (ways.Count > 0) seen.AddRange([.. ways[0].Select(x => x with { X = Turned(x.X, edge) }), new(edge, ways[0][0].Y), new(edge + WorldChart.Turn, ways[0][0].Y)]);
             }
             var (west, east, north, south) = (seen.Min(x => x.X), seen.Max(x => x.X), seen.Min(x => x.Y), seen.Max(x => x.Y));
-            var scale = Math.Min(Closest, Math.Min(Fit(width - 2 * Side, east - west), Fit(height - Above - Below, south - north)));
-            (scaleX, scaleY) = (scale / width, scale / height);
+            scale = whole = Math.Min(Closest, Math.Min(Fit(width - 2 * Side, east - west), Fit(height - Above - Below, south - north)));
             left = (west + east) / 2 - width / 2 / scale;
             top = (north + south) / 2 - (Above + (height - Above - Below) / 2) / scale;
+            if (look is not null && IsNearer(look.Scale))
+            {
+                scale = Math.Min(look.Scale, Closest);
+                // No farther than the edges of the whole map.
+                left = Math.Clamp(look.Middle.X - width / 2 / scale, left, left + width / whole - width / scale);
+                top = Math.Clamp(look.Middle.Y - height / 2 / scale, top, top + height / whole - height / scale);
+            }
         }
         else
         {
@@ -64,7 +74,33 @@ public sealed class PortMap
     /// <summary>Whether the positions are those of the loaded world.</summary>
     public bool IsOnWorld => world is not null;
 
-    /// <summary>By identifier. Only the ports that have a place.</summary>
+    /// <summary>Of the drawing, in pixels.</summary>
+    public double Width { get; }
+    public double Height { get; }
+
+    /// <summary>What is shown, within the limits. Null for the whole map.</summary>
+    public MapLook? Look => IsNearer(scale) ? new(scale, new(left + Width / 2 / scale, top + Height / 2 / scale)) : null;
+
+    /// <summary>Nearer, or farther with a factor below 1. The place at this pixel stays there.</summary>
+    public MapLook? Zoomed(double factor, double x, double y)
+    {
+        var next = Math.Clamp(scale * factor, whole, Closest);
+        return IsNearer(next) ? new(next, new(left + x / scale + (Width / 2 - x) / next, top + y / scale + (Height / 2 - y) / next)) : null;
+    }
+
+    /// <summary>The map moves by so many pixels, like a sheet of paper.</summary>
+    public MapLook? Moved(double x, double y) => Look is { } look ? look with { Middle = new(look.Middle.X - x / scale, look.Middle.Y - y / scale) } : null;
+
+    /// <summary>This place comes to the middle between two pixels from the left, as near as the player looks now.</summary>
+    public MapLook? To(ChartPoint share, double from, double to) => Look is null ? null : Around(share, scale, (from + to) / 2);
+
+    /// <summary>This place comes to the middle, near enough to tell its surroundings apart.</summary>
+    public MapLook? Near(ChartPoint share) => IsOnWorld ? Around(share, Math.Min(Closest, Math.Max(scale, whole * Nearer)), Width / 2) : null;
+
+    private MapLook Around(ChartPoint share, double next, double x) =>
+        new(next, new(left + share.X * Width / scale + (Width / 2 - x) / next, top + share.Y * Height / scale));
+
+    /// <summary>By identifier. Only the ports that have a place. A place outside of 0 to 1 is out of sight.</summary>
     public IReadOnlyDictionary<string, ChartPoint> Ports { get; }
 
     /// <summary>The names of the ports without a place.</summary>
@@ -99,7 +135,10 @@ public sealed class PortMap
         return Share(on with { X = Ways(convoy.From, convoy.To).Count == 1 ? x : Turned(x, edge) });
     }
 
-    private ChartPoint Share(ChartPoint at) => world is null ? at : new((at.X - left) * scaleX, (at.Y - top) * scaleY);
+    private ChartPoint Share(ChartPoint at) => world is null ? at : new((at.X - left) * scale / Width, (at.Y - top) * scale / Height);
+
+    /// <summary>As many steps back as there were nearer end at the whole map, whatever the rounding.</summary>
+    private bool IsNearer(double wanted) => wanted > whole * (1 + 1e-6);
 
     private static double Fit(double room, double size) => size <= 0 ? Closest : Math.Max(room, 1) / size;
 
@@ -121,28 +160,7 @@ public sealed class PortMap
     }
 }
 
-/// <summary>Finds places for names on a drawing, so that none lies on another or over the edge. In pixels.</summary>
-public sealed class NameRoom(double width, double top, double bottom)
-{
-    private readonly List<(double X, double Y, double Width, double Height)> taken = [];
-
-    /// <summary>The same room, to be filled in another way.</summary>
-    public NameRoom Copy()
-    {
-        var copy = new NameRoom(width, top, bottom);
-        copy.taken.AddRange(taken);
-        return copy;
-    }
-
-    /// <summary>Something that is there in any case.</summary>
-    public void Hold(double x, double y, double wide, double high) => taken.Add((x, y, wide, high));
-
-    /// <returns>Whether there was room. If so, it is taken now.</returns>
-    public bool Take(double x, double y, double wide, double high)
-    {
-        if (x < 0 || y < top || x + wide > width || y + high > bottom) return false;
-        if (taken.Any(other => x < other.X + other.Width && other.X < x + wide && y < other.Y + other.Height && other.Y < y + high)) return false;
-        Hold(x, y, wide, high);
-        return true;
-    }
-}
+/// <summary>A part of the map that the player looks at.</summary>
+/// <param name="Scale">Pixels for a degree.</param>
+/// <param name="Middle">In the map's own degrees, so that it stays when the window gets another size.</param>
+public sealed record MapLook(double Scale, ChartPoint Middle);

@@ -1,0 +1,241 @@
+using System.Text;
+using Maritime.Desk;
+using Xunit;
+
+namespace Maritime.Tests;
+
+/// <summary>What a player reads on the map of a run when she comes nearer. The world is invented: 100 ports, a third of them in three crowds.</summary>
+public class MapNamesTests
+{
+    private const double Wide = 1182, High = 644, Top = 44, Bottom = High - 82;
+    private static readonly Box Tools = new(Wide - 330, Top, 318, 32);
+    private static readonly (double Latitude, double Longitude)[] Places = [.. Invent()];
+    private static readonly WorldChart World = Chart(Places);
+    private static readonly MapScreen Run = Screen(Places.Length);
+
+    private static IEnumerable<(double, double)> Invent()
+    {
+        var random = new Random(11);
+        var made = new List<(double Latitude, double Longitude)>();
+        while (made.Count < 100)
+        {
+            var (latitude, longitude) = made.Count % 3 == 0
+                ? ((made.Count % 9) * 8 - 20 + random.NextDouble() * 8, 40 * (made.Count % 9) - 150 + random.NextDouble() * 10)
+                : (random.Next(-5000, 6500) / 100.0, random.Next(-17000, 17000) / 100.0);
+            // No two at one place: about as near as a harbour and the next one.
+            if (made.All(x => Math.Abs(x.Latitude - latitude) + Math.Abs(x.Longitude - longitude) > 0.8)) made.Add((Math.Round(latitude, 3), Math.Round(longitude, 3)));
+        }
+        return made;
+    }
+
+    private static WorldChart Chart((double Latitude, double Longitude)[] places) => new(JsonWorldSource.Load(new MemoryStream(Encoding.UTF8.GetBytes(
+        $$"""{"schemaVersion":1,"view":{"north":70,"south":-60,"west":0},"land":[],"zones":[{"id":"z","name":"Sea","anchor":[0,10],"outline":[[60,0],[60,90],[-50,90]]}],"nations":[{"id":"n","name":"Nation"}],"stations":[{{string.Join(',', places.Select((x, index) => FormattableString.Invariant($$"""{"id":"p{{index}}","name":"p{{index}}","position":[{{x.Latitude}},{{x.Longitude}}],"zone":"z","nation":"n"}""")))}}],"routes":[]}"""))));
+
+    /// <summary>Every tenth port is the leader's own. Each has a route to the next one.</summary>
+    private static MapScreen Screen(int count, string? at = null) =>
+        new([.. Enumerable.Range(0, count).Select(x => new StationMark($"p{x}", $"Invented Port {x}", "Nation", 'A', x % 10 == 0, null, null, null))],
+            [.. Enumerable.Range(1, count - 1).Select(x => new RouteMark($"p{x - 1}", $"p{x}", 100 * x, false))],
+            new("cv", "Convoy", "p0", $"p{count - 1}", "", 0, at, 0.4));
+
+    private static PortMap Map(MapLook? look = null, double width = Wide, double height = High) => new(Run, World, width, height, look);
+
+    private static MapNames Names(PortMap map, MapScreen? run = null) => new(run ?? Run, map, Top, Bottom, [Tools], x => $"{x.Name}\nNation", "Convoy", Button, x => x.Length * 7);
+
+    /// <summary>About what the letters of the window take.</summary>
+    private static (double, double) Button(string text)
+    {
+        var lines = text.Split('\n');
+        return (Math.Max(32, lines.Max(x => x.Length) * 8.5 + 18), Math.Max(32, lines.Length * 25 + 8));
+    }
+
+    private static (double X, double Y) Pixel(PortMap map, string id) => (map.Ports[id].X * map.Width, map.Ports[id].Y * map.Height);
+
+    private static IEnumerable<PortMap> Views(int count)
+    {
+        var random = new Random(3);
+        for (var index = 0; index < count; index++)
+        {
+            var map = Map();
+            for (var step = 0; step < 4; step++) map = Map(map.Zoomed(1 + 2 * random.NextDouble(), random.NextDouble() * Wide, random.NextDouble() * High));
+            yield return map;
+        }
+    }
+
+    [Fact]
+    public void Every_port_shows_its_name_when_the_player_comes_near()
+    {
+        var far = Names(Map());
+        Assert.True(far.Ports.Count == 100 && far.Outside == 0 && far.Ports.Count(x => x.Text == "") > 30, "the whole map has all the signs, and too little room for the names");
+        foreach (var station in Run.Stations)
+        {
+            var map = Map(Map().Near(Map().Ports[station.Id]));
+            while (Names(map).Ports.SingleOrDefault(x => x.Station == station) is not { Text: not "" })
+            {
+                var nearer = map.Zoomed(1.25, Pixel(map, station.Id).X, Pixel(map, station.Id).Y);
+                Assert.True(nearer != map.Look, $"{station.Name} has a name before the map is as near as it goes");
+                map = Map(nearer);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(Wide)]
+    [InlineData(Wide - 380)]
+    public void The_whole_map_has_a_sign_for_every_port_at_its_edges(double width)
+    {
+        // From one corner of the drawing to the other, first by its height and then by its width.
+        foreach (var places in new[] { new[] { (60.0, 0.0), (-50.0, 5.0) }, [(5.0, -60.0), (0.0, 80.0)] })
+        {
+            var run = Screen(2);
+            Assert.Equal(2, new MapNames(run, new(run, Chart(places), width, High), Top, Bottom, [Tools with { X = width - 330 }], x => x.Name, "Convoy", Button, x => x.Length * 7).Ports.Count);
+        }
+    }
+
+    [Fact]
+    public void Nothing_lies_on_anything_in_any_view()
+    {
+        var (free, over) = (false, false);
+        // At sea, and in each port.
+        foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Concat(Run.Stations.Select(x => Screen(100, x.Id)).Select(x => (new PortMap(x, World, Wide, High), x))))
+        {
+            var names = Names(map, run);
+            var signs = names.Ports.Select(x => (x.Station.Id, Box: new Box(Pixel(map, x.Station.Id).X - 19, Pixel(map, x.Station.Id).Y - 19, 38, 38))).ToList();
+            var texts = names.Ports.Where(x => x.Text != "").Select(x => (x.Station.Id, x.Box)).ToList();
+            Assert.Equal(100, names.Ports.Count + names.Outside);
+            var miles = names.Miles.Select(x => new Box(x.X, x.Y - 14, x.Text.Length * 7, 20)).ToList();
+            Assert.All(miles, x => Assert.DoesNotContain(texts.Select(y => y.Box).Concat(signs.Select(y => y.Box)).Append(Tools), x.Meets));
+            Assert.All(miles.SelectMany((x, i) => miles.Skip(i + 1).Select(y => (x, y))), x => Assert.False(x.x.Meets(x.y)));
+            if (names.Convoy is { } convoy)
+            {
+                // It may lie over ports if it has to, and says so.
+                var isOver = texts.Any(x => x.Box.Meets(convoy)) || signs.Any(x => x.Box.Meets(convoy));
+                Assert.True(!isOver || names.IsConvoyOverOthers);
+                if (!run.Convoy.IsAtSea) Assert.DoesNotContain(texts, x => x.Box.Meets(convoy));
+                (free, over) = (free || !isOver, over || isOver);
+            }
+            for (var index = 0; index < texts.Count; index++)
+            {
+                var (id, box) = texts[index];
+                Assert.True(box.X >= 0 && box.X + box.Width <= Wide && box.Y >= Top && box.Y + box.Height <= Bottom && !box.Meets(Tools), $"the name of {id} is in sight");
+                Assert.DoesNotContain(texts.Skip(index + 1), x => x.Box.Meets(box));
+                Assert.DoesNotContain(signs, x => x.Box.Meets(box));
+            }
+            Assert.All(signs, x => Assert.True(x.Box.X >= 0 && x.Box.X + 38 <= Wide && x.Box.Y >= Top && x.Box.Y + 38 <= Bottom && !x.Box.Meets(Tools), $"the sign of {x.Id} can be pressed"));
+        }
+        Assert.True(free && over, "the convoy was seen with room and without");
+    }
+
+    [Fact]
+    public void A_press_opens_the_sign_that_is_seen()
+    {
+        // Hers is first in the list and is drawn last. The three lie 10 pixels from each other.
+        var run = Screen(3);
+        var names = new MapNames(run, new(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]), Wide, High), Top, Bottom, [], x => x.Name, "Convoy", Button, x => 1);
+        var at = new PortMap(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]), Wide, High);
+        var (x, y) = Pixel(at, "p0");
+
+        Assert.Equal(["p1", "p2", "p0"], names.Signs.Select(x => x.Station.Id));
+        Assert.Equal("p0", names.SignAt(x + 10, y)!.Id);
+        Assert.Equal("p2", names.SignAt(x + 17, y)!.Id);
+        Assert.Equal("p0", names.SignAt(x - 18, y)!.Id);
+        Assert.Null(names.SignAt(x - 20, y));
+    }
+
+    [Fact]
+    public void Her_own_ports_are_named_first_and_then_the_nearest()
+    {
+        // Seven ports in a column, too near each other for all the names. The fourth is in the middle.
+        var places = Enumerable.Range(0, 7).Select(x => (Math.Round(3 - 0.15 * x, 2), 10.0)).ToArray();
+        MapNames Column(int own) => Of(new MapScreen([.. Enumerable.Range(0, 7).Select(x => new StationMark($"p{x}", $"Port {x}", "Nation", 'A', x == own, null, null, null))], [], new("cv", "Convoy", "p0", "p6", "", 0, null, 0)));
+        // As near as the map goes, it is 30 pixels from one to the next.
+        MapNames Of(MapScreen run) => new(run, new(run, Chart(places), Wide, High), Top, Bottom, [], x => x.Name, "Convoy", _ => (400, 100), _ => 1000);
+        // Each name is as high as three ports and there are two sides, so some have none.
+        Assert.InRange(Column(-1).Ports.Count(x => x.Text != ""), 1, 6);
+        foreach (var own in Enumerable.Range(0, 7)) Assert.NotEqual("", Column(own).Ports.Single(x => x.Station.IsYours).Text);
+        Assert.NotEqual("", Column(-1).Ports[3].Text);
+    }
+
+    [Fact]
+    public void The_place_under_the_pointer_stays_when_the_map_comes_nearer()
+    {
+        var map = Map();
+        var id = Run.Stations.Select(x => x.Id).MinBy(x => Math.Abs(Pixel(map, x).X - Wide / 2) + Math.Abs(Pixel(map, x).Y - High / 2))!;
+        var before = Pixel(map, id);
+        for (var step = 0; step < 6; step++) map = Map(map.Zoomed(1.25, before.X, before.Y));
+        Assert.Equal((Math.Round(before.X, 6), Math.Round(before.Y, 6)), (Math.Round(Pixel(map, id).X, 6), Math.Round(Pixel(map, id).Y, 6)));
+        var moved = Map(map.Moved(30, -20));
+        Assert.Equal((Math.Round(before.X + 30, 6), Math.Round(before.Y - 20, 6)), (Math.Round(Pixel(moved, id).X, 6), Math.Round(Pixel(moved, id).Y, 6)));
+        for (var step = 0; step < 6; step++) map = Map(map.Zoomed(1 / 1.25, 0, 0));
+        Assert.Null(map.Look);
+        Assert.Equal(before, Pixel(map, id));
+    }
+
+    [Fact]
+    public void The_view_ends_at_the_edges_of_the_whole_map()
+    {
+        var near = Map(Map().Zoomed(5, Wide / 2, High / 2));
+        foreach (var (x, y) in new[] { (1e6, 0.0), (-1e6, 0), (0, 1e6), (0, -1e6) })
+        {
+            var map = Map(near.Moved(x, y));
+            var (west, east, north, south) = (map.Ports.Values.Min(p => p.X) * Wide, map.Ports.Values.Max(p => p.X) * Wide, map.Ports.Values.Min(p => p.Y) * High, map.Ports.Values.Max(p => p.Y) * High);
+            // The margins of the whole map grow with it, so the last port is never at the very edge.
+            Assert.True(x <= 0 || west is > 500 and < Wide - 200, $"{west}");
+            Assert.True(x >= 0 || east is > 200 and < Wide - 500, $"{east}");
+            Assert.True(y <= 0 || north is > 500 and < 1200, $"{north}");
+            Assert.True(y >= 0 || south is > High - 1200 and < High - 450, $"{south}");
+        }
+        Assert.Null(Map().Moved(50, 50));
+    }
+
+    [Fact]
+    public void A_smaller_drawing_keeps_the_middle_and_the_size_of_things()
+    {
+        // A panel opens beside the map.
+        var near = Map(Map().Near(Map().Ports["p50"]));
+        var (wide, small) = (near.Look!, Map(near.Look, Wide - 380).Look!);
+        Assert.Equal((wide.Scale, Math.Round(wide.Middle.X, 6), Math.Round(wide.Middle.Y, 6)), (small.Scale, Math.Round(small.Middle.X, 6), Math.Round(small.Middle.Y, 6)));
+        Assert.Null(Map(null, Wide - 380).Look);
+    }
+
+    [Fact]
+    public void A_port_out_of_sight_is_brought_into_the_free_part()
+    {
+        foreach (var station in Run.Stations)
+        {
+            var near = Map(Map().Zoomed(6, 0, 0));
+            var map = Map(near.To(near.Ports[station.Id], 0, Wide));
+            Assert.Equal(near.Look!.Scale, map.Look!.Scale);
+            Assert.Contains(Names(map).Ports, x => x.Station == station);
+            // A list covers the left part.
+            var beside = Map(near.To(near.Ports[station.Id], 418, Wide));
+            Assert.True(Pixel(beside, station.Id).X >= Math.Min(799.999, Pixel(map, station.Id).X), "it moves to the right of the list, as far as the map goes");
+        }
+        Assert.Null(Map().To(new(0, 0), 0, Wide));
+    }
+
+    [Fact]
+    public void A_convoy_out_of_sight_has_no_mark()
+    {
+        var near = Map(Map(Map().Near(Map().Convoy!.Value)).Zoomed(5, Wide / 2, High / 2));
+        Assert.NotNull(Names(near).Convoy);
+        Assert.Null(Names(Map(near.Moved(1000, 0))).Convoy);
+        // In port it is there with the port.
+        var run = Screen(100, "p0");
+        var map = new PortMap(run, World, Wide, High);
+        Assert.NotNull(Names(map, run).Convoy);
+    }
+
+    [Fact]
+    public void Names_take_only_free_room()
+    {
+        var room = new NameRoom(100, 10, 90);
+        room.Hold(new(40, 40, 20, 20));
+
+        Assert.False(room.Take(new(50, 50, 20, 20)), "on something that is there");
+        Assert.False(room.Take(new(90, 20, 20, 10)), "over the right edge");
+        Assert.False(room.Take(new(10, 5, 10, 10)), "over the upper edge");
+        Assert.False(room.Take(new(10, 85, 10, 10)), "over the lower edge");
+        Assert.True(room.Take(new(60, 40, 20, 20)), "beside it");
+        Assert.False(room.Take(new(70, 50, 20, 20)), "on a name that was placed before");
+    }
+}
