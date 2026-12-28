@@ -56,7 +56,7 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 - **The whole way is paid at the start,** as every voyage today. A fleet that would need more than its port can give must go by a station in between, with a second order. There are no tanks yet.
 - **The move is one order and one voyage for each ship.** A record for each ship says the rest, as today. The pace of the slowest is saved with the voyage, so that a loaded save can check the arrival.
 - **Which ships go is settled when the order acts:** all of the fleet in that port. A ship that another order of the minute took first has sailed, and the rest go. The screen says which ships she believes to be there.
-- **The offer** is `Campaign.Moves(office, fleet, from)`: `FleetMoves(Ships, Offers)` with a `MoveOffer(To, Way, Miles, Minutes, Fuel, FuelLeft, Refusal)` for each station. `Way` is the stations it passes, for the map. It answers as the office has heard, by the same function that carries the order out. What promises it would break is still the question for `Forecast`.
+- **The offer** is `Campaign.Moves(office, fleet, from)`: `FleetMoves(Ships, Offers)` with a `MoveOffer(To, Way, Refusal)` for each station. `Way` is null if no route leads there, and else a `MoveWay(Past, Miles, Minutes, Fuel, FuelLeft)`. `Past` is the stations it passes, for the map. It answers as the office has heard, by the same function that carries the order out. What promises it would break is still the question for `Forecast`.
 - **There is no recall of a move.** A stay has one, because its end is open until then.
 
 ## Choices for B
@@ -79,7 +79,7 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 
 ## The save
 
-A and C add fields that may be absent. B adds the agreements and what is owed. The rules number rises with A, since a voyage without a direct route used to be refused: **saves from before A are refused with a sentence.**
+A and C add fields that may be absent. B adds the agreements and what is owed. The rules number was to rise with A. It does not have to: **saves from before A still load.** Only one with somebody at sea on a direct route that is longer than a way around is refused, and no published sample has such a route.
 
 ## Tests besides
 

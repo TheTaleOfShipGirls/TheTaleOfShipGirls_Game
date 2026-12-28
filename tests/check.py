@@ -429,6 +429,16 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
         path_wrong = Path(directory) / "wrong-cargo.json"
         path_wrong.write_text(json.dumps({"seed": 7, "untilMinute": 1450, "orders": [shipment | part]}))
         check(path_wrong, 1, "INVALID_REPLAY", "--fixture", "replay", root / "samples/supply.json")
+    # A fleet moves: its four ships in that station sail in one minute and land in one.
+    move = {"atMinute": 0, "issuer": "po-af", "fleet": "fl-a", "station": "st-a1", "destination": "st-a2"}
+    cargo.write_text(json.dumps({"seed": 7, "untilMinute": 1600, "orders": [move]}))
+    ran = subprocess.run(["dotnet", host, "--fixture", "replay", root / "samples/supply.json", cargo, "--reports", "po-af"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    told = [re.sub(r"^\d+\. ", "", line).split()[:4] for line in ran.stdout.splitlines() if "DEPARTED" in line or "ARRIVED" in line]
+    assert [x[2:4] for x in told] == [["00:01", "DEPARTED"]] * 4 + [["20:01", "ARRIVED"]] * 4, ran
+    for part in [{"escort": "sh-a1"}, {"good": "steel"}, {"amount": 3}, {"cargo": {"supplies": 5}}, {"hull": "escort"}, {"priority": 1}, {"fleet": None}, {"station": None}, {"destination": None}]:
+        path_wrong = Path(directory) / "wrong-move.json"
+        path_wrong.write_text(json.dumps({"seed": 7, "untilMinute": 9, "orders": [move | part]}))
+        check(path_wrong, 1, "INVALID_REPLAY", "--fixture", "replay", root / "samples/supply.json")
     for wrong in [{"fuelReserve": 3}, {"good": "steel", "amount": 1}, {"priority": 1}, {"project": "st-a1"}]:
         path_wrong = Path(directory) / "wrong-order.json"
         path_wrong.write_text(json.dumps({"seed": 7, "untilMinute": 9, "orders": [station_orders[1] | wrong]}))

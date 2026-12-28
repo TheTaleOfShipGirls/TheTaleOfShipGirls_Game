@@ -59,7 +59,7 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 
 ## Choices
 
-- **Only to stations of the same government, on a direct route.** The wider case is not free: another government has to agree, and has to hear of what it gets. The step for moves opens it.
+- **Only to stations of the same government.** At first on a direct route, and since [moves over several routes](fleet-moves.md) on the shortest way. The wider case is not free: another government has to agree, and has to hear of what it gets. The step for moves opens it.
 - **No escort is needed, and none can be given yet.** A warship sails only by an order of her fleet. Until battles exist nothing attacks a cargo, so nothing sinks.
 - **The planned convoys of a scenario stay without cargo.** The Economy module could load them, but no order would say what.
 - **Two orders of one minute for different destinations both act.** For the same destination the newer replaces the older.

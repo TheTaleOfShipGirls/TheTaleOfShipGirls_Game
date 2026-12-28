@@ -19,6 +19,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
 - Ships cannot visit another government. Cargo sails to stations of its own government, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
 
+## 2026-12-28 · Ships sail over several routes
+
+The first part of the plan for [moving fleets](plans/fleet-moves.md), see [ADR-0013](adr/0013-ways-over-several-routes.md).
+
+- **Every voyage takes the shortest way over the routes:** ships, convoys and cargo. So an officer can sail to a vacant post that no direct route reaches.
+- **One order moves all ships of a fleet that lie in a station,** as fast as the slowest. The core also says what a move to each station would take and what would refuse it.
+- **Changed from the plan:** older saves still load, because the ways of the published samples stay as they are.
+- **The tests found that the pace of a ship was not saved.** Every save with a slowed ship at sea was refused when loaded.
+
 ## 2026-12-28 · A station sends goods every day
 
 B2 of the plan for [cargo](plans/cargo.md): standing shipments, set by an order or listed in the scenario. A world can now keep itself supplied without an order. A test plays a year of it.

@@ -139,11 +139,27 @@ public sealed class Campaign
     {
         if (!rules.IsKnown(command)) return OrderCodes.Command;
         if (OrderRules.Texts(command).Contains(null)) return OrderCodes.Text;
+        return rules.Refusal(WhenOrdersAct(state), office, command);
+    }
+
+    /// <summary>The ships and stocks of the next minute, before any order.</summary>
+    private CampaignState WhenOrdersAct(CampaignState start)
+    {
         var next = Now.Plus(1);
-        var ships = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => ImmutableArray<EscortId>.Empty };
-        var fleet = ships.Distinct().Where(ship => state.Fleet.Escorts.TryGetValue(ship, out var found) && found.Voyage?.Arrives == next)
-            .Aggregate(state.Fleet, (moved, ship) => moved.Arrive(ship, next));
-        return rules.Refusal(state with { Fleet = fleet, Stores = supply.StoresAt(state, next) }, office, command);
+        var fleet = start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next));
+        return start with { Fleet = fleet, Stores = supply.StoresAt(start, next) };
+    }
+
+    /// <summary>
+    /// What it would take to send the ships of a fleet from one station to each other one, if the order were given now. The fleet's
+    /// office and its leader's may ask, and are answered for all that whoever holds the office has heard. Null for anyone else and for an unknown
+    /// station or fleet. Orders that still wait are ignored. What promises a move would break, a forecast says.
+    /// </summary>
+    public FleetMoves? Moves(string office, FleetId fleet, StationId from)
+    {
+        if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
+        var person = people.HolderOf(state, office);
+        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person)), offices.PostOf(fleet.Value), fleet, from);
     }
 
     /// <summary>

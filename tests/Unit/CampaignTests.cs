@@ -176,7 +176,7 @@ public class CampaignTests
             ["unchanged"] = state,
             ["stream position"] = state with { Random = state.Random.Draw("dice", 6).Next },
             ["pending event"] = state with { Schedule = state.Schedule.Take(SimTime.Limit)!.Value.Remaining },
-            ["voyage time"] = state with { Fleet = Fleet.From(Harbor()).Depart(map, Kestrel, Lantern, new(2)).Next },
+            ["voyage time"] = state with { Fleet = Fleet.From(Harbor()).Depart(map, [Kestrel], Lantern, new(2)).Next },
             ["location"] = state with { Fleet = Fleet.From(Harbor()) },
             ["last orders"] = state with { LastOrders = state.LastOrders.Clear() },
             ["log"] = state with { Log = state.Log.Clear() },

@@ -73,14 +73,15 @@ public sealed class Replay
     private static Order Read(ReplayOrder order, long number)
     {
         if (order.Issuer is null || new object?[] { order.Escort ?? (order.Station is null ? order.Destination : null), order.Convoy ?? (object?)order.Escorts,
-            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? order.Amount ?? (object?)order.Cargo, order.Project, (order.Hull is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer }
+            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? order.Amount ?? (object?)order.Cargo, order.Project, (order.Hull is null && order.Destination is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer }
             .Count(field => field is not null) != 1) throw Malformed();
         return new(order.Issuer, number, order switch
         {
             { Escort: { } ship, Destination: { } destination } => new DispatchEscort(new(ship), new(destination)),
             { Convoy: { } id, Escorts: { } ships } => new SailConvoy(new(id), ships.Select(ship => new EscortId(ship))),
-            { Station: { } id, Destination: { } to, Cargo: { } goods, FuelReserve: null, Good: null, Amount: null, Hull: null } => new SendCargo(new(id), new(to), new(goods)),
-            { Station: { } id, Destination: { } to, Good: { } good, Amount: { } amount, FuelReserve: null, Cargo: null, Hull: null } => new SetShipment(new(id), new(to), good, amount),
+            { Station: { } id, Destination: { } to, Cargo: { } goods, FuelReserve: null, Good: null, Amount: null, Hull: null, Fleet: null } => new SendCargo(new(id), new(to), new(goods)),
+            { Station: { } id, Destination: { } to, Good: { } good, Amount: { } amount, FuelReserve: null, Cargo: null, Hull: null, Fleet: null } => new SetShipment(new(id), new(to), good, amount),
+            { Station: { } id, Destination: { } to, Fleet: { } fleet, FuelReserve: null, Cargo: null, Good: null, Amount: null, Hull: null } => new MoveFleet(new(fleet), new(id), new(to)),
             { Station: { } id, Destination: null, FuelReserve: { } tonnes, Cargo: null, Good: null, Amount: null, Hull: null } => new SetFuelReserve(new(id), tonnes),
             { Station: { } id, Destination: null, Good: { } good, Amount: { } amount, FuelReserve: null, Cargo: null, Hull: null } => new SetReserve(new(id), good, amount),
             { Station: { } id, Destination: null, Hull: { } hull, Fleet: { } fleet, FuelReserve: null, Cargo: null, Good: null, Amount: null } => new LayDownHull(new(id), hull, new(fleet)),
