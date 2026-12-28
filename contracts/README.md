@@ -101,6 +101,7 @@ A developer format for tests and comparisons, not for published data. It has no 
 
 - In a v1 world the issuer is any name, and only a ship can be dispatched. In a v2 world it is a post, or `leader:` and a government, for example `leader:gov-a`, or a character for her own letters.
 - The letter about the meeting `me-1` is `letter:me-1`.
+- A post that nobody holds gives no order of its own: `OFFICE_VACANT`. With `instructedBy` the leader acts for it, and the order counts as the leader's. A standing shipment needs no holder and no leader.
 - Orders can have `instructedBy`, the office of the leader who told a post to give it, for example `leader:gov-a`, and `decidedBy`: `player` or `ai`. In place of `instructedBy`, `askedLeader` names the leader's office that was asked and did not answer in time. The order is then the declared default and counts as that leader's choice. Leave it out if nobody asked the leader. For a delegated fleet it has no effect: the order is the fleet's own. No result depends on `decidedBy`.
 - Orders of one minute act in the sequence of [ADR-0005](../docs/adr/0005-offices-and-voyages.md), and in v1 in the sequence of the file.
 

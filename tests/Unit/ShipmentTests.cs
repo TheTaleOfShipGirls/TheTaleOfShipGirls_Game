@@ -183,6 +183,52 @@ public class ShipmentTests
 
     // The order
 
+    /// <summary>The same world, but nobody holds the yard and the fleet.</summary>
+    private static ScenarioV2 Vacant(params Shipment[] shipments)
+    {
+        var file = With(CargoTests.Sample(), shipments);
+        return file with { Posts = [.. file.Posts.Select(x => x.Id is Yard or Fleet ? x with { Holder = null } : x)] };
+    }
+
+    [Fact]
+    public void A_shipment_needs_nobody_at_the_post_whether_the_file_or_an_officer_set_it()
+    {
+        Assert.Equal("st-a2: 5 supplies", Sailed(At(Start(Vacant(To(Away, 5))), Day), Day));
+
+        // The officer of the yard sets one and then takes the fleet, so nobody is left at the yard.
+        var campaign = Give(Start(CargoTests.Sample()), Yard, Set(6));
+        var officer = campaign.View().People.Posts.Single(x => x.Id == Yard).Holder!;
+        At(Give(campaign, Leader, new AppointOfficer(officer, Fleet)), Day);
+        Assert.Null(campaign.View().People.Posts.Single(x => x.Id == Yard).Holder);
+        Assert.Equal("st-a2: 6 supplies", Sailed(campaign, Day));
+    }
+
+    public static TheoryData<string, Command> OrdersOfAPost => new()
+    {
+        { Yard, Set(5) }, { Yard, Set(0) }, { Yard, Send(5) }, { Yard, new SetReserve(Home, "supplies", 5) }, { Yard, new SetFuelReserve(Home, 5) },
+        { Yard, new LayDownHull(Home, "escort", new("fl-a")) }, { Fleet, new DispatchEscort(new("sh-a1"), Away) },
+        { Fleet, new SailConvoy(new("cv-1"), [new("sh-a1")]) }
+    };
+
+    /// <summary>The post alone gives no order. For the leader it is as if somebody were there.</summary>
+    [Theory]
+    [MemberData(nameof(OrdersOfAPost))]
+    public void The_leader_acts_for_a_post_that_nobody_holds(string post, Command command)
+    {
+        var campaign = Start(Vacant(To(Away, 3)));
+        Assert.Equal(OrderCodes.Vacant, campaign.Preview(new Order(post, 1, command)));
+        Assert.Equal(OrderCodes.NotAuthorized, campaign.Preview(new Order(Leader, 1, command)));
+        Assert.Null(campaign.Preview(new Order(post, 1, command) { InstructedBy = Leader }));
+        At(Give(campaign, post, command, Leader), 1);
+        Assert.Equal(Leader, Assert.Single(campaign.View().Log.OfType<OrderCarriedOut>()).Order.DecidingOffice);
+        var scenario = Scenario.From(Vacant(To(Away, 3)));
+        Assert.Equal(At(Campaign.Load(scenario, campaign.Save()), 3 * Day).Save(), At(campaign, 3 * Day).Save());
+    }
+
+    [Fact]
+    public void A_default_cannot_be_marked_at_a_post_that_nobody_holds() =>
+        Assert.Equal(OrderCodes.Vacant, Start(Vacant()).Preview(new Order(Yard, 1, Send(5)) { AskedLeader = Leader }));
+
     public static TheoryData<string, SetShipment> Refusals => new()
     {
         { EconomyCodes.NoShipping, new(new("st-b1"), Away, "supplies", 5) }, { OrderCodes.AlreadyThere, new(Home, Home, "supplies", 5) }, { OrderCodes.ForeignDestination, new(Home, new("st-b1"), "supplies", 5) },
