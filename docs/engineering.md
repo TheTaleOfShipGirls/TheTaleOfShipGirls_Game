@@ -38,6 +38,12 @@ The core's half of the [station's page](plans/station-figures.md).
 - A reading also says what the works take and put out, how old each stock is, which good ships burn and whether there is a yard.
 - A scenario can give a station its own opening stock, and a good a name and a unit.
 
+## 2026-12-26 · A ship that is gone from the leader's own port
+
+- Where the leader is herself, she sees who lies in port. A ship can be gone before any report says so, and the pages of the ship still said that it lay there. They now say "Gone from Saltmere. No report says yet where she went", and for a ship that came in unreported "Saltmere, as you can see". The journal and older reports stay with what was told.
+- **Two runs in which she was told the same must show the same.** A test compares every screen of five such pairs until the news reach her, with a delay of a day and the leader ashore: an interruption, and ships that the fleet sends away without her. It also covers ships that have arrived elsewhere unheard. A port or a stock read from the present state fails it. It does not cover a reserve that changes, a scenario with an economy, or a leader who sails.
+- **Still open, before a scenario with a delay may use the screens.** The status of the convoy, on its page, the map, the list of fleets and the decision, goes by reports alone. When the leader lands where it has just left, those say "In port" while each ship is said to be gone. And she does not remember what she saw: once she sails on, a ship that she saw was gone is again said to lie there, and can be chosen for an order, until the report comes.
+
 ## 2026-12-26 · What the leader has heard, and no more
 
 Several things on the screens ran ahead of the news if news take time. A comparison of campaigns that differ only in what she has not heard found three of them, and a review two more. A second round of the review found that the repair itself had made the check slow in a large world with a delay of a day: it copied the whole record for each unheard sailing. Now it walks the record once.

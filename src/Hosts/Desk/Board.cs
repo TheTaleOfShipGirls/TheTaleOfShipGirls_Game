@@ -247,7 +247,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     /// <summary>What a ship does in the next minute if the convoy sails with these escorts.</summary>
     private string WhereNext(Ship ship, string[] sailing)
     {
-        if (facts.PortOf(ship) is not { } port) return "Is at sea.";
+        if (facts.PortOf(ship) is not { } port) return story.GoneFrom(ship) is { } left ? $"Has left {story.NameOf(left)}." : "Is at sea.";
         if (sailing.Contains(ship.Id)) return $"Leaves {story.NameOf(port)} {At(now.Plus(1))}.";
         var other = facts.Waiting.Select(x => x.Command).OfType<DispatchEscort>().LastOrDefault(x => x.Escort.Value == ship.Id);
         return other is not null && facts.ActsBesideNewSailing(other)
@@ -419,7 +419,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         return new(story.NameOf(story.Plan.Fleet),
         [
             new("Commander", story.HolderName(facts.FleetPost)),
-            .. ships.Select(ship => new Line(story.NameOf(ship.Id), Capital(story.Whereabouts(ship)))),
+            .. ships.Select(ship => new Line(story.NameOf(ship.Id), Capital(story.WhereNow(ship)))),
             new("Plan", $"{story.Name} with {story.NamesOf(story.Plan.Escorts)}"),
             new("Orders", "Sails convoys and sends single ships. Your instruction outranks its own order.")
         ], [.. ships.Select(x => story.PersonOf(x.Id)).Append(facts.HolderOf(facts.FleetPost)).OfType<string>().Distinct().Select(PersonLink)], CanInstruct: now.Minutes < demonstration.End);
