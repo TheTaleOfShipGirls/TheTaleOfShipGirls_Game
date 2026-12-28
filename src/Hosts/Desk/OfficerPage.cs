@@ -16,7 +16,7 @@ internal sealed class OfficerPage(LeaderFacts facts, Story story, Texts texts, F
         var lines = new List<Line>
         {
             new("Post", posts.Count > 0 ? $"Commands {story.NamesOf(posts)}" : sails ? $"None. Escort to {story.Name}" : "None now"),
-            new("Where", Capital(story.Whereabouts(ship))),
+            new("Where", Capital(story.WhereNow(ship))),
             new("With you", Capital(Words.Of(facts.StandingOf(id))))
         };
         var links = new List<Link>();

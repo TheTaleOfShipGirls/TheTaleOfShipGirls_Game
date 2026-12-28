@@ -80,7 +80,7 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 
 /// <summary>What an office may read of a station of its government. News take time, so it can be older than what is there now.</summary>
 /// <param name="Day">The day whose close the figures are from, 0 for the start. Null if the scenario has no economy.</param>
-/// <param name="IsPresent">The figures are those of this minute. Otherwise a stock is what the last sailing or landing since then left that was heard of. Its report says it, so it can contain what others did before.</param>
+/// <param name="IsPresent">The figures are those of this minute. Otherwise a stock is what the last sailing or landing since then left that was heard of. Its report says it, so it can contain what others did before, also what this office has not heard of.</param>
 /// <param name="ShippingPerDay">The most that may leave as cargo in a day. 0 if nothing may.</param>
 /// <param name="Incoming">Cargo of which the office has heard that it sailed, and not yet that it arrived. The earliest first.</param>
 public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, IReadOnlyList<CargoReading> Incoming);

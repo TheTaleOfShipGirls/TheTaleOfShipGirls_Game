@@ -116,11 +116,9 @@ internal sealed record Drawing(int Number)
 }
 
 /// <summary>Draws the world and turns the pointer and the keys into a view and a selection.</summary>
-public partial class WorldMap : Control
+public partial class WorldMap : MapHand
 {
-    private const float Reach = 16, StillClick = 5, Step = 60, Notch = 1.25f;
-    private Vector2? pressed;
-    private bool isDragging;
+    private const float Reach = 16;
 
     internal Globe Globe { get; set; } = null!;
     internal ConvoyPin? Convoy { get; set; }
@@ -143,62 +141,12 @@ public partial class WorldMap : Control
         if (Size != Globe.Size) Globe.Fit(Size);
     }
 
-    public override void _GuiInput(InputEvent input)
-    {
-        switch (input)
-        {
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
-                (pressed, isDragging) = (press.Position, false);
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left } release:
-                if (pressed is not null && !isDragging) Pick(release.Position);
-                pressed = null;
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true } wheel:
-                Globe.Zoom(Notch, wheel.Position);
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true } wheel:
-                Globe.Zoom(1 / Notch, wheel.Position);
-                break;
-            case InputEventMagnifyGesture pinch when pinch.Factor > 0:
-                Globe.Zoom(pinch.Factor, pinch.Position);
-                break;
-            case InputEventPanGesture swipe:
-                Globe.Pan(-swipe.Delta * 10);
-                break;
-            case InputEventMouseMotion move when pressed is { } from && move.ButtonMask.HasFlag(MouseButtonMask.Left):
-                if (!isDragging && move.Position.DistanceTo(from) < StillClick) return;
-                // The first step makes up for what was held back.
-                Globe.Pan(isDragging ? move.Relative : move.Position - from);
-                isDragging = true;
-                break;
-            case InputEventKey { Pressed: true } key when !key.IsCommandOrControlPressed() && !key.AltPressed && Move(key):
-                break;
-            default:
-                return;
-        }
-        AcceptEvent();
-        QueueRedraw();
-    }
+    protected override void Zoom(float factor, Vector2 pointer) => Globe.Zoom(factor, pointer);
 
-    private bool Move(InputEventKey key)
-    {
-        switch (key.Keycode)
-        {
-            case Key.Left: Globe.Pan(new(Step, 0)); return true;
-            case Key.Right: Globe.Pan(new(-Step, 0)); return true;
-            case Key.Up: Globe.Pan(new(0, Step)); return true;
-            case Key.Down: Globe.Pan(new(0, -Step)); return true;
-        }
-        // By the sign, because its key lies elsewhere on other keyboards.
-        if (key.Unicode is '+' or '=') Globe.Zoom(Notch, Size / 2);
-        else if (key.Unicode is '-') Globe.Zoom(1 / Notch, Size / 2);
-        else return false;
-        return true;
-    }
+    protected override void Pan(Vector2 pixels) => Globe.Pan(pixels);
 
     /// <summary>A station, else the convoy, else the zone whose water it is, else nothing.</summary>
-    private void Pick(Vector2 at)
+    protected override void Pick(Vector2 at)
     {
         var place = Globe.At(at);
         var station = Globe.Chart.StationNear(place, Reach / Globe.Scale);

@@ -200,7 +200,7 @@ public partial class Convoy : Control
 
     internal void GoToStart()
     {
-        showsWorld = false;
+        (showsWorld, look, opened) = (false, null, null);
         (screen, Desk, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
         urgent.Clear();
@@ -411,7 +411,11 @@ public partial class Convoy : Control
                 break;
             default:
                 // The same place under another text is the same panel.
-                Go(new(link with { Text = "" }, false, null, "", view.List));
+                opened = link with { Text = "" };
+                var next = new View(opened, false, null, "", view.List);
+                // It is open already, but the map may have been moved away from it.
+                if (next == view) Refresh();
+                else Go(next);
                 break;
         }
     }
@@ -538,6 +542,8 @@ public partial class Convoy : Control
             control.GrabFocus();
             unsettled = 2;
         }
+        // A port or the convoy that has gone out of sight leaves the focus on the map.
+        else if ((key == "convoy" || key?.StartsWith("station-", StringComparison.Ordinal) == true) && Find<Sea>(this, "sea") is { } sea && CanFocus(sea)) sea.GrabFocus();
         else FocusFirst();
     }
 
