@@ -46,11 +46,12 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     };
 
     /// <summary>The code that prevents a command, or null. Without an office, authority is not checked.</summary>
-    public string? Refusal(CampaignState state, string? office, Command command)
+    /// <param name="isInstruction">The leader acts for a post that nobody holds, so her instruction needs no holder there.</param>
+    public string? Refusal(CampaignState state, string? office, Command command, bool isInstruction = false)
     {
         if (Unknown(state, office, command) is { } unknown) return unknown;
         if (offices.Exist && office is not null && !offices.MayOrder(office, command)) return OrderCodes.NotAuthorized;
-        if (offices.Exist && office is not null && people.HolderOf(state, office) is null) return OrderCodes.Vacant;
+        if (offices.Exist && office is not null && !isInstruction && people.HolderOf(state, office) is null) return OrderCodes.Vacant;
         return command switch
         {
             DispatchEscort dispatch => state.Fleet.Refusal(map, dispatch.Escort, dispatch.Destination)
@@ -168,7 +169,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     // The missing leader comes first. Otherwise the fleet that acted before would decide which reason is given.
     private string? Refusal(CampaignState state, Order given) => AsItCounts(state, given) is var order
         && order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
-            : Refusal(state, order.Issuer, order.Command);
+            : Refusal(state, order.Issuer, order.Command, order.InstructedBy is not null);
 
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {

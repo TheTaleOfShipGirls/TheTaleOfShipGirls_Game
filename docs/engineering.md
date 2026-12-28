@@ -40,6 +40,8 @@ B2 of the plan for [cargo](plans/cargo.md): standing shipments, set by an order 
 - **Reading all 96 stations of one government takes less than half the time.** Before, each page built the changes of every station. In one program on a busy computer on battery it was about 34 ms, and now 14 ms, with the same answers. Only the ratio says something.
 - **They are kept beside the news.** As for what a station keeps back, a save holds the changes that can still be on their way.
 
+**The leader acts for a vacant post.** A world can have fewer officers than posts, and an instruction to a vacant post was refused, so its station could send nothing. Now the instruction is carried out, for stations and fleets alike. A standing shipment never needed a holder, and a test now holds that. The reasons are in [ADR-0006](adr/0006-people-and-promises.md).
+
 ## 2026-12-27 · A station sends goods to another
 
 B1 of the plan for [cargo](plans/cargo.md): one sailing, ordered by the office of the station that sends.
