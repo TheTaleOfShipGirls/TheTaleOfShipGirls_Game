@@ -47,7 +47,7 @@ public sealed record Stores
 {
     private Stores(EconomyRules rules) => Rules = rules;
 
-    private const long MostOfOneGood = 1_000_000_000_000_000_000;
+    internal const long MostOfOneGood = 1_000_000_000_000_000_000;
 
     internal EconomyRules Rules { get; private init; }
 
@@ -154,10 +154,13 @@ public sealed record Stores
     }
 
     /// <summary>All of one good, on land and at sea. The rest of the longest campaign then cannot overflow a stock. A reserve may be anything.</summary>
-    private bool IsWithinLimit(string good)
+    private bool IsWithinLimit(string good) =>
+        IsWithinLimit(Stations.Values.Select(x => x.Stock[good]).Concat(Cargo.Values.SelectMany(x => x.Ships.Values).Select(x => x.GetValueOrDefault(good))));
+
+    internal static bool IsWithinLimit(IEnumerable<long> amounts)
     {
         var room = MostOfOneGood;
-        foreach (var amount in Stations.Values.Select(x => x.Stock[good]).Concat(Cargo.Values.SelectMany(x => x.Ships.Values).Select(x => x.GetValueOrDefault(good))))
+        foreach (var amount in amounts)
         {
             if (amount > room) return false;
             room -= amount;

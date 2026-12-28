@@ -12,6 +12,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, trust values, and what a save says of projects and, without a news delay, of hulls. See ADR-0006.
+- A save that was changed by hand can still load and play on although its next save is refused: with another order number in the log, or a huge count of readers. A review found it with random damage. No save of the game is affected.
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
@@ -35,6 +36,8 @@ B2 of the plan for [cargo](plans/cargo.md): standing shipments, set by an order 
 - **They are a state and not repeated orders.** The log stays free of them, and each sailing is an event like any other.
 - **Who gets less is decided by the order in the file or of the orders.** A share for each would need fractions and a rule for what is left over.
 - **Who may know what a sender has** was open in the plan. The leader counts through all her stations. An office of a station counts on whole amounts, because a shorter count would tell it the stocks of others.
+- **A review found wrong numbers where a cargo lands before its sailing is told.** The sender was still thought to have the goods. Now the word of a landing counts for both ends. It also found that a port expected sailings of days long past if there is no news delay, and that a leader who arrives at a sender lost the cargo of the day. A test now compares the check of an order with the order itself, on short and long ways.
+- **Reading all 96 stations of one government takes less than half the time.** Before, each page built the changes of every station. In one program on a busy computer on battery it was about 34 ms, and now 14 ms, with the same answers. Only the ratio says something.
 - **They are kept beside the news.** As for what a station keeps back, a save holds the changes that can still be on their way.
 
 ## 2026-12-27 · A station sends goods to another
@@ -56,6 +59,17 @@ Part A of the [station orders](plans/yard-orders.md).
 - **The random plays found a save that could not be loaded:** the check of a save still knew fuel as the only good that can be kept back.
 - **An officer aboard a convoy knows that each of its ships was in port.** Before, the check of an order could stop with an error if one of them had sailed alone unheard. The leader was never affected.
 
+## 2026-12-26 · The map of a run can be read with 100 ports
+
+Pull request 62.
+
+- **The player comes nearer and moves the map.** The signs keep their size, so names find room. `PortMap` works out the view and `MapNames` the names. Neither has an engine in it, so unit tests run them with 100 invented ports: each one can be brought to a view that shows its name.
+- **A press opens the sign that is seen.** Signs lie on each other in a crowd, so the map itself decides by what it draws on top. Under the tools, the line of news and the notes a port has no sign, and the note counts it as outside the view.
+- **The whole map is still crowded.** With the check's 100 ports 77 have no name there, signs lie on each other, and the convoy may cover some. That is what coming nearer is for.
+- A step of a drag builds the screen anew. With 100 ports that took 1 to 3 milliseconds without the drawing itself, so nothing is kept between steps.
+- Left as it is: a drag that begins on a name does not move the map, a port near the western edge can stay under an open list, and the miles of a route are written only if the middle of its middle leg is in sight.
+- The check adds 100 ports to the map alone, because no scenario that comes with the program has so many. Their pages were not opened.
+
 ## 2026-12-26 · When a good runs short, and what is kept back
 
 The core's half of the [station's page](plans/station-figures.md).
@@ -64,6 +78,12 @@ The core's half of the [station's page](plans/station-figures.md).
 - **What a station keeps back travels like news.** The state holds the last changes, and each new one drops those whose news have arrived, so it also works without an economy. The first thought was to keep it with each closed day, but without an economy no day closes. Older saves of format 6 still load.
 - A reading also says what the works take and put out, how old each stock is, which good ships burn and whether there is a yard.
 - A scenario can give a station its own opening stock, and a good a name and a unit.
+
+## 2026-12-26 · A ship that is gone from the leader's own port
+
+- Where the leader is herself, she sees who lies in port. A ship can be gone before any report says so, and the pages of the ship still said that it lay there. They now say "Gone from Saltmere. No report says yet where she went", and for a ship that came in unreported "Saltmere, as you can see". The journal and older reports stay with what was told.
+- **Two runs in which she was told the same must show the same.** A test compares every screen of five such pairs until the news reach her, with a delay of a day and the leader ashore: an interruption, and ships that the fleet sends away without her. It also covers ships that have arrived elsewhere unheard. A port or a stock read from the present state fails it. It does not cover a reserve that changes, a scenario with an economy, or a leader who sails.
+- **Still open, before a scenario with a delay may use the screens.** The status of the convoy, on its page, the map, the list of fleets and the decision, goes by reports alone. When the leader lands where it has just left, those say "In port" while each ship is said to be gone. And she does not remember what she saw: once she sails on, a ship that she saw was gone is again said to lie there, and can be chosen for an order, until the report comes.
 
 ## 2026-12-26 · What the leader has heard, and no more
 
@@ -75,6 +95,10 @@ Several things on the screens ran ahead of the news if news take time. A compari
 - **Who holds a post, and how someone stands with the leader,** came from the present state. Both are now worked out from the events she was told of. The save did not change.
 - **In the port where she is, she sees which ships are gone.** Before, the fuel was that of the minute and the list of ships was not.
 - **Left from the review of the economy:** a save with a departure that does not say what fuel it left is refused, where before a reading stopped with an error. The check of a single command in the last minute of a day counts the close of that day.
+
+## 2026-12-26 · A busy machine does not fail the window checks
+
+- **The limit of a scene is 900 seconds and no longer 450.** Beside other heavy work the convoy check had once run into the limit. It had not become slower: side by side on one Mac, without a window, the versions before and after pull request 58 took 115.7 seconds each. A scene that really hangs is now found up to 7.5 minutes later. A hosted job ends its step after 15 minutes in any case, and then without the script's own message.
 
 ## 2026-12-26 · Stations make, use and lack goods
 
@@ -98,7 +122,7 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - A scenario holds no positions, and the window knew only the six ports of the sample. It now matches the identifiers of stations with the loaded world file. `PortMap` decides where everything lies and has no engine in it, so unit tests reach it.
 - **True and made-up places are never mixed.** As soon as the world names one port of the run, those that it does not name are said to be missing.
 - **The program's own sample world is left out.** It names the sample's six ports as well, and following it would have changed how the sample looks.
-- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played.
+- **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played. It has one now, see above.
 - The window still opens only the convoy sample. A run of another scenario needs a way to open one.
 
 ## 2026-12-26 · Leftovers on the screens

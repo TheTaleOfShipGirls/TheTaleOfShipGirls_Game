@@ -751,7 +751,8 @@ internal sealed partial class ConvoyCheck
         }
         for (var i = 0; scene.FocusKey() != key; i++)
         {
-            Expect(i < 80, $"Tab reaches {key}");
+            // The ports of a large world come on top of what a screen has otherwise.
+            Expect(i < 80 + (Convoy.Find<Sea>(scene, "sea")?.Names?.Ports.Count ?? 0), $"Tab reaches {key}");
             await Press(Key.Tab);
         }
         var focused = scene.GetViewport().GuiGetFocusOwner();
@@ -832,6 +833,11 @@ internal sealed partial class ConvoyCheck
         return true;
     }
 
+    private static bool IsConvoyOn(Control one, Control other) => Patch.KeyOf(one) == "convoy" && Patch.KeyOf(other)?.StartsWith("station-", StringComparison.Ordinal) == true;
+
+    /// <summary>The sign of a port without a name. Neighbours on a large world lie where they lie, until the player comes nearer.</summary>
+    private static bool IsBareSign(Control control) => control is Act { Flat: true };
+
     private static Vector2 On(Sea sea, Maritime.Desk.ChartPoint share) => new Vector2((float)share.X, (float)share.Y) * sea.Size;
 
     /// <summary>Nothing may be cut off, too small, or lie over its neighbour.</summary>
@@ -864,11 +870,13 @@ internal sealed partial class ConvoyCheck
                 Expect(room.Encloses(area), $"{what} stays inside {Patch.KeyOf(parent) ?? parent.GetType().Name}, {area} in {room}");
             }
         }
+        var isConvoyOver = All().OfType<Sea>().Any(x => x.Names is { IsConvoyOverOthers: true });
         var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>()).ToList();
         foreach (var (one, other) in signs.SelectMany((x, i) => signs.Skip(i + 1).Select(y => (x, y))))
-            Expect(!one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
+            Expect((IsBareSign(one) && IsBareSign(other)) || (isConvoyOver && (IsConvoyOn(one, other) || IsConvoyOn(other, one))) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
         foreach (var drawn in All().OfType<Sea>())
         {
+            if (drawn.Names is not null && Convoy.Find<Label>(drawn, "map-note") is { } note) Expect(note.Position.Y >= drawn.Size.Y - Sea.NotesHeight, $"{name}: the notes stay below the ports, not from {note.Position.Y}");
             var way = drawn.Map.Convoy;
             var ends = new[] { way.From, way.To }.Where(drawn.Ports.Ports.ContainsKey).Select(x => On(drawn, drawn.Ports.Ports[x])).ToList();
             Expect(drawn.Ports.IsOnWorld || ends.Count == 2, $"{name}: the sample has a place for both ends of the route");
@@ -881,7 +889,7 @@ internal sealed partial class ConvoyCheck
         }
         // Whatever was opened last must lie on top. The pointer finds what covers it.
         var top = Convoy.Find<Control>(scene, "dialog") ?? Convoy.Find<Control>(scene, "window") ?? Convoy.Find<Control>(scene, "inbox") ?? Convoy.Find<Control>(scene, "list") ?? Convoy.Find<Control>(scene, "panel") ?? scene;
-        foreach (var button in Convoy.All(top).OfType<Act>().Where(IsInSight).ToList())
+        foreach (var button in Convoy.All(top).OfType<Act>().Where(x => IsInSight(x) && !IsBareSign(x)).ToList())
         {
             Push(new InputEventMouseMotion { Position = button.GetGlobalRect().GetCenter() });
             Expect(scene.GetViewport().GuiGetHoveredControl() == button, $"{name}: nothing covers {Patch.KeyOf(button)}");
