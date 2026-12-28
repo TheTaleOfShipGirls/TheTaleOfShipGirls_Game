@@ -114,9 +114,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     /// </summary>
     private (CampaignState, List<Order>) RankFleets(CampaignState state, SimTime now, List<Order> given, IEnumerable<Order> acting)
     {
-        var wanted = acting.Where(order => offices.Find(order.Issuer)!.Kind == OfficeKind.Fleet
-                && Refusal(state, order) is null)
-            .Select(order => (order.Issuer, Need: Need(state, order.Command))).ToList();
+        var wanted = given.Intersect(acting).GroupBy(order => order.Issuer).SelectMany(orders => Wanted(state, now, [.. orders])).ToList();
         // With enough for everyone, the sequence cannot matter.
         var scarce = wanted.GroupBy(want => want.Need.Origin)
             .Where(group => !state.Stores.CanRelease(group.Key, group.Sum(want => want.Need.Tonnes)))
@@ -146,20 +144,38 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return (state, [.. given.OrderBy(order => ranked.IndexOf(order.Issuer))]);
     }
 
+    /// <summary>
+    /// What each possible order of one fleet needs. Which ships a move takes depends on the orders of the fleet that act before
+    /// it, so with a move among them each order is asked after the ones before it.
+    /// </summary>
+    private IEnumerable<(string Issuer, (StationId Origin, long Tonnes) Need)> Wanted(CampaignState state, SimTime now, List<Order> orders)
+    {
+        var hasMove = orders.Any(order => order.Command is MoveFleet);
+        foreach (var order in orders.Where(order => Refusal(state, order) is null))
+        {
+            yield return (order.Issuer, Need(state, order.Command));
+            if (!hasMove) continue;
+            var (ships, destination) = Sailing(state, order.Command);
+            state = state with { Fleet = state.Fleet.Depart(map, ships, destination, now).Next };
+        }
+    }
+
     /// <summary>The fuel a possible departure takes, and where.</summary>
     private (StationId Origin, long Tonnes) Need(CampaignState state, Command command)
     {
-        var (ships, destination) = command switch
-        {
-            DispatchEscort dispatch => ([dispatch.Escort], dispatch.Destination),
-            SailConvoy sail => (sail.Escorts, new StationId(state.Convoys.Plans[sail.Convoy].To)),
-            MoveFleet move => (state.Fleet.ShipsIn(move.From, move.Fleet), move.To),
-            _ => throw new NotSupportedException(command.GetType().Name)
-        };
+        var (ships, destination) = Sailing(state, command);
         var origin = state.Fleet.Escorts[ships[0]].Station!.Value;
         var miles = map.Distance(origin, destination)!.Value;
         return (origin, ships.Sum(ship => state.Fleet.FuelFor(ship, miles)));
     }
+
+    private static (ImmutableArray<EscortId> Ships, StationId Destination) Sailing(CampaignState state, Command command) => command switch
+    {
+        DispatchEscort dispatch => ([dispatch.Escort], dispatch.Destination),
+        SailConvoy sail => (sail.Escorts, new StationId(state.Convoys.Plans[sail.Convoy].To)),
+        MoveFleet move => (state.Fleet.ShipsIn(move.From, move.Fleet), move.To),
+        _ => throw new NotSupportedException(command.GetType().Name)
+    };
 
     /// <summary>Under delegation nobody has to ask the leader, so a default is the fleet's own order. An instruction stays one.</summary>
     public Order AsItCounts(CampaignState state, Order order) =>

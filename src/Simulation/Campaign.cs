@@ -158,19 +158,20 @@ public sealed class Campaign
     public FleetMoves? Moves(string office, FleetId fleet, StationId from)
     {
         if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
-        var person = people.HolderOf(state, office);
+        // Nobody has heard anything at a vacant post. Its leader asks for herself.
+        if (people.HolderOf(state, office) is not { } person) return null;
         return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person)), offices.PostOf(fleet.Value), fleet, from);
     }
 
     /// <summary>
     /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
-    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port. The order
+    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port, and one that is late unheard as in time. The order
     /// itself can then still be refused.
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {
         var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
-        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(state, decider), decider), order, others);
+        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, decider), decider), decider), order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.

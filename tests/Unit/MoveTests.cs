@@ -196,7 +196,90 @@ public class MoveTests
         Assert.Equal(OrderCodes.NoShips, Refusal(campaign));
     }
 
+    /// <summary>Only a ship of this fleet that has just left this port explains why none is there.</summary>
+    [Fact]
+    public void Ships_of_another_port_or_fleet_do_not_explain_an_empty_one()
+    {
+        var campaign = Start(World());
+        At(Give(Give(campaign, FleetPost, new DispatchEscort(Ship("sh-a1"), B)), FleetPost, Move(A, C)), 1);
+        Assert.Equal(OrderCodes.NoShips, Refusal(campaign));
+
+        campaign = Start(TwoFleets("sh-a1", "sh-a2", "sh-a3"));
+        At(Give(Give(campaign, OtherPost, new DispatchEscort(Ship("sh-a3"), B), Leader), FleetPost, Move(C)), 1);
+        Assert.Equal(OrderCodes.NoShips, Refusal(campaign));
+    }
+
+    private const string OtherPost = "po-ae";
+
+    /// <summary>These ships belong to a second fleet of the same government, with a post that nobody holds.</summary>
+    private static ScenarioV2 TwoFleets(params string[] ships)
+    {
+        var file = World(0);
+        return file with
+        {
+            Fleets = [.. file.Fleets, new("fl-e", "gov-a")],
+            Posts = [.. file.Posts, new(OtherPost, Post.FleetKind, "fl-e", null)],
+            Escorts = [.. file.Escorts.Select(x => ships.Contains(x.Id) ? x with { Fleet = "fl-e" } : x)]
+        };
+    }
+
+    /// <summary>One fleet wants 12 for one ship and 27 for the other, the second fleet 27. Of 45 not everyone can have a share.</summary>
+    [Fact]
+    public void A_ship_with_an_order_of_her_own_does_not_hide_that_fuel_is_scarce()
+    {
+        var winners = new HashSet<string>();
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var campaign = Campaign.Start(Scenario.From(TwoFleets("sh-a3")), seed);
+            At(Give(campaign, Yard, new SetReserve(A, "fuel", Fuel(campaign, A) - 45)), 1);
+            Give(Give(campaign, FleetPost, new DispatchEscort(Ship("sh-a1"), B)), FleetPost, Move(C));
+            At(Give(campaign, OtherPost, new MoveFleet(new("fl-e"), A, C), Leader), 2);
+            winners.Add(Assert.Single(campaign.State.Log.OfType<LotsDrawn>()).Offices[0]);
+        }
+        Assert.Equal([OtherPost, FleetPost], winners.Order());
+    }
+
+    [Fact]
+    public void Nobody_is_offered_anything_at_a_vacant_post()
+    {
+        var campaign = Start(TwoFleets("sh-a3"));
+        Assert.Null(campaign.Moves(OtherPost, new("fl-e"), A));
+        Assert.Equal(["sh-a3"], campaign.Moves(Leader, new("fl-e"), A)!.Ships.Select(x => x.Value));
+    }
+
+    /// <summary>The convoy is late, and the leader reads of it six hours later. Until then neither the offer nor the check tells.</summary>
+    [Fact]
+    public void An_unheard_delay_shows_in_no_offer_and_in_no_check()
+    {
+        var (late, punctual) = (Start(CargoTests.Sample()), Start(CargoTests.Sample()));
+        foreach (var campaign in new[] { late, punctual }) At(Give(campaign, FleetPost, new SailConvoy(new("cv-1"), [Ship("sh-a1"), Ship("sh-a2")]), Leader), 1100);
+        Assert.Null(late.Disrupt("di-1").Rejection);
+        for (var ask = 1101L; ask <= 1460; ask += 13) Assert.Equal(Asked(At(punctual, ask)), Asked(At(late, ask)));
+        Assert.Contains("sh-a1", Asked(At(punctual, 1461)), StringComparison.Ordinal);
+        Assert.NotEqual(Asked(punctual), Asked(At(late, 1461)));
+
+        static string Asked(Campaign campaign) => string.Join(' ', campaign.Moves(Leader, Own, B)!.Ships) + "|"
+            + campaign.Preview(new Order(FleetPost, 99, Move(A, B)) { InstructedBy = Leader }) + "|"
+            + campaign.Preview(new Order(FleetPost, 99, new DispatchEscort(Ship("sh-a1"), A)) { InstructedBy = Leader });
+    }
+
     // Ways
+
+    /// <summary>A file of version 1 keeps direct routes.</summary>
+    [Fact]
+    public void An_old_world_has_no_way_over_two_routes()
+    {
+        var map = new WorldMap(new(1, ["a", "b", "c"], [new("a", "b", 100), new("b", "c", 100)], []));
+        Assert.Equal((100, null), (map.Distance(new("a"), new("b")), map.Distance(new("a"), new("c"))));
+    }
+
+    [Fact]
+    public void A_way_longer_than_every_number_is_none()
+    {
+        var file = World();
+        var map = new WorldMap(Scenario.From(file with { Routes = [new(A.Value, B.Value, int.MaxValue), new(B.Value, C.Value, 1)] }));
+        Assert.Equal((int.MaxValue, null), (map.Distance(A, B), map.Distance(A, C)));
+    }
 
     /// <summary>Against every walk of a small map, tried one after another.</summary>
     [Fact]
@@ -286,6 +369,22 @@ public class MoveTests
         Assert.DoesNotContain(campaign.Reports(Leader), x => x.Kind == EventKind.Departed);
     }
 
+    /// <summary>Two orders are no move, even with the same way in the same minute.</summary>
+    [Fact]
+    public void Ships_of_single_orders_hear_of_each_other_as_news()
+    {
+        var file = World(1440);
+        file = file with
+        {
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { Leader = "ch-a1" } : x)],
+            Characters = [.. file.Characters.Where(x => x.Id != "ch-a0")],
+            Names = file.Names.Where(x => x.Key != "ch-a0").ToDictionary(x => x.Key, x => x.Value),
+            Escorts = [.. file.Escorts.Select(x => x with { SpeedKnots = 12 })]
+        };
+        var campaign = At(Give(Give(Start(file), FleetPost, new DispatchEscort(Ship("sh-a1"), C)), FleetPost, new DispatchEscort(Ship("sh-a2"), C)), 1);
+        Assert.Equal(["sh-a1"], campaign.Reports(Leader).Where(x => x.Kind == EventKind.Departed).Select(x => x.Facts.Ship));
+    }
+
     // Many moves
 
     /// <summary>With no news on the way an offer keeps its word. Reloads, other steps of the clock and days that are cut change nothing.</summary>
@@ -369,6 +468,24 @@ public class MoveTests
         Assert.Equal(12, (int)voyage["pace"]!);
         if (value is null) voyage.Remove(field);
         else voyage[field] = JsonNode.Parse(value);
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(World()), Encoding.UTF8.GetBytes(file.ToJsonString()))).Message);
+    }
+
+    /// <summary>The ship and the clock agree on an earlier landing. The record of her sailing does not.</summary>
+    [Fact]
+    public void A_landing_other_than_the_planned_one_is_refused()
+    {
+        var file = JsonNode.Parse(Busy().Save())!;
+        var voyage = file["state"]!["escorts"]!.AsArray().Single(x => (string)x!["id"]! == "sh-a3")!["voyage"]!.AsObject();
+        // 540 miles at her own 20 knots.
+        voyage.Remove("pace");
+        voyage["arrives"] = 1621;
+        var pending = file["state"]!["pending"]!.AsArray();
+        var due = pending.Single(x => (string?)x!["escort"] == "sh-a3")!;
+        due["time"] = 1621;
+        pending.Remove(due);
+        pending.Insert(2, due);
         file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(World()), Encoding.UTF8.GetBytes(file.ToJsonString()))).Message);
     }

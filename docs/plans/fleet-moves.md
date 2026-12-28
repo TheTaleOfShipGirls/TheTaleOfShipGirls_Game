@@ -1,6 +1,6 @@
 # Fleets go anywhere: moves, agreements, stays
 
-Status: proposed, 2026-12-28. Nothing is built. Step 4 of the plan for a thin and complete game.
+Status: part A is built, B and C are proposed. 2026-12-28. Step 4 of the plan for a thin and complete game.
 
 **Goal.** A leader sends a fleet from any station to any other of her government, over as many routes as it takes. With an agreement it may use the stations of another government. It can also lie in a station's waters for some days and come home. Each order is carried out or refused with its reason, survives a reload, and is heard of like other news.
 
@@ -18,7 +18,7 @@ Two gaps of a larger world close with A: a ship reaches every station of her gov
 
 | Order | Who gives it | Refused with |
 | --- | --- | --- |
-| `MoveFleet(Fleet, From, To)` | The fleet's office | `UNKNOWN_FLEET`, `UNKNOWN_STATION`, `ALREADY_THERE`, `FOREIGN_DESTINATION`, `NO_ROUTE`, `NO_SHIPS` (none of the fleet lies in `From` when it acts), `FUEL_RESERVE` |
+| `MoveFleet(Fleet, From, To)` | The fleet's office | In this order: `UNKNOWN_FLEET`, `UNKNOWN_STATION`, `ALREADY_THERE`, `NO_SHIPS` (none of the fleet lies in `From` when it acts), `NO_ROUTE`, `FOREIGN_DESTINATION`, `FUEL_RESERVE` |
 | `SetAccess(Guest, Ships, Cargo)`: what the leader's government allows another one at all its stations | The leader's office | `UNKNOWN_GOVERNMENT`, `OWN_GOVERNMENT` |
 | `StayAt(Fleet, From, Waters, Days)` | The fleet's office | As for `MoveFleet`, without `FOREIGN_DESTINATION`, and `ORDER_AMOUNT` for fewer than 1 or more than 365 days |
 | `RecallFleet(Fleet, Waters)` | The fleet's office | `NOT_STAYING`: no ships of the fleet are on their way there or lie there |
@@ -79,7 +79,7 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 
 ## The save
 
-A and C add fields that may be absent. B adds the agreements and what is owed. The rules number was to rise with A. It does not have to: **saves from before A still load.** Only one with somebody at sea on a direct route that is longer than a way around is refused, and no published sample has such a route.
+A and C add fields that may be absent. B adds the agreements and what is owed. The rules number was to rise with A. It does not have to: **saves from before A still load.** Only those of a world with a direct route that is longer than a way around can be refused, if somebody or something sailed it. ADR-0013 has the cases. No published sample has such a route.
 
 ## Tests besides
 
