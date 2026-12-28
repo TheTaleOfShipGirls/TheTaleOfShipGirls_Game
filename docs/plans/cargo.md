@@ -1,6 +1,6 @@
 # Cargo between stations
 
-Status: B1 is built, 2026-12-27, and B2, 2026-12-28. B3 is proposed, 2026-12-28. Part B of the [orders for a station](yard-orders.md).
+Status: B1 is built, 2026-12-27, and B2 and B3, 2026-12-28. Part B of the [orders for a station](yard-orders.md).
 
 **Goal.** A shortage at one station ends because another one sent the good. A larger world keeps going without a person who gives every order.
 

@@ -21,8 +21,8 @@ Until now everyone who is told of an event reads it in the same minute, however 
 | She sailed in a convoy, as promised | She, and the leader only in that port or in that convoy |
 | A letter, or the answer to it | The writer, and whoever is in the same port. Nobody has to be told that the time for an answer has passed |
 | A hull is laid down | Whoever gave or decided the order, and whoever is in that port, with its office |
-| Cargo sails | Whoever gave or decided the order, and whoever is in the port it leaves, with its office. The port it goes to hears of it as news |
-| Cargo lands | Whoever is in that port, with its office |
+| Cargo sails | Whoever gave or decided the order, and whoever is in the port it leaves, with its office. The port it goes to hears of it as news, and so does the leader of that port if it is abroad |
+| Cargo lands | Whoever is in that port, with its office. If it came from abroad, the leader of the sender hears of it as news too |
 | A hull is finished, a project ends | Whoever is in that port, with its office. The leader who begins a project can count its days, so she always reads how far it is |
 | A project begins | The leader's office, which orders it. The port that receives the yield hears of it later |
 | An officer takes a post | She, and whoever is in that port, with its office |
@@ -39,6 +39,8 @@ A station's office hears of its own port at once even while its holder is away, 
 **A forecast is meant to show nothing that is still news.** One case is open, see the consequences. If the person who decides has not heard of a delay, the convoy counts with its planned arrival, and once that has passed, as due any minute. Whoever stands in the port sees that it is not there, and it is left out. Whoever has heard of the delay does not see it again until its arrival has been told too.
 
 A sailing that is still news is not shown either: whatever depends on it is left out until the news come, or until the person sees the ship in the port where she is. What an office of hers has read counts as read. That something is left out can be noticed. To show the forecast as before the sailing, the campaign would have to be taken back.
+
+**Across a border nobody reads the stocks of the other side** (added 2026-12-28). A report of cargo says what was left in a port, and only the leader of that port is shown it. Of a station abroad an office knows the shipments to its own government and no others. So it counts on the whole amount, even where the sender has too little, or too few ships for all whom it serves. That such a sender falls short shows only when less arrives.
 
 **A reason gives nothing away.** Whoever sees at the deadline that a convoy or a person is not there, but has not heard of the sailing or the delay, reads only that nobody came. Who decided it is in the news.
 

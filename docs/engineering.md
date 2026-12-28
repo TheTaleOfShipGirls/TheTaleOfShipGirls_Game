@@ -20,6 +20,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
 - Ships cannot visit another government. Cargo sails to stations of its own government, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
 
+## 2026-12-28 · Cargo sails to other governments
+
+B3 of the plan for [cargo](plans/cargo.md). One sailing or a standing shipment may go to a station of another government. It was planned for the step after this one and comes earlier, because a large world in which some governments cannot feed themselves needs trade to run at all.
+
+- **Every government admits the cargo of every other one.** War, a closed border, prices and debts do not exist yet. An agreement that forbids it comes with the plan for moving fleets.
+- **A report told the stocks of the other side.** It says what was left in a port. That is now shown to the leader of that port only, see [ADR-0012](adr/0012-news-takes-time.md).
+- **The receiver counts on the whole amount.** Anything less would tell it what the sender has or whom else it serves.
+- **Four of eleven planted faults went unnoticed at first.** Each has a test now. One condition had no effect and was removed.
+
 ## 2026-12-28 · A station sends goods every day
 
 B2 of the plan for [cargo](plans/cargo.md): standing shipments, set by an order or listed in the scenario. A world can now keep itself supplied without an order. A test plays a year of it.
