@@ -121,6 +121,7 @@ public class WatchTests
     [Theory]
     [InlineData("iron", 13, 300, 0, 10)]
     [InlineData("iron", 4, 298, 0, 4)]
+    [InlineData("iron", 13, 305, 0, 5)]
     [InlineData("steel", 9, 300, 193, 3)]
     [InlineData("steel", 9, 0, 40, 9)]
     public void A_good_that_the_works_handle_too_is_made_as_the_page_says(string good, int perDay, int iron, int steel, int makes)

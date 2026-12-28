@@ -43,12 +43,13 @@ internal sealed class Stores(StationReading reading, EconomyPlan plan, Func<stri
     {
         if (plan.Works is not { } recipe || reading.Goods.SingleOrDefault(x => x.Good == recipe.Output) is not { WorksPut: > 0 } output) return (0, false);
         // Whole batches only.
-        var wanted = Math.Min(output.WorksPut, Room(output)) / recipe.OutputAmount;
+        var wanted = Math.Min(output.WorksPut, Math.Max(0, Room(output))) / recipe.OutputAmount;
         return (Math.Min(wanted, Left(reading.Goods.Single(x => x.Good == recipe.Input)) / recipe.InputAmount), wanted == 0);
     }
 
     private static long Left(GoodReading good) => Math.Max(0, good.Stock - good.Uses);
-    private static long Room(GoodReading good) => Math.Max(0, (good.Full ?? long.MaxValue / 2) - Left(good));
+    /// <summary>Below 0 if there is more than the full mark, which only holds back what is made.</summary>
+    private static long Room(GoodReading good) => (good.Full ?? long.MaxValue / 2) - Left(good);
 
     /// <summary>What the works take makes room, and what they put out fills it.</summary>
     private long MadeOf(GoodReading good) => Math.Min(good.Makes, Math.Max(0, Room(good)

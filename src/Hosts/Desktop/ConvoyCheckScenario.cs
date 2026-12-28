@@ -9,6 +9,9 @@ internal sealed partial class ConvoyCheck
     /// <summary>Of a port whose name tells more than one thing.</summary>
     private const string LongName = "Northern lighthouse yard (Harbour of the Three)";
 
+    /// <summary>Goods that only lie there. They make a page longer than the window.</summary>
+    private static readonly string[] More = [.. Enumerable.Range(1, 9).Select(x => $"spare-{x}")];
+
     private async Task OwnScenario()
     {
         var folder = Directory.CreateTempSubdirectory("scenario-check-").FullName;
@@ -132,8 +135,8 @@ internal sealed partial class ConvoyCheck
                 .Concat(ships.Select(x => $"{{\"id\":\"ch-{x}\",\"government\":\"gov-{x % 10}\",\"factions\":[],\"escort\":\"sh-{x}\",\"abilities\":{{\"tactics\":5,\"logistics\":6,\"administration\":7}}}}")))}},
              "posts": {{Rows(ports.Select(x => $"{{\"id\":\"po-{x}\",\"kind\":\"station\",\"of\":\"st-{x}\",\"holder\":\"ch-{x}\"}}")
                 .Concat(nations.Select(x => $"{{\"id\":\"pf-{x}\",\"kind\":\"fleet\",\"of\":\"fl-{x}\",\"holder\":\"ch-{100 + x}\"}}")))}},
-             "economy": {"plan": {"goods": ["fuel", "supplies", "steel"], "shipGood": "fuel", "workGood": "supplies",
-               "classes": [{"id": "port", "makes": {}, "uses": {"fuel": 3, "supplies": 7}, "opening": {"fuel": 120, "supplies": 80}, "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250}, "hasYard": false, "worksPerDay": 0}],
+             "economy": {"plan": {"goods": ["fuel", "supplies", "steel", {{string.Join(", ", More.Select(x => $"\"{x}\""))}}], "shipGood": "fuel", "workGood": "supplies",
+               "classes": [{"id": "port", "makes": {}, "uses": {"fuel": 3, "supplies": 7}, "opening": {"fuel": 120, "supplies": 80, {{string.Join(", ", More.Select(x => $"\"{x}\": 5"))}}}, "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250}, "hasYard": false, "worksPerDay": 0}],
                "hulls": [], "labels": [{"good": "fuel", "name": "Fuel"}, {"good": "supplies", "name": "Supplies"}, {"good": "steel", "name": "Steel"}]},
               "stations": {{Rows(ports.Select(x => $"{{\"id\":\"st-{x}\",\"class\":\"port\"}}"))}}}
             }

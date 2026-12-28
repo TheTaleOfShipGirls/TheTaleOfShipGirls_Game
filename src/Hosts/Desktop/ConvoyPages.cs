@@ -368,7 +368,10 @@ public partial class Convoy
     {
         // Esc goes back, which is not always the same.
         var close = Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
-        var scroll = Scrolled($"{key}-scroll", height - 70, new VBoxContainer().Wide().With(content));
+        close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        // The name of a port can need several lines here. The other sheets have short titles of their own.
+        var lines = key == "panel" ? GetThemeDefaultFont().GetMultilineStringSize(title, width: PanelWidth - (float)Needs(close.Text).Width - 36, fontSize: TitleSize).Y : 0;
+        var scroll = Scrolled($"{key}-scroll", height - 38 - Math.Max(Target, lines), new VBoxContainer().Wide().With(content));
         // A scrolling part inside it follows the focus itself.
         scroll.FollowFocus = !All(scroll).OfType<Scroll>().Any();
         return new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed(key).With(new VBoxContainer().With(
