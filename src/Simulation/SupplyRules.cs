@@ -179,8 +179,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         List<StationId> stations = isLeader ? own : [.. shipments.Where(x => x.Key == own[0] || x.Value.Any(y => y.To == own[0].Value)).Select(x => x.Key)];
         List<StationId> unseen = [.. stations.Where(x => !seen.Contains(x))];
 
-        // The other receivers of these senders take their share.
-        var present = state.Stores.WithoutCargo().Only(stations.Concat(stations.SelectMany(x => shipments[x]).Select(x => new StationId(x.To))).ToHashSet());
+        // The other receivers of these senders take their share. What those send themselves is nothing that this office may know.
+        List<StationId> receivers = [.. stations.SelectMany(x => shipments[x]).Select(x => new StationId(x.To)).Except(stations)];
+        var present = receivers.Aggregate(state.Stores.WithoutCargo().Only(stations.Concat(receivers).ToHashSet()), (all, x) => all.WithShipments(x, []));
         var closing = unseen.Count == 0 ? null : LastHeard(state);
         var days = own.ToDictionary(x => x, x => (seen.Contains(x) ? state.Daybook.Troubles : closing?.Troubles ?? [])
             .Where(y => y.Station == x.Value && y.Code == EconomyCodes.Short).ToDictionary(y => y.Good, y => y.Since, StringComparer.Ordinal));

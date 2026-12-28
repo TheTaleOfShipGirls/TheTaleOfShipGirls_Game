@@ -520,6 +520,72 @@ public class ShipmentTests
         Assert.Equal(((long?)12, (long?)null), (Short(campaign, Leader), Short(campaign, Harbor)));
     }
 
+    /// <summary>Three ports that all reach each other.</summary>
+    private static ScenarioV2 Circle(int delay, params Shipment[] shipments)
+    {
+        var file = Ports(delay, Home.Value, 240, shipments);
+        return file with { Routes = [.. file.Routes, new(Away.Value, Third.Value, 240), new(Third.Value, Away.Value, 240), new(Third.Value, Home.Value, 240)] };
+    }
+
+    /// <summary>The second port only takes its share of what the first sends. What it sends on itself is no matter of the first.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void A_port_can_count_at_the_head_of_a_chain(int delay)
+    {
+        var chain = Start(Circle(delay, new(Away.Value, Third.Value, "supplies", 1), new(Third.Value, Home.Value, "supplies", 1)));
+        Assert.Equal(11, Short(chain, Harbor));
+        Assert.Equal(11, Short(Start(Circle(delay, new Shipment(Away.Value, Third.Value, "supplies", 1))), Harbor));
+    }
+
+    /// <summary>The other port gets from the same yard, and then begins to send as well.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void A_port_does_not_count_on_a_shipment_that_it_has_not_heard_of(int delay)
+    {
+        var file = Circle(delay, To(Away, 1), To(Third, 1));
+        var (one, two) = (At(Start(file), 100), At(Start(file), 100));
+        Give(two, "po-a3", new SetShipment(Third, Away, "supplies", 20));
+        for (var ask = 101L; ask <= 100 + delay; ask += 59)
+            Assert.Equal(string.Join(' ', At(one, ask).ShortDays(Harbor, Away)!), string.Join(' ', At(two, ask).ShortDays(Harbor, Away)!));
+        // Once it has, 20 a day are more than it uses.
+        Assert.Equal(((long?)14, (long?)null), (Short(At(one, 101 + delay), Harbor), Short(At(two, 101 + delay), Harbor)));
+    }
+
+    /// <summary>The sailing burnt 10 of the yard's fuel, and only the word of the landing has arrived.</summary>
+    [Fact]
+    public void A_landing_tells_of_the_fuel_too()
+    {
+        var file = Ports(1440, Away.Value, 32, To(Away, 40));
+        file = file with { Economy = file.Economy! with { Plan = file.Economy.Plan with { Shipping = new(8, 320) } } };
+        var campaign = Start(file);
+        var order = new Order(Yard, 99, new SendCargo(Home, Third, CargoTests.Of(("steel", 1)))) { InstructedBy = Leader };
+        // 420 at the start, 5 used by the first close and 11 burnt. The next way burns 77, so one too few is left.
+        At(Give(campaign, Yard, new SetReserve(Home, "fuel", 420 - 5 - 11 - 76), Leader), 1);
+        At(campaign, Day + 300);
+        Assert.Contains(campaign.Reports(Leader), x => x.Kind == EventKind.CargoArrived);
+        Assert.DoesNotContain(campaign.Reports(Leader), x => x.Kind == EventKind.CargoSailed);
+        Assert.Equal(OrderCodes.FuelReserve, campaign.Preview(order));
+    }
+
+    /// <summary>The look-ahead passes the midnights at which old days are cut, with cargo at sea that nobody has seen sail.</summary>
+    [Theory]
+    [InlineData("st-a2")]
+    [InlineData("st-a3")]
+    public void A_forecast_passes_the_cut_of_old_days_with_expected_cargo(string leaderAt)
+    {
+        var file = Ports(1440, leaderAt, 240, To(Away, 7));
+        file = file with { Fixture = CargoTests.Sample().Fixture! with { Promises = [], Meetings = [new("me-1", leaderAt, 45 * 1440, "ch-a0", "ch-a1")] } };
+        // Ships that burn little, so that the yard can still send after five weeks.
+        file = file with { Economy = file.Economy! with { Plan = file.Economy.Plan with { Shipping = new(8, 1) } } };
+        var campaign = At(Start(file), 35 * Day + 10);
+        Assert.Equal("st-a2: 7 supplies", Sailed(campaign, 35 * Day));
+        Assert.True(campaign.State.Events.First > 1);
+        Assert.Single(campaign.Forecast(new Order(Yard, 99, Set(8)) { InstructedBy = Leader }));
+    }
+
     // Saves
 
     internal static readonly ScenarioV2 World = With(CargoTests.Shipping(SupplyTests.World(360)), new("st-a1", "st-a2", "ore", 1), new("st-a1", "st-a2", "supplies", 3));
