@@ -31,7 +31,8 @@ public sealed record ConvoyMark(string Id, string Name, string From, string To, 
 {
     public bool IsAtSea => Port is null;
 }
-public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark Convoy);
+/// <param name="Convoy">Null for a scenario without one.</param>
+public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark? Convoy);
 
 /// <param name="Portrait">Only on an officer's page. The first three lines stand beside it.</param>
 public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false, Portrait? Portrait = null);

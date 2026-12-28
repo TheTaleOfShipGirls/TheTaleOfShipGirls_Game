@@ -28,6 +28,9 @@ public partial class Sea : MapHand
     /// <summary>Between which points the last drawing marked a convoy.</summary>
     public List<(Vector2 From, Vector2 To)> Marked { get; } = [];
 
+    /// <summary>Stands for the map that is shown already, which stays as it is.</summary>
+    public bool IsAsShown { get; init; }
+
     public Sea() => (MouseFilter, ClipContents) = (MouseFilterEnum.Pass, true);
 
     public void Show(MapScreen map, PortMap ports, MapNames? names, Action<MapLook?>? turn, Action<StationMark>? open)
@@ -67,7 +70,7 @@ public partial class Sea : MapHand
             foreach (var (x, y, text) in Names.Miles) DrawString(GetThemeDefaultFont(), new((float)x, (float)y), text, fontSize: Look.Small, modulate: Look.Light);
             // A sign that cannot be pressed would mislead. Below lie the notes and the legend, and no route may run through them.
             foreach (var port in Names.Signs) Sign(Point(Ports.Ports[port.Station.Id]), port.Station.Mark);
-            if (Map.Convoy.IsAtSea && Names.Convoy is not null) DrawCircle(Point(Ports.Convoy!.Value), 6, Look.Amber, antialiased: true);
+            if (Map.Convoy is { IsAtSea: true } && Names.Convoy is not null) DrawCircle(Point(Ports.Convoy!.Value), 6, Look.Amber, antialiased: true);
             if (Ports.Look is not null) DrawRect(new(0, Size.Y - NotesHeight, Size.X, NotesHeight), Look.Water);
             if (HasFocus()) DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
             return;

@@ -117,6 +117,11 @@ internal static class Patch
                 continue;
             }
             if (same.GetIndex() != index) shown.MoveChild(same, index);
+            if (next is Sea { IsAsShown: true })
+            {
+                next.Free();
+                continue;
+            }
             Copy(same, next);
             Children(same, [.. next.GetChildren().OfType<Control>()]);
             // What was taken over has left it already.

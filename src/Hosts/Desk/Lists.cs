@@ -15,8 +15,16 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         _ => [.. facts.World.Stations.OrderBy(x => !facts.IsOwnStation(x.Id)).Select(StationRow)]
     };
 
+    public int CountOf(ListKind kind) => kind switch
+    {
+        ListKind.Nation => facts.World.Governments.Length,
+        ListKind.Fleets => facts.World.Fleets.Count(x => x.Government == facts.Government),
+        ListKind.Ships => facts.ShipsOfHers.Count(),
+        _ => facts.World.Stations.Length
+    };
+
     /// <summary>Where the leader is, in words.</summary>
-    public string Here => facts.LeadersPort is { } port ? $"You are at {story.NameOf(port)}" : "You are at sea";
+    public string Here => story.LeadersPort is { } port ? $"You are at {story.NameOf(port)}" : "You are at sea";
 
     private ListRow Mine()
     {
@@ -24,8 +32,8 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         return new(facts.Government, story.NameOf(facts.Government),
             $"You lead it, as {story.NameOf(facts.Leader)}. {Here}. It has {Count(stations, "station")}, {Count(fleets, "fleet")} and {Count(facts.ShipsOfHers.Count(), "ship")}.",
             [
-                facts.LeadersPort is { } port ? new("Show where you are", new(Place.Station, port, "")) : new("Show where you are", null, "You are at sea."),
-                new("What you promised", new(Place.Promises, "", ""))
+                story.LeadersPort is { } port ? new("Show where you are", new(Place.Station, port, "")) : new("Show where you are", null, "You are at sea."),
+                .. story.HasConvoy ? [new("What you promised", new(Place.Promises, "", ""))] : Array.Empty<ListAction>()
             ]);
     }
 
@@ -38,15 +46,15 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
 
     private ListRow FleetRow(FleetEntry fleet)
     {
-        var isConvoys = fleet.Id == story.Plan.Fleet;
+        var isConvoys = story.HasConvoy && fleet.Id == story.Plan.Fleet;
         var commander = facts.HolderOf(facts.World.Posts.Single(x => x.Kind == Post.FleetKind && x.Of == fleet.Id));
         var ships = facts.ShipsOfHers.Where(x => x.Fleet == fleet.Id).ToList();
-        var atSea = ships.Count(x => facts.PortOf(x) is null);
-        var where = ships.Where(x => facts.PortOf(x) is not null).GroupBy(x => facts.PortOf(x)!).Select(x => $"{x.Count()} at {story.NameOf(x.Key)}")
+        var atSea = ships.Count(x => story.PortOf(x) is null);
+        var where = ships.Where(x => story.PortOf(x) is not null).GroupBy(x => story.PortOf(x)!).Select(x => $"{x.Count()} at {story.NameOf(x.Key)}")
             .Concat(atSea > 0 ? [$"{atSea} at sea"] : []);
         // Only the fleet of the convoy has a page and takes instructions in this sample.
         return new(fleet.Id, story.NameOf(fleet.Id), $"{(commander is null ? "Its post is vacant" : $"Commanded by {story.NameOf(commander)}")}. {Count(ships.Count, "ship")}: {List(where)}."
-            + (isConvoys ? $" {story.Name}: {story.Status.ToLowerInvariant()}." : ""), !isConvoys ? [] :
+            + (isConvoys ? $" {story.Name}: {story.Status.ToLowerInvariant()}." : ""), !isConvoys ? [.. About(commander)] :
             [
                 isOver ? new("Instruct", null, Over) : commander is null ? new("Instruct", null, $"{story.NameOf(fleet.Id)} cannot be ordered: its post is vacant.") : new("Instruct", new(Place.Decision, "", "")),
                 new("Open", new(Place.Fleet, fleet.Id, "")),
@@ -56,10 +64,10 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
 
     private ListRow ShipRow(Ship ship)
     {
-        var (name, port, officer) = (story.NameOf(ship.Id), facts.PortOf(ship), story.PersonOf(ship.Id));
+        var (name, port, officer) = (story.NameOf(ship.Id), story.PortOf(ship), story.PersonOf(ship.Id));
         var send = "Send her alone";
         var actions = new List<ListAction>();
-        if (ship.Fleet == story.Plan.Fleet)
+        if (story.HasConvoy && ship.Fleet == story.Plan.Fleet)
             actions.Add(isOver ? new(send, null, Over) : port is null ? new(send, null, $"{name} cannot be ordered: the ship is {(story.GoneFrom(ship) is { } left ? $"gone from {story.NameOf(left)}" : "at sea")}.")
                 : facts.HolderOf(facts.FleetPost) is null ? new(send, null, $"{name} cannot be ordered: nobody commands the fleet.") : new(send, new(Place.Decision, ship.Id, "")));
         actions.AddRange(About(officer));
@@ -70,8 +78,8 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
     private ListRow StationRow(Station station)
     {
         var nation = story.NameOf(station.Government);
-        var here = facts.LeadersPort == station.Id ? " You are here." : "";
-        var text = facts.Stock(station.Id) is { } stock ? $"Yours. {stock.Fuel} t of fuel, {Count(facts.ShipsOfHers.Count(x => facts.PortOf(x) == station.Id), "ship")} in port."
+        var here = story.LeadersPort == station.Id ? " You are here." : "";
+        var text = facts.Stock(station.Id) is { } stock ? $"Yours. {stock.Fuel} t of fuel, {Count(facts.ShipsOfHers.Count(x => story.PortOf(x) == station.Id), "ship")} in port."
             : $"{nation}. Commander, stores and ships: not known.";
         var commander = facts.HolderOf(facts.World.Posts.Single(x => x.Kind == Post.StationKind && x.Of == station.Id));
         return new(station.Id, story.NameOf(station.Id), text + here, [new("Open", new(Place.Station, station.Id, "")), .. About(commander)]);

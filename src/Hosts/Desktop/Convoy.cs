@@ -78,12 +78,13 @@ public partial class Convoy : Control
         }
         // Options come last, so that a check can be given another world or folder too.
         var options = new Dictionary<string, string>();
-        while (args is [.., (WorldOption or Pictures.Option) and var option, var value] && options.TryAdd(option, value)) args = args[..^2];
+        while (args is [.., (WorldOption or Pictures.Option or ScenarioOption or GovernmentOption) and var option, var value] && options.TryAdd(option, value)) args = args[..^2];
         string? Named(string option, string variable) => options.GetValueOrDefault(option) ?? (System.Environment.GetEnvironmentVariable(variable) is { Length: > 0 } set ? set : null);
         var path = Named(WorldOption, WorldVariable);
         Pictures = new(Named(Pictures.Option, Pictures.Variable));
         // A check has a world of its own.
         LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
+        LoadScenario(Named(ScenarioOption, ScenarioVariable), Named(GovernmentOption, GovernmentVariable));
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
@@ -108,7 +109,7 @@ public partial class Convoy : Control
             ShowFocus();
         }
         AskedFor += delta;
-        if (screen != Screen.Run || Desk is null) return;
+        if (screen != Screen.Run || Run is null) return;
         if (news is not null && (newsLeft -= delta) <= 0)
         {
             news = null;
@@ -154,9 +155,9 @@ public partial class Convoy : Control
 
     internal void Step(long minutes)
     {
-        Tell(Desk!.Advance(minutes));
-        if (Desk.IsFinished) Finish();
-        else if (Pacer.Rate > 0 && Desk.Question is not null) AskFirst();
+        Tell(Run!.Advance(minutes));
+        if (Desk is { IsFinished: true }) Finish();
+        else if (Pacer.Rate > 0 && Desk?.Question is not null) AskFirst();
         else Refresh();
     }
 
@@ -172,7 +173,7 @@ public partial class Convoy : Control
         if (screen != Screen.Run || dialog != Dialog.None) return;
         if (key.IsCommandOrControlPressed())
         {
-            if (key.Keycode == Key.S) Save();
+            if (key.Keycode == Key.S && Desk is not null) Save();
             return;
         }
         if (key.AltPressed || key.CtrlPressed || key.MetaPressed) return;
@@ -186,22 +187,23 @@ public partial class Convoy : Control
         switch (key.Keycode)
         {
             case Key.P: SetSpeed(speed == 0 ? lastSpeed : 0); break;
-            case Key.I: ToggleInbox(); break;
-            case Key.O: Toggle(Window.Orders); break;
-            case Key.R: Toggle(Window.Promises); break;
-            case Key.J: Toggle(Window.Journal); break;
+            case Key.I when Desk is not null: ToggleInbox(); break;
+            case Key.O when Desk is not null: Toggle(Window.Orders); break;
+            case Key.R when Desk is not null: Toggle(Window.Promises); break;
+            case Key.J when Desk is not null: Toggle(Window.Journal); break;
             case Key.N: ToggleList(ListKind.Nation); break;
             case Key.F: ToggleList(ListKind.Fleets); break;
             case Key.H: ToggleList(ListKind.Ships); break;
             case Key.T: ToggleList(ListKind.Stations); break;
             case Key.M: ToggleWorld(); break;
+            case Key.G: OpenNews(); break;
         }
     }
 
     internal void GoToStart()
     {
         (showsWorld, look, opened) = (false, null, null);
-        (screen, Desk, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, Nothing, Dialog.None, null, 0, 0);
+        (screen, Desk, Watch, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
         urgent.Clear();
         (message, canResume, canResumePrevious) = (null, false, false);
@@ -280,8 +282,8 @@ public partial class Convoy : Control
     internal void SetSpeed(int index)
     {
         if (index > 0) lastSpeed = index;
-        if (index > 0 && Desk!.IsFinished) return;
-        if (index > 0 && Desk!.Question is not null)
+        if (index > 0 && Run!.IsFinished) return;
+        if (index > 0 && Desk?.Question is not null)
         {
             AskFirst();
             return;
