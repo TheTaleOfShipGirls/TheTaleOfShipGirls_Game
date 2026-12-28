@@ -19,7 +19,7 @@ internal sealed class StationPage(LeaderFacts facts, Story story)
             lines.Insert(0, new("You", ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Where(x => x != facts.Leader).ToList() is { Count: > 0 } people
                 ? $"You are here, with {story.NamesOf(people)}" : "You are here. No officer is with you"));
         if (reading.Day is null) lines.AddRange([.. reading.Goods.Where(x => x.IsShipFuel).Select(x => new Line("Fuel", $"{x.Stock} t, {x.Reserve} t kept back")), inPort]);
-        else lines.AddRange([inPort, .. new Stores(reading, story.NameOf).Lines(shorts(), id == story.LeadersPort, story.AsOf)]);
+        else lines.AddRange([inPort, .. new Stores(reading, facts.World.Economy!.Plan, story.NameOf).Lines(shorts(), id == story.LeadersPort, story.AsOf)]);
         return new(story.NameOf(id), lines, [.. ships.Select(x => story.PersonOf(x.Id)).Append(facts.HolderOf(CommandOf(id))).OfType<string>().Distinct().Select(story.PersonLink)]);
     }
 
@@ -44,7 +44,7 @@ internal sealed class StationPage(LeaderFacts facts, Story story)
     private Post CommandOf(string station) => facts.World.Posts.Single(x => x.Kind == Post.StationKind && x.Of == station);
     private IEnumerable<Ship> ShipsIn(string station) => facts.ShipsOfHers.Where(ship => story.PortOf(ship) == station);
 
-    /// <summary>There are more nations than letters in a large scenario. The rest share a dot, and their names tell them apart.</summary>
-    private static char MarkOf(int government) => government < 26 ? (char)('A' + government) : '•';
+    /// <summary>After the capital letters come the small ones. Any nation beyond those shares a dot, and only its name tells it apart.</summary>
+    private static char MarkOf(int government) => government < 26 ? (char)('A' + government) : government < 52 ? (char)('a' + government - 26) : '•';
     private static bool Same(string a, string b, string x, string y) => (a, b) == (x, y) || (a, b) == (y, x);
 }

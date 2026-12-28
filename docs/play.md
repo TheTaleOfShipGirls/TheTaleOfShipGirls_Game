@@ -86,7 +86,7 @@ bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 
 - The first page has the button **Your scenario** above everything else. If the file cannot be used, the page says why there.
 - `--government` takes the identifier of the nation you want to lead. Without it, you lead the first one in the file that has a leader.
-- The ports lie where your world file has the same identifiers. Without such a world they are not drawn, and **Stations** has them all.
+- The ports lie where your world file has the same identifiers. A port without a place is not drawn, and **Stations** has them all. Only the identifiers of the invented samples have places without a world of yours.
 - The variables `MARITIME_SCENARIO` and `MARITIME_GOVERNMENT` do the same as the options.
 - **Refused:** a file whose news take time (`newsDelay` above 0), one of version 1, and one with scripted test data (`fixture`).
 
@@ -99,7 +99,7 @@ Fuel       120 t, 20 kept back. Uses 3 a day. Short on Day 41, sooner if ships l
 Yard       None
 ```
 
-What a shortage or a lack of material has stopped stands first, with a `!`. The sample `supply.json` is such a scenario, but it has test data and a news delay. This writes a copy without both to try:
+What a shortage or a lack of material has stopped stands first, with a `!`. The list **Stations** marks every port of yours that lacks something. The sample `supply.json` is such a scenario, but it has test data and a news delay. This writes a copy without both to try:
 
 ```bash
 python3 -c 'import json, os; s = json.load(open("samples/supply.json", encoding="utf-8")); s.pop("fixture"); s["newsDelay"] = 0; json.dump(s, open(os.path.expanduser("~/supply-to-look-at.json"), "w"))'

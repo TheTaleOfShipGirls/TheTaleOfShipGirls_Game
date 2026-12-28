@@ -8,6 +8,9 @@ public static class WatchCodes
 {
     public const string NewsDelay = "NEWS_DELAY", NoNations = "NO_NATIONS", UnknownGovernment = "UNKNOWN_GOVERNMENT", NoLeader = "NO_LEADER";
 
+    /// <summary>The code alone, for a log. Some messages go on with a sentence that names parts of the player's own file.</summary>
+    public static string CodeOf(string message) => message.Split(' ')[0];
+
     /// <param name="code">The message of the exception that refused it.</param>
     public static string Explain(string code) => code switch
     {
@@ -18,7 +21,7 @@ public static class WatchCodes
         "FIXTURE" => "The file has a scripted part for tests. Take out \"fixture\" to look at it.",
         "INVALID_JSON" => "The file is not a scenario, or a field is missing, unknown or of the wrong kind.",
         "VERSION" => "The file is of a version that this program does not know.",
-        _ => $"The scenario breaks a rule of the game: {code}. The rules are in contracts/README.md."
+        _ => $"The scenario breaks a rule of the game: {code.TrimEnd('.')}. The rules are in contracts/README.md."
     };
 }
 
@@ -60,7 +63,10 @@ public sealed class Watch : IRun
     public bool IsFinished => false;
 
     /// <summary>Who is led, for the first page.</summary>
-    public string Introduction => $"You lead the {story.NameOf(facts.Government)}, one of {Count(facts.World.Governments.Length, "nation")} with {Count(facts.World.Stations.Length, "station")} and {Count(facts.World.Escorts.Length, "ship")} in all. You look on: nothing can be ordered, and the run cannot be saved.";
+    public string Introduction => $"You lead the {story.NameOf(facts.Government)}, one of {Count(facts.World.Governments.Length, "nation")} with {facts.World.Stations.Count(x => facts.IsOwnStation(x.Id))} of {Count(facts.World.Stations.Length, "station")} and {Count(facts.ShipsOfHers.Count(), "ship")}. You look on: nothing can be ordered, and the run cannot be saved.";
+
+    /// <summary>For a log: without the names of a player's own file.</summary>
+    public string Summary => $"Governments={facts.World.Governments.Length} Stations={facts.World.Stations.Length} Ships={facts.World.Escorts.Length}";
 
     public TopBar Top => new($"You lead the {story.NameOf(facts.Government)}", Lists.Here, story.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(Now), null, null, 0, 0, 0);
     /// <summary>The same object until a day closes. No ship sails and nobody gives orders, so nothing on it changes before that.</summary>
@@ -81,7 +87,8 @@ public sealed class Watch : IRun
         if (minutes <= 0) return [];
         var before = Now;
         Campaign.AdvanceTo(before.Plus(minutes));
-        story = new(facts, Now);
+        // Nobody gives orders, so everyone is where she was.
+        story = new(facts, Now, story);
         if (DayOf(before) != DayOf(Now)) map = null;
         return [.. story.Told.Where(x => x.Told > before && x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).Select(x => new Notice(Shortage(x), false, new(Place.Station, x.Facts.Station!, "")))];
     }

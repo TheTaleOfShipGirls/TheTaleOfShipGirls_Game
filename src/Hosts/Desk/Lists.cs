@@ -79,10 +79,19 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
     {
         var nation = story.NameOf(station.Government);
         var here = story.LeadersPort == station.Id ? " You are here." : "";
-        var text = facts.Stock(station.Id) is { } stock ? $"Yours. {stock.Fuel} t of fuel, {Count(facts.ShipsOfHers.Count(x => story.PortOf(x) == station.Id), "ship")} in port."
+        var text = facts.Stock(station.Id) is { } stock ? $"Yours. {stock.Fuel} t of fuel, {Count(facts.ShipsOfHers.Count(x => story.PortOf(x) == station.Id), "ship")} in port.{Troubles(station.Id)}"
             : $"{nation}. Commander, stores and ships: not known.";
         var commander = facts.HolderOf(facts.World.Posts.Single(x => x.Kind == Post.StationKind && x.Of == station.Id));
         return new(station.Id, story.NameOf(station.Id), text + here, [new("Open", new(Place.Station, station.Id, "")), .. About(commander)]);
+    }
+
+    /// <summary>Many can begin at the close of one day, and this list finds them all.</summary>
+    private string Troubles(string station)
+    {
+        var reading = facts.Read(station)!;
+        string? Of(string what, Func<string, bool> has) => reading.Troubles.Where(x => has(x.Code)).Select(x => reading.Goods.Single(y => y.Good == x.Good).Name).Distinct().ToList() is { Count: > 0 } goods
+            ? $" ! {what} {story.NamesOf(goods)}." : null;
+        return Of("Short of", x => x == EconomyCodes.Short) + Of("Work waits for", x => x != EconomyCodes.Short);
     }
 
     private IEnumerable<ListAction> About(string? officer) => officer is null ? [] : [new($"About {story.NameOf(officer)}", new(Place.Person, officer, ""))];

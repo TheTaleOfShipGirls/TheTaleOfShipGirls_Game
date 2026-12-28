@@ -11,13 +11,15 @@ internal sealed class Story
     /// <summary>The first day that is kept whole, looked up once.</summary>
     private readonly Lazy<long?> keptFrom;
     private readonly Lazy<string?> leadersPort;
-    private readonly Dictionary<string, string?> ports = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> ports;
 
-    public Story(LeaderFacts facts, SimTime asOf)
+    /// <param name="before">An earlier story, if no ship and no leader has moved since. What was looked up for it still holds.</param>
+    public Story(LeaderFacts facts, SimTime asOf, Story? before = null)
     {
         (this.facts, AsOf) = (facts, asOf);
         keptFrom = new(() => facts.Kept.FromDay);
-        leadersPort = new(() => facts.LeadersPort);
+        leadersPort = before?.leadersPort ?? new(() => facts.LeadersPort);
+        ports = before?.ports ?? new(StringComparer.Ordinal);
         Told = [.. facts.Reports.Where(x => x.Told <= asOf)];
         convoy = !HasConvoy ? [] : [.. Told.Where(x => x.Facts.Convoy == facts.Convoy.Id)];
     }

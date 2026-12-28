@@ -24,13 +24,13 @@ public partial class Convoy
         (openScenario, scenarioNote) = (null, null);
         if (path is null)
         {
-            if (government is not null) Refuse("A government was named at the start, but no scenario.");
+            if (government is not null) Refuse("NO_FILE", "A government was named at the start, but no scenario.");
             return;
         }
         // The engine changes the working folder, so a relative path would mean another file.
         if (!Path.IsPathFullyQualified(path))
         {
-            Refuse("The path must be a full one.");
+            Refuse("PATH", "The path must be a full one.");
             return;
         }
         try
@@ -40,17 +40,18 @@ public partial class Convoy
             var first = Watch.Open(scenario, government);
             (openScenario, scenarioNote) = (() => Watch.Open(scenario, government), first.Introduction);
             // Counts, as for a world. The names of a player's own file do not belong in a log.
-            GD.Print($"SCENARIO_OK Governments={scenario.Details!.Governments.Length} Stations={first.Map.Stations.Count}");
+            GD.Print($"SCENARIO_OK {first.Summary}");
         }
         catch (Exception error) when (IsFileProblem(error))
         {
-            Refuse(error is InvalidDataException ? WatchCodes.Explain(error.Message) : "The file could not be read.");
+            if (error is InvalidDataException) Refuse(WatchCodes.CodeOf(error.Message), WatchCodes.Explain(error.Message));
+            else Refuse("MISSING", "The file could not be read.");
         }
 
-        void Refuse(string problem)
+        void Refuse(string code, string problem)
         {
             scenarioNote = $"The scenario cannot be used. {problem}";
-            GD.Print($"SCENARIO_REFUSED {problem}");
+            GD.Print($"SCENARIO_REFUSED {code}");
         }
     }
 

@@ -6,6 +6,9 @@ namespace Maritime.Desktop;
 /// <summary>Opens an invented scenario of 100 ports, lets days pass and reads its pages, with the mouse and with keys alone.</summary>
 internal sealed partial class ConvoyCheck
 {
+    /// <summary>Of a port whose name tells more than one thing.</summary>
+    private const string LongName = "Northern lighthouse yard (Harbour of the Three)";
+
     private async Task OwnScenario()
     {
         var folder = Directory.CreateTempSubdirectory("scenario-check-").FullName;
@@ -16,11 +19,11 @@ internal sealed partial class ConvoyCheck
             return path;
         }
 
-        var (scenario, world) = (Write("scenario.json", Scenario(0)), Write("world.json", WorldOfPorts()));
+        var (scenario, world) = (Write("scenario.json", TenNations(0)), Write("world.json", WorldOfPorts()));
         byKeyboard = false;
         foreach (var (path, government, says) in new[]
             {
-                (Write("late.json", Scenario(60)), null, "News take time in this scenario"), (Path.Combine(folder, "none.json"), null, "The file could not be read."),
+                (Write("late.json", TenNations(60)), null, "News take time in this scenario"), (Path.Combine(folder, "none.json"), null, "The file could not be read."),
                 ("scenario.json", null, "The path must be a full one."), (scenario, "gov-z", "no government with the identifier"), (null, "gov-0", "but no scenario")
             })
         {
@@ -38,7 +41,7 @@ internal sealed partial class ConvoyCheck
             await Look("scenario-1-start");
             await Use("scenario-open");
             Expect(scene is { Desk: null, Watch: not null } && scene.Pacer.Rate == 0 && scene.FocusKey() == "speed-0", "opens the scenario, paused");
-            Expect(TextOf("you") == "You lead the Third Nation of the Long Coast" && TextOf("here") == "You are at Harbour 3", "the bar says who is led and where");
+            Expect(TextOf("you") == "You lead the Third Nation of the Long Coast" && TextOf("here") == $"You are at {LongName}", "the bar says who is led and where");
             Expect(!new[] { "inbox-button", "orders-button", "promises-button", "journal-button", "save", "convoy", "map-convoy" }.Any(Has), "has nothing of the convoy sample");
             await Look("scenario-2-map");
             foreach (var key in new[] { Key.I, Key.O, Key.R, Key.J }) await Press(key);
@@ -67,6 +70,7 @@ internal sealed partial class ConvoyCheck
             GD.Print($"A picture of 100 ports with the clock running took {clock.Elapsed.TotalMilliseconds / frames:F1} ms.");
             await Press(Key.P);
             Expect(scene.Pacer.Rate == 0 && Says("73 t, 10 kept back. Uses 7 a day. Short on Day 12"), "after a day 7 t less are there");
+            Expect(TextOf("station-st-3").Contains("117 t fuel", StringComparison.Ordinal), $"so does the map, not {TextOf("station-st-3")}");
             scene.Step(12 * SimTime.MinutesPerDay - scene.Run.Now.Minutes);
             await Frames(2);
             Expect(Has("news") && NewsText().Contains(" is short of Supplies since Day 12. 4 t were missing. And 9 more.", StringComparison.Ordinal), $"the news line tells of the shortages, not {NewsText()}");
@@ -109,12 +113,12 @@ internal sealed partial class ConvoyCheck
     private static string Rows(IEnumerable<string> rows) => $"[{string.Join(',', rows)}]";
 
     /// <summary>Ten nations with ten ports and eleven ships each. All names and figures are invented.</summary>
-    private static string Scenario(int delay)
+    private static string TenNations(int delay)
     {
         var (nations, ports, ships) = (Enumerable.Range(0, 10).ToList(), Enumerable.Range(0, 100).ToList(), Enumerable.Range(0, 110).ToList());
         string[] order = ["First", "Second", "Third", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth"];
         var names = nations.Select(x => $"\"gov-{x}\":\"{(x == 3 ? "Third Nation of the Long Coast" : $"{order[x]} Nation {x}")}\"").Concat(nations.Select(x => $"\"fl-{x}\":\"Fleet {x}\"")).Concat(nations.Select(x => $"\"head-{x}\":\"Leader {x}\""))
-            .Concat(ports.Select(x => $"\"st-{x}\":\"Harbour {x}\"")).Concat(ships.SelectMany(x => new[] { $"\"sh-{x}\":\"Ship {x}\"", $"\"ch-{x}\":\"Officer {x}\"" }));
+            .Concat(ports.Select(x => $"\"st-{x}\":\"{(x == 3 ? LongName : $"Harbour {x}")}\"")).Concat(ships.SelectMany(x => new[] { $"\"sh-{x}\":\"Ship {x}\"", $"\"ch-{x}\":\"Officer {x}\"" }));
         return $$"""
             {"schemaVersion": 3, "newsDelay": {{delay}},
              "fitness": {"fleet": {"tactics": 6, "logistics": 4}, "station": {"logistics": 8, "administration": 2} },

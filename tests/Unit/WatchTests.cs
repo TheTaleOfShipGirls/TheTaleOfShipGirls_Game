@@ -84,6 +84,60 @@ public class WatchTests
         Assert.Contains(Page(run, "st-a2"), x => x.StartsWith("Supplies: ! Short since Day 12. 0 t", StringComparison.Ordinal) && !x.Contains("Short on", StringComparison.Ordinal));
     }
 
+    /// <summary>What the page says of a day's work has to be what the day then does.</summary>
+    [Fact]
+    public void A_station_that_lacks_what_it_works_on_says_that_nothing_is_made()
+    {
+        var run = Open(sample => sample["economy"]!["stations"]!.AsArray().Single(x => (string?)x!["id"] == "st-a1")!["opening"] = JsonNode.Parse("""{"supplies":5,"iron":300}"""));
+        ToDay(run, 2);
+        var first = Page(run, "st-a1");
+        Assert.Contains("Work: ! Nothing is made or built here since Day 1, for want of Supplies", first);
+        Assert.Contains("Supplies: ! Short since Day 1. 0 t, 30 kept back. Uses 11 a day", first);
+        Assert.Contains("Iron: 300 t", first);
+        Assert.Contains("Steel: 40 t", first);
+        Assert.Contains("! Short of Supplies.", run.List(ListKind.Stations).Single(x => x.Id == "st-a1").Text, StringComparison.Ordinal);
+        ToDay(run, 20);
+        Assert.Contains("Iron: 300 t", Page(run, "st-a1"));
+    }
+
+    /// <summary>The works make batches of 2 from 5, and the store holds 200. The next day does what the page says.</summary>
+    [Theory]
+    [InlineData(200, 0)]
+    [InlineData(199, 0)]
+    [InlineData(197, 1)]
+    [InlineData(196, 2)]
+    public void The_works_do_as_much_as_their_store_has_room_for(int steel, int batches)
+    {
+        var run = Open(sample => sample["economy"]!["stations"]!.AsArray().Single(x => (string?)x!["id"] == "st-a1")!["opening"] = JsonNode.Parse($$"""{"steel":{{steel}},"iron":300}"""));
+        Assert.Contains($"Steel: {steel} t. {(batches > 0 ? $"The works put out {2 * batches} a day" : "Full, so the works stand")}", Page(run, "st-a1"));
+        Assert.Contains($"Iron: 300 t{(batches > 0 ? $". The works take {5 * batches} a day" : "")}", Page(run, "st-a1"));
+        ToDay(run, 2);
+        Assert.Contains(Page(run, "st-a1"), x => x.StartsWith($"Iron: {300 - 5 * batches} t", StringComparison.Ordinal));
+        Assert.Contains(Page(run, "st-a1"), x => x.StartsWith($"Steel: {steel + 2 * batches} t", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_map_goes_with_the_days_and_only_with_them()
+    {
+        var run = Open();
+        long? Fuel() => run.Map.Stations.Single(x => x.Id == "st-a2").Fuel;
+        var first = run.Map;
+        Assert.Equal(120, Fuel());
+        run.Advance(SimTime.MinutesPerDay - 1);
+        Assert.Same(first, run.Map);
+        run.Advance(1);
+        Assert.Equal(117, Fuel());
+    }
+
+    /// <summary>The sentence of the economy names parts of the file, and a log must not.</summary>
+    [Fact]
+    public void Only_the_code_of_a_fault_is_for_a_log()
+    {
+        var refused = Assert.Throws<InvalidDataException>(() => Open(sample => sample["economy"]!["stations"]![0]!["class"] = "secret"));
+        Assert.Contains("secret'. The rules", WatchCodes.Explain(refused.Message), StringComparison.Ordinal);
+        Assert.Equal("ECONOMY_CLASS", WatchCodes.CodeOf(refused.Message));
+    }
+
     /// <summary>The rows are written from the readings of the game, and this asks the game itself.</summary>
     [Fact]
     public void Each_figure_is_what_the_game_says_on_any_day()

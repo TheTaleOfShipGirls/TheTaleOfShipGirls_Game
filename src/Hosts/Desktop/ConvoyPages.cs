@@ -61,12 +61,22 @@ public partial class Convoy
     /// <summary>Who and where the player is, the time and its speeds.</summary>
     private IEnumerable<Control> ClockPart(TopBar bar) =>
     [
-        Press("you", bar.You, () => ToggleList(ListKind.Nation), "Dark"),
-        Press("here", bar.Here, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null),
+        Short(Press("you", bar.You, () => ToggleList(ListKind.Nation), "Dark")),
+        Short(Press("here", bar.Here, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null)),
         Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 100),
         .. Enumerable.Range(0, Speeds.Length).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
             () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Run!.IsFinished))
     ];
+
+    /// <summary>The names of a player's own scenario can be longer than the bar has room for. The pointer and a screen reader still get all of it.</summary>
+    private Act Short(Act button)
+    {
+        const int most = 240;
+        if (Needs(button.Text).Width <= most) return button;
+        (button.ClipText, button.TextOverrunBehavior, button.TooltipText, button.AccessibilityName) = (true, TextServer.OverrunBehavior.TrimEllipsis, button.Text, button.Text);
+        button.CustomMinimumSize = new(most, button.CustomMinimumSize.Y);
+        return button;
+    }
 
     /// <summary>The four lists. Always there, so that a list is one press away whatever else is open.</summary>
     private Control Rail(float top)

@@ -20,6 +20,7 @@ The station's page keeps its rows. **Stores** takes the place of the row for fue
 
 - **Trouble stands in the row of its good:** "Short since Day 12", "The works wait for it since Day 7". It has a word and a mark, never a colour alone. A good that is short already shows no day to come.
 - **Goods in the order of need:** those in trouble, the oldest first, then those that will be short, the soonest first, then the others by name. A good that the station neither has, makes, uses nor can store is left out.
+- **A station that is short of the good it works on makes nothing at all.** A row says so, and what it would make otherwise is left out. The same holds for what is full: "Full, so the works stand".
 - Another nation's station shows no stores and says "Not known", as today.
 - A scenario without an economy shows the row for fuel as today.
 - The page can be longer than the window. It scrolls, and every row can be reached with the keyboard.
@@ -58,7 +59,7 @@ So the core plays the days on from what the office has heard, without cargo and 
 
 ## News of a shortage
 
-The inbox gets one entry when a shortage begins and one when it ends: "Saltmere is short of supplies since Day 12. 4 t were missing on the first day." Both open the station's page. They come when the news reach her, not before.
+The line of news tells when a shortage begins and when it ends: "Saltmere is short of Supplies since Day 12. 4 t were missing". Both open the station's page. Many can come at the close of one day, and the line shows only the last, so the list **Stations** marks each station in trouble.
 
 ## How it is proven
 
@@ -66,7 +67,7 @@ The inbox gets one entry when a shortage begins and one when it ends: "Saltmere 
 - **Nothing is ahead of the news.** Two campaigns that differ only in what she has not heard show the same page. One of them changes what is kept back.
 - **The page says how old it is,** with news that take 0, 6 and 24 hours, in her own port, elsewhere and on Day 0.
 - A station that is never short, one that is short from the first day, one without a yard, and a scenario without an economy.
-- The window check opens the page by mouse and by keyboard, scrolls to the last row, and opens it from the inbox. The longest page is looked at in a window.
+- The window check opens the page by mouse and by keyboard, from the list and from the line of news.
 
 ## Not in it
 

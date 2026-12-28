@@ -163,6 +163,7 @@ internal static class Patch
                 break;
             case (Act old, Act act):
                 (old.Text, old.Disabled, old.Do, old.AccessibilityName, old.Flat, old.MouseFilter) = (act.Text, act.Disabled, act.Do, act.AccessibilityName, act.Flat, act.MouseFilter);
+                (old.ClipText, old.TextOverrunBehavior, old.TooltipText) = (act.ClipText, act.TextOverrunBehavior, act.TooltipText);
                 break;
             case (Label old, Label label):
                 (old.Text, old.AutowrapMode, old.VerticalAlignment) = (label.Text, label.AutowrapMode, label.VerticalAlignment);
