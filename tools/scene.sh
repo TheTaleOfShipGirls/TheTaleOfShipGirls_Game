@@ -3,8 +3,8 @@
 # Limit: the engine does not log an exception lost in an unobserved background task.
 # Set WINDOW=1 to draw in a real window. The run then fails if the engine opened none.
 # Set APP to test an exported app in place of the editor build.
-# LIMIT, in seconds, ends a scene that hangs. The longest check draws about 8,100 frames, so a machine that draws
-# fewer than 20 in a second needs more than the default. An alarm survives exec and needs nothing from the scene.
+# LIMIT, in seconds, ends a scene that hangs. The longest check takes about two minutes on a quiet Mac, and once took more
+# than 450 seconds beside other heavy work, so the default leaves room. An alarm survives exec and needs nothing from the scene.
 # macOS has no timeout command. It ends only that program: a child that keeps the output open is waited for.
 # Usage: scene.sh <expected line> [scene arguments...]
 set -euo pipefail
@@ -33,7 +33,7 @@ else
     data=$(mktemp -d)
     run=(env -u MARITIME_WORLD -u MARITIME_SCENARIO -u MARITIME_GOVERNMENT "HOME=$data" "XDG_DATA_HOME=$data" "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
 fi
-limit=${LIMIT:-450}
+limit=${LIMIT:-900}
 # An alarm of 0 would mean no limit.
 [[ $limit =~ ^[1-9][0-9]*$ ]] || { echo "LIMIT must be a whole number of seconds, not $limit." >&2; exit 2; }
 # A check ends by itself. The first page does not, whatever world it is given.

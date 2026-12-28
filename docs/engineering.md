@@ -66,6 +66,10 @@ Several things on the screens ran ahead of the news if news take time. A compari
 - **In the port where she is, she sees which ships are gone.** Before, the fuel was that of the minute and the list of ships was not.
 - **Left from the review of the economy:** a save with a departure that does not say what fuel it left is refused, where before a reading stopped with an error. The check of a single command in the last minute of a day counts the close of that day.
 
+## 2026-12-26 · A busy machine does not fail the window checks
+
+- **The limit of a scene is 900 seconds and no longer 450.** Beside other heavy work the convoy check had once run into the limit. It had not become slower: side by side on one Mac, without a window, the versions before and after pull request 58 took 115.7 seconds each. A scene that really hangs is now found up to 7.5 minutes later. A hosted job ends its step after 15 minutes in any case, and then without the script's own message.
+
 ## 2026-12-26 · Stations make, use and lack goods
 
 Pull request 47, the first part of the [economy](plans/economy-wiring.md).
