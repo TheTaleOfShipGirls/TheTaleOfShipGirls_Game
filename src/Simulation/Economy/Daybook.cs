@@ -15,6 +15,11 @@ public sealed record Closing(long Day, ImmutableSortedDictionary<StationId, Immu
 /// <param name="By">The office that decided it.</param>
 public sealed record ReserveChange(string Station, string Good, long Time, long Before, string By);
 
+/// <summary>A standing shipment was set or ended.</summary>
+/// <param name="Before">Those of the same station until then.</param>
+/// <param name="By">The office that decided it.</param>
+public sealed record ShipmentChange(Shipment Set, long Time, Shipment[] Before, string By);
+
 /// <summary>What the days leave behind: which troubles are open, and the last closings for whoever has not heard of the present.</summary>
 public sealed record Daybook
 {
@@ -26,6 +31,9 @@ public sealed record Daybook
 
     /// <summary>Changes of what stations keep back, oldest first. The next change drops those whose news have arrived. Empty where news take no time.</summary>
     public ImmutableList<ReserveChange> ReserveChanges { get; init; } = [];
+
+    /// <summary>Changes of standing shipments, kept in the same way.</summary>
+    public ImmutableList<ShipmentChange> ShipmentChanges { get; init; } = [];
 
     /// <summary>
     /// The troubles after a day has closed, which of them are new with what was missing, and which are over. A station without

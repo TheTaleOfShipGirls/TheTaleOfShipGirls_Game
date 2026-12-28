@@ -21,6 +21,7 @@ public sealed class Campaign
     private readonly NewsRules news;
     private readonly HistoryRules history;
     private readonly SupplyRules supply;
+    private readonly CargoRules cargo;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -33,8 +34,9 @@ public sealed class Campaign
         news = new(scenario, offices);
         history = new(scenario, offices);
         people = new(scenario, offices, news);
-        supply = new(scenario, offices, people, news);
-        rules = new(map, offices, people, supply);
+        cargo = new(map, offices, people);
+        supply = new(scenario, offices, people, news, cargo);
+        rules = new(map, offices, people, supply, cargo);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -236,10 +238,15 @@ public sealed class Campaign
 
     /// <summary>
     /// The first day on which the station will lack each good it uses, or since when it does, for all that this office has heard. The
-    /// days are played on without cargo, without sailings to come and without what a project yields. A good that lasts longer than a year is left out. Null for
-    /// whoever may not read of the station. It plays a year, so ask for one station and not for a whole map.
+    /// days are played on with the cargo of which this office has heard that it sailed, and with the standing shipments it has heard of. A leader's
+    /// office lets them take what the sender has, as far as it knows. A station does not know what others have, so it counts on the
+    /// whole amounts. What else will be ordered and what a project yields are left out. A good that lasts longer than a year is left out. Null for
+    /// whoever may not read of the station. For more than one station ask for all of them, which takes as long as one.
     /// </summary>
     public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);
+
+    /// <summary>The same for all stations of which this office may read: a leader's office for those of its government, a station's for its own.</summary>
+    public IReadOnlyDictionary<StationId, IReadOnlyList<ShortDay>> ShortDays(string office) => supply.ShortDays(state, office);
 
     /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
     public ProjectReading? Project(string office) => supply.Project(state, office);
@@ -347,6 +354,10 @@ public sealed class Campaign
                 return people.EndMinute(before, now);
             case DayDue:
                 return supply.Close(before, now);
+            case CargoDue due:
+                return cargo.Arrive(before, now, due.Cargo);
+            case ShipmentsDue:
+                return cargo.SendShipments(before, now);
             case NewsDue due:
                 return news.Deliver(before, due.Event);
             default:

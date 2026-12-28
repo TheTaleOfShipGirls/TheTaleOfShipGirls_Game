@@ -5,17 +5,17 @@ namespace Maritime.Simulation.Economy;
 /// <summary>What one station does in a day. Uses and Makes hold only amounts above 0, the others every good.</summary>
 internal sealed record StationFigures(ImmutableSortedDictionary<string, long> Makes, ImmutableSortedDictionary<string, long> Uses,
     ImmutableSortedDictionary<string, long> Opening, ImmutableSortedDictionary<string, long> Reserve, ImmutableSortedDictionary<string, long> Full,
-    bool HasYard, long WorksPerDay);
+    bool HasYard, long WorksPerDay, long ShippingPerDay);
 
 /// <summary>
 /// A plan that has been checked, sorted for use. It never changes during a campaign. Each message of a refusal starts with
 /// a code and names the fault.
 /// </summary>
 internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string ShipGood, string WorkGood, ImmutableSortedDictionary<StationId, StationFigures> Stations,
-    WorksRecipe? Works, ImmutableSortedDictionary<string, HullClass> Hulls, ProjectTerms? Project, GoodPrice? Awakening)
+    WorksRecipe? Works, ImmutableSortedDictionary<string, HullClass> Hulls, ProjectTerms? Project, GoodPrice? Awakening, ShippingTerms? Shipping)
 {
     /// <summary>Keeps every sum of a long campaign far from overflow.</summary>
-    private const long Most = 1_000_000;
+    internal const long Most = 1_000_000;
 
     /// <summary>Stocks of one good that nothing refills, as large as a scenario likes. No day ever closes.</summary>
     public static EconomyRules FuelOnly(IEnumerable<Station> stations)
@@ -23,16 +23,22 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         const string fuel = "fuel";
         var none = ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal);
         return new([fuel], fuel, fuel, stations.ToImmutableSortedDictionary(x => new StationId(x.Id), x => new StationFigures(none, none,
-            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null)
+            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null, null)
         { ClosesDays = false };
     }
 
     public bool ClosesDays { get; init; } = true;
 
+    /// <summary>What each station does in a day.</summary>
+    internal ImmutableSortedDictionary<StationId, DayWork> Work { get; } = Stations.ToImmutableSortedDictionary(x => x.Key, x => new DayWork(Goods, WorkGood, x.Value, Works, Hulls));
+
     private ImmutableSortedDictionary<string, GoodLabel> Labels { get; init; } = ImmutableSortedDictionary.Create<string, GoodLabel>(StringComparer.Ordinal);
 
     public string NameOf(string good) => Labels.GetValueOrDefault(good)?.Name ?? good;
     public string UnitOf(string good) => Labels.GetValueOrDefault(good)?.Unit ?? "t";
+
+    /// <summary>What may leave a station as cargo in a day. 0 for one that is unknown.</summary>
+    public long ShippingFrom(StationId station) => Stations.GetValueOrDefault(station)?.ShippingPerDay ?? 0;
 
     /// <summary>What the works of a station take and put out in a day if nothing holds them up.</summary>
     public (long Take, long Put) WorksOn(StationId station, string good)
@@ -59,6 +65,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
                 Amounts($"Class '{id}'", list);
             }
             WorksOf(id, kind.WorksPerDay);
+            ShippingOf(id, kind.ShippingPerDay);
         }
 
         var works = plan.Works;
@@ -94,6 +101,12 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
             Positive(awakening.Amount, "The price of an awakening");
         }
 
+        if (plan.Shipping is { } shipping)
+        {
+            Positive(shipping.SpeedKnots, "The speed of the shipping");
+            Positive(shipping.BurnMilliPerNm, "What the shipping burns");
+        }
+
         var labels = Named("LABEL", "label", plan.Labels ?? [], x => x.Good);
         foreach (var (good, label) in labels)
         {
@@ -102,7 +115,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         }
 
         var figures = Named("STATION", "station", stations, x => x.Id).ToImmutableSortedDictionary(pair => new StationId(pair.Key), pair => Figures(pair.Value));
-        return new(goods, plan.ShipGood, plan.WorkGood, figures, works, hulls, plan.Project, plan.Awakening) { Labels = labels };
+        return new(goods, plan.ShipGood, plan.WorkGood, figures, works, hulls, plan.Project, plan.Awakening, plan.Shipping) { Labels = labels };
 
         StationFigures Figures(EconomyStation station)
         {
@@ -110,6 +123,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
             foreach (var own in new[] { station.Makes, station.Opening }) if (own is not null) Amounts($"Station '{station.Id}'", own);
             var worksPerDay = station.WorksPerDay ?? kind.WorksPerDay;
             WorksOf(station.Id, worksPerDay);
+            ShippingOf(station.Id, station.ShippingPerDay);
             var makes = Every(kind.Makes).SetItems(station.Makes ?? new Dictionary<string, long>()).Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal);
             var full = Every(kind.Full);
             // Such a station would make nothing for ever, and nobody would be told.
@@ -118,11 +132,17 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
                 if (full[good] == 0) throw Fault("AMOUNT", $"Station '{station.Id}' makes '{good}' but has no full mark for it.");
             if (worksPerDay > 0 && Math.Min(worksPerDay, full[works!.Output]) < works.OutputAmount)
                 throw Fault("AMOUNT", $"The works of '{station.Id}' can never put out a whole batch of {works.OutputAmount}.");
-            return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening).SetItems(station.Opening ?? new Dictionary<string, long>()), Every(kind.Reserve), full, kind.HasYard, worksPerDay);
+            return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening).SetItems(station.Opening ?? new Dictionary<string, long>()), Every(kind.Reserve), full, kind.HasYard, worksPerDay, station.ShippingPerDay ?? kind.ShippingPerDay ?? 0);
         }
 
         ImmutableSortedDictionary<string, long> Every(IReadOnlyDictionary<string, long> amounts) =>
             goods.ToImmutableSortedDictionary(good => good, good => amounts.GetValueOrDefault(good), StringComparer.Ordinal);
+
+        void ShippingOf(string id, long? perDay)
+        {
+            if (perDay is < 0 or > Most) throw Fault("AMOUNT", $"From '{id}' {perDay} of cargo leave a day. An amount lies between 0 and {Most}.");
+            if (perDay > 0 && plan.Shipping is null) throw Fault("SHIPPING", $"Cargo leaves '{id}', but the plan has no shipping.");
+        }
 
         void Known(string good, string what)
         {

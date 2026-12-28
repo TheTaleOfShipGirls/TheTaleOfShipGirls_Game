@@ -245,7 +245,7 @@ public class HistoryTests
     {
         var ship = $"sh-a{random.Next(1, 6)}";
         var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
-        var (office, command) = random.Next(hasEconomy ? 14 : 10) switch
+        var (office, command) = random.Next(hasEconomy ? 19 : 10) switch
         {
             0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
             1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
@@ -256,6 +256,9 @@ public class HistoryTests
             10 => ("po-a1", new LayDownHull(new("st-a1"), "escort", new(random.Next(2) == 0 ? "fl-a" : "fl-d"))),
             11 => ("po-a2", new SetReserve(new("st-a2"), random.Next(2) == 0 ? "supplies" : "fuel", random.Next(40))),
             12 => (Leader, new BeginProject(new(random.Next(2) == 0 ? "st-a1" : "st-a2"))),
+            14 or 15 => ("po-a1", new SendCargo(new("st-a1"), new("st-a2"), CargoTests.Of(("ore", random.Next(1, 3)), ("fuel", random.Next(1, 7))))),
+            17 or 18 => ("po-a1", new SetShipment(new("st-a1"), new("st-a2"), random.GetItems(["ore", "fuel", "supplies"], 1)[0], random.Next(4))),
+            16 => ("po-a2", new SendCargo(new("st-a2"), new("st-a1"), CargoTests.Of(("supplies", random.Next(1, 4))))),
             _ => ((string, Command))(fleet, Send(ship, random.Next(2) == 0 ? "st-a1" : "st-a2"))
         };
         var way = office is Fleet or Other or "po-a1" or "po-a2" ? random.Next(3) : 0;
@@ -264,7 +267,7 @@ public class HistoryTests
 
     private static ScenarioV2 Promising(int days, int delay, bool hasEconomy)
     {
-        var file = hasEconomy ? YardTests.Building(World(days, delay, true)) : World(days, delay);
+        var file = hasEconomy ? CargoTests.Shipping(YardTests.Building(World(days, delay, true))) : World(days, delay);
         return file with
         {
             Fixture = file.Fixture! with
@@ -339,6 +342,8 @@ public class HistoryTests
                 Assert.Equal(two?.Goods, one?.Goods);
                 Assert.Equal(two?.Troubles, one?.Troubles);
                 Assert.Equal(two?.Hull, one?.Hull);
+                Assert.Equal(two?.Incoming, one?.Incoming);
+                Assert.Equal(whole.ShortDays(office, station.Id), cut.ShortDays(office, station.Id));
             }
         Assert.Equal(whole.Project(Leader), cut.Project(Leader));
         Assert.Equal(b.DelegatedFleets, a.DelegatedFleets);

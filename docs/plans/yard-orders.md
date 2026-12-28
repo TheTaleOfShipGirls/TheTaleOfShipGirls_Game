@@ -9,7 +9,7 @@ Status: part A is built, 2026-12-27. Parts B and C are planned. Part 3 of [the e
 | # | What | Done when |
 | --- | --- | --- |
 | A | The three orders, their events, the save, and what an office reads of a yard and of the project | Y1 to Y5. A hull that is finished is reported, and is not a ship yet |
-| B | Cargo: goods are loaded, sail and are credited on arrival. It gets a plan of its own before any code | A shortage at one station ends because another one sent the good |
+| B | Cargo: goods are loaded, sail and are credited on arrival. It has [a plan of its own](cargo.md) | A shortage at one station ends because another one sent the good |
 | C | A finished hull joins a fleet | Y6 and Y7 |
 
 Cargo comes before the new ships, because without it nothing relieves a shortage and every station of a larger world runs dry in the end.

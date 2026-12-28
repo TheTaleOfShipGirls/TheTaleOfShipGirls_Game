@@ -143,11 +143,14 @@ public class DeskScreenTests
         Command[] commands =
         [
             new AppointOfficer("ch-a4", "po-a1"), new SetFuelReserve(new("st-a1"), 50), new SetFleetPriority(new("fl-a"), 2), new SetFleetDelegation(new("fl-a"), true),
-            new SetReserve(new("st-a1"), "steel", 5), new LayDownHull(new("st-a1"), "escort", new("fl-a")), new BeginProject(new("st-a1"))
+            new SetReserve(new("st-a1"), "steel", 5), new LayDownHull(new("st-a1"), "escort", new("fl-a")), new BeginProject(new("st-a1")),
+            new SendCargo(new("st-a1"), new("st-a2"), new([KeyValuePair.Create("steel", 5L)])),
+            new SetShipment(new("st-a1"), new("st-a2"), "steel", 5), new SetShipment(new("st-a1"), new("st-a2"), "steel", 0)
         ];
         foreach (var command in commands) Assert.True(desk.Campaign.Submit(new("leader:gov-a", desk.Campaign.NextNumber("leader:gov-a"), command)).IsQueued, command.ToString());
         Assert.Equal(["Appoint Fulmar to command Amber Quay", "Keep 50 t of fuel back at Amber Quay", "Give First Flotilla priority 2 for fuel", "Let First Flotilla decide on its convoys alone",
-                "Keep 5 of steel back at Amber Quay", "Lay down a hull (escort) at Amber Quay for First Flotilla", "Begin the project for Amber Quay"],
+                "Keep 5 of steel back at Amber Quay", "Lay down a hull (escort) at Amber Quay for First Flotilla", "Begin the project for Amber Quay", "Send 5 steel from Amber Quay to Saltmere",
+                "Send 5 steel from Amber Quay to Saltmere every day", "End the daily shipments of steel from Amber Quay to Saltmere"],
             desk.Orders.Reverse().Select(x => x.What));
         Assert.All(desk.Orders, x => Assert.Equal("Your office", x.Through));
         desk.Advance(1);
@@ -156,7 +159,7 @@ public class DeskScreenTests
         Assert.True(desk.Campaign.Submit(new("ch-a0", desk.Campaign.NextNumber("ch-a0"), new AnswerLetter(Letter, LetterAnswer.Explain))).IsQueued);
         Assert.Equal("Answer a letter you do not have: explain", desk.Orders[0].What);
         // Those above, and the three that other tests show.
-        Assert.Equal(commands.Length + 3, typeof(Command).Assembly.GetTypes().Count(x => x.IsSubclassOf(typeof(Command))));
+        Assert.Equal(commands.DistinctBy(x => x.GetType()).Count() + 3, typeof(Command).Assembly.GetTypes().Count(x => x.IsSubclassOf(typeof(Command))));
     }
 
     private static void To(Desk.Desk desk, long minute) => desk.Advance(minute - desk.Now.Minutes);

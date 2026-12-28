@@ -1,4 +1,26 @@
+using System.Collections.Immutable;
+
 namespace Maritime;
+
+/// <summary>An amount of each of some goods. Two of them are equal if they name the same amounts.</summary>
+public sealed class GoodAmounts : IEquatable<GoodAmounts>
+{
+    /// <exception cref="ArgumentException">A good is there twice.</exception>
+    public GoodAmounts(IEnumerable<KeyValuePair<string, long>> amounts)
+    {
+        var sorted = ImmutableSortedDictionary.CreateBuilder<string, long>(StringComparer.Ordinal);
+        foreach (var (good, amount) in amounts) sorted.Add(good, amount);
+        Amounts = sorted.ToImmutable();
+    }
+
+    /// <summary>In the order of their names.</summary>
+    public ImmutableSortedDictionary<string, long> Amounts { get; }
+
+    public bool Equals(GoodAmounts? other) => other is not null && Amounts.SequenceEqual(other.Amounts);
+    public override bool Equals(object? other) => Equals(other as GoodAmounts);
+    public override int GetHashCode() => Amounts.Count;
+    public override string ToString() => string.Join(", ", Amounts.Select(x => $"{x.Value} {x.Key}"));
+}
 
 /// <summary>
 /// Everything the economy knows about goods, stations' classes and hulls. It is data: no rule names a good or a class.
@@ -6,9 +28,13 @@ namespace Maritime;
 /// </summary>
 /// <param name="ShipGood">What ships burn.</param>
 /// <param name="WorkGood">A station short of this good does no work that day.</param>
-/// <param name="Works">Null if no station turns one good into another. The project and the awakening can be absent as well.</param>
+/// <param name="Works">Null if no station turns one good into another. The project, the awakening and the shipping can be absent as well.</param>
 public sealed record EconomyPlan(string[] Goods, string ShipGood, string WorkGood, StationClass[] Classes, HullClass[] Hulls,
-    WorksRecipe? Works = null, ProjectTerms? Project = null, GoodPrice? Awakening = null, GoodLabel[]? Labels = null);
+    WorksRecipe? Works = null, ProjectTerms? Project = null, GoodPrice? Awakening = null, GoodLabel[]? Labels = null, ShippingTerms? Shipping = null);
+
+/// <summary>The merchant ships of all stations. They are figures and have no names.</summary>
+/// <param name="BurnMilliPerNm">Thousandths of the fuel for each nautical mile, for a whole sailing.</param>
+public sealed record ShippingTerms(int SpeedKnots, int BurnMilliPerNm);
 
 /// <summary>How a good is shown. No rule reads it, so it may change under a saved campaign.</summary>
 /// <param name="Unit">Null for tonnes.</param>
@@ -16,15 +42,20 @@ public sealed record GoodLabel(string Good, string Name, string? Unit = null);
 
 /// <summary>The part of a scenario that makes stocks change each day.</summary>
 /// <param name="Stations">One entry for every station of the scenario.</param>
-public sealed record EconomyBlock(EconomyPlan Plan, EconomyStation[] Stations);
+/// <param name="Shipments">Those that stand at the start. For each station the first one listed has the first turn.</param>
+public sealed record EconomyBlock(EconomyPlan Plan, EconomyStation[] Stations, Shipment[]? Shipments = null);
+
+/// <summary>A standing shipment: one station sends another this much of a good every day, as far as its stock and its merchant ships allow.</summary>
+public sealed record Shipment(string From, string To, string Good, long Amount);
 
 /// <param name="Makes">A day, up to the full mark.</param>
 /// <param name="Uses">A day, down to nothing.</param>
 /// <param name="Reserve">What cargo and departing ships must leave, at the start.</param>
 /// <param name="WorksPerDay">The most the works put out in a day. The works run in whole batches of the recipe.</param>
+/// <param name="ShippingPerDay">The most that may leave as cargo in a day, of all goods together. Null for nothing.</param>
 public sealed record StationClass(string Id, IReadOnlyDictionary<string, long> Makes, IReadOnlyDictionary<string, long> Uses,
     IReadOnlyDictionary<string, long> Opening, IReadOnlyDictionary<string, long> Reserve, IReadOnlyDictionary<string, long> Full,
-    bool HasYard, long WorksPerDay);
+    bool HasYard, long WorksPerDay, long? ShippingPerDay = null);
 
 /// <summary>One batch.</summary>
 public sealed record WorksRecipe(string Input, long InputAmount, string Output, long OutputAmount);
@@ -41,8 +72,9 @@ public sealed record GoodPrice(string Good, long Amount);
 /// <param name="Makes">Its own figure for each good named here. The class's figure holds for the others.</param>
 /// <param name="WorksPerDay">Its own figure, or null for the class's.</param>
 /// <param name="Opening">Its own stock at the start for each good named here. The class's figure holds for the others.</param>
+/// <param name="ShippingPerDay">Its own figure, or null for the class's.</param>
 public sealed record EconomyStation(string Id, string Class, IReadOnlyDictionary<string, long>? Makes = null, long? WorksPerDay = null,
-    IReadOnlyDictionary<string, long>? Opening = null);
+    IReadOnlyDictionary<string, long>? Opening = null, long? ShippingPerDay = null);
 
 /// <summary>What happened in the economy. The module hands it out and keeps none.</summary>
 /// <param name="Of">The station, convoy or government concerned.</param>
@@ -52,8 +84,15 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 
 /// <summary>What an office may read of a station of its government. News take time, so it can be older than what is there now.</summary>
 /// <param name="Day">The day whose close the figures are from, 0 for the start. Null if the scenario has no economy.</param>
-/// <param name="IsPresent">The figures are those of this minute. Otherwise the stock of the fuel is what the last ship left that sailed since and was heard of. Her report says it, so it can lack what others took before her.</param>
-public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull = null);
+/// <param name="IsPresent">The figures are those of this minute. Otherwise a stock is what the last sailing or landing since then left that was heard of. Its report says it, so it can contain what others did before.</param>
+/// <param name="ShippingPerDay">The most that may leave as cargo in a day. 0 if nothing may.</param>
+/// <param name="ShippingUsed">How much of that has left on the day that is open, as far as the office has heard. What it does not know of can still refuse an order.</param>
+/// <param name="Incoming">Cargo of which the office has heard that it sailed, and not yet that it arrived. The earliest first.</param>
+/// <param name="Shipments">Standing shipments of which the office has heard: first those that leave here in the order of their turns, then those that come here.</param>
+public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, long ShippingUsed, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments);
+
+/// <summary>Cargo on its way to a station.</summary>
+public sealed record CargoReading(StationId From, GoodAmounts Goods, SimTime Due);
 
 /// <summary>What a yard builds, as far as the office has heard.</summary>
 /// <param name="Class">The class of the hull.</param>
@@ -65,7 +104,7 @@ public sealed record HullReading(string Class, string Fleet, int DaysDone, int D
 public sealed record ProjectReading(StationId Station, int DaysDone, int Days, string Good, long Amount);
 
 /// <param name="Name">The identifier, if the scenario gives no name.</param>
-/// <param name="Day">The last closed day that the stock contains. Later than that of the reading if a ship was heard to sail since. Null without an economy.</param>
+/// <param name="Day">The last closed day that the stock contains. Later than that of the reading if a ship or cargo was heard to sail or land since. Null without an economy.</param>
 /// <param name="Reserve">What it keeps back from ships and cargo, as far as the office has heard.</param>
 /// <param name="Full">Up to here the station makes more. Null without an economy.</param>
 /// <param name="Makes">A day, as long as there is room. What the works put out is not in it.</param>
@@ -91,6 +130,12 @@ public static class EconomyCodes
     public const string UnknownGood = "UNKNOWN_GOOD";
     public const string UnknownHullClass = "UNKNOWN_HULL_CLASS";
     public const string CargoReserve = "CARGO_RESERVE";
+    /// <summary>No merchant ships serve this station.</summary>
+    public const string NoShipping = "NO_SHIPPING";
+    /// <summary>More than may still leave on this day.</summary>
+    public const string ShippingCapacity = "SHIPPING_CAPACITY";
+    /// <summary>Cargo has left for that station on this day already.</summary>
+    public const string ShippingBusy = "SHIPPING_BUSY";
     /// <summary>The convoy already carries cargo.</summary>
     public const string CargoAboard = "CARGO_ABOARD";
     /// <summary>No cargo ship, one without a name, one named twice, or one that is not in the convoy.</summary>

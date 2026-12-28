@@ -42,6 +42,19 @@ The second row shows how much the hour of the machine matters: in the first run,
 
 All five cases met the target in all three rounds. During the second round the machine became three to four times as fast, for a reason outside the program. So a figure says something only beside another of the same minutes, and the slow hour is close to the target.
 
+**What standing shipments add.** Counted on 2026-12-28: 96 stations with 178 shipments a day, one for every direction of a route, and voyages of ships that take 40 hours. Counts and sizes do not depend on the machine. The computer ran on battery, so no times are given here, and they are still to be measured.
+
+| After 30 days | Records | Save | Reports the leader can read |
+| --- | --- | --- | --- |
+| 30 ships, without shipments | 2,672 | 0.5 MB | 186 |
+| 30 ships, with them | 12,640 | 3.6 MB | 1,446, of which 1,260 of cargo |
+| 300 ships, without | 26,422 | 5.2 MB | 1,628 |
+| 300 ships, with them | 29,056, kept from day 8 | 6.9 MB | 2,320, of which 1,008 of cargo |
+
+**The days until a shortage** were counted for one station at a time, and with shipments that means a year of the whole nation for every page. Now one question answers for all stations of an office, in plain numbers. On 2026-12-28 both ran in the same program, one after the other, for a nation of 14 stations: 4.9 ms now for all 14, and 276 ms before for one. The computer ran on battery beside other heavy work, so only the ratio says something.
+
+A shipment writes two records a day, one for the sailing and one for the landing. So a large world with both reaches the limit of 30,000 after about three weeks instead of 30 days, and older days are cut sooner.
+
 An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
 
 ## Method
