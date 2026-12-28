@@ -34,9 +34,8 @@ public sealed class Watch : IRun
     /// <summary>Nothing in such a run is drawn by lot yet.</summary>
     private const ulong Seed = 1;
     private readonly LeaderFacts facts;
-    /// <summary>Of one station and one closed day, because each asks the game to play a year.</summary>
+    /// <summary>Of each station that was looked at, until something changes, because each asks the game to play a year.</summary>
     private readonly Dictionary<string, IReadOnlyList<ShortDay>> shorts = new(StringComparer.Ordinal);
-    private long shortsDay = -1;
     private Story story;
     private MapScreen? map;
 
@@ -69,7 +68,7 @@ public sealed class Watch : IRun
     public string Summary => $"Governments={facts.World.Governments.Length} Stations={facts.World.Stations.Length} Ships={facts.World.Escorts.Length}";
 
     public TopBar Top => new($"You lead the {story.NameOf(facts.Government)}", Lists.Here, story.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(Now), null, null, 0, 0, 0);
-    /// <summary>The same object until a day closes. No ship sails and nobody gives orders, so nothing on it changes before that.</summary>
+    /// <summary>The same object until a day closes or news come. Nothing on it changes before that.</summary>
     public MapScreen Map => map ??= new StationPage(facts, story).Map();
     public IReadOnlyList<ListRow> List(ListKind kind) => Lists.Of(kind);
     public int CountOf(ListKind kind) => Lists.CountOf(kind);
@@ -87,18 +86,19 @@ public sealed class Watch : IRun
         if (minutes <= 0) return [];
         var before = Now;
         Campaign.AdvanceTo(before.Plus(minutes));
-        // Nobody gives orders, so everyone is where she was.
+        // Nobody orders a ship away, so every ship is where she was.
         story = new(facts, Now, story);
-        if (DayOf(before) != DayOf(Now)) map = null;
+        // A cargo changes a stock during a day, and with news that take no time she has heard of it.
+        if (DayOf(before) != DayOf(Now) || story.Told.Any(x => x.Told > before))
+        {
+            map = null;
+            shorts.Clear();
+        }
         return [.. story.Told.Where(x => x.Told > before && x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).Select(x => new Notice(Shortage(x), false, new(Place.Station, x.Facts.Station!, "")))];
     }
 
     private IReadOnlyList<ShortDay> ShortDays(string station)
     {
-        // Between two closes nothing changes, because no ship sails and nobody gives orders.
-        var day = DayOf(Now);
-        if (day != shortsDay) shorts.Clear();
-        shortsDay = day;
         return shorts.TryGetValue(station, out var known) ? known : shorts[station] = facts.ShortDays(station)!;
     }
 

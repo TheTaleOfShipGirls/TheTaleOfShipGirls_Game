@@ -34,7 +34,7 @@ Nobody gives orders in it, so no ship sails. What moves is the economy.
 
 **Different from the first plan:**
 
-- **The map stays as it is until a day closes.** With 100 ports a new one for each minute took most of a picture, although nothing on it had changed.
+- **The map stays as it is until a day closes or news come.** With 100 ports a new one for each minute took most of a picture, although nothing on it had changed.
 - **`G` opens what the line of news is about**, in both kinds of run. With 100 ports the line was gone before `Tab` had passed them all.
 
 ## How it is proven

@@ -152,6 +152,22 @@ public class WatchTests
         Assert.Equal(117, Fuel());
     }
 
+    /// <summary>Cargo can leave and land at any minute. No page here sends it, so the test does.</summary>
+    [Fact]
+    public void A_cargo_changes_the_map_and_the_page_on_the_minute_it_sails()
+    {
+        var run = Open();
+        run.Advance(100);
+        Assert.Contains(Page(run, "st-a2"), x => x.StartsWith("Fuel: 120 t, 20 kept back. Uses 3 a day. Short on Day 41", StringComparison.Ordinal));
+        Assert.Equal(120, run.Map.Stations.Single(x => x.Id == "st-a2").Fuel);
+        Assert.Null(run.Campaign.Submit(new("po-a2", 1, new SendCargo(new("st-a2"), new("st-a1"), CargoTests.Of(("fuel", 30))))).Rejection);
+        run.Advance(2);
+        var fuel = run.Campaign.Read("leader:gov-a", new("st-a2"))!.Goods.Single(x => x.Good == "fuel").Stock;
+        Assert.True(fuel <= 90, $"{fuel} t are left");
+        Assert.Equal(fuel, run.Map.Stations.Single(x => x.Id == "st-a2").Fuel);
+        Assert.Contains(Page(run, "st-a2"), x => x.StartsWith($"Fuel: {fuel} t", StringComparison.Ordinal) && !x.Contains("Day 41", StringComparison.Ordinal));
+    }
+
     /// <summary>The sentence of the economy names parts of the file, and a log must not.</summary>
     [Fact]
     public void Only_the_code_of_a_fault_is_for_a_log()
