@@ -1,16 +1,17 @@
 # Cargo between stations
 
-Status: B1 is built, 2026-12-27, and B2 and B3, 2026-12-28. Part B of the [orders for a station](yard-orders.md).
+Status: B1 is built, 2026-12-27, and B2 and B3, 2026-12-28. B4 is planned, 2026-12-29. Part B of the [orders for a station](yard-orders.md).
 
 **Goal.** A shortage at one station ends because another one sent the good. A larger world keeps going without a person who gives every order.
 
-## Three pull requests
+## Four pull requests
 
 | # | What | Done when |
 | --- | --- | --- |
 | B1 | One sailing: a station's office orders it, the goods are at sea, and they are credited on arrival | C1 to C7 |
 | B2 | Standing shipments: a station sends the same goods again and again. A scenario can open with some | C8 to C11 |
 | B3 | Both may go to a station of another government | C6 and C12 to C15 |
+| B4 | A page can say what a sailing would take, and why a standing shipment did not sail | C16 to C21 |
 
 **B2 is what keeps a larger world alive.** With B1 alone a person would have to order each sailing of each station, and nobody orders for the other governments before their planning exists.
 
@@ -58,6 +59,12 @@ With `samples/supply.json`, whose figures are invented. New in it: 8 knots, 40 t
 | C13 What nobody reads abroad | The reports of C12 | What is left in the other government's port is in neither report. Its pages stay closed |
 | C14 A shipment abroad | `st-a1` sends 7 of supplies a day to `st-b1`, and sets it to 0 at minute 100 | `st-b1` and its leader count on it until 460, and on the whole amount, whatever `st-a1` has |
 | C15 What the sender does besides | `st-a1` also sends to `st-a2` | Nothing that `st-b1` or its leader can ask tells of that shipment |
+| C16 What it would take | `st-a1` asks at minute 1,440, without goods | `st-a2`: 240 miles, 1,800 minutes, 10 of fuel, no refusal. `st-b1`: 480 miles, 3,600 minutes, 20 of fuel, no refusal |
+| C17 With goods | 61 of supplies, and 60 of fuel | The first says `SHIPPING_CAPACITY` for every port. The second leaves 70 less of fuel at `st-a1` when it goes to `st-a2` |
+| C18 Who may ask | `st-a2` or the leader of `gov-b` asks about `st-a1` | Null |
+| C19 No fuel | `st-a1` keeps back all its fuel. 5 of supplies a day stand for `st-a2` | After the midnight that closes day 1 its reading says: supplies to `st-a2`, day 1, `FUEL_RESERVE`. No event. The leader, who is elsewhere, reads it 360 minutes later. `st-a2` never does |
+| C20 One goes, one does not | Supplies and steel stand for `st-a2`, and all steel is kept back | The supplies sail. Steel has `CARGO_RESERVE` |
+| C21 The next night | The fuel of C19 is released | It sails, and the reason is gone |
 | C11 A world that keeps going | A year with a shipment of 7 of supplies a day to `st-a2` in the file, and no order. `st-a1` makes 18 of supplies and 15 of fuel a day | `st-a2` is never short of supplies |
 
 C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies a day than it uses, and the port uses 7. Nobody there makes fuel, so after some weeks none would be left for the sailings. The test changes the figures and the sample stays.
@@ -81,7 +88,35 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 - **What the station then holds is told to the leader's office only,** like the fuel that a warship leaves. A port hears what comes, and not how much the sender has.
 - **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size was counted again, see the [figures](../figures.md). A midnight with shipments stays within its target of 50 ms.
 
+## What the pages may ask (B4)
+
+**What a sailing would take.** `Campaign.Shipping(office, from, goods)` answers with one offer for each other station, the nearest first, in the form that `Moves` has for a fleet: the stations between, miles, minutes, fuel, the fuel left, and the code that would refuse the order.
+
+- The office of `from` and its leader's office may ask. Anyone else gets null, and so does everyone in a scenario without merchant ships.
+- It counts from what the asking person has heard, as the check of an order does, and with the same code. So an offer and `Preview` of the same order cannot differ.
+- Without goods the code is what stops even one unit of every good. A page can show the list of ports before anything is chosen.
+- The fuel left is after the way and after any fuel among the goods.
+- It says nothing about the receiving port.
+
+**Why a standing shipment did not sail.** A station's reading gets a list of the shipments from there that sent nothing at the last midnight, each with the day that closed and one code:
+
+| Code | Meaning |
+| --- | --- |
+| `SHIPPING_BUSY` | An order of that minute had already sent a cargo to that port |
+| `SHIPPING_CAPACITY` | Orders and the shipments before it used up the day |
+| `FUEL_RESERVE` | Too little fuel above the reserve for the way |
+| `CARGO_RESERVE` | Nothing of the good above the reserve |
+
+- They are asked in this order: capacity, port, fuel, good. An order asks them in the same one.
+- **One midnight is kept with the shipments, and no event is written.** An event a day for each shipment that waits would fill the record of a large world. Where news take time, the midnight before is kept as well, for whoever has not heard of the last one.
+- **Only those who may read the stocks of the sender read a reason:** its office at once, and its leader's when the news of that midnight have arrived, or at once if she is there. The receiving port reads nothing, because a reason tells what the sender has.
+- **A shipment that sent a part has no reason.** The report of the sailing says how much left.
+- The reason stays until the next midnight, also if the shipment has been changed since.
+
 ## The save
+
+B4 adds the reasons of the last midnight, and of the one before where news take time. The field may be absent, so older saves load and have no reasons until the next midnight. An older build refuses a save that has some. Loading compares the last midnight with what sailed.
+
 
 B1 adds the cargo at sea and what each station has sent on the present day and where to. Both may be absent, so saves of format 6 still load, as in part A. Loading compares them with the record of what sailed. B2 adds the standing shipments in their order and, where news take time, the changes that not everyone has heard of. Both may be absent as well.
 
