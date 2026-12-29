@@ -132,6 +132,13 @@ class Repository(unittest.TestCase):
         self.write("tools/check.sh", "exit 0\n")
         self.assertEqual((None, ["tools/check.sh"]), self.rows(self.commit("Check"))["checks"])
 
+    def test_a_file_is_compared_with_that_of_a_commit_which_may_have_none(self):
+        self.assertTrue(gate.is_that_of(self.repo, self.base, "docs/engineering.md"))
+        self.write("docs/engineering.md", "other\n")
+        self.write("new.txt", "new\n")
+        self.assertFalse(gate.is_that_of(self.repo, self.base, "docs/engineering.md"))
+        self.assertFalse(gate.is_that_of(self.repo, self.base, "new.txt"))
+
     def played(self, script):
         """Run the check of a commit whose tools/check.sh is the given script."""
         self.write("tools/check.sh", script)

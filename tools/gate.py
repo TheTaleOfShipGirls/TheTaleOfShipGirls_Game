@@ -56,6 +56,12 @@ def git(*arguments, cwd=ROOT):
     return run("git", *arguments, cwd=cwd)
 
 
+def is_that_of(repo, commit, path):
+    """Whether the file on disk is the one of the commit, which may have none."""
+    kept = git("ls-tree", "--object-only", commit, "--", path, cwd=repo).strip()
+    return kept == git("hash-object", "--", path, cwd=repo).strip()
+
+
 def half(path):
     if path in SHARED:
         return "shared"
@@ -269,7 +275,7 @@ def main(arguments):
     foreign = request["isCrossRepository"]
     if foreign:
         rows.append(("fork", False, "the branch is in a fork: its code would run on this computer", []))
-    if (ROOT / "tools/gate.py").read_text(encoding="utf-8") != git("show", f"{base}:tools/gate.py"):
+    if not is_that_of(ROOT, base, "tools/gate.py"):
         rows.append(("gate", None, "this gate is not the one of main", []))
     rows += inspect(ROOT, base, head, private_names(), [("the title", request["title"]), ("the description", request["body"])])
     off = show(rows, options.accept)
