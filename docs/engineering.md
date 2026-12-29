@@ -38,6 +38,14 @@ In a scenario of the player's own, `C` lists what merchant ships carried, see it
 - **A day that is cut came back with too few cargoes.** The core keeps the report of a cargo that is still at sea when it cuts the rest of that day. The list now leaves out every day before the first that is kept. The review found it.
 - **An open page vanished with its day** and left an empty strip beside the map. It now says that the day is no longer on record.
 
+## 2026-12-29 · A check says which commit it checked
+
+A folder that was used again still held an old commit, so its check passed for the wrong one. Nothing in the output said so.
+
+- **The gate reads the commit from the folder after the check** and is off if it is not the head of the pull request, or if the check changed a file of it. The folder was new each time already.
+- **The head has to be the same in two answers of GitHub,** the pull request and its branch. If they differ, the gate stops.
+- **`tools/check.sh` names its commit first and last,** with the number of files that differ from it, for those who run it by hand. It fails if the folder went to another commit meanwhile.
+
 ## 2026-12-29 · Whole checks take turns
 
 Several checks at once on one computer were the main reason why one took 10 to 15 minutes. Alone it takes two to three.
