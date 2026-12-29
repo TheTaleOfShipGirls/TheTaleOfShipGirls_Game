@@ -135,6 +135,33 @@ public class CargoTests
         Assert.Equal(OrderCodes.FuelReserve, Code());
     }
 
+    [Fact]
+    public void The_nearest_port_comes_first()
+    {
+        var file = Sample();
+        file = file with { Routes = [.. file.Routes.Select(x => (x.From, x.To) == ("st-a1", "st-a2") ? x with { DistanceNm = 700 } : x)] };
+        Assert.Equal(["st-b1", "st-a2"], Start(file).Shipping(Yard, Home)!.Select(x => x.To.Value).Where(x => x is "st-a2" or "st-b1"));
+    }
+
+    /// <summary>At a vacant post nobody has heard anything. The leader acts for it, and is offered what she may order.</summary>
+    [Fact]
+    public void The_leader_is_answered_for_a_vacant_post()
+    {
+        var file = Sample();
+        var campaign = Start(file with { Posts = [.. file.Posts.Select(x => x.Id == Yard ? x with { Holder = null } : x)] });
+        Assert.Null(campaign.Shipping(Yard, Home));
+        Assert.Null(campaign.Shipping(Leader, Home)![0].Refusal);
+    }
+
+    /// <summary>An order that is given in the last minute of a day acts on the next one, and an offer counts with that.</summary>
+    [Fact]
+    public void An_offer_is_for_the_minute_in_which_the_order_acts()
+    {
+        var campaign = At(Give(At(Start(), Day), Yard, Send(20)), 2 * Day - 2);
+        Assert.Equal(EconomyCodes.ShippingBusy, campaign.Shipping(Yard, Home)![0].Refusal);
+        Assert.Null(At(campaign, 2 * Day - 1).Shipping(Yard, Home)![0].Refusal);
+    }
+
     /// <summary>At any moment an offer has the code of the check, for the station and for the leader wherever she is.</summary>
     [Theory]
     [InlineData(0)]

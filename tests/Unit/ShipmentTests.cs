@@ -724,6 +724,25 @@ public class ShipmentTests
     public void A_reason_that_the_record_denies_is_refused(string field, string value) =>
         Refused(Held, At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10).Save(), "unsent/0", field, value);
 
+    /// <summary>An order had served the port, so its goods stayed for want of room or a turn, and never because of a reserve. Goods that sailed were not without room.</summary>
+    [Fact]
+    public void The_record_of_that_midnight_decides_which_reasons_can_be()
+    {
+        Refused(Held, Waiting().Save(), "unsent/3", "code", "\"CARGO_RESERVE\"");
+        var sailed = At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10).Save();
+        Refused(Held, sailed, "", "unsent", """[{"from":"st-a1","to":"st-a2","good":"supplies","day":1,"code":"SHIPPING_CAPACITY"}]""");
+    }
+
+    /// <summary>Of a midnight that nobody waits to hear of nothing is kept, and the first one closes day 1.</summary>
+    [Theory]
+    [InlineData(0, 2, 1)]
+    [InlineData(360, 1, 0)]
+    public void A_reason_of_a_day_that_is_not_kept_is_refused(int delay, int today, int day)
+    {
+        var world = Held with { NewsDelay = delay };
+        Refused(world, At(Give(Start(world), Yard, new SetReserve(Home, "steel", 5000)), today * Day + 10).Save(), "unsent/0", "day", $"{day}");
+    }
+
     /// <summary>The older midnight comes first, or one play could have two forms.</summary>
     [Fact]
     public void Reasons_out_of_order_are_refused()
