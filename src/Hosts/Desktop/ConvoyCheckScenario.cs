@@ -107,6 +107,11 @@ internal sealed partial class ConvoyCheck
             await Use("act-cargo-3-0");
             Expect(Has("panel") && Says($"Harbour 4 to {LongName}: {More[0]} 1 t. Due ") && Says($"{LongName}, from Harbour 4: {More[0]} 1 t"), "a day has a line for each route");
             await Look("scenario-9-day");
+            // Days are kept for 30 days, and the page is still open when its day goes.
+            scene.Step(40 * SimTime.MinutesPerDay);
+            await Frames(2);
+            Expect(Has("panel") && Says("are no longer on record") && Says("No cargo is on record."), "a page whose day is no longer kept says so");
+            await Look("scenario-9-gone");
             await CloseTop();
             await CloseTop();
             Expect(!Has("list") && !Has("panel"), "both close");

@@ -1,6 +1,6 @@
 # The cargo of each day
 
-Status: proposed, 2026-12-28. Nothing is built.
+Status: built, 2026-12-28.
 
 **Goal.** A leader sees what her merchant ships carry, without a line for each sailing.
 
@@ -17,24 +17,25 @@ A fifth list beside the map, **Cargo** (`C`), in a scenario of the player's own 
 
 ```
 Cargo
-  Day 12    3 cargoes sailed, 2 landed
-  Day 11    3 cargoes sailed, 1 landed, 1 by order
+  Day 12    3 cargoes sailed, 2 landed.
+  Day 11    3 cargoes sailed (1 by order), 1 landed.
 
 Day 12
   Sailed    Amber Quay to Saltmere: Steel 5 t, Supplies 12 t. Due Day 14 · 00:00
             Saltmere to Amber Quay: Iron 8 t. Due Day 14 · 00:00
-  Landed    Amber Quay at Saltmere: Steel 5 t, Supplies 12 t
+  Landed    Saltmere, from Amber Quay: Steel 5 t, Supplies 12 t
 ```
 
-- **A sailing that an office ordered has a line of its own** and says so. Only standing shipments are gathered.
-- **Several cargoes of one route on one day** are one line with their number and the sum of each good.
+- **A sailing that an office ordered has a line of its own** and says so, if she was told that it was ordered. The leader of a port abroad is told only that it sailed.
+- **Several cargoes of one route that land on one day** are one line with their number and the sum of each good. Only one can sail there on a day, because the core allows no more.
+- **A day that is no longer kept has no row.** Its page, if it is still open, says so.
 - **Shortages stay where they are:** the line of news, the mark in **Stations** and the station's page.
 - **What a foreign port has left is never written,** because the report does not say it.
 
 ## Choices
 
 - **Days first, and routes in them.** The request was one line for each route and day. With 60 routes and 30 days that is 1,800 rows, more than the reports. A row for each day keeps the list as long as the days that are kept.
-- **No line opens further.** All goods that a station sends to another on one day by standing shipment are one cargo. So the line of a route already is the single sailing, except where several were ordered, and those have lines of their own.
+- **No line opens further.** All goods that a station sends to another on one day by standing shipment are one cargo. So the line of a route already is the single sailing.
 - **A list, not an inbox.** The scenario run has neither inbox nor journal, and nothing here waits for an answer. The convoy sample has no economy and does not get the list.
 - **What she was told, on the day it happened.** A report that comes later is added to its own day.
 

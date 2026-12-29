@@ -14,16 +14,17 @@ public class CargoDaysTests
          {"from":"st-a1","to":"st-b1","good":"steel","amount":3},{"from":"st-b1","to":"st-a1","good":"supplies","amount":2}]
         """;
 
-    private static Watch Open(string shipments = Shipments, string government = "gov-a")
+    private static Watch Open(string shipments = Shipments, string government = "gov-a", int? kept = null)
     {
         var sample = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/supply.json")))!;
         sample.AsObject().Remove("fixture");
         sample["newsDelay"] = 0;
+        if (kept is not null) sample["historyDays"] = kept;
         sample["economy"]!["shipments"] = JsonNode.Parse(shipments);
         return Watch.Open(new JsonScenarioSource().Load(new MemoryStream(Encoding.UTF8.GetBytes(sample.ToJsonString()))), government);
     }
 
-    private static List<string> Page(Watch run, string day) => [.. run.Panel(Place.Cargo, day)!.Lines.Select(x => $"{x.Label}: {x.Text}")];
+    private static List<string> Page(Watch run, string day) => [.. run.Panel(Place.Cargo, $"day-{day}")!.Lines.Select(x => $"{x.Label}: {x.Text}")];
     private static List<string> Rows(Watch run) => [.. run.List(ListKind.Cargo).Select(x => $"{x.Title}: {x.Text}")];
 
     [Fact]
@@ -60,6 +61,29 @@ public class CargoDaysTests
         }
     }
 
+    /// <summary>A sailing is kept while its cargo is at sea, also when the rest of its day is cut. A row for such a day would count too few.</summary>
+    [Fact]
+    public void A_day_that_is_cut_has_no_row_and_its_open_page_says_so()
+    {
+        var (run, whole) = (Open(kept: 1), Open());
+        run.Advance(2 * SimTime.MinutesPerDay);
+        whole.Advance(2 * SimTime.MinutesPerDay);
+        Assert.Equal(3, Page(run, "2").Count);
+        for (var day = 4; day < 12; day++)
+        {
+            run.Advance(SimTime.MinutesPerDay);
+            whole.Advance(SimTime.MinutesPerDay);
+            var from = run.Campaign.View().History.FromDay!.Value;
+            Assert.Contains(run.Campaign.Reports("leader:gov-a"), x => x.Kind == EventKind.CargoSailed && x.Time.Minutes / SimTime.MinutesPerDay + 1 < from);
+            Assert.All(run.List(ListKind.Cargo), x => Assert.True(long.Parse(x.Title[4..], null) >= from, $"{x.Title} on day {day}"));
+            // The days that are left read as in a run that keeps them all.
+            Assert.NotEmpty(Rows(run));
+            Assert.Equal(Rows(whole).Take(Rows(run).Count), Rows(run));
+            Assert.Equal(run.List(ListKind.Cargo).Count, run.CountOf(ListKind.Cargo));
+            Assert.Equal([$"Kept: Days before Day {from} are no longer on record."], Page(run, "2"));
+        }
+    }
+
     /// <summary>For both leaders of the trade and one who has none of it, all goods on all pages are those of the reports, neither lost nor counted twice.</summary>
     [Fact]
     public void The_pages_add_up_to_the_reports()
@@ -89,13 +113,13 @@ public class CargoDaysTests
     {
         var run = Open();
         run.Advance(3 * SimTime.MinutesPerDay);
-        foreach (var day in new[] { "0", "99", "", "x", "-1" }) Assert.Null(run.Panel(Place.Cargo, day));
+        foreach (var day in new[] { "day-0", "day-99", "", "day-", "day-x", "day--1", "2" }) Assert.Null(run.Panel(Place.Cargo, day));
         var convoy = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/convoy.json")))!;
         convoy.AsObject().Remove("fixture");
         var without = Watch.Open(new JsonScenarioSource().Load(new MemoryStream(Encoding.UTF8.GetBytes(convoy.ToJsonString()))));
         without.Advance(3 * SimTime.MinutesPerDay);
         Assert.False(without.HasCargo);
         Assert.Empty(without.List(ListKind.Cargo));
-        Assert.Null(without.Panel(Place.Cargo, "2"));
+        Assert.Null(without.Panel(Place.Cargo, "day-2"));
     }
 }

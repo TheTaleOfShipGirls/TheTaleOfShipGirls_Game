@@ -2,24 +2,29 @@ using static Maritime.Desk.Words;
 
 namespace Maritime.Desk;
 
-/// <summary>What merchant ships carried on each day, for all that the leader was told. A row for each day, and a line for each route in it. See docs/plans/cargo-list.md.</summary>
-internal sealed class CargoDays(Story story, IReadOnlyDictionary<string, GoodReading> goods)
+/// <summary>What merchant ships carried on each day that is kept, for all that the leader was told. A row for each day, and a line for each route in it. See docs/plans/cargo-list.md.</summary>
+/// <param name="from">The first day that is kept. A cargo that is still at sea keeps its report for longer, so of an earlier day only a part may be left.</param>
+internal sealed class CargoDays(Story story, IReadOnlyDictionary<string, GoodReading> goods, long from)
 {
-    private readonly ILookup<long, Report> days = story.Told.Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived).ToLookup(x => x.Time.Minutes / SimTime.MinutesPerDay + 1);
+    private const string Day = "day-";
+    private readonly ILookup<long, Report> days = story.Told.Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived)
+        .ToLookup(x => x.Time.Minutes / SimTime.MinutesPerDay + 1);
+    private IEnumerable<IGrouping<long, Report>> Kept => days.Where(x => x.Key >= from);
 
-    public int Count => days.Count;
+    public int Count => Kept.Count();
 
     /// <summary>The newest day first.</summary>
-    public IReadOnlyList<ListRow> Rows() => [.. days.OrderByDescending(x => x.Key).Select(day =>
+    public IReadOnlyList<ListRow> Rows() => [.. Kept.OrderByDescending(x => x.Key).Select(day =>
     {
         var (sailed, ordered) = (day.Count(x => x.Kind == EventKind.CargoSailed), day.Count(IsOrdered));
         var landed = day.Count() - sailed;
         var text = sailed == 0 ? $"{Words.Count(landed, "cargo", "cargoes")} landed." : $"{Words.Count(sailed, "cargo", "cargoes")} sailed{(ordered > 0 ? $" ({ordered} by order)" : "")}{(landed > 0 ? $", {landed} landed" : "")}.";
-        return new ListRow($"cargo-{day.Key}", $"Day {day.Key}", text, [new("Open", new(Place.Cargo, $"{day.Key}", ""))]);
+        return new ListRow($"cargo-{day.Key}", $"Day {day.Key}", text, [new("Open", new(Place.Cargo, $"{Day}{day.Key}", ""))]);
     })];
 
-    /// <returns>Null for a day without a report.</returns>
-    public Panel? Page(string id) => !long.TryParse(id, out var day) || !days.Contains(day) ? null : new($"Cargo of Day {day}",
+    /// <returns>Null for what is no day with cargo. A page can be open when its day is cut, and then it says so.</returns>
+    public Panel? Page(string id) => !id.StartsWith(Day, StringComparison.Ordinal) || !long.TryParse(id[Day.Length..], out var day) || day < 1 ? null
+        : day < from ? new($"Cargo of Day {day}", [new("Kept", $"Days before Day {from} are no longer on record.")], []) : !days.Contains(day) ? null : new($"Cargo of Day {day}",
     [
         // An order is a decision of somebody's, so it is not lost among the daily ones.
         .. days[day].Where(IsOrdered).OrderBy(x => x.Time).Select(x => new Line("By order", Sailed([x]))),

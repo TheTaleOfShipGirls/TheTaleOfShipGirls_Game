@@ -89,7 +89,9 @@ public partial class Convoy
     private Control ListView(ListKind kind, float top, float height)
     {
         var list = new VBoxContainer().Wide();
-        foreach (var row in Run!.List(kind))
+        var rows = Run!.List(kind);
+        if (rows.Count == 0) list.AddChild(Say(kind == ListKind.Cargo ? "No cargo is on record." : "None.", "Quiet"));
+        foreach (var row in rows)
         {
             var isOpen = openRow == row.Id;
             list.AddChild(Item($"row-{row.Id}", () =>

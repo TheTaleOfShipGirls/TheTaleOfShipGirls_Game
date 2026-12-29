@@ -76,7 +76,7 @@ public sealed class Watch : IRun
     public int CountOf(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Count ?? 0 : Lists.CountOf(kind);
     /// <summary>The page of any station of hers names all goods. A nation without a station hears of no cargo.</summary>
     private CargoDays? Cargo => cargo ??= HasCargo && facts.World.Stations.FirstOrDefault(x => facts.IsOwnStation(x.Id)) is { } own
-        ? new(story, facts.Read(own.Id)!.Goods.ToDictionary(x => x.Good, StringComparer.Ordinal)) : null;
+        ? new(story, facts.Read(own.Id)!.Goods.ToDictionary(x => x.Good, StringComparer.Ordinal), facts.Kept.FromDay ?? 1) : null;
     private Lists Lists => new(facts, story, isOver: false);
 
     public Panel? Panel(Place place, string id) => place switch
