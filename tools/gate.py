@@ -40,7 +40,7 @@ OK_LINES = ("CONVOY_SCENE_OK", "UI_CHECK_OK", "CONVOY_CHECK_OK", "WORLD_CHECK_OK
 ACCEPTABLE = ("workflows", "deletions", "halves", "fork")
 PUBLIC_MAIL = re.compile(r"[^@]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com|[^@]+@([\w-]+\.)*example(\.(com|org|net))?|[^@]+@[\w.-]+\.(invalid|test)", re.I)
 MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
-LOCAL_PATH = re.compile(r"/Users/\w|/home/\w|/private/(?:tmp|var)/|/var/folders/|[A-Za-z]:\\+Users\\", re.I)
+LOCAL_PATH = re.compile(r"/Users/\w|/home/\w|/private/(?:tmp|var)/|/var/folders/\w|[A-Za-z]:\\+Users\\", re.I)
 TRAILER = re.compile(r"^[\w-]+-by:.*$", re.I | re.M)
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_\w{20}|\bgithub_pat_\w{20}|\bAKIA[0-9A-Z]{16}\b")
 

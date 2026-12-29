@@ -208,9 +208,13 @@ class Parts(unittest.TestCase):
             self.assertEqual([], gate.leaks(text, PRIVATE), text)
 
     def test_what_may_not_be_said(self):
-        for text, kind in {HOME: "a local path", "/ho" + "me/me/x": "a local path", "C:" + "\\Users\\me": "a local path", "/private" + "/tmp/x": "a local path",
+        for text, kind in {HOME: "a local path", "/ho" + "me/me/x": "a local path", "C:" + "\\Users\\me": "a local path", "/private" + "/tmp/x": "a local path", "/var" + "/folders/x": "a local path",
                            OTHER: "a mail address", "ghp" + "_" + "a" * 36: "something like a key", "x/Hidden_Plans#3": "a private repository"}.items():
             self.assertEqual([kind], gate.leaks(text, PRIVATE), text)
+
+    def test_the_gate_can_be_read_by_itself(self):
+        for path in ("tools/gate.py", "tests/gate_tests.py"):
+            self.assertEqual([], [line for line in (ROOT / path).read_text().splitlines() if gate.leaks(line, PRIVATE) not in ([], ["a private repository"])], path)
 
     def test_a_good_check(self):
         self.assertEqual((True, "401 unit tests, 4 of 4 scenes"), gate.judge_check(self.GOOD, 0)[1:3])
