@@ -118,7 +118,33 @@ class Repository(unittest.TestCase):
         self.write("a.txt", "a\n")
         self.assertEqual(["hygiene"], self.off(self.commit("One"), private=[]))
 
-    def test_a_binary_file_is_said_to_be_unread(self):
+    def test_a_carriage_return_does_not_hide_the_rest_of_a_line(self):
+        self.write("a.txt", f"ok\r{HOME}\nok\rdiff --git a b\n{OTHER}\n")
+        self.assertEqual(["a.txt:1 has a local path", "a.txt:3 has a mail address"], self.rows(self.commit("Odd"))["hygiene"][1])
+
+    def test_text_that_git_calls_binary_is_read(self):
+        self.write("a.cs", f"\0\n{HOME}\n")
+        self.write("b.txt", f"one\n{HOME}\n".encode("utf-16"))
+        self.write("c.txt", f"{HOME}\n")
+        self.write(".gitattributes", "c.txt -diff\nd.txt binary\n")
+        self.write("d.txt", f"{HOME}\n")
+        self.assertEqual([f"{name} has a local path" for name in ("a.cs:2", "b.txt:2", "c.txt:1", "d.txt:1")], self.rows(self.commit("Odd"))["hygiene"][1])
+
+    def test_a_trailer_hides_nothing(self):
+        for trailer, names in {f"Signed-off-by: {OTHER}": ["addresses", "hygiene"], "Signed-off-by: me@computer": ["addresses"],
+                               f"Reviewed-by: Hidden_Plans {HOME}": ["hygiene"], f"Co-authored-by: A <{NOREPLY}>": []}.items():
+            self.write("a.txt", trailer.replace(OTHER, "").replace(HOME, "").replace("Hidden_Plans", ""))
+            head = self.commit(f"One\n\n{trailer}")
+            self.assertEqual(names, self.off(head, self.git("rev-parse", "HEAD~1")), trailer)
+        self.assertEqual(["hygiene"], self.off(head, self.git("rev-parse", "HEAD~1"), texts=[("the description", f"Co-authored-by: X <{OTHER}>")]))
+
+    def test_the_name_of_an_author_is_read(self):
+        self.write("a.txt", "a\n")
+        self.git("add", "-A")
+        self.git("-c", "user.name=x", "commit", "-q", "-m", "One", f"--author={OTHER} <{NOREPLY}>")
+        self.assertEqual(["the name of an author has a mail address"], self.rows(self.git("rev-parse", "HEAD"))["hygiene"][1])
+
+    def test_a_picture_is_said_to_be_unread(self):
         self.write("a.png", b"\0\1\2")
         right, details = self.rows(self.commit("Picture"))["hygiene"]
         self.assertEqual((True, ["not read: a.png"]), (right, details))
@@ -191,7 +217,7 @@ class Parts(unittest.TestCase):
 
     def test_a_check_that_ended_well_but_said_too_little_is_off(self):
         for output, status in {self.GOOD: 1, self.GOOD.replace("Total: 401", "Total: 0"): 0, self.GOOD.replace("Skipped: 0", "Skipped: 2"): 0,
-                               self.GOOD.replace("Failed: 0", "Failed: 1"): 0, "\n".join(gate.OK_LINES): 0,
+                               self.GOOD.replace("Failed: 0", "Failed: 1"): 0, self.GOOD.replace("Not Run: 0", "Not Run: 1"): 0, "\n".join(gate.OK_LINES): 0,
                                self.GOOD.replace("CONVOY_CHECK_OK", "no CONVOY_CHECK_OK"): 0}.items():
             self.assertFalse(gate.judge_check(output, status)[1], output)
 

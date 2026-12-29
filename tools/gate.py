@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -31,13 +32,16 @@ NOT_SCREENS = ("src/Hosts/Desk/LeaderFacts.cs", "src/Hosts/Desk/RunFile.cs")
 SHARED = ("docs/engineering.md",)
 
 # What decides whether the check passes. A change here deserves a look, and is not a fault.
-CHECKS = ("tools/", "tests/check.py", "tests/compare.py", "tests/gate_tests.py", "src/BannedSymbols.txt", "Directory.Build.props")
+CHECKS = ("tools/", "tests/check.py", "tests/compare.py", "tests/gate_tests.py", "src/BannedSymbols.txt", "Directory.Build.props", "global.json")
+# Only these are not read. Everything else is, whatever git takes it for.
+MEDIA = (".png", ".jpg", ".jpeg", ".webp", ".ico", ".ogg", ".wav", ".mp3", ".ttf", ".otf", ".glb")
 OK_LINES = ("CONVOY_SCENE_OK", "UI_CHECK_OK", "CONVOY_CHECK_OK", "WORLD_CHECK_OK")
 
 ACCEPTABLE = ("workflows", "deletions", "halves", "fork")
 PUBLIC_MAIL = re.compile(r"[^@]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com|[^@]+@([\w-]+\.)*example(\.(com|org|net))?|[^@]+@[\w.-]+\.(invalid|test)", re.I)
 MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 LOCAL_PATH = re.compile(r"/Users/\w|/home/\w|/private/(?:tmp|var)/|/var/folders/|[A-Za-z]:\\+Users\\", re.I)
+TRAILER = re.compile(r"^[\w-]+-by:.*$", re.I | re.M)
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_\w{20}|\bgithub_pat_\w{20}|\bAKIA[0-9A-Z]{16}\b")
 
 
@@ -46,10 +50,12 @@ class Stop(Exception):
 
 
 def run(*command, cwd=ROOT):
-    ran = subprocess.run(command, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    ran = subprocess.run(command, cwd=cwd, capture_output=True)
+    # Decoded here, because text=True would make a line of its own of what follows a carriage return.
+    out, error = (stream.decode("utf-8", "replace") for stream in (ran.stdout, ran.stderr))
     if ran.returncode:
-        raise Stop(f"{' '.join(command[:3])} failed: {(ran.stderr or ran.stdout).strip()[-400:]}")
-    return ran.stdout
+        raise Stop(f"{' '.join(command[:3])} failed: {(error or out).strip()[-400:]}")
+    return out
 
 
 def git(*arguments, cwd=ROOT):
@@ -82,6 +88,8 @@ def crossing(paths):
 
 def leaks(text, private=()):
     """What one line must not say in public. The kinds are named and the text is not, so that a report can be passed on."""
+    # UTF-16 has a zero byte beside each plain letter.
+    text = text.replace("\0", "")
     found = []
     if LOCAL_PATH.search(text):
         found.append("a local path")
@@ -118,7 +126,8 @@ def addresses(repo, base, head):
         if not entry.strip():
             continue
         commit, author, committer, message = (entry.lstrip("\n").split("\n", 3) + [""])[:4]
-        others = [match.group(1) for match in re.finditer(r"^[\w-]+-by:.*<([^>]*)>", message, re.I | re.M)]
+        # Those in brackets, and those without.
+        others = [mail for line in TRAILER.findall(message) for mail in re.findall(r"<([^<>]*)>|([^\s<>,;]+@[^\s<>,;]+)", line) for mail in mail if mail]
         roles = [role for role, mail in [("author", author), ("committer", committer), *(("trailer", mail) for mail in others)]
                  if not PUBLIC_MAIL.fullmatch(mail)]
         if roles:
@@ -145,21 +154,20 @@ def inspect(repo, base, head, private, texts=()):
     rows.append(("addresses", not found, f"{len(found)} commits show another address" if found else "every commit has a noreply address", found))
 
     said, count = [], 0
-    diff = git("-c", "core.quotePath=false", "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
-               "--src-prefix=a/", "--dst-prefix=b/", changes, cwd=repo)
+    diff = git("-c", "core.quotePath=false", "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", "--text",
+               "--src-prefix=a/", "--dst-prefix=b/", changes, "--", ".", *(f":(exclude,icase)*{ending}" for ending in MEDIA), cwd=repo)
     for path, number, text in added_lines(diff):
         count += 1
         said += [f"{path}:{number} has {kind}" for kind in leaks(text, private)]
     said += [f"the name of a file has {kind}" for path in paths for kind in leaks(path, private)]
-    for name, text in [*texts, ("a commit message", git("log", "--format=%B", f"{base}..{head}", cwd=repo))]:
-        # The addresses of commits are judged above.
-        text = re.sub(r"^[\w-]+-by:.*$", "", text, flags=re.I | re.M)
+    for name, text in [*texts, ("a commit message", git("log", "--format=%B", f"{base}..{head}", cwd=repo)),
+                       ("the name of an author", git("log", "--format=%an%n%cn", f"{base}..{head}", cwd=repo))]:
         said += [f"{name} has {kind}" for kind in dict.fromkeys(kind for line in text.splitlines() for kind in leaks(line, private))]
     if not private:
         said.append("no private repository is visible to this login, so their names were not looked for")
-    binary = [row.split("\t", 2)[2] for row in git("diff", "-z", "--no-renames", "--numstat", changes, cwd=repo).split("\0") if row.startswith("-\t-\t")]
-    unread = f"; {len(binary)} binary files not read" if binary else ""
-    rows.append(("hygiene", not said, (f"{len(said)} findings" if said else "clean") + f" in {count} added lines{unread}", said + [f"not read: {path}" for path in binary]))
+    media = [path for path in paths if path.lower().endswith(MEDIA) and path not in gone]
+    unread = f"; {len(media)} pictures, sounds or fonts not read" if media else ""
+    rows.append(("hygiene", not said, (f"{len(said)} findings" if said else "clean") + f" in {count} added lines{unread}", said + [f"not read: {path}" for path in media]))
 
     main, others = crossing(paths)
     rows.append(("halves", not others, f"{len(others)} files lie outside the half '{main}'" if others else f"all files lie in the half '{main}'", others))
@@ -171,7 +179,7 @@ def inspect(repo, base, head, private, texts=()):
 def judge_check(output, status):
     """The row for a run of tools/check.sh. A part that said nothing did not pass."""
     output = re.sub(r"\x1b\[[0-9;]*m", "", output)
-    totals = re.findall(r"Total: (\d+), Errors: (\d+), Failed: (\d+), Skipped: (\d+)", output)
+    totals = re.findall(r"Total: (\d+), Errors: (\d+), Failed: (\d+), Skipped: (\d+), Not Run: (\d+)", output)
     tests = [int(value) for value in totals[-1]] if totals else None
     lines = set(output.splitlines())
     missing = [line for line in OK_LINES if line not in lines]
@@ -181,7 +189,7 @@ def judge_check(output, status):
     if not tests or not tests[0]:
         wrong.append("no count of unit tests")
     elif any(tests[1:]):
-        wrong.append("errors {1}, failed {2}, skipped {3}".format(*tests))
+        wrong.append("errors {1}, failed {2}, skipped {3}, not run {4}".format(*tests))
     wrong += [f"no line {line}" for line in missing]
     summary = f"{tests[0] if tests else 'no'} unit tests, {len(OK_LINES) - len(missing)} of {len(OK_LINES)} scenes"
     return "check", not wrong, summary, wrong or list(OK_LINES)
@@ -213,7 +221,14 @@ def play_check(repo, head, environment):
     try:
         git("worktree", "add", "--detach", str(tree), head, cwd=repo)
         with open(log, "wb") as out:
-            status = subprocess.run(["bash", "tools/check.sh"], cwd=tree, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT).returncode
+            check = subprocess.Popen(["bash", "tools/check.sh"], cwd=tree, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+            try:
+                status = check.wait()
+            finally:
+                # Asked and not forced, so that the check ends what it started.
+                if check.poll() is None:
+                    check.terminate()
+                    check.wait()
         name, right, summary, details = judge_check(log.read_text(encoding="utf-8", errors="replace"), status)
         keep = not right
         return name, right, summary, details + ([f"the whole output: {log}"] if keep else [])
@@ -277,7 +292,7 @@ def main(arguments):
         rows.append(("fork", False, "the branch is in a fork: its code would run on this computer", []))
     if not is_that_of(ROOT, base, "tools/gate.py"):
         rows.append(("gate", None, "this gate is not the one of main", []))
-    rows += inspect(ROOT, base, head, private_names(), [("the title", request["title"]), ("the description", request["body"])])
+    rows += inspect(ROOT, base, head, private_names(), [("the title", request["title"]), ("the description", request["body"]), ("the branch", request["headRefName"])])
     off = show(rows, options.accept)
     sys.stdout.flush()
 
@@ -295,6 +310,8 @@ def main(arguments):
 
 
 if __name__ == "__main__":
+    # An ended gate removes its worktree too.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
         sys.exit(main(sys.argv[1:]))
     except (Stop, OSError) as error:
