@@ -154,7 +154,7 @@ public class WatchTests
 
     /// <summary>Cargo can leave and land at any minute. No page here sends it, so the test does.</summary>
     [Fact]
-    public void A_cargo_changes_the_map_and_the_page_on_the_minute_it_sails()
+    public void A_cargo_changes_the_map_and_the_pages_on_the_minute_it_sails_and_lands()
     {
         var run = Open();
         run.Advance(100);
@@ -166,6 +166,19 @@ public class WatchTests
         Assert.True(fuel <= 90, $"{fuel} t are left");
         Assert.Equal(fuel, run.Map.Stations.Single(x => x.Id == "st-a2").Fuel);
         Assert.Contains(Page(run, "st-a2"), x => x.StartsWith($"Fuel: {fuel} t", StringComparison.Ordinal) && !x.Contains("Day 41", StringComparison.Ordinal));
+        // Nothing but the landing adds fuel at the other port.
+        long Landed() => run.Campaign.Read("leader:gov-a", new("st-a1"))!.Goods.Single(x => x.Good == "fuel").Stock;
+        var before = Landed();
+        while (Landed() <= before)
+        {
+            Assert.True(run.Now.Minutes < 10 * SimTime.MinutesPerDay, "the cargo never landed");
+            before = Landed();
+            _ = (run.Map, Page(run, "st-a1"));
+            run.Advance(1);
+        }
+        Assert.NotEqual(0, run.Now.Minutes % SimTime.MinutesPerDay);
+        Assert.Equal(Landed(), run.Map.Stations.Single(x => x.Id == "st-a1").Fuel);
+        Assert.Contains(Page(run, "st-a1"), x => x.StartsWith($"Fuel: {Landed()} t", StringComparison.Ordinal));
     }
 
     /// <summary>The sentence of the economy names parts of the file, and a log must not.</summary>
@@ -295,7 +308,7 @@ public class WatchTests
         // Two seconds at the fastest speed. Each step draws the map, a page and the four lists.
         for (var step = 0; step < 120; step++)
         {
-            run.Advance(2);
+            run.Advance(48);
             _ = (run.Map, run.Top, run.Panel(Place.Station, "st-3"));
             foreach (var kind in Lists) _ = run.List(kind);
         }

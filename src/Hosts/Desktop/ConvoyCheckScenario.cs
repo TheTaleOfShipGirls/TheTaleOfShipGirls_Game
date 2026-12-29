@@ -117,6 +117,12 @@ internal sealed partial class ConvoyCheck
         await Use("calm");
         await Press(Key.Key4);
         Expect(scene.Pacer.Rate == 0 && !Has("speed-4"), "the sample has no fourth speed");
+        // The run before went on at the fourth speed last.
+        await Press(Key.P);
+        Expect(Has("question"), "P asks in the sample, also after a run at the fastest speed");
+        await Use("let-stand");
+        Expect(scene.Pacer.Rate == 120, $"and goes on at the third speed, not {scene.Pacer.Rate}");
+        await Use("speed-0");
         Expect(scene is { Desk: not null, Watch: null } && Has("save") && Has("inbox-button"), "the convoy sample opens beside it");
         await Leave();
         Directory.Delete(folder, recursive: true);
