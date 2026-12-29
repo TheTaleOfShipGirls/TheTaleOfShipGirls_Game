@@ -417,7 +417,8 @@ public class NewShipTests
             var ports = new[] { Home, Away, new("st-a3") };
             file = file with
             {
-                NewsDelay = delay, HistoryDays = 1 + seed % 3,
+                NewsDelay = delay,
+                HistoryDays = 1 + seed % 3,
                 Posts = [.. file.Posts.Select(x => posts.IndexOf(x.Id) is >= 0 and var index ? x with { Holder = officers[index] } : x)],
                 Escorts = [.. file.Escorts.Select(x => x.Id is "sh-a3" or "sh-a4" ? x with { Station = random.GetItems(ports, 1)[0].Value } : x)]
             };
