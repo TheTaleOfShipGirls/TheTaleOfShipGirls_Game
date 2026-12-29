@@ -74,17 +74,6 @@ internal sealed partial class ConvoyCheck
             await Press(Key.P);
             Expect(scene.Pacer.Rate == 0 && Says("73 t, 10 kept back. Uses 7 a day. Short on Day 12"), "after a day 7 t less are there");
             Expect(TextOf("station-st-3").Contains("117 t fuel", StringComparison.Ordinal), $"so does the map, not {TextOf("station-st-3")}");
-            // Two days a second, and Pause holds on the minute at which it was pressed.
-            await Press(Key.Key4);
-            Expect(scene.Pacer.Rate == 2880 && ChosenSpeed() == "speed-4" && Says("Fastest"), "4 is the fastest speed");
-            for (var day = scene.Run.Now.Minutes / SimTime.MinutesPerDay; scene.Run.Now.Minutes / SimTime.MinutesPerDay < day + 3;) await Frames(1);
-            Push(new InputEventKey { Keycode = Key.P, PhysicalKeycode = Key.P, Pressed = true });
-            var stopped = scene.Run.Now;
-            await Frames(10);
-            Expect(scene.Run.Now == stopped && Says("PAUSED"), "Pause takes effect at once");
-            await Press(Key.P);
-            Expect(scene.Pacer.Rate == 2880, "P goes on at the fastest speed");
-            await Use("speed-0");
             scene.Step(12 * SimTime.MinutesPerDay - scene.Run.Now.Minutes);
             await Frames(2);
             Expect(Has("news") && NewsText().Contains(" is short of Supplies since Day 12. 4 t were missing. And 9 more.", StringComparison.Ordinal), $"the news line tells of the shortages, not {NewsText()}");
@@ -110,6 +99,17 @@ internal sealed partial class ConvoyCheck
             Expect(Has("world") && !Has("world-convoy") && !Says("convoy"), "the world map has no convoy");
             await Look("scenario-8-world");
             await Press(Key.M);
+            // Two days a second, and Pause holds on the minute at which it was pressed. This comes last, because a slow window passes any number of days meanwhile.
+            await Press(Key.Key4);
+            Expect(scene.Pacer.Rate == 2880 && ChosenSpeed() == "speed-4" && Says("Fastest"), "4 is the fastest speed");
+            for (var day = scene.Run.Now.Minutes / SimTime.MinutesPerDay; scene.Run.Now.Minutes / SimTime.MinutesPerDay < day + 3;) await Frames(1);
+            Push(new InputEventKey { Keycode = Key.P, PhysicalKeycode = Key.P, Pressed = true });
+            var stopped = scene.Run.Now;
+            await Frames(10);
+            Expect(scene.Run.Now == stopped && Says("PAUSED"), "Pause takes effect at once");
+            await Press(Key.P);
+            Expect(scene.Pacer.Rate == 2880, "P goes on at the fastest speed");
+            await Use("speed-0");
             await Use("menu");
             Expect(Has("scenario-open") && scene.Run is null, "the menu ends the run without a question, because nothing can be lost");
         }
