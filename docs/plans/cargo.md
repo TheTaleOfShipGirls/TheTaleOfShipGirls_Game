@@ -111,7 +111,7 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 - **One midnight is kept with the shipments, and no event is written.** An event a day for each shipment that waits would fill the record of a large world. Where news take time, the midnight before is kept as well, for whoever has not heard of the last one.
 - **Only those who may read the stocks of the sender read a reason:** its office at once, and its leader's when the news of that midnight have arrived, or at once if she is there. The receiving port reads nothing, because a reason tells what the sender has.
 - **A shipment that sent a part has no reason.** The report of the sailing says how much left.
-- The reason stays until the next midnight, also if the amount has been changed since. A shipment that has ended shows none.
+- The reason stays until the next midnight, also if the amount has been changed since. A shipment that has ended shows none. If it is set again on the same day, it shows the reason again, because it is still what happened.
 
 ## The save
 

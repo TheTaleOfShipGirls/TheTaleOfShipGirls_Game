@@ -78,7 +78,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         var stores = state.Stores;
         return [.. stores.Stations.Keys.Where(to => to != from).Select(to => new MoveOffer(to, map.Way(from, to) is { } way && FuelFor(stores, way.Miles) is var fuel
             ? new(way.Past, way.Miles, Fleet.TravelMinutes(way.Miles, stores.Rules.Shipping!.SpeedKnots), fuel,
-                stores.Stations[from].Stock[stores.ShipGood] - fuel - Math.Max(0, goods?.Amounts.GetValueOrDefault(stores.ShipGood) ?? 0)) : null, Refusal(to)))
+                stores.Stations[from].Stock[stores.ShipGood] - fuel - Math.Clamp(goods?.Amounts.GetValueOrDefault(stores.ShipGood) ?? 0, 0, Stores.MostOfOneGood)) : null, Refusal(to)))
             .OrderBy(x => x.Way?.Miles ?? int.MaxValue).ThenBy(x => x.To)];
 
         // Without goods it is what stops one unit of every good. All of them are stopped by the same, or by their reserves.
@@ -87,9 +87,15 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
     }
 
     /// <summary>Whether shipments could have been left behind like this. The record says what sailed at the last close, and the one before may have been cut.</summary>
-    public bool AreUnsent(CampaignState state, IEnumerable<UnsentShipment> unsent) => unsent.All(x => x is { From: not null, To: not null, Code: not null }
-        && AreShipments(state.Stores, new(x.From), [new(x.From, x.To, x.Good, 1)])
-        && (state.Events.All.FirstOrDefault(y => x.Day == state.Stores.Day && y.Kind == EventKind.CargoSailed && y.Time.Minutes == x.Day * SimTime.MinutesPerDay && (y.Facts.From, y.Facts.To) == (x.From, x.To)) is var sailed
+    public bool AreUnsent(CampaignState state, IReadOnlyCollection<UnsentShipment> unsent)
+    {
+        if (unsent.Count == 0) return true;
+        // Looked up once for all of them: a large world has thousands of records and hundreds of shipments that wait.
+        var midnight = state.Stores.Day * SimTime.MinutesPerDay;
+        var sailings = state.Events.All.Where(x => x.Kind == EventKind.CargoSailed && x.Time.Minutes == midnight).ToLookup(x => (x.Facts.From, x.Facts.To));
+        return unsent.All(x => x is { From: not null, To: not null, Code: not null }
+            && AreShipments(state.Stores, new(x.From), [new(x.From, x.To, x.Good, 1)])
+            && (x.Day == state.Stores.Day ? sailings[(x.From, x.To)].FirstOrDefault() : null) is var sailed
             && x.Code switch
             {
                 EconomyCodes.ShippingBusy => x.Day < state.Stores.Day || sailed?.Order is not null,
@@ -97,7 +103,8 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
                 EconomyCodes.CargoReserve => sailed is null || sailed.Order is null && !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
                 OrderCodes.FuelReserve => sailed is null,
                 _ => false
-            }));
+            });
+    }
 
     /// <param name="order">Null for a standing shipment.</param>
     public CampaignState Send(CampaignState state, SimTime now, Order? order, SendCargo send)

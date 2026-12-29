@@ -139,6 +139,34 @@ public class ShipmentTests
         Assert.Empty(At(Give(campaign, Yard, Set(0, good: "steel")), Day + 1).Read(Yard, Home)!.Unsent);
     }
 
+    /// <summary>A reason that the leader misses before its time would tell her that the yard has ended the shipment.</summary>
+    [Fact]
+    public void She_reads_the_reason_until_she_hears_that_the_shipment_has_ended()
+    {
+        var campaign = At(Give(Start(With(CargoTests.Sample(360, "st-a2"), To(Away, 5, "steel"))), Yard, new SetReserve(Home, "steel", 5000)), Day + 400);
+        At(Give(campaign, Yard, Set(0, good: "steel")), Day + 401);
+        Assert.Empty(campaign.Read(Yard, Home)!.Unsent);
+        Assert.Single(At(campaign, Day + 760).Read(Leader, Home)!.Unsent);
+        Assert.Empty(At(campaign, Day + 761).Read(Leader, Home)!.Unsent);
+    }
+
+    /// <summary>Orders come before shipments in the minute of the close, and may leave them neither room nor fuel.</summary>
+    [Theory]
+    [InlineData(60, 0, EconomyCodes.ShippingCapacity)]
+    [InlineData(7, 390, EconomyCodes.ShippingBusy)]
+    public void An_order_of_that_minute_can_leave_a_shipment_behind(long sent, long kept, string code)
+    {
+        var world = With(CargoTests.Sample(), To(Away, 5));
+        var campaign = At(Give(Start(world), Yard, new SetReserve(Home, "fuel", kept)), Day - 1);
+        var spare = Stock(At(Start(With(CargoTests.Sample())), Day), Home, "fuel") - kept;
+        At(Give(campaign, Yard, new SetReserve(Home, "fuel", kept == 0 ? 0 : kept + spare - 10)), Day - 1);
+        At(Give(campaign, Yard, Send(sent)), Day);
+        Assert.Equal($"st-a2: {sent} supplies", Sailed(campaign, Day));
+        Assert.Equal([new(Away, "supplies", 1, code)], campaign.Read(Yard, Home)!.Unsent);
+        if (kept > 0) Assert.Equal(0, campaign.State.Stores.Stations[Home].Free("fuel"));
+        Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(world), campaign.Save()).Checksum());
+    }
+
     [Fact]
     public void C21_the_reason_is_gone_when_it_sails()
     {
@@ -743,7 +771,7 @@ public class ShipmentTests
         Refused(world, At(Give(Start(world), Yard, new SetReserve(Home, "steel", 5000)), today * Day + 10).Save(), "unsent/0", "day", $"{day}");
     }
 
-    /// <summary>The older midnight comes first, or one play could have two forms.</summary>
+    /// <summary>The older midnight comes first.</summary>
     [Fact]
     public void Reasons_out_of_order_are_refused()
     {

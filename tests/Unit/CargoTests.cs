@@ -107,6 +107,7 @@ public class CargoTests
         Assert.Equal((Away, 10L, 345L, null), (offer.To, offer.Way!.Fuel, offer.Way.FuelLeft, offer.Refusal));
         At(Give(campaign, Yard, new SendCargo(Home, Away, Of(("fuel", 60)))), Day + 1);
         Assert.Equal(345, Stock(campaign, Home, "fuel"));
+        Assert.True(campaign.Shipping(Yard, Home, Of(("fuel", long.MaxValue)))![0].Way!.FuelLeft < 0);
         Assert.All(campaign.Shipping(Yard, Home, Of())!, x => Assert.Equal(OrderCodes.Amount, x.Refusal));
     }
 
