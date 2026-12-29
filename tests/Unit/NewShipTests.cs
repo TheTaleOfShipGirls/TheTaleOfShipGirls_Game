@@ -352,7 +352,10 @@ public class NewShipTests
         var campaign = At(Give(Campaign.Start(scenario, 7), Yard, Escort), 9 * Day - 1);
         var facts = new LeaderFacts(campaign, new Demonstration(scenario, default, "gov-a", 14400, "di-1", 14999, 43200));
         Assert.Equal(5, facts.ShipsOfHers.Count);
+        Assert.Null(facts.ReadingOf(First.Value));
         At(campaign, 9 * Day);
+        Assert.Equal(new ShipReading(First, new("fl-a"), 12, 50, "escort", Home, 9), facts.ReadingOf(First.Value));
+        Assert.Equal((null, true), (facts.ReadingOf("sh-a1")!.Hull, facts.ReadingOf("sh-b1") is null));
         var hers = facts.ShipsOfHers.Single(x => x.Id == First.Value);
         Assert.Equal((new Ship(First.Value, "fl-a", Home.Value, 12, 50), Home.Value), (hers, facts.PortOf(hers)));
         At(Give(campaign, Fleet, Send(First)), 9 * Day + 1);
