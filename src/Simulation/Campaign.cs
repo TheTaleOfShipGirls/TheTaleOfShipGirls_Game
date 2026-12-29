@@ -228,7 +228,15 @@ public sealed class Campaign
     /// what she learned while she held a post. Of the days that were cut it has only what something still refers to.
     /// </summary>
     public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select(known =>
-        state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order) : null!)];
+        state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order, IsOfHers(observer, item)) : null!)];
+
+    /// <summary>What was left in a port is for the leader of that port.</summary>
+    private bool IsOfHers(string observer, EventRecord item) => item.Kind switch
+    {
+        EventKind.CargoSailed => item.Facts.From,
+        EventKind.CargoArrived => item.Facts.Station,
+        _ => null
+    } is not { } station || offices.GovernmentOf(new StationId(station)) == offices.Find(observer)?.Government;
 
     /// <summary>
     /// What a leader's office or a station's own has heard of the stocks of a station of its government. The figures are those of

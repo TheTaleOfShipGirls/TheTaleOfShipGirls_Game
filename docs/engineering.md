@@ -18,7 +18,16 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
-- Ships cannot visit another government. Cargo sails to stations of its own government, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
+- Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
+
+## 2026-12-28 · Cargo sails to other governments
+
+B3 of the plan for [cargo](plans/cargo.md). One sailing or a standing shipment may go to a station of another government. It was planned for the step after this one and comes earlier, because a large world in which some governments cannot feed themselves needs trade to run at all.
+
+- **Every government admits the cargo of every other one.** War, a closed border, prices and debts do not exist yet. An agreement that forbids it comes with the plan for moving fleets.
+- **A report told the stocks of the other side.** It says what was left in a port. That is now shown to the leader of that port only, see [ADR-0012](adr/0012-news-takes-time.md).
+- **The receiver counts on the whole amount.** Anything less would tell it what the sender has or whom else it serves. The first version still limited it to what the sender can load in a day, which told that figure. The review found it.
+- **Four of eleven planted faults went unnoticed at first.** Each has a test now. One condition had no effect and was removed.
 
 ## 2026-12-28 · A station sends goods every day
 
