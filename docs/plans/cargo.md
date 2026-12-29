@@ -18,7 +18,7 @@ Status: B1 is built, 2026-12-27, and B2 and B3, 2026-12-28. Part B of the [order
 
 | Order | Who gives it | Refused with |
 | --- | --- | --- |
-| B1 `SendCargo(From, To, Goods)`: an amount of each good | The office of `From`, alone or on the leader's word | `NO_SHIPPING`, `ALREADY_THERE`, `FOREIGN_DESTINATION`, `NO_ROUTE`, `UNKNOWN_GOOD`, `ORDER_AMOUNT`, `SHIPPING_CAPACITY`, `SHIPPING_BUSY`, `FUEL_RESERVE`, `CARGO_RESERVE` |
+| B1 `SendCargo(From, To, Goods)`: an amount of each good | The office of `From`, alone or on the leader's word | `NO_SHIPPING`, `ALREADY_THERE`, `NO_ROUTE`, `UNKNOWN_GOOD`, `ORDER_AMOUNT`, `SHIPPING_CAPACITY`, `SHIPPING_BUSY`, `FUEL_RESERVE`, `CARGO_RESERVE` |
 | B2 `SetShipment(From, To, Good, Amount)`: 0 ends it | The same | The same, but nothing about stocks, reserves or capacity, which are asked at each sailing |
 
 ## The merchant ships
@@ -92,7 +92,7 @@ B1 adds the cargo at sea and what each station has sent on the present day and w
 - Every refusal, alone and on the leader's word. The check before an order says the same.
 - Pairs of random plays that differ in one unheard sailing: no answer to the leader or to the receiving station differs before the news arrive.
 - Random campaigns with cargo: reloads, cuts and other steps of the clock change nothing.
-- Damaged saves: a cargo without an arrival, or due in the past, to another government, of an unknown good, or with the event of another one.
+- Damaged saves: a cargo without an arrival, or due in the past, of an unknown good, or with the event of another one.
 
 ## Not here
 

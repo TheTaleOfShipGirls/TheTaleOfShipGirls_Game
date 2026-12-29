@@ -207,6 +207,53 @@ public class AbroadTests
         } : throw new InvalidOperationException();
     }
 
+    /// <summary>A sender abroad that cannot load all it has promised shows that only by what arrives. Capacity alone differs between the two worlds.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void The_capacity_of_a_sender_abroad_does_not_show(int delay)
+    {
+        var (one, two) = (Start(Able(1)), Start(Able(100)));
+        foreach (var office in new[] { Theirs, TheirPort }) Assert.Equal(Asked(two, office, Abroad), Asked(one, office, Abroad));
+
+        ScenarioV2 Able(long capacity) => Loading(World(delay, To(Abroad, 5), To(Abroad, 5, good: "fuel")), capacity);
+    }
+
+    /// <summary>The same for the check of an order. The way is short, so cargo lands before anyone abroad has read of a sailing.</summary>
+    [Fact]
+    public void The_check_does_not_tell_the_capacity_of_a_sender_abroad()
+    {
+        var asked = new HashSet<string>();
+        var (one, two) = (Able(3), Able(60));
+        for (var ask = 1450L; ask < 1441 + 1440; ask += 95)
+            for (var amount = 1; amount < 60; amount += 3)
+            {
+                var order = new Order(TheirPort, 99, Send(new("st-b2"), amount, Abroad)) { InstructedBy = Theirs };
+                var told = At(two, ask).Preview(order);
+                Assert.Equal((ask, amount, told), (ask, amount, At(one, ask).Preview(order)));
+                asked.Add(told ?? "none");
+            }
+        Assert.Contains("none", asked);
+        Assert.Contains(EconomyCodes.CargoReserve, asked);
+
+        Campaign Able(long capacity)
+        {
+            var file = Loading(World(1440, To(Abroad, 30)), capacity);
+            var campaign = Start(file with
+            {
+                Characters = [.. file.Characters.Select(x => x.Id == "ch-b0" ? x with { Station = "st-b2", Escort = null, Abilities = null } : x)],
+                Routes = [.. file.Routes.Select(x => x with { DistanceNm = 8 })]
+            });
+            return At(Give(campaign, TheirPort, new SetReserve(Abroad, "supplies", 60), Theirs), 1);
+        }
+    }
+
+    private static ScenarioV2 Loading(ScenarioV2 file, long capacity) => file with
+    {
+        Economy = file.Economy! with { Plan = file.Economy.Plan with { Classes = [.. file.Economy.Plan.Classes.Select(x => x.Id == "yard" ? x with { ShippingPerDay = capacity } : x)] } }
+    };
+
     /// <summary>On a short way the cargo lands before anyone has read of its sailing. The leader of the port, who is elsewhere, knows the shipment and counts on it.</summary>
     [Theory]
     [InlineData(360)]

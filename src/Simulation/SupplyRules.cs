@@ -215,7 +215,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             stores = stations.Where(seen.Contains).Aggregate(stores, (all, x) => all.WithStation(x, present.Stations[x]));
         }
         // Of the others an office of a station counts only what comes to it, and so does a leader of those abroad.
-        stores = stations.Aggregate(stores, (all, x) => (own.Contains(x) ? all : Plenty(all, x)).WithShipments(x, shipments[x]));
+        stores = stations.Aggregate(stores, (all, x) => (own.Contains(x) ? all : IsOf(office.Government, x) ? Plenty(all, x) : Plenty(all, x).WithUnbounded(x)).WithShipments(x, shipments[x]));
         var outlook = new Outlook(stores, state.Stores.Day + DaysAhead, x => cargo.Ways(stores, x));
         foreach (var x in AtSea(state, readers).Where(x => stations.Contains(x.To))) outlook.Expect(stores, x.To, x.Goods, x.Voyage!.Arrives);
         outlook.Play([.. laid.Select(x => (x.Key, FirstWork(x.Value), x.Value))], Note);
@@ -255,11 +255,12 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             foreach (var from in senders)
             {
                 stores = knowsStocks && IsOf(government, from) ? stores.WithReserves(from, ReserveAsTold(state, from, readers, midnight)) : Plenty(stores, from);
+                if (!IsOf(government, from)) stores = stores.WithUnbounded(from);
                 stores = cargo.Expect(stores.WithShipments(from, ShipmentsAsTold(state, government, from, readers, midnight)), new(midnight), from);
             }
         }
         stores = Until(stores, moves, long.MaxValue, state.Schedule.Now.Minutes);
-        return knowsStocks ? senders.Where(x => IsOf(government, x)).Aggregate(stores, (all, x) => all.WithReserves(x, ReserveAsTold(state, x, readers))) : stores;
+        return knowsStocks ? senders.Aggregate(stores, (all, x) => all.WithReserves(x, ReserveAsTold(state, x, readers))) : stores;
     }
 
     /// <summary>Carry out what happened before the close that comes in this minute, and land what was only expected.</summary>
