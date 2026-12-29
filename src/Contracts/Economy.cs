@@ -142,7 +142,7 @@ public sealed record Alert(AlertKind Kind, StationId Station, long Day, string? 
 
 /// <summary>How a nation stands, for all that its leader's office has heard.</summary>
 /// <param name="InNeed">Stations that are short of something.</param>
-/// <param name="Shipments">Standing shipments from her stations that were due at the last midnight of which she has heard.</param>
+/// <param name="Shipments">Standing shipments from her stations that were due at the last midnight of which she has heard. One that did not sail and has ended since is not among them.</param>
 /// <param name="Sailed">Those of them that sent something.</param>
 /// <param name="AtSea">Ships of which she has heard that they sailed, and not yet that they arrived.</param>
 public sealed record Overview(int Stations, int InNeed, int Shipments, int Sailed, int Ships, int AtSea, IReadOnlyList<GoodTotal> Goods);

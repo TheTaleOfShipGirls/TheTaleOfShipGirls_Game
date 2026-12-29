@@ -35,7 +35,8 @@ Status: built, 2026-12-29. Two questions that a window may ask the campaign. Not
 Null for anyone but a leader's office.
 
 - **In the port where she is, the leader reads the present,** as on its page. So two stations can count for different midnights.
-- **A shipment that sent a part has sailed.** One that was set after that midnight was not due yet. Cargo sent by an order is not counted.
+- **A shipment that sent a part has sailed.** One that was set after that midnight was not due yet. Cargo sent by an order is not counted. One that did not sail and has been ended since is not counted any more, as its alert is gone too.
+- **If a day writes so many records that the limit of 30,000 cuts the last midnight away,** the shipments that sailed then are not counted. The densest world measured so far writes 30,000 in about two weeks.
 - **A ship is at sea until the office hears that she arrived,** and in port until it hears that she sailed. If the leader is in a port, she sees who is there.
 
 ## When to ask

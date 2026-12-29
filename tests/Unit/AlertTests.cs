@@ -193,6 +193,48 @@ public class AlertTests
         Assert.Equal(0, At(campaign, 1301).Overview(Leader)!.AtSea);
     }
 
+    /// <summary>Two ships sail as a convoy. The leader is in the port that they leave, and hears late that they are in.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void Each_ship_of_a_convoy_counts(int delay)
+    {
+        var campaign = At(Give(Start(CargoTests.Sample(delay)), Fleet, new SailConvoy(new("cv-1"), [new("sh-a1"), new("sh-a2")])), 1);
+        Assert.Equal(2, campaign.Overview(Leader)!.AtSea);
+        Assert.Equal(2, At(campaign, 1200 + delay).Overview(Leader)!.AtSea);
+        Assert.Equal(0, At(campaign, 1201 + delay).Overview(Leader)!.AtSea);
+    }
+
+    /// <summary>A record that is full can cut yesterday, but what is still news to the leader stays hidden.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void A_cut_record_tells_of_no_move_early(int delay)
+    {
+        var file = CargoTests.Sample(delay, "st-a2") with { HistoryDays = 1 };
+        var (whole, late) = (0, 0);
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var random = new Random(seed);
+            var (full, cut) = (Start(file with { HistoryDays = null }), Start(file));
+            cut.MostRecords = 0;
+            for (var round = 0; round < 40; round++)
+            {
+                var (minute, command) = (full.Now.Minutes + random.Next(1, 700), new DispatchEscort(new("sh-a" + random.Next(1, 6)), random.Next(2) == 0 ? Home : Away));
+                foreach (var campaign in new[] { full, cut })
+                {
+                    At(campaign, minute);
+                    campaign.Submit(new(Fleet, campaign.NextNumber(Fleet), command) { DecidedBy = Decider.Player });
+                }
+                Assert.Equal(full.Overview(Leader)!.AtSea, cut.Overview(Leader)!.AtSea);
+                whole++;
+                if (full.Overview(Leader)!.AtSea != full.State.Fleet.Escorts.Count(x => x.Key.Value.StartsWith("sh-a", StringComparison.Ordinal) && x.Value.Voyage is not null)) late++;
+            }
+        }
+        Assert.True(late > whole / 20, $"{late} of {whole}");
+    }
+
     // Against what they are made of
 
     /// <summary>Random plays. Each figure is worked out again from the pages that the leader has.</summary>
@@ -216,12 +258,13 @@ public class AlertTests
             {
                 At(campaign, campaign.Now.Minutes + random.Next(1, 1500));
                 Check(campaign, file);
-                var (office, command) = random.Next(6) switch
+                var (office, command) = random.Next(7) switch
                 {
                     0 => (Yard, new SetReserve(Home, random.GetItems(["supplies", "steel", "fuel"], 1)[0], random.Next(3) * 200)),
                     1 => (Yard, (Command)new LayDownHull(Home, "escort", new("fl-a"))),
                     2 => (Yard, Set(random.Next(3) * 6, random.Next(2) == 0 ? "supplies" : "steel")),
                     3 => (Yard, new SendCargo(Home, Away, CargoTests.Of(("supplies", random.Next(1, 20))))),
+                    4 => (Fleet, random.Next(2) == 0 ? new MoveFleet(new("fl-a"), Home, Away) : new MoveFleet(new("fl-a"), Away, Home)),
                     _ => (Fleet, new DispatchEscort(new("sh-a" + random.Next(1, 6)), random.Next(2) == 0 ? Home : Away))
                 };
                 campaign.Submit(new(office, campaign.NextNumber(office), command) { DecidedBy = Decider.Player });

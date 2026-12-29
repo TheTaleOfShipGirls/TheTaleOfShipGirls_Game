@@ -274,17 +274,14 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var person = state.Posts.HolderOf(offices, office);
         // The newest move that the office knows of, or the oldest that it does not.
         var (known, unknown) = (new Dictionary<EscortId, EventRecord>(), new Dictionary<EscortId, EventRecord>());
-        var kept = state.Events.Kept;
-        // By index, because a copy of a long record takes milliseconds. Of what is older than the delay everyone has heard.
-        for (var index = kept.Count - 1; Delay > 0 && index >= 0 && kept[index].Time.Minutes + Delay > state.Schedule.Now.Minutes; index--)
+        foreach (var move in Delay == 0 ? [] : Newest().TakeWhile(x => x.Time.Minutes + Delay > state.Schedule.Now.Minutes))
         {
-            var move = kept[index];
             if (move.Kind is not (EventKind.Departed or EventKind.Arrived)) continue;
-            var isHeard = Knows(state, office, move.Id, move.Time) || person is not null && HasHeard(state, person, move);
-            foreach (var ship in move.Kind == EventKind.Departed ? ShipsOf(state, move) : [new(move.Facts.Ship!)])
-                if (known.ContainsKey(ship)) continue;
-                else if (isHeard) known.Add(ship, move);
-                else unknown[ship] = move;
+            // Each ship of a convoy has a record of her own.
+            var ship = new EscortId(move.Facts.Ship!);
+            if (known.ContainsKey(ship)) continue;
+            if (Knows(state, office, move.Id, move.Time) || person is not null && HasHeard(state, person, move)) known.Add(ship, move);
+            else unknown[ship] = move;
         }
         var here = person is null ? null : StationOf(state, person);
         return ships.Count(ship =>
@@ -295,6 +292,15 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
                 : present;
             return here is not null && (present == here || port == here) ? present != here : port is null;
         });
+
+        // By index, because a copy of a long record takes milliseconds. Of what is older than the delay everyone has heard. A full
+        // record can cut even yesterday, but news on their way are held.
+        IEnumerable<EventRecord> Newest()
+        {
+            var kept = state.Events.Kept;
+            for (var index = kept.Count - 1; index >= 0; index--) yield return kept[index];
+            foreach (var held in state.Events.Held.Values.Reverse()) yield return held;
+        }
     }
 
     /// <summary>
