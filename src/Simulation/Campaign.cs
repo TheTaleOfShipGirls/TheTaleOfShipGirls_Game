@@ -139,22 +139,39 @@ public sealed class Campaign
     {
         if (!rules.IsKnown(command)) return OrderCodes.Command;
         if (OrderRules.Texts(command).Contains(null)) return OrderCodes.Text;
+        return rules.Refusal(WhenOrdersAct(state), office, command);
+    }
+
+    /// <summary>The ships and stocks of the next minute, before any order.</summary>
+    private CampaignState WhenOrdersAct(CampaignState start)
+    {
         var next = Now.Plus(1);
-        var ships = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => ImmutableArray<EscortId>.Empty };
-        var fleet = ships.Distinct().Where(ship => state.Fleet.Escorts.TryGetValue(ship, out var found) && found.Voyage?.Arrives == next)
-            .Aggregate(state.Fleet, (moved, ship) => moved.Arrive(ship, next));
-        return rules.Refusal(state with { Fleet = fleet, Stores = supply.StoresAt(state, next) }, office, command);
+        var fleet = start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next));
+        return start with { Fleet = fleet, Stores = supply.StoresAt(start, next) };
+    }
+
+    /// <summary>
+    /// What it would take to send the ships of a fleet from one station to each other one, if the order were given now. The fleet's
+    /// office and its leader's may ask, and are answered for all that whoever holds the office has heard. Null for anyone else and for an unknown
+    /// station or fleet. Orders that still wait are ignored. What promises a move would break, a forecast says.
+    /// </summary>
+    public FleetMoves? Moves(string office, FleetId fleet, StationId from)
+    {
+        if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
+        // Nobody has heard anything at a vacant post. Its leader asks for herself.
+        if (people.HolderOf(state, office) is not { } person) return null;
+        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
     }
 
     /// <summary>
     /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
-    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port. The order
-    /// itself can then still be refused.
+    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port, and one that is late unheard as in time. The order
+    /// itself can then still be refused, or pass where this names a code: a ship that is late unheard counts as arrived, and would need fuel.
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {
         var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
-        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(state, decider), decider), order, others);
+        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, decider), decider), decider), order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.

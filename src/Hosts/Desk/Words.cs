@@ -73,7 +73,7 @@ internal static class Words
         OrderCodes.AlreadyThere => "The ship is already there.",
         OrderCodes.Elsewhere => "A ship of the convoy is not at the port of departure.",
         OrderCodes.ConvoySailed => "The convoy has already sailed.",
-        OrderCodes.NoRoute => "No direct route leads there.",
+        OrderCodes.NoRoute => "No route leads there.",
         OrderCodes.ForeignDestination => "The station belongs to another government.",
         OrderCodes.Vacant => "Nobody holds the office that has to decide.",
         OrderCodes.AlreadyAnswered => "You have already answered this letter.",

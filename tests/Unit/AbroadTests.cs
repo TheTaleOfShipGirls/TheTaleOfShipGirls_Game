@@ -134,6 +134,23 @@ public class AbroadTests
         }
     }
 
+    /// <summary>720 miles over the port of st-b1, which hears nothing of it.</summary>
+    [Fact]
+    public void It_sails_abroad_over_several_routes()
+    {
+        var beyond = new StationId("st-b2");
+        var campaign = Start(World(360, To(beyond, 5)));
+        At(Give(campaign, Yard, Send(beyond, 3)), 361);
+        Assert.Equal(5401, Read(campaign, Theirs, EventKind.CargoSailed)!.Facts.Planned!.Value.Minutes);
+        Assert.Empty(campaign.Reports(TheirPort));
+        Assert.Equal([To(beyond, 5)], campaign.Read(Theirs, beyond)!.Shipments);
+        Assert.Equal(5401, Read(At(campaign, 5401), "po-b2", EventKind.CargoArrived)!.Told.Minutes);
+
+        var file = World(360, To(beyond, 5));
+        file = file with { Routes = [.. file.Routes.Where(x => x.To != beyond.Value)] };
+        Assert.Equal("SHIPMENT", Assert.Throws<InvalidDataException>(() => Start(file)).Message);
+    }
+
     // Before the news
 
     /// <summary>Pairs of plays that differ in one sailing or shipment abroad. Until the news arrive, neither the receivers nor the sender's leader can tell.</summary>

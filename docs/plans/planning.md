@@ -76,7 +76,7 @@ The clock shows day 12 as the first minute of a day whose number is 11, because 
 - **Steady escort duty can keep a fleet from attacking.** If a base needs a convoy nearly every day, there is always a ship of the fleet away, and only a whole fleet attacks. A fleet that never escorts, because its ships may not, does not have this problem.
 - A station whose use is higher than one *most cargo* a day still runs dry, because it gets one convoy a day.
 - **Long voyages.** The rules know miles, not days. A station runs dry if its low mark is less than it uses during one voyage, even beside a full depot, so reserves have to be set with the voyage in mind. And a far source that can give all goes before a near one that can give almost all. With voyages of one or two days neither matters much. With ten days it means about ten dry days for a station that starts empty.
-- A ship without a direct route to her fleet does not go back, and a convoy never goes over a third station.
+- A ship without a way to her fleet does not go back. Since ships sail over several routes (ADR-0013), a way can pass a third station.
 
 ## Left out
 
