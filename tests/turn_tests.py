@@ -76,11 +76,12 @@ class Turns(unittest.TestCase):
         self.assertIsNone(first.poll())
 
     def test_a_queue_of_checks_that_end_is_waited_for(self):
-        self.holding("echo ready; exec sleep 0.8")
-        others = [self.start(f"Next {number}", "bash", "-c", "mkdir alone || exit 9; sleep 0.8; rmdir alone", limit=1.6) for number in range(4)]
+        # Together they take longer than the limit, and each far less, because a busy computer can add seconds to one.
+        self.holding("echo ready; exec sleep 1.5")
+        others = [self.start(f"Next {number}", "bash", "-c", "mkdir alone || exit 9; sleep 1.5; rmdir alone", limit=8) for number in range(6)]
         for other in others:
-            other.communicate(timeout=20)
-        self.assertEqual([0] * 4, [other.returncode for other in others])
+            other.communicate(timeout=60)
+        self.assertEqual([0] * 6, [other.returncode for other in others])
 
     def test_a_broken_pipe_ends_the_command_as_it_would_without_a_turn(self):
         done = self.start("One", "bash", "-c", "yes | head -1; echo ${PIPESTATUS[0]}")
