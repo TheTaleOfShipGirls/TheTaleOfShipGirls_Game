@@ -19,15 +19,22 @@ public partial class Convoy
     /// <summary>The check puts more ports on the map here, because no scenario that comes with the program has many.</summary>
     internal Func<MapScreen, MapScreen>? MoreOnMap { get; set; }
 
+    /// <summary>From what the shown map was made.</summary>
+    private (MapScreen Map, Vector2 Size, MapLook? Look, WorldChart? Chart, bool IsBehind)? drawn;
+
     private Control MapView()
     {
-        var map = MoreOnMap?.Invoke(Desk!.Map) ?? Desk!.Map;
+        var map = MoreOnMap?.Invoke(Run!.Map) ?? Run!.Map;
         var size = new Vector2(Math.Max(1, Size.X - RailWidth - (view.Panel is null ? 0 : PanelWidth)), Math.Max(1, Size.Y - BarHeight));
+        var isBehind = view.Window is not null || view.HasSide;
+        // Names look for room anew each time, and with many ports that would take most of a picture.
+        if (opened is null && drawn == (map, size, look, ownChart, isBehind) && Find<Sea>(this, "sea") is not null) return new Sea { IsAsShown = true }.Keyed("sea");
         var ports = WithOpened(new(map, ownChart, size.X, size.Y, look), map, size);
         look = ports.Look;
+        drawn = (map, size, look, ownChart, isBehind);
         var sea = new Sea().Keyed("sea").At(0, 0, 1, 1, RailWidth, toX: view.Panel is null ? 0 : -PanelWidth);
         // What lies under a window or the inbox cannot be reached with Tab.
-        if (view.Window is not null || view.HasSide) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        if (isBehind) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         var names = ports.IsOnWorld ? NameOnWorld(sea, map, ports, size) : null;
         if (names is null) NameOnSample(sea, map, ports);
         if (Notes(ports, names, size.X - 24) is { Count: > 0 } notes)
@@ -39,7 +46,7 @@ public partial class Convoy
         var nations = map.Stations.GroupBy(x => x.Government).Select(x => x.First()).ToList();
         // More would not fit into a line.
         var key = nations.Where(x => nations.Count <= 4 || x.IsYours).Select(x => $"{x.Mark} {x.Government}{(x.IsYours ? ", yours" : "")}").Concat(nations.Count > 4 ? [$"{nations.Count} nations, press a port for its own"] : []);
-        sea.AddChild(Row(Say(string.Join("     ", key) + "    ", "OnDark", wraps: false), new RouteSign(), Say("route with your convoy", "OnDark", wraps: false))
+        sea.AddChild(Row(Say(string.Join("     ", key) + "    ", "OnDark", wraps: false), map.Convoy is null ? null : new RouteSign(), map.Convoy is null ? null : Say("route with your convoy", "OnDark", wraps: false))
             .Keyed("legend").At(0, 1, 0, 1, 12, -30, 12, -6));
         return sea;
     }
@@ -86,7 +93,8 @@ public partial class Convoy
             else (button.GrowHorizontal, button.GrowVertical, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, GrowDirection.Begin, -24, -24);
             sea.AddChild(button);
         }
-        var marker = ConvoyButton(map.Convoy);
+        if (map.Convoy is not { } convoy) return;
+        var marker = ConvoyButton(convoy);
         sea.AddChild(marker);
         if (ports.Convoy is not { } at)
         {
@@ -95,7 +103,7 @@ public partial class Convoy
         }
         marker.At((float)at.X, (float)at.Y, (float)at.X, (float)at.Y);
         // At sea it stands at the middle of the route, because nobody has told the leader where it is.
-        if (map.Convoy.IsAtSea) (marker.GrowHorizontal, marker.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
+        if (convoy.IsAtSea) (marker.GrowHorizontal, marker.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
         else
         {
             // Below the station, towards the middle of the drawing.
@@ -123,8 +131,8 @@ public partial class Convoy
             tools.Insert(0, (button, new(right, NewsHeight + 6, width, height)));
             right -= 8;
         }
-        var marker = ConvoyButton(map.Convoy);
-        var names = new MapNames(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker.Text, Needs, x => GetThemeDefaultFont().GetStringSize(x, fontSize: Small).X);
+        var marker = map.Convoy is null ? null : ConvoyButton(map.Convoy);
+        var names = new MapNames(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker?.Text ?? "", Needs, x => GetThemeDefaultFont().GetStringSize(x, fontSize: Small).X);
         sea.Show(map, ports, names, LookAt, OpenPort);
         foreach (var (button, box) in tools) sea.AddChild(Put(button, box));
         foreach (var port in names.Ports)
@@ -135,6 +143,7 @@ public partial class Convoy
             sea.AddChild(Put(button, port.Box));
         }
         // Without a place it stands in a corner.
+        if (marker is null) return names;
         if (names.Convoy is { } at) sea.AddChild(Put(marker, at));
         else if (ports.Convoy is null) sea.AddChild(marker.At(0, 0, 0, 0, 12, 48, 12, 48));
         else marker.Free();

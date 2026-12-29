@@ -110,7 +110,7 @@ public class MapNamesTests
                 // It may lie over ports if it has to, and says so.
                 var isOver = texts.Any(x => x.Box.Meets(convoy)) || signs.Any(x => x.Box.Meets(convoy));
                 Assert.True(!isOver || names.IsConvoyOverOthers);
-                if (!run.Convoy.IsAtSea) Assert.DoesNotContain(texts, x => x.Box.Meets(convoy));
+                if (!run.Convoy!.IsAtSea) Assert.DoesNotContain(texts, x => x.Box.Meets(convoy));
                 (free, over) = (free || !isOver, over || isOver);
             }
             for (var index = 0; index < texts.Count; index++)

@@ -13,6 +13,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private readonly Lists lists = new(facts, new(facts, now), now.Minutes >= demonstration.End);
 
     public IReadOnlyList<ListRow> List(ListKind kind) => lists.Of(kind);
+    public int CountOf(ListKind kind) => lists.CountOf(kind);
 
     public TopBar Top()
     {
@@ -26,25 +27,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             Inbox().SelectMany(x => x.Items).Count(x => x.Mark == "NEW" || (x.Default is not null && !read.Contains(x.Key))), facts.Orders.Count, Promises().Count(x => x.State == Of(Outcome.Open)));
     }
 
-    public MapScreen Map()
-    {
-        var governments = facts.World.Governments.Select(x => x.Id).ToList();
-        var stations = facts.World.Stations.Select(x =>
-        {
-            var stock = facts.Stock(x.Id);
-            return new StationMark(x.Id, story.NameOf(x.Id), story.NameOf(x.Government), MarkOf(governments.IndexOf(x.Government)), stock is not null,
-                stock is null ? null : story.HolderName(CommandOf(x.Id)), stock?.Fuel, stock is null ? null : ShipsIn(x.Id).Count());
-        });
-        var atSea = story.Sailed is not null && story.Arrived is null;
-        // Both directions of a route are one line.
-        var routes = facts.World.Routes.Where(x => string.CompareOrdinal(x.From, x.To) < 0)
-            .Select(x => new RouteMark(x.From, x.To, x.DistanceNm, atSea && Same(x.From, x.To, story.Plan.From, story.Plan.To)));
-        return new([.. stations], [.. routes], new(story.Plan.Id, story.Name, story.Plan.From, story.Plan.To, story.Status, story.Departures.Count,
-            atSea ? null : story.Arrived is null ? story.Plan.From : story.Plan.To, story.Share));
-    }
-
-    /// <summary>There are more nations than letters in a large scenario. The rest share a dot, and their names tell them apart.</summary>
-    private static char MarkOf(int government) => government < 26 ? (char)('A' + government) : '•';
+    public MapScreen Map() => new StationPage(facts, story).Map();
 
     public string Introduction() => $"You lead the {story.NameOf(facts.Government)}. {story.NameOf(story.Plan.Fleet)} is to sail {story.Name}, "
         + $"and you promised to meet {story.NameOf(story.Officer)} at {story.NameOf(story.Meeting.Station!)}.";
@@ -176,7 +159,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     public string[][] EscortChoices => [[.. story.Plan.Escorts], [.. story.Plan.Escorts.Where(ship => ship != story.OfficersShip.Id)]];
 
     /// <summary>What happens without an instruction. A waiting order of the leader's can make the plan impossible.</summary>
-    public string Default => facts.RefusalOf(facts.Sail(story.Plan.Escorts)) is not { } code
+    public string Default => facts.HolderOf(facts.FleetPost) is null ? "Without an instruction the convoy stays in port, because nobody commands the fleet."
+        : facts.RefusalOf(facts.Sail(story.Plan.Escorts)) is not { } code
         ? $"Without an instruction the fleet's plan stands: sail with {story.NamesOf(story.Plan.Escorts)}."
         : $"Without an instruction the convoy stays in port, because the fleet's plan would be refused: {Refusal(code)} ({code})";
 
@@ -207,7 +191,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             ]),
             new("Who decides what",
             [
-                new("Fleet", $"{story.HolderName(facts.FleetPost)} orders the escorts. Your instruction outranks that order."),
+                new("Fleet", facts.HolderOf(facts.FleetPost) is { } holder ? $"{story.NameOf(holder)} orders the escorts. Your instruction outranks that order." : "Its post is vacant, so only your instruction orders the escorts."),
                 new("Fuel", $"{story.From} has {stock.Fuel} t and keeps {stock.Reserve} t back. The sailing order releases the fuel."),
                 new("Receiver", $"{story.HolderName(story.Receiver)} asked for the escorts and does not command them.")
             ])
@@ -377,18 +361,14 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
 
     private Panel StationPanel(string id)
     {
-        var owner = story.NameOf(facts.World.Stations.Single(x => x.Id == id).Government);
-        if (facts.Stock(id) is not { } stock) return new(story.NameOf(id), [new("Belongs to", owner), new("Not known", "Its commander, its stores and its ships")], []);
-        var ships = ShipsIn(id).ToList();
-        var lines = new List<Line> { new("Belongs to", owner), new("Commander", story.HolderName(CommandOf(id))), new("Fuel", $"{stock.Fuel} t, {stock.Reserve} t kept back"), new("In port", story.NamesOf(ships.Select(x => x.Id))) };
-        if (id == facts.LeadersPort)
-            lines.Insert(0, new("You", ships.Select(x => story.PersonOf(x.Id)).OfType<string>().Where(x => x != facts.Leader).ToList() is { Count: > 0 } people
-                ? $"You are here, with {story.NamesOf(people)}" : "You are here. No officer is with you"));
+        var page = new StationPage(facts, story).Of(id, () => facts.ShortDays(id)!);
+        if (!facts.IsOwnStation(id)) return page;
+        var lines = page.Lines.ToList();
         if (story.Sailed is not { } sailed) { if (id == story.Plan.From && now.Minutes < demonstration.DecideBefore && facts.IsUndecided) lines.Add(new("Due out", $"{story.Name}, by the fleet's plan {At(new(demonstration.DecideBefore))}")); }
         else if (story.Arrived is null && id == story.Plan.To) lines.Add(new("Due in", story.Delayed is null ? $"{story.Name}, planned {At(sailed.Facts.Planned!.Value)}" : $"{story.Name}, delayed, no new arrival time"));
         if (id == story.Plan.To) lines.Add(new("Promise", texts.PromiseLine(story)));
         if (id == story.Meeting.Station) lines.Add(new("Promise", texts.MeetingLine(story)));
-        return new(story.NameOf(id), lines, [.. ships.Select(x => story.PersonOf(x.Id)).Append(facts.HolderOf(CommandOf(id))).OfType<string>().Distinct().Select(PersonLink), new(Place.Convoy, story.Plan.Id, story.Name), FleetLink]);
+        return page with { Lines = lines, Links = [.. page.Links, new(Place.Convoy, story.Plan.Id, story.Name), FleetLink] };
     }
 
     private Panel ConvoyPanel()
@@ -493,12 +473,9 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         _ => "not answered yet"
     };
 
-    private Post CommandOf(string station) => facts.World.Posts.Single(x => x.Kind == Post.StationKind && x.Of == station);
-    private IEnumerable<Ship> ShipsIn(string station) => facts.ShipsOfHers.Where(ship => facts.PortOf(ship) == station);
-    private Link PersonLink(string id) => new(Place.Person, id, story.NameOf(id));
+    private Link PersonLink(string id) => story.PersonLink(id);
     private IEnumerable<Link> ReceiverLink => facts.HolderOf(story.Receiver) is { } holder ? [PersonLink(holder)] : [];
     private Link FleetLink => new(Place.Fleet, story.Plan.Fleet, story.NameOf(story.Plan.Fleet));
     private long FuelFor(string ship, int miles) => Fleet.From(demonstration.Scenario).FuelFor(new(ship), miles);
     private static IEnumerable<string> ShipsOf(Command command) => command switch { SailConvoy sail => sail.Escorts.Select(x => x.Value), DispatchEscort one => [one.Escort.Value], _ => [] };
-    private static bool Same(string a, string b, string x, string y) => (a, b) == (x, y) || (a, b) == (y, x);
 }

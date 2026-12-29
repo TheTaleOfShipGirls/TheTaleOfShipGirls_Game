@@ -31,7 +31,7 @@ internal sealed class OfficerPage(LeaderFacts facts, Story story, Texts texts, F
         if (id == story.Officer) links.Insert(0, new(Place.Journal, id, "Journal"));
         lines.AddRange(Labelled("Told", Told(id, ship), facts.IsCut ? "Nothing by your office on the days that are kept" : "Nothing by your office yet"));
         lines.AddRange(Labelled("Promises", Promises(id), "None between you"));
-        if (person.Abilities is { } can) lines.Add(new("Abilities", $"Of 20: tactics {can.Tactics}, logistics {can.Logistics}, administration {can.Administration}"));
+        if (person.Abilities is { } can) lines.Add(new("Abilities", Of(can)));
         return new(story.NameOf(id), lines, links, Portrait: new(Initials(story.NameOf(id)), person.Picture));
     }
 
@@ -72,9 +72,11 @@ internal sealed class OfficerPage(LeaderFacts facts, Story story, Texts texts, F
         return own.OrderBy(x => !x.IsOpen).Select(x => x.Text);
     }
 
+    public static string Of(Abilities can) => $"Of 20: tactics {can.Tactics}, logistics {can.Logistics}, administration {can.Administration}";
+
     private static IEnumerable<Line> Labelled(string label, IEnumerable<string> all, string none) => all.DefaultIfEmpty(none).Select(x => new Line(label, x));
 
-    private static string Initials(string name)
+    public static string Initials(string name)
     {
         var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var parts = words.Length == 1 ? words : [words[0], words[^1]];
