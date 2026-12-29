@@ -12,15 +12,14 @@ public sealed record Office(string Id, OfficeKind Kind, string Of, string Govern
 public sealed class Offices
 {
     private readonly ImmutableSortedDictionary<string, Office> offices;
-    private readonly ImmutableSortedDictionary<string, string> fleets, governments, posts, leaders;
+    private readonly ImmutableSortedDictionary<string, string> convoys, governments, posts, leaders;
 
     public Offices(ScenarioV2? file)
     {
-        // Stations and fleets have a government. Ships and convoys have a fleet.
+        // Stations and fleets have a government. Convoys have a fleet. Ships have one too, but yards add to them.
         governments = Sorted(file is null ? [] : file.Stations.Select(x => (x.Id, x.Government))
             .Concat(file.Fleets.Select(x => (x.Id, x.Government))));
-        fleets = Sorted(file is null ? [] : file.Escorts.Select(x => (x.Id, x.Fleet))
-            .Concat(file.Fixture?.Convoys.Select(x => (x.Id, x.Fleet)) ?? []));
+        convoys = Sorted(file?.Fixture?.Convoys.Select(x => (x.Id, x.Fleet)) ?? []);
         offices = Sorted(file is null ? [] : file.Governments
             .Select(x => new Office(LeaderOf(x.Id), OfficeKind.Leader, x.Id, x.Id))
             .Concat(file.Posts.Select(x => new Office(x.Id,
@@ -45,6 +44,11 @@ public sealed class Offices
 
     public bool IsLeaders(string id) => Find(id) is { Kind: OfficeKind.Leader };
 
+    public bool HasGovernment(string id) => Find(LeaderOf(id)) is not null;
+
+    /// <summary>The offices at a station that see the ships of a fleet come and go. In a port of another government its leader hears of them too.</summary>
+    public string[] HostsOf(StationId station, FleetId fleet) => GovernmentOf(station) == GovernmentOf(fleet) ? [PostOf(station.Value)] : [PostOf(station.Value), LeaderOf(GovernmentOf(station))];
+
     /// <summary>The offices that are told of every movement and delay of a fleet.</summary>
     public string[] MoversOf(FleetId fleet) => [PostOf(fleet.Value), LeaderOf(GovernmentOf(fleet))];
 
@@ -66,22 +70,26 @@ public sealed class Offices
         SetShipment set => ("shipment", set.From.Value),
         SetFleetPriority priority => ("fleet", priority.Fleet.Value),
         SetFleetDelegation delegation => ("delegation", delegation.Fleet.Value),
+        SetAccess access => ("access", access.Guest),
         AppointOfficer appoint => ("officer", appoint.Officer),
         AnswerLetter answer => ("letter", answer.Letter),
         _ => throw new NotSupportedException(command.GetType().Name)
     };
 
     /// <summary>The subject must exist.</summary>
-    public bool MayOrder(string id, Command command)
+    /// <param name="fleetOf">The fleet of a ship.</param>
+    public bool MayOrder(string id, Command command, Func<EscortId, FleetId> fleetOf)
     {
         var subject = Subject(command).Id;
         return Find(id) is { } office && command switch
         {
-            SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],
+            SailConvoy => office.Kind == OfficeKind.Fleet && office.Of == convoys[subject],
+            DispatchEscort dispatch => office.Kind == OfficeKind.Fleet && office.Of == fleetOf(dispatch.Escort).Value,
             MoveFleet => office.Kind == OfficeKind.Fleet && office.Of == subject,
             SetFuelReserve or SetReserve or LayDownHull or SendCargo or SetShipment => office.Kind == OfficeKind.Station && office.Of == subject,
             SetFleetPriority or SetFleetDelegation or BeginProject => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
             AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,
+            SetAccess => office.Kind == OfficeKind.Leader,
             // Whose letter it is, the letter says.
             AnswerLetter => true,
             _ => false

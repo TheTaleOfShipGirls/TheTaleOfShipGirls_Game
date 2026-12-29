@@ -168,7 +168,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     {
         var ships = story.Plan.Escorts;
         var title = $"Instruct {story.NameOf(story.Plan.Fleet)} ({story.HolderName(facts.FleetPost)})";
-        var minutes = Fleet.TravelMinutes(story.Miles, ships.Min(ship => facts.World.Escorts.Single(x => x.Id == ship).SpeedKnots));
+        var minutes = Fleet.TravelMinutes(story.Miles, ships.Min(ship => facts.ShipsOfHers.Single(x => x.Id == ship).SpeedKnots));
         var isOpen = now.Minutes < demonstration.DecideBefore;
         var route = new Line("Route", $"{story.From} to {story.To}, {story.Miles} nautical miles, {Span(minutes)}.");
         if (story.Sailed is { } sailed)
@@ -458,6 +458,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         SendCargo send => $"Send {send.Goods} from {story.NameOf(send.From.Value)} to {story.NameOf(send.To.Value)}",
         BeginProject begin => $"Begin the project for {story.NameOf(begin.Station.Value)}",
         SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",
+        SetAccess access => $"{(access.IsAllowed ? "Let" : "No longer let")} the warships of {story.NameOf(access.Guest)} use our stations",
         SetFleetDelegation delegation => $"{(delegation.IsDelegated ? "Let" : "No longer let")} {story.NameOf(delegation.Fleet.Value)} decide on its convoys alone",
         _ => throw new NotSupportedException(command.GetType().Name)
     };
@@ -476,6 +477,6 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private Link PersonLink(string id) => story.PersonLink(id);
     private IEnumerable<Link> ReceiverLink => facts.HolderOf(story.Receiver) is { } holder ? [PersonLink(holder)] : [];
     private Link FleetLink => new(Place.Fleet, story.Plan.Fleet, story.NameOf(story.Plan.Fleet));
-    private long FuelFor(string ship, int miles) => Fleet.From(demonstration.Scenario).FuelFor(new(ship), miles);
+    private long FuelFor(string ship, int miles) => Fleet.FuelFor(facts.ReadingOf(ship)!.BurnMilliPerNm, miles);
     private static IEnumerable<string> ShipsOf(Command command) => command switch { SailConvoy sail => sail.Escorts.Select(x => x.Value), DispatchEscort one => [one.Escort.Value], _ => [] };
 }

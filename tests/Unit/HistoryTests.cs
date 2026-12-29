@@ -245,8 +245,10 @@ public class HistoryTests
     {
         var ship = $"sh-a{random.Next(1, 6)}";
         var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
-        var (office, command) = random.Next(hasEconomy ? 19 : 10) switch
+        var (office, command) = random.Next(hasEconomy ? 20 : 10) switch
         {
+            5 => ("leader:gov-b", new SetAccess("gov-a", random.Next(2) == 0)),
+            6 => (fleet, Send(ship, "st-b1")),
             0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
             1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
             8 => ("leader:gov-b", Sail("cv-1", "sh-a1")),
@@ -254,6 +256,7 @@ public class HistoryTests
             3 => (Chief, new AnswerLetter($"letter:me-{random.Next(1, 3)}", (LetterAnswer)random.Next(1, 3))),
             4 => (Leader, new SetFleetDelegation(new("fl-d"), random.Next(2) == 0)),
             10 => ("po-a1", new LayDownHull(new("st-a1"), "escort", new(random.Next(2) == 0 ? "fl-a" : "fl-d"))),
+            19 => (random.Next(2) == 0 ? Fleet : Other, Send($"ship:st-a1:{random.Next(3, 12)}", random.Next(2) == 0 ? "st-a1" : "st-a2")),
             11 => ("po-a2", new SetReserve(new("st-a2"), random.Next(2) == 0 ? "supplies" : "fuel", random.Next(40))),
             12 => (Leader, new BeginProject(new(random.Next(2) == 0 ? "st-a1" : "st-a2"))),
             14 or 15 => ("po-a1", new SendCargo(new("st-a1"), new("st-a2"), CargoTests.Of(("ore", random.Next(1, 3)), ("fuel", random.Next(1, 7))))),
@@ -267,7 +270,7 @@ public class HistoryTests
 
     private static ScenarioV2 Promising(int days, int delay, bool hasEconomy)
     {
-        var file = hasEconomy ? CargoTests.Shipping(YardTests.Building(World(days, delay, true))) : World(days, delay);
+        var file = hasEconomy ? NewShipTests.Sailing(CargoTests.Shipping(YardTests.Building(World(days, delay, true)))) : World(days, delay);
         return file with
         {
             Fixture = file.Fixture! with

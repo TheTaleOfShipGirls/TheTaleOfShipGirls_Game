@@ -77,7 +77,7 @@ internal static partial class StateCodec
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
-            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles) || HasGap(x.Jobs)) || HasGap(saved.Projects) || HasGap(saved.Cargo) || HasGap(saved.Sent) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
+            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles) || HasGap(x.Jobs)) || HasGap(saved.Projects) || HasGap(saved.Cargo) || HasGap(saved.Sent) || HasGap(saved.BuiltShips) || HasGap(saved.Agreements) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
             || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Held) || HasGap(saved.Refused) || HasGap(saved.ConvoyOrders) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
             || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)
@@ -97,7 +97,7 @@ internal static partial class StateCodec
         };
         if (events.First is < 1 or > LargestCounter) throw Invalid();
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(
-            escort => KeyValuePair.Create(new EscortId(escort.Id), Location(escort))));
+            escort => KeyValuePair.Create(new EscortId(escort.Id), Location(escort))), saved.BuiltShips ?? []);
         var schedule = Schedule<CampaignEvent>.Restore(now, saved.LastSequence, saved.Pending.Select(item => KeyValuePair.Create(
             new EventKey(new(item.Time), (Phase)item.Phase, item.Source, item.Sequence), Event(item))));
         var lastOrders = saved.LastOrders.ToImmutableSortedDictionary(order => order.Issuer, Order, StringComparer.Ordinal);
@@ -189,7 +189,7 @@ internal static partial class StateCodec
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
         var state = new CampaignState(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
             stream => KeyValuePair.Create(stream.Name, stream.Position))), fleet, lastOrders, log,
-            waiting, convoys, stores, daybook, priorities, delegated, disruptions, new Posts
+            waiting, convoys, stores, daybook, priorities, delegated, Agreements.Of(saved.Agreements ?? []), disruptions, new Posts
             {
                 Holders = (saved.Posts ?? []).Where(post => post.Holder is not null)
                     .ToImmutableSortedDictionary(post => post.Id, post => post.Holder!, StringComparer.Ordinal),
@@ -266,6 +266,7 @@ internal static partial class StateCodec
         { Project: { } station } => new BeginProject(new(station)),
         { Fleet: { } fleet, Priority: { } priority } => new SetFleetPriority(new(fleet), priority),
         { Fleet: { } fleet, Delegated: { } isDelegated } => new SetFleetDelegation(new(fleet), isDelegated),
+        { Guest: { } guest, Access: { } isAllowed } => new SetAccess(guest, isAllowed),
         { Officer: { } officer, Post: { } post } => new AppointOfficer(officer, post),
         { Letter: { } letter, Answer: { } answer } => new AnswerLetter(letter, (LetterAnswer)answer),
         _ => throw Invalid()

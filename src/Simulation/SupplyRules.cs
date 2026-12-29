@@ -3,6 +3,7 @@ using Maritime.Simulation.Economy;
 using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
+using Maritime.Simulation.Operations;
 
 namespace Maritime.Simulation;
 
@@ -18,9 +19,19 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     };
 
     /// <summary>What an order finds that acts in this minute, which is the next one: cargo that is due has landed, and then a day that ends has closed.</summary>
-    public Stores StoresAt(CampaignState state, SimTime next) =>
-        state.Stores.Cargo.Where(x => x.Value.Voyage!.Arrives == next).Aggregate(state.Stores, (stores, x) => stores.Unload(x.Key, stores.Day + 1).Next) is var landed
-            && closesDays && next.Minutes % SimTime.MinutesPerDay == 0 ? landed.CloseDay(History.DayOf(next)).Next : landed;
+    public CampaignState At(CampaignState state, SimTime next)
+    {
+        var landed = state.Stores.Cargo.Where(x => x.Value.Voyage!.Arrives == next).Aggregate(state.Stores, (stores, x) => stores.Unload(x.Key, stores.Day + 1).Next);
+        if (!closesDays || next.Minutes % SimTime.MinutesPerDay != 0) return state with { Stores = landed };
+        var (stores, entries) = landed.CloseDay(History.DayOf(next));
+        return state with { Stores = stores, Fleet = entries.Select(x => ShipOf(landed, x)).OfType<BuiltShip>().Aggregate(state.Fleet, (fleet, x) => Launch(fleet, landed, x)) };
+    }
+
+    /// <summary>The ship that comes of a finished hull. Null for any other entry, and for a class that does not say how it sails.</summary>
+    private static BuiltShip? ShipOf(Stores before, EconomyEntry entry) => entry.Code == EconomyCodes.HullComplete && before.Rules.Hulls[entry.Hull!].SpeedKnots is not null
+        ? new(entry.Of, entry.Day, entry.Hull!, before.Stations[new(entry.Of)].Job!.Order!.Fleet) : null;
+
+    private static Fleet Launch(Fleet fleet, Stores stores, BuiltShip ship) => fleet.With(ship, stores.Rules.Hulls[ship.Hull]);
 
     /// <summary>After arrivals and losses and before orders, in the first minute of the next day.</summary>
     public CampaignState Close(CampaignState state, SimTime now)
@@ -37,7 +48,14 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         foreach (var trouble in over)
             state = Tell(state, now, EventKind.ShortageEnded, trouble, new() { Station = trouble.Station, Good = trouble.Good, Days = day - trouble.Since });
         foreach (var built in entries.Where(x => x.Code == EconomyCodes.HullComplete))
-            state = Tell(state, now, EventKind.HullFinished, null, built.Code, before.Stations[new(built.Of)].Job!.Order!.Fleet, built.Of, built.Hull!);
+        {
+            var fleet = before.Stations[new(built.Of)].Job!.Order!.Fleet;
+            var ship = ShipOf(before, built);
+            if (ship is not null) state = state with { Fleet = Launch(state.Fleet, before, ship) };
+            // Her fleet can sail her from now on, so its office hears of her too.
+            state = people.Record(state, now, EventKind.HullFinished, null, null, new() { Station = built.Of, Fleet = fleet, Subject = built.Hull!, Ship = ship is null ? null : BuiltShip.NameOf(ship.Station, ship.Day).Value },
+                ship is null ? ThoseOf(state, built.Of, built.Code) : ThoseOf(state, built.Of, built.Code, offices.PostOf(fleet)));
+        }
         foreach (var ended in entries.Where(x => x.Code == EconomyCodes.ProjectComplete))
             state = Tell(state, now, EventKind.ProjectEnded, null, ended.Code, null, stores.Projects[ended.Of].Receiver.Value, ended.Of);
         return state;
@@ -59,9 +77,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
 
     private CampaignState Tell(CampaignState state, SimTime now, EventKind kind, Trouble trouble, EventFacts facts) => people.Record(state, now, kind, null, null, facts, ThoseOf(state, trouble.Station, trouble.Code));
 
-    /// <summary>The station's office and the leader's, with whoever holds them.</summary>
-    private Observer[] ThoseOf(CampaignState state, string station, string reason) =>
-        [.. people.Desks(state, reason, offices.PostOf(station), Offices.LeaderOf(offices.GovernmentOf(new StationId(station))))];
+    /// <summary>The station's office and the leader's, and these others, with whoever holds them.</summary>
+    private Observer[] ThoseOf(CampaignState state, string station, string reason, params string[] others) =>
+        [.. people.Desks(state, reason, [offices.PostOf(station), Offices.LeaderOf(offices.GovernmentOf(new StationId(station))), .. others])];
 
     /// <summary>Only news that take time need a closing.</summary>
     private CampaignState Remember(CampaignState state) => news.Delay == 0 ? state : state with
@@ -344,6 +362,17 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         };
     }
 
+    /// <summary>
+    /// For the trial of an order of this government: a port of another one does not tell how much fuel it has. So where her ships lie or
+    /// will land abroad there is enough, and only the order itself finds out.
+    /// </summary>
+    public CampaignState WithoutStocksAbroad(CampaignState state, string government) => state with
+    {
+        Stores = state.Fleet.Escorts.Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x.Key)) == government).Select(x => x.Value.Station ?? x.Value.Voyage!.To)
+            .Where(x => !IsOf(government, x)).Distinct().Aggregate(state.Stores, (stores, x) => stores.Stations[x] is var port
+                ? stores.WithStation(x, port with { Stock = port.Stock.SetItem(stores.ShipGood, EconomyRules.Most * EconomyRules.Most), Reserve = port.Reserve.SetItem(stores.ShipGood, 0) }) : stores)
+    };
+
     /// <summary>She sees the stock, or holds the office that keeps it.</summary>
     private bool IsThere(CampaignState state, string person, StationId station) =>
         news.StationOf(state, person) == station.Value || state.Posts.HolderOf(offices, offices.PostOf(station.Value)) == person;
@@ -424,6 +453,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             || !AreJobs(JobsOf(state.Stores), state.Stores.Day, now.Minutes) || !daybook.Closings.All(x => AreJobs(x.Jobs, x.Day, x.Day * SimTime.MinutesPerDay - 1))
             // Since the last close a yard can only have begun.
             || daybook.Closings.LastOrDefault() is { } last && !JobsOf(state.Stores).Where(x => x.Value.Order!.Since < last.Day * SimTime.MinutesPerDay).SequenceEqual(last.Jobs)) return false;
+        if (!AreShips(state, rules)) return false;
         if (!closesDays) return state.Stores.Day == 0 && due.Count == 0 && daybook is { Troubles.IsEmpty: true, Closings.IsEmpty: true } && shortages.Count == 0;
         return state.Stores.Day == today && due.SequenceEqual([(today + 1) * SimTime.MinutesPerDay])
             && AreTroubles(daybook.Troubles, today, JobsOf(state.Stores)) && daybook.IsInOrder
@@ -436,6 +466,20 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             && InOrder(shortages.Where(x => x.Kind == EventKind.ShortageBegan).Select(x => (x.Facts.Station!, x.Facts.Good!, History.DayOf(x.Time))))
                 .SequenceEqual(InOrder(shortages.Where(x => x.Kind == EventKind.ShortageEnded).Select(x => (x.Facts.Station!, x.Facts.Good!, History.DayOf(x.Time) - (x.Facts.Days ?? 0)))
                     .Concat(daybook.Troubles.Select(x => (x.Station, x.Good, x.Since)))));
+
+        // Every finished hull of the record is a ship if her class sails, and a yard needs its days for each.
+        bool AreShips(CampaignState state, EconomyRules rules) => state.Fleet.Built is var built
+            && built.Values.All(x => rules.Stations.TryGetValue(new(x.Station), out var yard) && yard.HasYard
+                && offices.GovernmentOf(new FleetId(x.Fleet)) == offices.GovernmentOf(new StationId(x.Station)))
+            && built.Values.GroupBy(x => x.Station, StringComparer.Ordinal).All(yard => yard.OrderBy(x => x.Day).Aggregate((Day: 0L, IsRight: true), (last, x) => (x.Day, last.IsRight && x.Day - last.Day >= FewestDays(x.Hull)))
+                is var last && last.IsRight && !(state.Stores.Stations[new(yard.Key)].Job?.Order?.Since < last.Day * SimTime.MinutesPerDay))
+            && state.Events.All.Where(x => x.Kind == EventKind.HullFinished).ToList() is var finished
+            && finished.All(x => x.Facts is { Station: { } station, Subject: { } hull, Fleet: { } fleet } && x.Time.Minutes % SimTime.MinutesPerDay == 0 && rules.Hulls.TryGetValue(hull, out var kind)
+                && (kind.SpeedKnots is null ? x.Facts.Ship is null : BuiltShip.NameOf(station, History.DayOf(x.Time)) is var ship && x.Facts.Ship == ship.Value
+                    && built.GetValueOrDefault(ship) == new BuiltShip(station, History.DayOf(x.Time), hull, fleet)))
+            && finished.Select(x => x.Facts.Ship).OfType<string>().ToHashSet() is var told && built.All(x => x.Value.Day < state.Events.Since || told.Contains(x.Key.Value));
+
+        long FewestDays(string hull) => Math.Min(rules.Hulls[hull].Terms.Days, rules.Hulls[hull].AfterProject.Days);
 
         IEnumerable<(string, string, long)> InOrder(IEnumerable<(string Station, string Good, long Since)> began) => began.Where(x => x.Since >= state.Events.Since)
             .OrderBy(x => x.Station, StringComparer.Ordinal).ThenBy(x => x.Good, StringComparer.Ordinal).ThenBy(x => x.Since);

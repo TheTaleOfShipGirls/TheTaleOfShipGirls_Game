@@ -63,6 +63,15 @@ All five cases met the target in all three rounds. During the second round the m
 
 The target is met in all nine cases. An hour earlier the same program on a very busy computer missed it in two of them, with 53 and 71 ms. The page of a station took 0.17 ms at most, the days until a shortage of all stations of an office 1.2 ms, and the check of an order 6.5 ms.
 
+**What new ships add.** Two runs for each row, a few minutes apart, on 2026-12-28 (UTC-8), on mains power and with little other work, on the code of ef3cc2b with the case for the yards corrected. 32 yards lay down a hull of ten days whenever they are free, so 928 ships join the 300 in a year. They stay in port. The machine was quieter than for the table above, so compare only within this one.
+
+| Ships, voyage, shipments a day | Median | 95 of 100 below | Longest |
+| --- | --- | --- | --- |
+| 300, 40 hours, 178 | 7.3 and 7.6 ms | 12.0 and 11.9 ms | 30.5 ms |
+| The same, and every yard builds | 7.5 and 7.8 ms | 11.6 and 11.9 ms | 28.2 ms |
+
+The leader's list of ships takes 0.2 ms with them, and the offers for a fleet about 3 ms instead of 1.6. After a year the save has 7.1 MB instead of 6.9.
+
 **Ways over several routes.** On 2026-12-28 a test program built worlds of about 100 stations with a growing number of directed routes, and asked each question for the leader. Three runs on mains power with little other work, on the code of 8e07c62. `tools/figures.sh` does not repeat them.
 
 | Routes | All ways, once at loading | The moves offered to a fleet | The check of an order | Loading a save |

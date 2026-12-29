@@ -49,9 +49,11 @@ internal static class ScenarioV2Check
                 && supply.Rules.Goods.Contains(x.Good) && map.Distance(new(x.From), new(x.To)) is not null)
                 && shipments.DistinctBy(x => (x.From, x.To, x.Good)).Count() == shipments.Length, "SHIPMENT");
         }
+        Require(file.Agreements is not { } agreements || file.SchemaVersion == ScenarioV2.WithAbilities && agreements.All(x => x is { Host: not null, Guest: not null }
+            && x.Host != x.Guest && governments.ContainsKey(x.Host) && governments.ContainsKey(x.Guest)) && agreements.Distinct().Count() == agreements.Length, "AGREEMENT");
         Require(file.Escorts.All(x => fleets.ContainsKey(x.Fleet)), "FLEET");
         Require(file.Escorts.All(x => x.BurnMilliPerNm > 0), "BURN");
-        // She could not refuel there and would never leave.
+        // Every ship starts at home, also where an agreement would let her in.
         Require(file.Escorts.All(x => stations[x.Station].Government == fleets[x.Fleet].Government), "FOREIGN");
 
         var bound = new HashSet<string>(StringComparer.Ordinal);

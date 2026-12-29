@@ -201,6 +201,7 @@ public partial class Convoy : Control
             case Key.F: ToggleList(ListKind.Fleets); break;
             case Key.H: ToggleList(ListKind.Ships); break;
             case Key.T: ToggleList(ListKind.Stations); break;
+            case Key.C when Run!.HasCargo: ToggleList(ListKind.Cargo); break;
             case Key.M: ToggleWorld(); break;
             case Key.G: OpenNews(); break;
         }

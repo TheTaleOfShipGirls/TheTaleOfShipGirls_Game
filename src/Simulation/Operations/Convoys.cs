@@ -83,6 +83,10 @@ public sealed record Convoys
     /// <summary>For the look-ahead of someone who has not heard that this convoy sailed.</summary>
     public Convoys Without(ConvoyId id) => this with { Voyages = Voyages.Remove(id) };
 
+    /// <summary>For the look-ahead of someone who has not heard that this ship exists. A convoy that has no other did not sail.</summary>
+    public Convoys Without(EscortId ship) => Voyages.Where(x => x.Value.Escorts.Contains(ship)).Aggregate(this, (all, x) =>
+        x.Value.Escorts.Length == 1 ? all.Without(x.Key) : all with { Voyages = all.Voyages.SetItem(x.Key, x.Value with { Escorts = x.Value.Escorts.Remove(ship) }) });
+
     private static Voyage ShipVoyage(ConvoyId id, Convoy plan, ConvoyVoyage voyage) =>
         new(new(plan.From), new(plan.To), voyage.Departed, voyage.Arrives, id);
 

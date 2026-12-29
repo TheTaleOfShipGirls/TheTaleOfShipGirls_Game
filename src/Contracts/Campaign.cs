@@ -86,6 +86,9 @@ public sealed record SetShipment(StationId From, StationId To, string Good, long
 /// <summary>A higher number goes first when fleets of one government want the same fuel. The default is 0.</summary>
 public sealed record SetFleetPriority(FleetId Fleet, int Priority) : Command;
 
+/// <summary>Let the warships of another government use all stations of one's own and take fuel there, or no longer.</summary>
+public sealed record SetAccess(string Guest, bool IsAllowed) : Command;
+
 /// <summary>For the record only. No rule may read it.</summary>
 public enum Decider { Unstated, Player, Ai }
 
@@ -131,6 +134,8 @@ public static class OrderCodes
     public const string NotAuthorized = "NOT_AUTHORIZED";
     public const string UnknownConvoy = "UNKNOWN_CONVOY";
     public const string UnknownFleet = "UNKNOWN_FLEET";
+    public const string UnknownGovernment = "UNKNOWN_GOVERNMENT";
+    public const string OwnGovernment = "OWN_GOVERNMENT";
     public const string UnknownDisruption = "UNKNOWN_DISRUPTION";
     public const string DisruptionUsed = "DISRUPTION_USED";
     public const string ConvoySailed = "CONVOY_SAILED";
@@ -178,6 +183,12 @@ public sealed record VoyageView(StationId From, StationId To, SimTime Departed, 
 /// <summary>Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voyage);
 
+/// <summary>What an office knows of a ship of its government, wherever she is.</summary>
+/// <param name="Hull">The class of a ship that a yard finished in play. Null for one of the scenario, and so are the next two.</param>
+/// <param name="BuiltAt">The yard's station.</param>
+/// <param name="Day">The day whose close finished her.</param>
+public sealed record ShipReading(EscortId Id, FleetId Fleet, int SpeedKnots, int BurnMilliPerNm, string? Hull = null, StationId? BuiltAt = null, long? Day = null);
+
 /// <summary>What it would take to move a fleet, for all that an office has heard.</summary>
 /// <param name="Ships">Those of the fleet that would sail: all that lie there.</param>
 /// <param name="Offers">One for each other station, the nearest first. Empty if no ship lies there.</param>
@@ -189,8 +200,19 @@ public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal);
 
 /// <param name="Past">The stations between, in their order. The fleet passes them and does not stop.</param>
 /// <param name="Fuel">Of all ships together, in whole tonnes. All of it is taken when they sail.</param>
-/// <param name="FuelLeft">What the station then has, or would be short of if this is below 0.</param>
-public sealed record MoveWay(IReadOnlyList<StationId> Past, int Miles, long Minutes, long Fuel, long FuelLeft);
+/// <param name="FuelLeft">What the station then has, or would be short of if this is below 0. Null in a port of another government, which does not tell what it has.</param>
+public sealed record MoveWay(IReadOnlyList<StationId> Past, int Miles, long Minutes, long Fuel, long? FuelLeft);
+
+/// <summary>How a government stands with another one about the stations of both, for all that its leader's office has heard.</summary>
+/// <param name="AdmitsOurs">Whether our warships may use its stations.</param>
+/// <param name="AdmitsTheirs">Whether its warships may use ours.</param>
+/// <param name="WeOwe">The fuel that our warships took there, in whole tonnes.</param>
+/// <param name="TheyOwe">The fuel that its warships took from us.</param>
+public sealed record AccessReading(string Government, bool AdmitsOurs, bool AdmitsTheirs, long WeOwe, long TheyOwe);
+
+/// <summary>The way that a voyage takes from one station to another.</summary>
+/// <param name="Past">The stations between, in their order. Empty for a direct route.</param>
+public sealed record WayReading(IReadOnlyList<StationId> Past, int Miles);
 
 public sealed record StationView(StationId Id, long Fuel, long Reserve);
 

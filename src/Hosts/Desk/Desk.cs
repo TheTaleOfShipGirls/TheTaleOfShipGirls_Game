@@ -37,6 +37,8 @@ public sealed class Desk : IRun
     public int CountOf(ListKind kind) => Board.CountOf(kind);
     public MapScreen Map => Board.Map();
     public IReadOnlyList<InboxGroup> Inbox => Board.Inbox();
+    /// <summary>The sample has no economy.</summary>
+    public bool HasCargo => false;
     public Decision Decision => Board.Decision();
     public IReadOnlyList<ShipChoice> Ships => Board.Ships();
     /// <returns>Null for a ship that is not the leader's, or an unknown station.</returns>

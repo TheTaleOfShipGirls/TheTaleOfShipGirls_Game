@@ -9,7 +9,8 @@ internal static class Words
     private const int Label = 11;
 
     public static string At(SimTime time) => $"Day {time.Minutes / 1440 + 1} · {time.Minutes / 60 % 24:D2}:{time.Minutes % 60:D2}";
-    public static string Count(long number, string thing) => $"{number} {thing}{(number == 1 ? "" : "s")}";
+    public static string Count(long number, string thing) => Count(number, thing, thing + "s");
+    public static string Count(long number, string one, string many) => $"{number} {(number == 1 ? one : many)}";
 
     /// <summary>The two largest units, for example "2 h 18 min".</summary>
     public static string Span(long minutes)

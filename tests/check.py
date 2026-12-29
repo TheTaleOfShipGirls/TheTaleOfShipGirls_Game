@@ -406,6 +406,21 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     told = [line for line in ran.stdout.splitlines() if re.search("HULL|PROJECT|YARD", line)]
     assert [re.sub(r"^\d+\. ", "", line).split(" | ")[0] for line in told] == [
         "Day 1 00:01  HULL_LAID_DOWN ORDERED_BY_LEADER", "Day 6 00:01  REFUSED YARD_BUSY", "Day 10 00:00  HULL_FINISHED HULL_COMPLETE"], ran
+    # A class with a speed gives a ship, which sails in the minute of the close that finishes her. One with a speed alone is refused.
+    launching = json.loads((root / "samples/supply.json").read_text(encoding="utf-8"))
+    launching["economy"]["plan"]["hulls"][0]["speedKnots"] = 12
+    ships = Path(directory) / "ships.json"
+    ships.write_text(json.dumps(launching), encoding="utf-8")
+    ran = subprocess.run(["dotnet", host, "--fixture", ships], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    assert (ran.returncode, "ECONOMY_HULL" in ran.stdout + ran.stderr) == (1, True), ran
+    launching["economy"]["plan"]["hulls"][0]["burnMilliPerNm"] = 50
+    ships.write_text(json.dumps(launching), encoding="utf-8")
+    maiden = Path(directory) / "maiden.json"
+    maiden.write_text(json.dumps({"seed": 7, "untilMinute": 11 * 1440, "orders": [station_orders[1],
+        {"atMinute": 9 * 1440 - 1, "issuer": "po-af", "escort": "ship:st-a1:9", "destination": "st-a2"}]}))
+    ran = subprocess.run(["dotnet", host, "--fixture", "replay", ships, maiden, "--reports", "po-a2"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    told = [re.sub(r"^\d+\. ", "", line).split(" | ")[0] for line in ran.stdout.splitlines() if "ship ship:st-a1:9" in line]
+    assert told == ["Day 10 00:00  DEPARTED SHIP_SAILED", "Day 10 20:00  ARRIVED ARRIVED_IN_TIME"], ran
     # One sailing of cargo, as in the plan for it: what is left at the yard, and the minutes of the sailing and the landing.
     shipment = {"atMinute": 1440, "issuer": "po-a1", "station": "st-a1", "destination": "st-a2", "cargo": {"supplies": 60}}
     cargo = Path(directory) / "cargo.json"
@@ -438,6 +453,21 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     for part in [{"escort": "sh-a1"}, {"good": "steel"}, {"amount": 3}, {"cargo": {"supplies": 5}}, {"hull": "escort"}, {"priority": 1}, {"fleet": None}, {"station": None}, {"destination": None}]:
         path_wrong = Path(directory) / "wrong-move.json"
         path_wrong.write_text(json.dumps({"seed": 7, "untilMinute": 9, "orders": [move | part]}))
+        check(path_wrong, 1, "INVALID_REPLAY", "--fixture", "replay", root / "samples/supply.json")
+    # The leader of another government admits a ship, which goes there and comes home on its fuel. Then the agreement ends.
+    admit = {"atMinute": 0, "issuer": "leader:gov-b", "guest": "gov-a", "access": "allowed"}
+    sail = {"atMinute": 1, "issuer": "po-af", "escort": "sh-a1", "destination": "st-b1"}
+    cargo.write_text(json.dumps({"seed": 7, "untilMinute": 5600, "orders": [admit, sail, sail | {"atMinute": 2500, "destination": "st-a1"},
+        admit | {"atMinute": 2600, "access": "ended"}, sail | {"atMinute": 2601, "escort": "sh-a2"}]}))
+    ran = subprocess.run(["dotnet", host, "--fixture", "replay", root / "samples/supply.json", cargo, "--reports", "leader:gov-a"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    told = [re.sub(r"^\d+\. ", "", line) for line in ran.stdout.splitlines()]
+    assert [" ".join(line.split()[2:5]) for line in told if re.search("ACCESS|DEPARTED|REFUSED", line)] == [
+        "00:02 DEPARTED ORDERED_BY_OFFICE", "00:01 ACCESS_GRANTED ORDERED_BY_OFFICE", "17:41 DEPARTED ORDERED_BY_OFFICE", "19:21 ACCESS_ENDED ORDERED_BY_OFFICE"], ran
+    abroad = next(line for line in told if "from st-b1" in line and "DEPARTED" in line)
+    assert "fuel 24" in abroad and "left" not in abroad, ran
+    for part in [{"access": "yes"}, {"access": None}, {"guest": None}, {"fleet": "fl-a"}, {"escort": "sh-a1"}, {"post": "po-a1"}, {"amount": 3}]:
+        path_wrong = Path(directory) / "wrong-access.json"
+        path_wrong.write_text(json.dumps({"seed": 7, "untilMinute": 9, "orders": [admit | part]}))
         check(path_wrong, 1, "INVALID_REPLAY", "--fixture", "replay", root / "samples/supply.json")
     for wrong in [{"fuelReserve": 3}, {"good": "steel", "amount": 1}, {"priority": 1}, {"project": "st-a1"}]:
         path_wrong = Path(directory) / "wrong-order.json"

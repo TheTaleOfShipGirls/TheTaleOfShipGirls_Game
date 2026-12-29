@@ -119,7 +119,29 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>By when it happened: news of a departure can come after the ship herself. A ship can arrive and leave in one minute, but not the other way round.</summary>
     private static Report? Newest(IEnumerable<Report> told, Func<Report, bool> about) => told.Where(about).OrderBy(x => (x.Time, x.Kind == EventKind.Departed)).LastOrDefault();
 
-    public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
+    /// <summary>Her ships at the start and those that her yards have finished since, as far as she has heard. A new one has her yard as her first station.</summary>
+    public IReadOnlyList<Ship> ShipsOfHers => Known.Ships;
+
+    /// <summary>The way that a voyage takes, over one or more routes, or null if none leads there. Time and fuel count for the whole of its miles at once.</summary>
+    public WayReading? Way(string from, string to) => campaign.Way(new(from), new(to));
+
+    /// <summary>What she knows of one of her ships, with class, yard and day if a yard of hers has built it. Null for a ship she has not heard of and for another government's.</summary>
+    public ShipReading? ReadingOf(string ship) => Known.Readings.FirstOrDefault(x => x.Id.Value == ship);
+
+    private (SimTime At, IReadOnlyList<ShipReading> Readings, Ship[] Ships) Known
+    {
+        get
+        {
+            // The list is asked for again and again for one page, and only time can change it.
+            if (ships is { } known && known.At == campaign.Now) return known;
+            var readings = campaign.Ships(LeadersOffice);
+            known = (campaign.Now, readings, [.. readings.Select(x => x.BuiltAt is { } yard ? new Ship(x.Id.Value, x.Fleet.Value, yard.Value, x.SpeedKnots, x.BurnMilliPerNm) : world.Escorts.Single(ship => ship.Id == x.Id.Value))]);
+            ships = known;
+            return known;
+        }
+    }
+
+    private (SimTime At, IReadOnlyList<ShipReading> Readings, Ship[] Ships)? ships;
 
     /// <summary>Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.</summary>
     private IReadOnlyList<Order> Given => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id).Select(x => x.Order)];
