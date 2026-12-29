@@ -40,6 +40,9 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
     /// <summary>What may leave a station as cargo in a day. 0 for one that is unknown.</summary>
     public long ShippingFrom(StationId station) => Stations.GetValueOrDefault(station)?.ShippingPerDay ?? 0;
 
+    /// <summary>The same rules, but this station can load more in a day than all its shipments can ask for.</summary>
+    public EconomyRules WithUnbounded(StationId station) => this with { Stations = Stations.SetItem(station, Stations[station] with { ShippingPerDay = Most * Most }) };
+
     /// <summary>What the works of a station take and put out in a day if nothing holds them up.</summary>
     public (long Take, long Put) WorksOn(StationId station, string good)
     {

@@ -258,6 +258,36 @@ public class WatchTests
         Assert.Equal("You lead the Cinder Union", Open(government: "gov-c").Top.You);
     }
 
+    /// <summary>
+    /// A report of cargo at a foreign port does not say what is left there. Amber Quay sends steel to a port of another
+    /// nation every day and gets supplies from it. All pages of both leaders are read each half day, before and after it lands.
+    /// </summary>
+    [Theory]
+    [InlineData("gov-a", "st-a1")]
+    [InlineData("gov-b", "st-b1")]
+    public void Shipments_to_and_from_another_nation_leave_no_page_blank(string government, string own)
+    {
+        var run = Open(x => x["economy"]!["shipments"] = JsonNode.Parse("""
+            [{"from":"st-a1","to":"st-b1","good":"steel","amount":3},{"from":"st-b1","to":"st-a1","good":"supplies","amount":2}]
+            """), government);
+        for (var half = 0; half < 20; half++)
+        {
+            run.Advance(720);
+            Assert.DoesNotContain(Lists.SelectMany(run.List), x => string.IsNullOrWhiteSpace(x.Title) || string.IsNullOrWhiteSpace(x.Text));
+            foreach (var station in run.Map.Stations)
+                Assert.All(Page(run, station.Id), x => Assert.Matches(@"^[^:]+: \S.*[^\s:]$", x));
+            var fuel = run.Campaign.Read($"leader:{government}", new(own))!.Goods.Single(x => x.Good == "fuel").Stock;
+            Assert.Equal(fuel, run.Map.Stations.Single(x => x.Id == own).Fuel);
+            Assert.Contains(Page(run, own), x => x.StartsWith($"Fuel: {fuel} t", StringComparison.Ordinal) || x.StartsWith("Fuel: ! ", StringComparison.Ordinal));
+        }
+        // Both ways have landed, and at the other end the leader was told no stock.
+        var told = run.Campaign.Reports($"leader:{government}");
+        var landed = told.Where(x => x.Kind == EventKind.CargoArrived).ToList();
+        Assert.Contains(landed, x => x.Facts.Station == own);
+        Assert.Contains(landed, x => x.Facts.Station != own);
+        Assert.All(landed.Where(x => x.Facts.Station != own), x => Assert.Null(x.Facts.Left));
+    }
+
     /// <summary>Every page that a list or a page leads to, whoever is led and on a late day.</summary>
     [Fact]
     public void No_page_gives_an_order_or_leads_to_one_and_none_tells_of_other_nations()
