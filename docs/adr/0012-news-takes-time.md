@@ -40,7 +40,7 @@ A station's office hears of its own port at once even while its holder is away, 
 
 A sailing that is still news is not shown either: whatever depends on it is left out until the news come, or until the person sees the ship in the port where she is. What an office of hers has read counts as read. That something is left out can be noticed. To show the forecast as before the sailing, the campaign would have to be taken back.
 
-**Across a border nobody reads the stocks of the other side** (added 2026-12-28). A report of cargo says what was left in a port, and only the leader of that port is shown it. Of a station abroad an office knows the shipments to its own government and no others. So it counts on the whole amount, even where the sender has too little, or too few ships for all whom it serves. That such a sender falls short shows only when less arrives.
+**Across a border nobody reads the stocks of the other side** (added 2026-12-28). A report of cargo says what was left in a port, and only the leader of that port is shown it. Of a station abroad an office knows the shipments to its own government and no others. So it counts on the whole amount, even where the sender has too little, or too few ships for all whom it serves. That such a sender falls short shows only when a smaller sailing is reported, or none is.
 
 **A reason gives nothing away.** Whoever sees at the deadline that a convoy or a person is not there, but has not heard of the sailing or the delay, reads only that nobody came. Who decided it is in the news.
 
