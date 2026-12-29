@@ -1,6 +1,6 @@
 # Orders for a station: keep back, build, research
 
-Status: part A is built, 2026-12-27. Parts B and C are planned. Part 3 of [the economy](economy-wiring.md).
+Status: built. Part A on 2026-12-27, part B on 2026-12-28 and part C on 2026-12-29. Part 3 of [the economy](economy-wiring.md).
 
 **Goal.** A player keeps a good back, lays down a hull and begins the project. Each order is carried out or refused with its reason, survives a reload, and is heard of like other news. A finished hull becomes a ship that can sail.
 

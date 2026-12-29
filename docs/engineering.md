@@ -17,8 +17,18 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
-- **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
-- Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
+- **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
+- Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
+
+## 2026-12-29 · A finished hull becomes a ship
+
+Part C of the [station orders](plans/yard-orders.md), see the plan for [new ships](plans/new-ships.md) and [ADR-0014](adr/0014-ships-that-a-yard-builds.md).
+
+- **She sails from the minute in which her yard finishes her,** by the order of the fleet that was named. Her class says how fast. A class that does not say it gives no ship, so older files play as before.
+- **Changed from the plan:** the office of her fleet hears of her too. The plan told only the yard's office and the leader, and then the one office that may order her would not have known her.
+- **The scenario is no longer the list of ships.** The core now says which ships an office knows, and the desk takes its list from there.
+- **A planted fault found a real one.** An officer who sailed beside a new ship did not have her on the list of ships. Now those who sail together know each other, and whoever reads that a convoy has sailed knows each of its ships.
+- **Two findings of the review of standing shipments are closed here.** No test noticed when each port got all that a yard can load in a day. One does now. And an order for a standing shipment has the same upper limit as a scenario.
 
 ## 2026-12-28 · Cargo sails to other governments
 

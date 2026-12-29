@@ -226,7 +226,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
 
     /// <summary>
     /// The ships that a yard has finished and of which that is still news to come: neither this person nor an office of hers has read
-    /// of it or of a move of that ship, and she does not lie in the port where the person is.
+    /// of it or of a move of that ship, she does not lie in the port where the person is, and they do not sail together.
     /// </summary>
     /// <param name="office">Asked too, and alone if nobody holds it.</param>
     public IEnumerable<EscortId> UnheardShips(CampaignState state, string? person, string? office = null)
@@ -240,10 +240,12 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
             var known = state.Knowledge.Of(reader);
             // By index, because a copy of a long list takes longer than the search.
             for (var index = known.Count - 1; index >= 0 && known[index].Told.Minutes >= since; index--)
-                if (state.Events[known[index].Event].Facts.Ship is { } ship) told.Add(ship);
+                if (state.Events[known[index].Event] is { Facts.Ship: not null } item)
+                    told.UnionWith((item.Kind == EventKind.Departed ? ShipsOf(state, item) : [new(item.Facts.Ship)]).Select(x => x.Value));
         }
-        var here = person is null ? null : StationOf(state, person);
-        return fresh.Select(x => x.Key).Where(x => !told.Contains(x.Value) && (here is null || state.Fleet.Escorts[x].Station?.Value != here));
+        var (here, hers) = person is null ? (null, null) : (StationOf(state, person), ShipOf(state, person)?.Voyage);
+        return fresh.Select(x => (x.Key, Ship: state.Fleet.Escorts[x.Key])).Where(x => !told.Contains(x.Key.Value) && (here is null || x.Ship.Station?.Value != here)
+            && (hers is null || x.Ship.Voyage is not { } theirs || hers with { Pace = null } != theirs with { Pace = null })).Select(x => x.Key);
     }
 
     /// <summary>The posts for a trial: held as she was told. Whoever took one unheard is still appointed to it.</summary>

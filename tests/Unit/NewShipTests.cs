@@ -196,6 +196,42 @@ public class NewShipTests
         Assert.Null(Asked(campaign, Send(First, Home)));
     }
 
+    /// <summary>An officer who sails into the yard's port sees her there, although nobody has told of her. One who stays at sea does not.</summary>
+    [Fact]
+    public void An_officer_who_comes_into_port_sees_her()
+    {
+        var campaign = At(Give(Start(Sample(1440)), Yard, Escort), 9 * Day - 1101);
+        At(Give(campaign, Fleet, Send(new("sh-a4"), Home)), 9 * Day + 99);
+        Assert.Null(Known(campaign, Harbor));
+        At(campaign, 9 * Day + 100);
+        Assert.Equal(Home, campaign.State.Fleet.Escorts[new("sh-a4")].Station);
+        Assert.Null(Finished(campaign, Harbor));
+        Assert.NotNull(Known(campaign, Harbor));
+        Assert.Null(Known(campaign, Leader));
+    }
+
+    /// <summary>What an officer reads and sees herself counts for the office she holds. She sails beside the new ship, and the third port hears of neither.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_officer_who_sails_with_her_knows_her(bool convoy)
+    {
+        var campaign = At(Give(Start(Sailing(CargoTests.ThreePorts() with { NewsDelay = 1440 })), Yard, Escort), 9 * Day - 1);
+        At(Give(campaign, Fleet, convoy ? new SailConvoy(new("cv-1"), [First, new("sh-a1")]) : new MoveFleet(new("fl-a"), Home, Away)), 9 * Day + 1);
+        Assert.NotNull(campaign.State.Fleet.Escorts[First].Voyage);
+        Assert.DoesNotContain(campaign.Reports("po-a3"), x => x.Facts.Ship == First.Value);
+        // Every ship that a convoy has in the eyes of a reader is one that she knows, so her questions have an answer.
+        foreach (var command in new Command[] { Send(First), new SailConvoy(new("cv-1"), [First]), new MoveFleet(new("fl-a"), Home, Away), Escort })
+            foreach (var office in new[] { "po-a3", "ch-a1", Leader, Harbor }) _ = campaign.Preview(new Order(office, 99, command));
+        foreach (var office in new[] { "po-a3", "ch-a1" }) Assert.NotNull(Known(campaign, office));
+        Assert.NotNull(Known(At(campaign, 9 * Day + 1300), "po-a3"));
+        if (!convoy) return;
+        // She leaves the new ship behind. What she read of the convoy still tells of her.
+        At(Give(campaign, Fleet, Send(new("sh-a1"), Home)), 9 * Day + 1400);
+        Assert.NotNull(campaign.State.Fleet.Escorts[new("sh-a1")].Voyage);
+        Assert.NotNull(Known(campaign, "po-a3"));
+    }
+
     /// <summary>A post that nobody holds has only what its office was told.</summary>
     [Fact]
     public void An_office_without_a_holder_has_its_list_too()
