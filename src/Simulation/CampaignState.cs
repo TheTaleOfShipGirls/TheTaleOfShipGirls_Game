@@ -50,6 +50,8 @@ internal sealed record CampaignState(
     ImmutableSortedDictionary<string, int> Priorities,
     /// <summary>Fleets whose convoys sail without asking the leader.</summary>
     ImmutableSortedSet<string> Delegated,
+    /// <summary>Whose warships may use whose stations, and the fuel owed for it.</summary>
+    Agreements Agreements,
     /// <summary>Disruptions that were started, whether or not they had an effect.</summary>
     ImmutableSortedSet<string> Disruptions,
     Posts Posts,

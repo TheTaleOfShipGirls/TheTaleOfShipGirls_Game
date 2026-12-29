@@ -362,6 +362,17 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         };
     }
 
+    /// <summary>
+    /// For the trial of an order of this government: a port of another one does not tell how much fuel it has. So where her ships lie or
+    /// will land abroad there is enough, and only the order itself finds out.
+    /// </summary>
+    public CampaignState WithoutStocksAbroad(CampaignState state, string government) => state with
+    {
+        Stores = state.Fleet.Escorts.Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x.Key)) == government).Select(x => x.Value.Station ?? x.Value.Voyage!.To)
+            .Where(x => !IsOf(government, x)).Distinct().Aggregate(state.Stores, (stores, x) => stores.Stations[x] is var port
+                ? stores.WithStation(x, port with { Stock = port.Stock.SetItem(stores.ShipGood, EconomyRules.Most * EconomyRules.Most), Reserve = port.Reserve.SetItem(stores.ShipGood, 0) }) : stores)
+    };
+
     /// <summary>She sees the stock, or holds the office that keeps it.</summary>
     private bool IsThere(CampaignState state, string person, StationId station) =>
         news.StationOf(state, person) == station.Value || state.Posts.HolderOf(offices, offices.PostOf(station.Value)) == person;

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Maritime.Simulation.Economy;
+using Maritime.Simulation.Government;
 using Maritime.Simulation.Intelligence;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
@@ -76,7 +77,8 @@ internal static partial class StateCodec
             List(state.Stores.Sent.Select(x => new SavedSent(x.Key.From.Value, x.Key.To.Value, x.Value.Amount, x.Value.Event))),
             List(state.Stores.Shipments.SelectMany(x => x.Value)),
             List(state.Daybook.ShipmentChanges),
-            List(state.Fleet.Built.Values)), Options);
+            List(state.Fleet.Built.Values),
+            List(state.Agreements.All.Values)), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -221,6 +223,7 @@ internal static partial class StateCodec
         SetShipment set => new(order.Issuer, order.Number, Destination: set.To.Value, Station: set.From.Value, Good: set.Good, Amount: set.Amount),
         SetFleetPriority priority => new(order.Issuer, order.Number, Fleet: priority.Fleet.Value, Priority: priority.Priority),
         SetFleetDelegation delegation => new(order.Issuer, order.Number, Fleet: delegation.Fleet.Value, Delegated: delegation.IsDelegated),
+        SetAccess access => new(order.Issuer, order.Number, Guest: access.Guest, Access: access.IsAllowed),
         AppointOfficer appoint => new(order.Issuer, order.Number, Officer: appoint.Officer, Post: appoint.Post),
         AnswerLetter answer => new(order.Issuer, order.Number, Letter: answer.Letter, Answer: (int)answer.Answer),
         _ => throw new NotSupportedException(order.Command.GetType().Name)
@@ -258,7 +261,7 @@ internal sealed record SavedState(
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
     Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null,
     SavedProject[]? Projects = null, SavedCargo[]? Cargo = null, SavedSent[]? Sent = null,
-    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null);
+    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null, Access[]? Agreements = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);
@@ -288,7 +291,7 @@ internal sealed record SavedOrder(string Issuer, long Number, string? Escort = n
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,
     string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null, bool? Delegated = null,
-    string? Good = null, long? Amount = null, string? Hull = null, string? Project = null, GoodAmounts? Goods = null);
+    string? Good = null, long? Amount = null, string? Hull = null, string? Project = null, GoodAmounts? Goods = null, string? Guest = null, bool? Access = null);
 internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
     long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
     string? Disruption = null, string[]? Lots = null);

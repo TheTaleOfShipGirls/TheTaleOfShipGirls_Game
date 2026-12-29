@@ -458,6 +458,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         SendCargo send => $"Send {send.Goods} from {story.NameOf(send.From.Value)} to {story.NameOf(send.To.Value)}",
         BeginProject begin => $"Begin the project for {story.NameOf(begin.Station.Value)}",
         SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",
+        SetAccess access => $"{(access.IsAllowed ? "Let" : "No longer let")} the warships of {story.NameOf(access.Guest)} use our stations",
         SetFleetDelegation delegation => $"{(delegation.IsDelegated ? "Let" : "No longer let")} {story.NameOf(delegation.Fleet.Value)} decide on its convoys alone",
         _ => throw new NotSupportedException(command.GetType().Name)
     };

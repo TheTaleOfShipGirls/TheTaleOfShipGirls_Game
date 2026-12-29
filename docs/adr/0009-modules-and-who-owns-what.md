@@ -18,9 +18,9 @@ One program, split into modules. Each module is the only writer of its state. Ot
 | Operations | Fleets, hulls, voyages, convoys | `Simulation/Operations` |
 | People | Officers, trust, promises, letters, memory | `Simulation/People` holds the state. Most of its rules are in `PeopleRules.cs`, above the modules |
 | Intelligence | Who knows what, and since when | `Simulation/Intelligence`: what each reader knows, and what a report shows. Who is told is still decided in `PeopleRules.cs` |
-| Battle | An engagement while it lasts | None |
-| Narrative | Written events with choices and deadlines | None. Letters belong to People |
-| Planning | Nothing. Gives ordinary orders for nations no player runs | None |
+| Battle | An engagement while it lasts | `Simulation/Battle`: two sides meet, and one result comes after a set time. Not connected to the campaign yet |
+| Narrative | Written events with choices and deadlines | `Simulation/Narrative`: opens, lapses and closes written events. Not connected to the campaign yet. Letters belong to People |
+| Planning | Nothing. Gives ordinary orders for nations no player runs | `Simulation/Planning`: proposes orders from what a nation knows. Not connected to the campaign yet |
 | Interface | Nothing. Reads queries and sends commands | `Hosts/Desk` and `Hosts/Desktop` |
 
 **Dependencies.** Contracts lie at the bottom. A module depends on Contracts and never on another module, on the files above the modules, or on a host. What one module has to ask another is an interface in Contracts: Operations asks `ISeaRoutes` for a distance. Planning and Interface see only what Intelligence lets their viewer know.
