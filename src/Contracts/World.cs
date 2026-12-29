@@ -43,6 +43,6 @@ public interface ISeaRoutes
 {
     bool Contains(StationId station);
 
-    /// <summary>Nautical miles along a direct route, or null when there is none.</summary>
+    /// <summary>Nautical miles along the shortest way over the routes, past any stations, or null when none leads there. A world of version 1 has direct routes only.</summary>
     int? Distance(StationId from, StationId to);
 }

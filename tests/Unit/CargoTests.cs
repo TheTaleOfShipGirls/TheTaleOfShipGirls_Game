@@ -191,7 +191,7 @@ public class CargoTests
     {
         { EconomyCodes.NoShipping, new(new("st-a3"), Home, Of(("supplies", 1))) },
         { OrderCodes.AlreadyThere, Send(5, Home) },
-        { OrderCodes.NoRoute, new(Away, Third, Of(("supplies", 1))) },
+        { OrderCodes.NoRoute, Send(1, new("st-a4")) },
         { OrderCodes.UnknownStation, Send(5, new("st-x")) },
         { OrderCodes.UnknownStation, new(new("st-x"), Away, Of(("supplies", 1))) },
         { EconomyCodes.UnknownGood, new(Home, Away, Of(("supplies", 1), ("tea", 1))) },
@@ -207,10 +207,13 @@ public class CargoTests
     [MemberData(nameof(Refusals))]
     public void Every_refusal_comes_in_the_check_and_in_the_order(string code, SendCargo send)
     {
+        // No route reaches the last port.
         var file = ThreePorts();
         file = file with
         {
-            Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a3" ? x with { ShippingPerDay = 0 } : x)] }
+            Stations = [.. file.Stations, new("st-a4", "gov-a")],
+            Posts = [.. file.Posts, new("po-a4", Post.StationKind, "st-a4", null)],
+            Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a3" ? x with { ShippingPerDay = 0 } : x), new("st-a4", "port")] }
         };
         var office = send.From.Value switch { "st-a2" => Harbor, "st-a3" => "po-a3", _ => Yard };
         foreach (var instructed in new[] { null, Leader })

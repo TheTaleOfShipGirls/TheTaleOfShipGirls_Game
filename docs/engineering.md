@@ -29,6 +29,16 @@ B3 of the plan for [cargo](plans/cargo.md). One sailing or a standing shipment m
 - **The receiver counts on the whole amount.** Anything less would tell it what the sender has or whom else it serves. The first version still limited it to what the sender can load in a day, which told that figure. The review found it.
 - **Four of eleven planted faults went unnoticed at first.** Each has a test now. One condition had no effect and was removed.
 
+## 2026-12-28 · Ships sail over several routes
+
+The first part of the plan for [moving fleets](plans/fleet-moves.md), see [ADR-0013](adr/0013-ways-over-several-routes.md).
+
+- **Every voyage takes the shortest way over the routes:** ships, convoys and cargo. So an officer can sail to a vacant post that no direct route reaches.
+- **One order moves all ships of a fleet that lie in a station,** as fast as the slowest. The core also says what a move to each station would take and what would refuse it.
+- **Changed from the plan:** older saves still load, because the ways of the published samples stay as they are.
+- **The tests found that the pace of a ship was not saved.** Every save with a slowed ship at sea was refused when loaded.
+- **The review found that the check of an order told of an unheard delay.** That was so for every order, not only for a move. It now answers from what the leader has heard, like the offers and the forecast. It also found that a ship with an order of its own could hide that fuel is scarce, so that no draw was held.
+
 ## 2026-12-28 · A station sends goods every day
 
 B2 of the plan for [cargo](plans/cargo.md): standing shipments, set by an order or listed in the scenario. A world can now keep itself supplied without an order. A test plays a year of it.

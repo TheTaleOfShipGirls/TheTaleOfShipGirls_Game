@@ -64,8 +64,8 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 
 ## Choices
 
-- **Until B3 only to stations of the same government, and on a direct route.** The wider case is not free: another government has to hear of what it gets.
-- **To other governments, since B3.** All are at peace until war exists, so every government takes the cargo of every other one. A way for a scenario or a leader to forbid it comes with the agreements in the plan for moving fleets. Nothing is said about prices, and nothing is counted as owed. The sender pays the fuel. A shipment in the scenario is the trade agreement for now.
+- **Until B3 only to stations of the same government.** At first on a direct route, and since [moves over several routes](fleet-moves.md) on the shortest way. The wider case is not free: another government has to hear of what it gets.
+- **To other governments, since B3.** All are at peace until war exists, so every government takes the cargo of every other one. A way for a scenario or a leader to forbid it comes with the agreements in the plan for [moving fleets](fleet-moves.md). Nothing is said about prices, and nothing is counted as owed. The sender pays the fuel. A shipment in the scenario is the trade agreement for now.
 - **Across a border each side reads what it is part of, and no stocks.** The receiving port and its leader hear of a sailing, a landing, and a shipment to them that is set or ended. The sender's leader hears of the landing. What a report says was left in a port is for the leader of that port. Of a foreign sender they know only the shipments to themselves, so they count on the whole amount, even if its capacity is too small for all.
 - **No escort is needed, and none can be given yet.** A warship sails only by an order of her fleet. Until battles exist nothing attacks a cargo, so nothing sinks.
 - **The planned convoys of a scenario stay without cargo.** The Economy module could load them, but no order would say what.

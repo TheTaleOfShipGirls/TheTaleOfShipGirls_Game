@@ -29,7 +29,8 @@ public class StoredSaveTests
     private static readonly Scenario Trading = Scenario.From(CargoTests.Shipping(SupplyTests.World(360)));
     /// <summary>With shipments that stand from the start.</summary>
     private static readonly Scenario Shipping = Scenario.From(ShipmentTests.World);
-    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    private static readonly Scenario Moving = Scenario.From(MoveTests.World());
+    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -136,6 +137,9 @@ public class StoredSaveTests
 
         // Two shipments sail each day. One has ended and another was raised, of which nobody has heard, and an order for a third waits.
         yield return ("save-shipments", ShipmentTests.Busy());
+
+        // A fleet is under way over two routes, and the order for its other ships waits.
+        yield return ("save-moves", MoveTests.Busy());
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -171,6 +175,7 @@ public class StoredSaveTests
     [InlineData("save-yard", "203541a7ca5839a900b1b5247ad9c801c25f59836934db80c03a029dd5ca2770")]
     [InlineData("save-cargo", "8d958ac11d7ab54184477249cfc722dbbd7c5e0e6abe3f71b710303d60f5671c")]
     [InlineData("save-shipments", "ddab3273c051c5bda9793460fc324e769a2ddb3b05144fef39e3bdf67bcad8f3")]
+    [InlineData("save-moves", "e1d0cd2a457149708537296360342b04e43db86e578fd393454d1be84d685922")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
