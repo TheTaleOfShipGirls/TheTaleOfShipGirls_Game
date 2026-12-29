@@ -277,6 +277,66 @@ public class AccessTests
         }
     }
 
+    /// <summary>
+    /// Two guests draw for the same fuel again and again. The same one wins each time when the play is repeated, saved and loaded every few
+    /// hours, stepped otherwise, cut after a day, or when the two orders are given the other way round.
+    /// </summary>
+    [Fact]
+    public void Guests_draw_the_same_however_it_is_played()
+    {
+        const int rounds = 10;
+        var draws = Play();
+        Assert.Equal(rounds, draws.Count);
+        Assert.Equal(2, draws.Select(x => x.Split(' ')[0]).Distinct().Count());
+        Assert.Equal(draws, Play());
+        Assert.Equal(draws, Play(step: 377, reloads: true));
+        Assert.Equal(draws, Play(days: 1));
+        Assert.Equal(draws, Play(days: 1, step: 611, reloads: true));
+        Assert.Equal(draws, Play(isReversed: true));
+        Assert.NotEqual(draws, Play(seed: 8));
+
+        static List<string> Play(int days = 100, int step = int.MaxValue, bool reloads = false, bool isReversed = false, ulong seed = 7)
+        {
+            var file = World(360, Ours, Theirs);
+            // Enough fuel everywhere for all rounds.
+            file = file with { HistoryDays = days, Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x with { Opening = new Dictionary<string, long> { ["fuel"] = 5000 } })] } };
+            var scenario = Scenario.From(file);
+            var campaign = Campaign.Start(scenario, seed);
+            var results = new List<string>();
+            (string Office, string Ship, StationId Home)[] guests = [(FleetPost, "sh-a1", A), ("po-cf", "sh-c1", C)];
+            if (isReversed) Array.Reverse(guests);
+            for (var round = 0; round < rounds; round++)
+            {
+                // They draw in the middle of a day, so that no close changes the stock between two orders.
+                var start = round * 5 * Day;
+                foreach (var (office, ship, _) in guests) Give(campaign, office, Send(X, ship));
+                Go(start + 2 * Day + 600);
+                Give(campaign, HostYard, new SetReserve(X, "fuel", Fuel(campaign, X) - 24));
+                Go(campaign.Now.Minutes + 1);
+                foreach (var (office, ship, home) in guests) Give(campaign, office, Send(home, ship));
+                Go(campaign.Now.Minutes + 1);
+                var winner = Assert.Single(guests, x => campaign.State.Fleet.Escorts[new(x.Ship)].Voyage is not null);
+                results.Add($"{winner.Office} {string.Join(',', campaign.State.Log.OfType<LotsDrawn>().Last().Offices)} {campaign.State.Random.Positions["fuel-lots"]}");
+                Give(campaign, HostYard, new SetReserve(X, "fuel", 0));
+                Go(campaign.Now.Minutes + 1);
+                foreach (var (office, ship, home) in guests.Where(x => x != winner)) Give(campaign, office, Send(home, ship));
+                Go(start + 5 * Day);
+                Assert.All(guests, x => Assert.Equal(x.Home, campaign.State.Fleet.Escorts[new(x.Ship)].Station));
+            }
+            Assert.Equal(days == 1, campaign.State.Events.First > 1);
+            return results;
+
+            void Go(long until)
+            {
+                while (campaign.Now.Minutes < until)
+                {
+                    At(campaign, Math.Min(until, campaign.Now.Minutes + step));
+                    if (reloads) campaign = Campaign.Load(scenario, campaign.Save());
+                }
+            }
+        }
+    }
+
     /// <summary>Two orders for one ship keep their sequence abroad as at home: the leader's first, then the older.</summary>
     [Fact]
     public void Two_orders_for_one_ship_abroad_keep_their_sequence()
