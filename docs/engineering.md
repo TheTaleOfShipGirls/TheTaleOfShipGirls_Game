@@ -20,6 +20,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
 - Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
 
+## 2026-12-29 · A gate before a merge
+
+`python3 tools/gate.py <number>` says on one screen whether a pull request can be merged, and exits with 0 only if nothing is off. Until now whoever merged looked these things up by hand.
+
+- **It holds for two commits.** The head and `main` are read at the start and again after the check. If one moved, the result does not count.
+- **It says where, not what.** A leaked path, address or name is reported by its file and line, so that the report itself can be passed on. The names of private repositories are asked from GitHub when it runs and stand nowhere in this repository.
+- **The code of a fork is not run** unless that is accepted by name, because the check runs on the computer of whoever merges.
+- **It is a help and not a lock.** It never merges, and nothing forces anyone to run it. Pictures are not read, only named.
+
 ## 2026-12-29 · The parts of the check run at the same time
 
 - **On the hosted Mac 255 of 512 seconds passed before the long convoy scene began.** Building took 22 seconds, formatting 13, the unit tests 132, the program checks 67 and the first scenes 20. The convoy check then took 257. On Linux it was 190 of 311 seconds. After the build and the first scenes, everything now runs side by side, so the convoy check sets the time.

@@ -73,6 +73,7 @@ fi
 part format dotnet format whitespace Maritime.slnx --verify-no-changes --no-restore
 part unit dotnet run --project tests/Unit --no-build
 part programs python3 tests/check.py
+part gate python3 -B tests/gate_tests.py
 echo "Running: ${names[*]}"
 failed=()
 for i in "${!jobs[@]}"; do
