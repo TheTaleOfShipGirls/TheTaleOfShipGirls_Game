@@ -7,6 +7,8 @@ names=() jobs=() out=$(mktemp -d) home= hang=
 stop() {
     # Each part has a process group of its own, so that an engine it started ends with it.
     for job in ${jobs[@]+"${jobs[@]}"}; do kill -- "-$job" 2>/dev/null || true; done
+    # What was not shown yet, so that a check that ran out of time says how far it came.
+    cat "$out"/* 2>/dev/null || true
     rm -rf "$out" ${home:+"$home"} ${hang:+"$hang"}
 }
 trap stop EXIT
@@ -79,6 +81,7 @@ failed=()
 for i in "${!jobs[@]}"; do
     wait "${jobs[i]}" || failed+=("${names[i]}")
     cat "$out/${names[i]}"
+    rm "$out/${names[i]}"
 done
 jobs=()
 ((${#failed[@]} == 0)) || { echo "Failed: ${failed[*]}" >&2; exit 1; }
