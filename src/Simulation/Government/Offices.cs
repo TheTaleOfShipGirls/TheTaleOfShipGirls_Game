@@ -44,6 +44,11 @@ public sealed class Offices
 
     public bool IsLeaders(string id) => Find(id) is { Kind: OfficeKind.Leader };
 
+    public bool HasGovernment(string id) => Find(LeaderOf(id)) is not null;
+
+    /// <summary>The offices at a station that see the ships of a fleet come and go. In a port of another government its leader hears of them too.</summary>
+    public string[] HostsOf(StationId station, FleetId fleet) => GovernmentOf(station) == GovernmentOf(fleet) ? [PostOf(station.Value)] : [PostOf(station.Value), LeaderOf(GovernmentOf(station))];
+
     /// <summary>The offices that are told of every movement and delay of a fleet.</summary>
     public string[] MoversOf(FleetId fleet) => [PostOf(fleet.Value), LeaderOf(GovernmentOf(fleet))];
 
@@ -65,6 +70,7 @@ public sealed class Offices
         SetShipment set => ("shipment", set.From.Value),
         SetFleetPriority priority => ("fleet", priority.Fleet.Value),
         SetFleetDelegation delegation => ("delegation", delegation.Fleet.Value),
+        SetAccess access => ("access", access.Guest),
         AppointOfficer appoint => ("officer", appoint.Officer),
         AnswerLetter answer => ("letter", answer.Letter),
         _ => throw new NotSupportedException(command.GetType().Name)
@@ -83,6 +89,7 @@ public sealed class Offices
             SetFuelReserve or SetReserve or LayDownHull or SendCargo or SetShipment => office.Kind == OfficeKind.Station && office.Of == subject,
             SetFleetPriority or SetFleetDelegation or BeginProject => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
             AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,
+            SetAccess => office.Kind == OfficeKind.Leader,
             // Whose letter it is, the letter says.
             AnswerLetter => true,
             _ => false

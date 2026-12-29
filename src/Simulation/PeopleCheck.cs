@@ -23,12 +23,13 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
                 && state.Knowledge.OnTheWay.IsEmpty
                 && passages.Ships.IsEmpty && passages.Convoys.IsEmpty;
 
-        // Ships stay in stations of their own government.
+        // A ship lies abroad only if her last voyage led there. Whether she was admitted then may be cut with its day.
         foreach (var (id, ship) in state.Fleet.Escorts)
         {
             var home = offices.GovernmentOf(state.Fleet.FleetOf(id));
             StationId[] places = ship.Voyage is { } voyage ? [voyage.From, voyage.To] : [ship.Station!.Value];
-            if (places.Any(place => offices.GovernmentOf(place) != home)) return false;
+            if (places.Any(place => offices.GovernmentOf(place) != home) && !(passages.Ships.GetValueOrDefault(id.Value)?.Facts is { } sailed
+                && sailed.To == places[^1].Value && (places.Length == 1 || sailed.From == places[0].Value))) return false;
         }
         return state.Convoys.Voyages.All(pair => characters.ContainsKey(pair.Value.By))
             && posts.Fits(offices, id => characters.GetValueOrDefault(id) is { Escort: not null } officer ? officer.Government : null)
@@ -44,7 +45,7 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             && Subjects(EventKind.CommitmentJudged).SequenceEqual(society.Commitments.Values.Where(x => x.Outcome != Outcome.Open).Select(x => x.Id))
             && Subjects(EventKind.LetterSent).SequenceEqual(society.Letters.Keys)
             && Subjects(EventKind.LetterClosed).SequenceEqual(society.Letters.Values.Where(x => x.Answer is not null).Select(x => x.Id))
-            && Knows(state) && CarriesForward(state) && HasNews(state, now)
+            && Knows(state) && CarriesForward(state) && HasNews(state, now) && HasAgreements(state)
             // An arrival is reported from its departure. A convoy can be late, any other ship comes when it was planned.
             && state.Fleet.Escorts.Where(pair => pair.Value.Voyage is not null).All(pair =>
                 passages.Ships.GetValueOrDefault(pair.Key.Value) is { } sailed && events.Find(sailed.Departure)?.Time == pair.Value.Voyage!.Departed
@@ -71,6 +72,31 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
         bool IsReference(string order) => order.LastIndexOf('/') is > 0 and var at && offices.Find(order[..at]) is not null
             && long.TryParse(order.AsSpan(at + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
             && number >= 1 && state.LastOrders.GetValueOrDefault(order[..at])?.Number >= number;
+    }
+
+    /// <summary>Whether the agreements and the fuel that is owed are those that the record leads to, as far as it is kept.</summary>
+    private bool HasAgreements(CampaignState state)
+    {
+        var (begun, isWhole) = (Agreements.From(scenario.Details), state.Events.First == 1);
+        var changes = new Dictionary<(string Host, string Guest), bool>();
+        var taken = new Dictionary<(string Host, string Guest), long>();
+        foreach (var item in state.Events.Kept)
+        {
+            if (item is { Kind: EventKind.AccessGranted or EventKind.AccessEnded })
+            {
+                if (item.Facts is not { Office: { } office, Subject: { } other } || offices.Find(office) is not { Kind: OfficeKind.Leader } leader || !offices.HasGovernment(other) || other == leader.Government) return false;
+                changes[(leader.Government, other)] = item.Kind == EventKind.AccessGranted;
+            }
+            else if (item is { Kind: EventKind.Departed, Facts: { From: { } from, Ship: { } ship, Fuel: { } fuel } } && state.Stores.Stations.ContainsKey(new(from)) && state.Fleet.Escorts.ContainsKey(new(ship))
+                && (offices.GovernmentOf(new StationId(from)), offices.GovernmentOf(state.Fleet.FleetOf(new(ship)))) is var (host, guest) && host != guest)
+                taken[(host, guest)] = taken.GetValueOrDefault((host, guest)) + fuel;
+        }
+        return state.Agreements.All.Values.All(x => x.Owed is >= 0 and <= long.MaxValue / 4 && (x.IsAllowed || x.Owed > 0) && x.Host != x.Guest && offices.HasGovernment(x.Host) && offices.HasGovernment(x.Guest))
+            && changes.All(x => state.Agreements.Between(x.Key.Host, x.Key.Guest).IsAllowed == x.Value)
+            && taken.All(x => state.Agreements.Between(x.Key.Host, x.Key.Guest).Owed >= x.Value)
+            // Before anything is cut the record tells all of it.
+            && (!isWhole || state.Agreements.All.Values.Concat(begun.All.Values).All(x => state.Agreements.Between(x.Host, x.Guest) is var now
+                && now.IsAllowed == (changes.TryGetValue((x.Host, x.Guest), out var changed) ? changed : begun.Between(x.Host, x.Guest).IsAllowed) && now.Owed == taken.GetValueOrDefault((x.Host, x.Guest))));
     }
 
     /// <summary>Someone knows of every event or will, except of a cause that nobody may know.</summary>

@@ -89,7 +89,9 @@ internal sealed record Knowledge
     /// <summary>What a reader is shown of an event that she knows.</summary>
     /// <param name="isOfHers">Whether the stocks that the event tells of are those of her own government.</param>
     public static Report Show(Known known, EventKind kind, SimTime time, EventFacts facts, string? order, bool isOfHers) => new(
-        known.Number, kind, time, known.Told, known.Reason, known.IsLeader && isOfHers ? facts : facts with { Fuel = null, FuelLeft = null, Left = null },
+        known.Number, kind, time, known.Told, known.Reason, !known.IsLeader ? facts with { Fuel = null, FuelLeft = null, Left = null }
+            // What her own ships took abroad is owed, so she may know it.
+            : isOfHers ? facts : facts with { Fuel = kind == EventKind.Departed ? facts.Fuel : null, FuelLeft = null, Left = null },
         known.IsIssuer ? long.Parse(order![(order!.LastIndexOf('/') + 1)..], System.Globalization.CultureInfo.InvariantCulture) : null);
 
     /// <summary>Whether loaded knowledge fits the record: numbers in sequence, no reader nobody knows, and every silence from an event.</summary>

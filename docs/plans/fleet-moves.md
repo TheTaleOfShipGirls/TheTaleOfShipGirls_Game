@@ -1,6 +1,6 @@
 # Fleets go anywhere: moves, agreements, stays
 
-Status: part A is built, 2026-12-28. B was made smaller on 2026-12-29 and is next, C is proposed. Step 4 of the plan for a thin and complete game.
+Status: part A is built, 2026-12-28, and part B, 2026-12-29. C is next. Step 4 of the plan for a thin and complete game.
 
 **Goal.** A leader sends a fleet from any station to any other of her government, over as many routes as it takes. With an agreement it may use the stations of another government. It can also lie in a station's waters for some days and come home. Each order is carried out or refused with its reason, survives a reload, and is heard of like other news.
 
@@ -70,6 +70,7 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 - **Who hears of it.** Both leaders of an agreement. Of a landing and a sailing the port and its leader too, as anyone who is there.
 - **What is owed is a figure of both leaders.** Each counts it from the sailings she has heard of. The host's leader reads of each, because it happens in her port, and the guest's because it is her ship.
 - **Whether it is allowed is news like any other.** The order asks the truth. Offers, checks and forecasts ask what the person who decides has heard.
+- **Those at home take scarce fuel first.** Fleets of the port's own government go before its guests. Among guests a draw decides, because the priority that one government gives its fleets says nothing to another.
 - **She has to be able to go home.** A ship in a foreign port may always sail to her own government's stations, with or without the agreement.
 
 ## Choices for C

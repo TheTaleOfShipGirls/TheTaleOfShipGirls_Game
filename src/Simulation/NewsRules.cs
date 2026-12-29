@@ -211,6 +211,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     public CampaignState WithoutUnheard(CampaignState state, string? person, string office)
     {
         if (Delay == 0) return state;
+        if (offices.Find(office) is { } asking) state = state with { Agreements = AgreementsAsTold(state, asking.Government) };
         var unknown = UnheardShips(state, person, office).ToHashSet();
         if (person is null) return Without(state, unknown);
         var unheard = Unheard(state, person, state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.Departed));
@@ -263,6 +264,21 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         return fresh.Select(x => (x.Key, Ship: state.Fleet.Escorts[x.Key])).Where(x => !told.Contains(x.Key.Value) && (here is null || x.Ship.Station?.Value != here)
             && (hers is null || x.Ship.Voyage is not { } theirs || hers with { Pace = null } != theirs with { Pace = null })).Select(x => x.Key);
     }
+
+    /// <summary>
+    /// Who admits the warships of this government, for all that has reached it. Whoever ends or grants it knows it at once, and the word
+    /// takes the same time to everyone of the other government.
+    /// </summary>
+    public Agreements AgreementsAsTold(CampaignState state, string government) => state.Knowledge.OnTheWay.Keys.Reverse().Select(x => state.Events[x])
+        .Where(x => x.Kind is EventKind.AccessGranted or EventKind.AccessEnded && x.Facts.Subject == government)
+        // An event is only written when something changed, so before it the opposite was true.
+        .Aggregate(state.Agreements, (all, x) => all.Allow(offices.Find(x.Facts.Office!)!.Government, government, x.Kind == EventKind.AccessEnded));
+
+    /// <summary>The fuel that ships took abroad, without what is still news to come for this office.</summary>
+    public long OwedAsTold(CampaignState state, string office, string host, string guest) => state.Agreements.Between(host, guest).Owed
+        - state.Knowledge.OnTheWay.Values.Where(x => x.Readers.Any(reader => reader.Id == office)).Select(x => state.Events[x.Event])
+            .Where(x => x.Kind == EventKind.Departed && offices.GovernmentOf(new StationId(x.Facts.From!)) == host && offices.GovernmentOf(state.Fleet.FleetOf(new(x.Facts.Ship!))) == guest)
+            .Sum(x => x.Facts.Fuel ?? 0);
 
     /// <summary>The posts for a trial: held as she was told. Whoever took one unheard is still appointed to it.</summary>
     private Posts PostsKnownTo(CampaignState state, string person)
