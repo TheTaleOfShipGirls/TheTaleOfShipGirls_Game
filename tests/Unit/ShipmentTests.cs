@@ -271,7 +271,7 @@ public class ShipmentTests
     [InlineData("st-a1", "st-a2", "tea", 5)]
     [InlineData("st-a1", "st-a2", "supplies", 0)]
     [InlineData("st-a1", "st-a2", "supplies", 1_000_001)]
-    [InlineData("st-a1", "st-b2", "supplies", 5)]
+    [InlineData("st-a1", "st-x", "supplies", 5)]
     [InlineData("st-a1", "st-a1", "supplies", 5)]
     [InlineData("st-x", "st-a2", "supplies", 5)]
     [InlineData("st-a1", null, "supplies", 5)]

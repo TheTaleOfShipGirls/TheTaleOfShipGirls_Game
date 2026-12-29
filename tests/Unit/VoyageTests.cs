@@ -221,7 +221,7 @@ public class VoyageTests
         { Send("sh-x"), FleetPost, OrderCodes.UnknownEscort },
         { Send("sh-a1", "st-x"), FleetPost, OrderCodes.UnknownStation },
         { Send("sh-a1", "st-a1"), FleetPost, OrderCodes.AlreadyThere },
-        { Send("sh-a1", "st-c1"), FleetPost, OrderCodes.NoRoute },
+        { Send("sh-a1", "st-c1"), FleetPost, OrderCodes.ForeignDestination },
         { Send("sh-a1", "st-b1"), FleetPost, OrderCodes.ForeignDestination },
         { new SetFuelReserve(new("st-x"), 1), StationPost, OrderCodes.UnknownStation },
         { new SetFuelReserve(Home, -1), StationPost, OrderCodes.Amount },

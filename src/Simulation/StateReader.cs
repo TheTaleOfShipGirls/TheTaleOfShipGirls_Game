@@ -234,7 +234,7 @@ internal static partial class StateCodec
     {
         { Station: { } station, Voyage: null } => EscortState.DockedAt(new(station)),
         { Station: null, Voyage: { } v } => EscortState.On(new(new(v.From), new(v.To), new(v.Departed), new(v.Arrives),
-            v.Convoy is null ? null : new ConvoyId(v.Convoy))),
+            v.Convoy is null ? null : new ConvoyId(v.Convoy), v.Pace)),
         _ => throw Invalid()
     };
 
@@ -258,6 +258,7 @@ internal static partial class StateCodec
         { Escort: { } escort, Destination: { } destination } => new DispatchEscort(new(escort), new(destination)),
         { Convoy: { } convoy, Escorts: { } escorts } => new SailConvoy(new(convoy), escorts.Select(ship => new EscortId(ship))),
         { Station: { } from, Destination: { } to, Goods: { } goods } => new SendCargo(new(from), new(to), goods),
+        { Station: { } from, Destination: { } to, Fleet: { } fleet } => new MoveFleet(new(fleet), new(from), new(to)),
         { Station: { } station, Reserve: { } reserve } => new SetFuelReserve(new(station), reserve),
         { Station: { } from, Destination: { } to, Good: { } good, Amount: { } amount } => new SetShipment(new(from), new(to), good, amount),
         { Station: { } station, Good: { } good, Amount: { } amount } => new SetReserve(new(station), good, amount),
