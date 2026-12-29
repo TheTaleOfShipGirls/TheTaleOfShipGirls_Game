@@ -8,16 +8,26 @@ internal sealed class Story
 {
     private readonly LeaderFacts facts;
     private readonly IReadOnlyList<Report> convoy;
+    /// <summary>The first day that is kept whole, looked up once.</summary>
+    private readonly Lazy<long?> keptFrom;
+    private readonly Lazy<string?> leadersPort;
+    private readonly Dictionary<string, string?> ports;
 
-    public Story(LeaderFacts facts, SimTime asOf)
+    /// <param name="before">An earlier story, if no ship and no leader has moved since. What was looked up for it still holds.</param>
+    public Story(LeaderFacts facts, SimTime asOf, Story? before = null)
     {
         (this.facts, AsOf) = (facts, asOf);
+        keptFrom = new(() => facts.Kept.FromDay);
+        leadersPort = before?.leadersPort ?? new(() => facts.LeadersPort);
+        ports = before?.ports ?? new(StringComparer.Ordinal);
         Told = [.. facts.Reports.Where(x => x.Told <= asOf)];
-        convoy = [.. Told.Where(x => x.Facts.Convoy == facts.Convoy.Id)];
+        convoy = !HasConvoy ? [] : [.. Told.Where(x => x.Facts.Convoy == facts.Convoy.Id)];
     }
 
     public SimTime AsOf { get; }
     public IReadOnlyList<Report> Told { get; }
+    /// <summary>Without a scripted convoy, only names and places may be read here.</summary>
+    public bool HasConvoy => facts.World.Fixture is { Convoys.Length: > 0 };
     public Convoy Plan => facts.Convoy;
     public string Name => ConvoyName(Plan.Id);
     public static string ConvoyName(string id) => $"Convoy {id.ToUpperInvariant()}";
@@ -90,16 +100,23 @@ internal sealed class Story
     public string NameOf(string id) => facts.World.Names.GetValueOrDefault(id, id);
     public string NamesOf(IEnumerable<string> ids) => List(ids.Select(NameOf));
 
+    public Link PersonLink(string id) => new(Place.Person, id, NameOf(id));
     public string HolderName(Post post) => facts.HolderOf(post) is { } holder ? NameOf(holder) : "nobody";
 
     public Ship? ShipOf(string person) => facts.World.Characters.Single(x => x.Id == person).Escort is { } ship ? facts.World.Escorts.Single(x => x.Id == ship) : null;
     public string? PersonOf(string ship) => facts.World.Characters.FirstOrDefault(x => x.Escort == ship)?.Id;
 
+    /// <summary>The station the leader is at, or null at sea. Looked up once too.</summary>
+    public string? LeadersPort => leadersPort.Value;
+
+    /// <summary>The port where a ship of hers lies now, or null. Looked up once, because lists and maps ask for each ship many times. A story is of one minute.</summary>
+    public string? PortOf(Ship ship) => ports.TryGetValue(ship.Id, out var known) ? known : ports[ship.Id] = facts.PortOf(ship);
+
     /// <summary>Where a ship of hers is, as the reports up to this minute tell it.</summary>
     public string Whereabouts(Ship ship)
     {
         // An older report would find a move that came before the last one, and say something false.
-        if (facts.Kept.FromDay is { } from && AsOf.Minutes < (from - 1) * SimTime.MinutesPerDay) return "at a place that is no longer on record";
+        if (keptFrom.Value is { } from && AsOf.Minutes < (from - 1) * SimTime.MinutesPerDay) return "at a place that is no longer on record";
         var last = LeaderFacts.LastMove(ship, Told);
         if (last is null) return $"{NameOf(ship.Station)}, since before the run";
         return last.Kind == EventKind.Arrived ? $"{NameOf(last.Facts.Station!)}, since {At(last.Time)}"
@@ -113,11 +130,11 @@ internal sealed class Story
     public string WhereNow(Ship ship)
     {
         if (GoneFrom(ship) is { } left) return $"gone from {NameOf(left)}. No report says yet where she went";
-        return facts.PortOf(ship) is { } port && port != PortTold(ship) ? $"{NameOf(port)}, as you can see" : Whereabouts(ship);
+        return PortOf(ship) is { } port && port != PortTold(ship) ? $"{NameOf(port)}, as you can see" : Whereabouts(ship);
     }
 
     /// <summary>The leader's own port, if the reports still have the ship there and she is not. Null otherwise.</summary>
-    public string? GoneFrom(Ship ship) => facts.PortOf(ship) is null ? PortTold(ship) : null;
+    public string? GoneFrom(Ship ship) => PortOf(ship) is null ? PortTold(ship) : null;
 
     private string? PortTold(Ship ship) => LeaderFacts.LastMove(ship, Told) is { } last ? last.Facts.Station : ship.Station;
 

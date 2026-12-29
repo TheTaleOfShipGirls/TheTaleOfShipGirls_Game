@@ -44,6 +44,7 @@ internal sealed partial class ConvoyCheck
         await EveryPixel();
         await OwnPorts();
         await ManyPorts();
+        await OwnScenario();
         await Refusals();
     }
 
@@ -442,7 +443,7 @@ internal sealed partial class ConvoyCheck
             await Use("confirm");
             await To(14999);
             await Use("map-convoy");
-            Expect(Has("convoy") && Desk.Map.Convoy.IsAtSea, "the convoy is found at sea");
+            Expect(Has("convoy") && Desk.Map.Convoy!.IsAtSea, "the convoy is found at sea");
             await Look("many-7-sea");
             await Use("map-all");
             Expect(scene.MapLook is null && Drawing().Names!.Outside == 0, "shows the whole map again");

@@ -6,7 +6,7 @@ namespace Maritime.Desktop;
 /// <summary>Colours, sizes and the small builders every screen uses.</summary>
 internal static partial class Look
 {
-    public const int Body = 16, Small = 14, Target = 32;
+    public const int Body = 16, Small = 14, TitleSize = 20, Target = 32;
     public static readonly Color Water = new("17384a"), Shore = new("0d222d"), Paper = new("f5f2ea"), Ink = new("1a2830"), Faded = new("4b5a63"),
         Blue = new("0b5680"), Light = new("f3f6f7"), Haze = new("b4cbd6"), Amber = new("ffd166"), Warn = new("8a2f12"), Alarm = new("fbe3c8");
 
@@ -15,7 +15,7 @@ internal static partial class Look
         var theme = new Theme { DefaultFontSize = Body };
         theme.SetColor("font_color", "Label", Ink);
         theme.SetConstant("line_spacing", "Label", 1);
-        Text(theme, "Title", 20, Ink);
+        Text(theme, "Title", TitleSize, Ink);
         Text(theme, "Heading", Body, Blue);
         Text(theme, "Quiet", Small, Faded);
         Text(theme, "Warning", Body, Warn);

@@ -15,9 +15,13 @@ bash tools/scene.sh CONVOY_CHECK_OK --convoy-check & convoy=$!
 bash tools/scene.sh WORLD_CHECK_OK --world-check & world=$!
 # Another world is loaded by its path, and one that cannot be used is refused by name.
 refused=$(mktemp)
-trap 'rm -f "$refused"' EXIT
+plain=$(mktemp)
+trap 'rm -f "$refused" "$plain"' EXIT
 sed 's/"nation": "gov-b"/"nation": "gov-x"/' samples/world.json >"$refused"
 bash tools/scene.sh "WORLD_REFUSED WORLD_NATION Station 'st-b1' is held by the unknown nation 'gov-x'." --world "$refused" & other=$!
+# Both options of a scenario arrive, and the file is read as far as its nations.
+python3 -c 'import json, sys; s = json.load(open("samples/supply.json", encoding="utf-8")); s.pop("fixture"); s["newsDelay"] = 0; json.dump(s, open(sys.argv[1], "w"))' "$plain"
+bash tools/scene.sh "SCENARIO_REFUSED UNKNOWN_GOVERNMENT" --scenario "$plain" --government gov-z & scenario=$!
 failed=0
-for job in $slow $fast $unusual $controls $convoy $world $other; do wait "$job" || failed=1; done
+for job in $slow $fast $unusual $controls $convoy $world $other $scenario; do wait "$job" || failed=1; done
 ((failed == 0)) || { echo 'A desktop check failed.' >&2; exit 1; }
