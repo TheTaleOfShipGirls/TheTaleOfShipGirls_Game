@@ -65,7 +65,17 @@ internal sealed partial class ConvoyCheck
             Expect(scene.FocusKey() == "panel-scroll" && pages.ScrollVertical == 0, "a long page opens at its beginning, although its first button stands at the end");
             await Press(Key.Down);
             Expect(pages.ScrollVertical > 0, "and the arrow keys move it");
-            await Press(Key.Up);
+            Expect(pages.DrawFocusBorder, "a line shows that it has the focus");
+            // From one page to the next in the same sheet: a long one, a short one and the long one again.
+            scene.Follow(new(Place.Station, "st-6", ""));
+            await Frames(4);
+            Expect(scene.FocusKey() is not "panel-scroll" || pages.ScrollVertical == 0, "the next page opens at its beginning too");
+            scene.Follow(new(Place.Station, "st-4", ""));
+            await Frames(4);
+            Expect(scene.FocusKey() is not (null or "panel-scroll") && !pages.DrawFocusBorder, $"a short page leaves the focus on a button, not on {scene.FocusKey()}");
+            scene.Follow(new(Place.Station, "st-3", ""));
+            await Frames(4);
+            Expect(scene.FocusKey() == "panel-scroll" && pages.ScrollVertical == 0, "and the long one begins at its beginning again");
             await Look("scenario-4-station");
             await Press(Key.T);
             // The clock runs, and the page goes with it.

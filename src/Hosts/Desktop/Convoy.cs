@@ -573,7 +573,8 @@ public partial class Convoy : Control
     {
         isOpening = false;
         if (GetViewport().GuiGetFocusOwner() is not { } focused) return;
-        for (var parent = focused.GetParent(); parent is not null; parent = parent.GetParent())
+        // Another page in the same sheet begins with the focus and the place of the one before.
+        for (Node? parent = focused; parent is not null; parent = parent.GetParent())
         {
             if (parent is not Scroll { ScrollVertical: > 0 } scroll || !CanFocus(scroll)) continue;
             scroll.GrabFocus();
@@ -583,7 +584,7 @@ public partial class Convoy : Control
     }
 
     /// <summary>Move the focus into what was opened last.</summary>
-    private void FocusFirst(string? sheet = null)
+    internal void FocusFirst(string? sheet = null)
     {
         // With nothing open in a run it goes to Pause.
         if (screen == Screen.Run && dialog == Dialog.None && view == Nothing && Find<Control>(this, "speed-0") is { } pause)

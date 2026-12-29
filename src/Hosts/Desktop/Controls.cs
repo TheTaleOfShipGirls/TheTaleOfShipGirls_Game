@@ -59,8 +59,9 @@ public partial class Scroll : ScrollContainer
         // If the bar took its room only when needed, text would wrap anew and the height would never settle.
         VerticalScrollMode = ScrollMode.Reserve;
         FollowFocus = true;
-        // Without this the engine never shows that it has the focus.
-        DrawFocusBorder = true;
+        // The engine would also draw it around a button inside that has the focus. It has to say that the arrow keys scroll.
+        FocusEntered += () => DrawFocusBorder = true;
+        FocusExited += () => DrawFocusBorder = false;
     }
 
     public override void _Notification(int what)
@@ -68,7 +69,11 @@ public partial class Scroll : ScrollContainer
         if (what != NotificationSortChildren || GetChildCount() == 0) return;
         var needed = GetChild<Control>(0).GetCombinedMinimumSize().Y;
         CustomMinimumSize = new(CustomMinimumSize.X, Math.Min(needed, Highest));
+        var had = HasFocus();
         FocusMode = needed > Highest ? FocusModeEnum.All : FocusModeEnum.None;
+        if (!had || FocusMode == FocusModeEnum.All) return;
+        // All of it is in sight now, so it cannot keep the focus.
+        for (var parent = GetParent(); parent is not null; parent = parent.GetParent()) (parent as Convoy)?.FocusFirst();
     }
 
     public override void _GuiInput(InputEvent input)
