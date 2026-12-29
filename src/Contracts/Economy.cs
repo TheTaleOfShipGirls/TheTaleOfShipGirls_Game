@@ -61,7 +61,9 @@ public sealed record StationClass(string Id, IReadOnlyDictionary<string, long> M
 public sealed record WorksRecipe(string Input, long InputAmount, string Output, long OutputAmount);
 
 /// <param name="AfterProject">For a hull laid down once the government's project has ended.</param>
-public sealed record HullClass(string Id, string Material, BuildTerms Terms, BuildTerms AfterProject);
+/// <param name="SpeedKnots">With the use of fuel, or neither. Without them a finished hull is only reported and gives no ship.</param>
+/// <param name="BurnMilliPerNm">As for a <see cref="Ship"/>.</param>
+public sealed record HullClass(string Id, string Material, BuildTerms Terms, BuildTerms AfterProject, int? SpeedKnots = null, int? BurnMilliPerNm = null);
 public sealed record BuildTerms(int Days, long PerDay);
 
 /// <summary>The project takes these days and then gives one station this much of a good.</summary>

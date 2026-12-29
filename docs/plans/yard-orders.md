@@ -1,6 +1,6 @@
 # Orders for a station: keep back, build, research
 
-Status: part A is built, 2026-12-27. Parts B and C are planned. Part 3 of [the economy](economy-wiring.md).
+Status: built. Part A on 2026-12-27, part B on 2026-12-28 and part C on 2026-12-29. Part 3 of [the economy](economy-wiring.md).
 
 **Goal.** A player keeps a good back, lays down a hull and begins the project. Each order is carried out or refused with its reason, survives a reload, and is heard of like other news. A finished hull becomes a ship that can sail.
 
@@ -10,7 +10,7 @@ Status: part A is built, 2026-12-27. Parts B and C are planned. Part 3 of [the e
 | --- | --- | --- |
 | A | The three orders, their events, the save, and what an office reads of a yard and of the project | Y1 to Y5. A hull that is finished is reported, and is not a ship yet |
 | B | Cargo: goods are loaded, sail and are credited on arrival. It has [a plan of its own](cargo.md) | A shortage at one station ends because another one sent the good |
-| C | A finished hull joins a fleet | Y6 and Y7 |
+| C | A finished hull [joins a fleet](new-ships.md) | Y6 and Y7 |
 
 Cargo comes before the new ships, because without it nothing relieves a shortage and every station of a larger world runs dry in the end.
 
@@ -56,7 +56,7 @@ With `samples/supply.json`, whose figures are invented. `st-a1` has a yard, 40 o
 - **Merchant ships are a capacity and not ships with names:** for each station, how much may leave in one sailing, as data, with one speed and one use of fuel for all of them. It is simpler, because nobody commands or repairs them yet. The Economy module allows it: a convoy without cargo ships of its own counts as one. The price: a loss at sea takes the whole cargo and not a share. When battles need single merchant ships, the capacity is divided into them.
 - **The order names the fleet.** Otherwise a rule would have to guess it, or a ship would lie somewhere without an office that can send her.
 - **The hull's class says how the ship sails.** `HullClass` gets an optional speed and use of fuel. A class without them, as in older files, ends in part A's report and gives no ship. A file that names only one of the two is refused.
-- **Her identifier is made and not drawn:** the class with a running number, the first that no one in the scenario or the game has. The save holds the ships that were built.
+- **Her identifier is made and not drawn:** the station and the day on which she was finished. The [plan of part C](new-ships.md) says why it is no running number. The save holds the ships that were built.
 - **She is a ship without a character.** An officer is her ship, so a hull has to exist first. An awakening gives a hull her character, and that order comes later. Until then she sails by her fleet's order, and has no post, abilities, trust or letters. Part C checks every rule that reads a ship's character with a ship that has none: forecasts, standings, reports and the links of the pages.
 - **Ships come from the state and no longer from the scenario alone.** This is the risky part of C: the fleet, the offices, the check of a save and the screens take the list from the scenario today. One place will hold it.
 - **News.** Four events for part A: a hull laid down and finished, a project begun and ended. The station's office and the leader's hear of them, as of a shortage. A finished ship is shown to the leader only once that news has arrived.
