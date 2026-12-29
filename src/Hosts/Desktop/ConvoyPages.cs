@@ -78,10 +78,10 @@ public partial class Convoy
         return button;
     }
 
-    /// <summary>The four lists. Always there, so that a list is one press away whatever else is open.</summary>
+    /// <summary>The lists. Always there, so that a list is one press away whatever else is open.</summary>
     private Control Rail(float top)
     {
-        var rail = new VBoxContainer().With(new[] { (ListKind.Nation, "N"), (ListKind.Fleets, "F"), (ListKind.Ships, "H"), (ListKind.Stations, "T") }.Select(x =>
+        var rail = new VBoxContainer().With(new[] { (ListKind.Nation, "N"), (ListKind.Fleets, "F"), (ListKind.Ships, "H"), (ListKind.Stations, "T"), (ListKind.Cargo, "C") }.Where(x => x.Item1 != ListKind.Cargo || Run!.HasCargo).Select(x =>
             Press($"list-{x.Item1}", $"{x.Item1} ({x.Item2})\n{Run!.CountOf(x.Item1)}", () => ToggleList(x.Item1), view.List == x.Item1 ? "DarkChosen" : "Dark").Sized(Look.Small)));
         return new PanelContainer { ThemeTypeVariation = "Rail" }.Keyed("rail").At(0, 0, 0, 1, 0, top, RailWidth, 0).With(rail);
     }
@@ -89,7 +89,9 @@ public partial class Convoy
     private Control ListView(ListKind kind, float top, float height)
     {
         var list = new VBoxContainer().Wide();
-        foreach (var row in Run!.List(kind))
+        var rows = Run!.List(kind);
+        if (rows.Count == 0) list.AddChild(Say(kind == ListKind.Cargo ? "No cargo is on record." : "None.", "Quiet"));
+        foreach (var row in rows)
         {
             var isOpen = openRow == row.Id;
             list.AddChild(Item($"row-{row.Id}", () =>

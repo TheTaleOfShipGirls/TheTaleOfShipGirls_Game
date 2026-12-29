@@ -12,6 +12,7 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         ListKind.Nation => [Mine(), .. facts.World.Governments.Where(x => x.Id != facts.Government).Select(Another)],
         ListKind.Fleets => [.. facts.World.Fleets.Where(x => x.Government == facts.Government).Select(FleetRow)],
         ListKind.Ships => [.. facts.ShipsOfHers.Select(ShipRow)],
+        ListKind.Cargo => [],
         _ => [.. facts.World.Stations.OrderBy(x => !facts.IsOwnStation(x.Id)).Select(StationRow)]
     };
 
@@ -20,6 +21,7 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         ListKind.Nation => facts.World.Governments.Length,
         ListKind.Fleets => facts.World.Fleets.Count(x => x.Government == facts.Government),
         ListKind.Ships => facts.ShipsOfHers.Count(),
+        ListKind.Cargo => 0,
         _ => facts.World.Stations.Length
     };
 
