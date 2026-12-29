@@ -194,13 +194,14 @@ public sealed record ShipReading(EscortId Id, FleetId Fleet, int SpeedKnots, int
 /// <param name="Offers">One for each other station, the nearest first. Empty if no ship lies there.</param>
 public sealed record FleetMoves(IReadOnlyList<EscortId> Ships, IReadOnlyList<MoveOffer> Offers);
 
+/// <summary>What it would take to send a fleet or a cargo to one station.</summary>
 /// <param name="Way">The way there, or null if no route leads there.</param>
 /// <param name="Refusal">The code that would refuse the order, or null.</param>
 public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal);
 
-/// <param name="Past">The stations between, in their order. The fleet passes them and does not stop.</param>
-/// <param name="Fuel">Of all ships together, in whole tonnes. All of it is taken when they sail.</param>
-/// <param name="FuelLeft">What the station then has, or would be short of if this is below 0. Null in a port of another government, which does not tell what it has.</param>
+/// <param name="Past">The stations between, in their order. They are passed without a stop.</param>
+/// <param name="Fuel">For the whole way and all ships together, in whole tonnes. All of it is taken when they sail.</param>
+/// <param name="FuelLeft">What the station then has, without fuel that sails as cargo, or would be short of if this is below 0. Null in a port of another government, which does not tell what it has.</param>
 public sealed record MoveWay(IReadOnlyList<StationId> Past, int Miles, long Minutes, long Fuel, long? FuelLeft);
 
 /// <summary>How a government stands with another one about the stations of both, for all that its leader's office has heard.</summary>

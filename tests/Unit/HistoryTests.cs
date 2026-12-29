@@ -346,6 +346,7 @@ public class HistoryTests
                 Assert.Equal(two?.Troubles, one?.Troubles);
                 Assert.Equal(two?.Hull, one?.Hull);
                 Assert.Equal(two?.Incoming, one?.Incoming);
+                Assert.Equal(two?.Unsent, one?.Unsent);
                 Assert.Equal(whole.ShortDays(office, station.Id), cut.ShortDays(office, station.Id));
             }
         Assert.Equal(whole.Project(Leader), cut.Project(Leader));

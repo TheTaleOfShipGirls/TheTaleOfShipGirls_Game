@@ -1,6 +1,6 @@
 # Cargo between stations
 
-Status: B1 is built, 2026-12-27, and B2 and B3, 2026-12-28. B4 is planned, 2026-12-29. Part B of the [orders for a station](yard-orders.md).
+Status: B1 is built, 2026-12-27, and B2 and B3, 2026-12-28. B4, 2026-12-29. Part B of the [orders for a station](yard-orders.md).
 
 **Goal.** A shortage at one station ends because another one sent the good. A larger world keeps going without a person who gives every order.
 
@@ -102,16 +102,16 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 
 | Code | Meaning |
 | --- | --- |
-| `SHIPPING_BUSY` | An order of that minute had already sent a cargo to that port |
 | `SHIPPING_CAPACITY` | Orders and the shipments before it used up the day |
+| `SHIPPING_BUSY` | An order of that minute had already sent a cargo to that port |
 | `FUEL_RESERVE` | Too little fuel above the reserve for the way |
 | `CARGO_RESERVE` | Nothing of the good above the reserve |
 
-- They are asked in this order: capacity, port, fuel, good. An order asks them in the same one.
+- They are asked in the order of the table, as for an order of one unit.
 - **One midnight is kept with the shipments, and no event is written.** An event a day for each shipment that waits would fill the record of a large world. Where news take time, the midnight before is kept as well, for whoever has not heard of the last one.
 - **Only those who may read the stocks of the sender read a reason:** its office at once, and its leader's when the news of that midnight have arrived, or at once if she is there. The receiving port reads nothing, because a reason tells what the sender has.
 - **A shipment that sent a part has no reason.** The report of the sailing says how much left.
-- The reason stays until the next midnight, also if the shipment has been changed since.
+- The reason stays until the next midnight, also if the amount has been changed since. A shipment that has ended shows none.
 
 ## The save
 

@@ -91,7 +91,14 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 /// <param name="ShippingUsed">How much of that has left on the day that is open, as far as the office has heard. What it does not know of can still refuse an order.</param>
 /// <param name="Incoming">Cargo of which the office has heard that it sailed, and not yet that it arrived. The earliest first.</param>
 /// <param name="Shipments">Standing shipments of which the office has heard: first those that leave here in the order of their turns, then those that come here.</param>
-public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, long ShippingUsed, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments);
+/// <param name="Unsent">Those from here of which nothing sailed after the day of these figures had closed. One that sent a part is not among them.</param>
+public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, long ShippingUsed, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments,
+    IReadOnlyList<UnsentReading> Unsent);
+
+/// <summary>A standing shipment from this station of which nothing sailed.</summary>
+/// <param name="Day">Nothing sailed after the close of this day.</param>
+/// <param name="Code"><c>SHIPPING_CAPACITY</c>, <c>SHIPPING_BUSY</c> if an order had sent cargo there in that minute, <c>FUEL_RESERVE</c> or <c>CARGO_RESERVE</c>.</param>
+public sealed record UnsentReading(StationId To, string Good, long Day, string Code);
 
 /// <summary>Cargo on its way to a station.</summary>
 public sealed record CargoReading(StationId From, GoodAmounts Goods, SimTime Due);

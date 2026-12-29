@@ -323,6 +323,11 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         }).OrderBy(x => x.Way?.Miles ?? int.MaxValue).ThenBy(x => x.To)]);
     }
 
+    /// <summary>The same for cargo. Null in a scenario without merchant ships.</summary>
+    /// <param name="goods">Null while nothing is chosen.</param>
+    public IReadOnlyList<MoveOffer>? Shipping(CampaignState state, string office, StationId from, GoodAmounts? goods, bool isInstruction) =>
+        state.Stores.Rules.Shipping is null ? null : cargo.Offers(state, from, goods, send => Refusal(state, office, send, isInstruction));
+
     /// <summary>All ships are docked at one station and the route exists.</summary>
     private string? DepartureRefusal(CampaignState state, EscortId first, StationId destination, Command command)
     {

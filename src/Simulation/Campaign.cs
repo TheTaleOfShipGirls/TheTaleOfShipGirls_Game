@@ -171,6 +171,19 @@ public sealed class Campaign
     }
 
     /// <summary>
+    /// What it would take to send cargo from a station to each other one, the nearest first, if the order were given now. The
+    /// station's office and its leader's may ask, and are answered as for <see cref="Moves"/>. Null for anyone else, for an unknown station and in a scenario without merchant ships.
+    /// </summary>
+    /// <param name="goods">What would be sent. Null while nothing is chosen: a code then says what stops even one unit of every good.</param>
+    public IReadOnlyList<MoveOffer>? Shipping(string office, StationId from, GoodAmounts? goods = null)
+    {
+        if (offices.Find(office) is not { } asking || !state.Stores.Stations.ContainsKey(from)) return null;
+        if (asking.Id != offices.PostOf(from.Value) && asking.Id != Offices.LeaderOf(offices.GovernmentOf(from))) return null;
+        if (people.HolderOf(state, office) is not { } person) return null;
+        return rules.Shipping(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), offices.PostOf(from.Value), from, goods, asking.Kind == OfficeKind.Leader);
+    }
+
+    /// <summary>
     /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
     /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port, and one that is late unheard as in time. The order
     /// itself can then still be refused, or pass where this names a code: a ship that is late unheard counts as arrived, and would need fuel.
