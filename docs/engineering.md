@@ -31,6 +31,12 @@ Part C of the [station orders](plans/yard-orders.md), see the plan for [new ship
 - **The review found two questions that stopped the program,** when the page for sending a new ship was opened, and when an office asked about an order while a ship it had not heard of was landing. A test now lets every office ask everything in random plays.
 - **Two findings of the review of standing shipments are closed here.** No test noticed when each port got all that a yard can load in a day. One does now. And an order for a standing shipment has the same upper limit as a scenario.
 
+## 2026-12-29 · The parts of the check run at the same time
+
+- **On the hosted Mac 255 of 512 seconds passed before the long convoy scene began.** Building took 22 seconds, formatting 13, the unit tests 132, the program checks 67 and the first scenes 20. The convoy check then took 257. On Linux it was 190 of 311 seconds. After the build and the first scenes, everything now runs side by side, so the convoy check sets the time.
+- **Nothing is left out.** Each part shows its whole output, its time and its result. One that fails fails the check.
+- **What is left is the convoy check itself.** It plays four branches twice, once with the mouse and once with the keys, in one engine. Those could be separate runs.
+
 ## 2026-12-28 · Cargo sails to other governments
 
 B3 of the plan for [cargo](plans/cargo.md). One sailing or a standing shipment may go to a station of another government. It was planned for the step after this one and comes earlier, because a large world in which some governments cannot feed themselves needs trade to run at all.

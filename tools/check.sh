@@ -1,10 +1,34 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The parts below use one build and write only to temporary folders, so they run at the same time. ONE_BY_ONE=1 runs them
+# one after another, for a machine that is short of cores. Each keeps its output and shows it whole when all are done.
+names=() jobs=() out=$(mktemp -d) home= hang=
+stop() {
+    # Each part has a process group of its own, so that an engine it started ends with it.
+    for job in ${jobs[@]+"${jobs[@]}"}; do kill -- "-$job" 2>/dev/null || true; done
+    # What was not shown yet, so that a check that ran out of time says how far it came.
+    cat "$out"/* 2>/dev/null || true
+    rm -rf "$out" ${home:+"$home"} ${hang:+"$hang"}
+}
+trap stop EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+part() {
+    local name=$1
+    shift
+    set -m
+    (
+        SECONDS=0 status=0
+        "$@" || status=$?
+        echo "$name took $SECONDS seconds and ended with $status."
+        exit "$status"
+    ) >"$out/$name" 2>&1 </dev/null &
+    set +m
+    names+=("$name") jobs+=($!)
+    [[ -z ${ONE_BY_ONE:-} ]] || wait $! || true
+}
 dotnet build Maritime.slnx
-dotnet format whitespace Maritime.slnx --verify-no-changes --no-restore
-dotnet run --project tests/Unit --no-build
-python3 tests/check.py
 if [[ -n ${GODOT:-} ]]; then
     # Starting the scene must replace an outdated build.
     : >src/Hosts/Desktop/.godot/mono/temp/bin/Debug/Desktop.dll
@@ -18,7 +42,6 @@ if [[ -n ${GODOT:-} ]]; then
         || { echo "$world" >&2; echo 'MARITIME_WORLD was not read.' >&2; exit 1; }
     # Without either, the player's own world is read, from the folder of the saves. A new home keeps this apart from the real one.
     home=$(mktemp -d)
-    trap 'rm -rf "$home"' EXIT
     case $(uname) in Darwin) kept="$home/Library/Application Support/Godot" ;; *) kept="$home/data/godot" ;; esac
     mkdir -p "$kept/app_userdata/Harbor Check"
     echo '{' >"$kept/app_userdata/Harbor Check/world.json"
@@ -29,7 +52,6 @@ if [[ -n ${GODOT:-} ]]; then
     # A scene that hangs must be ended from outside and must not pass, even if it did
     # everything else that is asked of it.
     hang=$(mktemp)
-    trap 'rm -rf "$home" "$hang"' EXIT
     printf '#!/bin/sh\necho READY\n: >"$HOME/used"\nexec sleep 20\n' >"$hang"
     chmod +x "$hang"
     hung=$(APP=$hang LIMIT=1 bash tools/scene.sh READY 2>&1) && { echo 'A hung scene passed.' >&2; exit 1; }
@@ -43,10 +65,22 @@ if [[ -n ${GODOT:-} ]]; then
     APP=$hang WINDOW=0 bash tools/scene.sh READY >/dev/null || { echo 'A program that did everything was refused.' >&2; exit 1; }
     APP=$hang WINDOW=1 bash tools/scene.sh READY >/dev/null 2>&1 && { echo 'A missing window passed.' >&2; exit 1; }
     # Always test the sources, even if APP is left over from testing an app.
-    env -u APP bash tools/scenes.sh
+    part scenes env -u APP bash tools/scenes.sh
 elif [[ -n ${CI:-} ]]; then
     echo 'CI must run the scene check. GODOT is not set.' >&2
     exit 1
 else
     echo 'Scene check skipped. Set GODOT to the .NET executable to include it.'
 fi
+part format dotnet format whitespace Maritime.slnx --verify-no-changes --no-restore
+part unit dotnet run --project tests/Unit --no-build
+part programs python3 tests/check.py
+echo "Running: ${names[*]}"
+failed=()
+for i in "${!jobs[@]}"; do
+    wait "${jobs[i]}" || failed+=("${names[i]}")
+    cat "$out/${names[i]}"
+    rm "$out/${names[i]}"
+done
+jobs=()
+((${#failed[@]} == 0)) || { echo "Failed: ${failed[*]}" >&2; exit 1; }
