@@ -54,6 +54,8 @@ public partial class Convoy : Control
     private string? panelOpener;
     private double newsLeft;
     private int unsettled;
+    /// <summary>The focus went into a sheet by itself, so its beginning has to be seen first.</summary>
+    private bool isOpening;
 
     internal ICampaignStore Store { get; set; } = null!;
     internal Desk.Desk? Desk { get; private set; }
@@ -110,6 +112,7 @@ public partial class Convoy : Control
         {
             unsettled--;
             ShowFocus();
+            if (unsettled == 0 && isOpening) ShowBeginning();
         }
         AskedFor += delta;
         if (screen != Screen.Run || Run is null) return;
@@ -548,6 +551,7 @@ public partial class Convoy : Control
         if (key is not null && !Decides(key) && Find<Control>(this, key) is { } control && CanFocus(control))
         {
             control.GrabFocus();
+            isOpening = false;
             unsettled = 2;
         }
         // A port or the convoy that has gone out of sight leaves the focus on the map.
@@ -561,6 +565,20 @@ public partial class Convoy : Control
         if (GetViewport().GuiGetFocusOwner() is not { } focused) return;
         for (var parent = focused.GetParent(); parent is not null; parent = parent.GetParent())
             if (parent is Scroll { FollowFocus: true } scroll) scroll.EnsureControlVisible(focused);
+    }
+
+    /// <summary>The first button of a long page stands at its end. The page begins at its beginning, and the arrow keys move it.</summary>
+    private void ShowBeginning()
+    {
+        isOpening = false;
+        if (GetViewport().GuiGetFocusOwner() is not { } focused) return;
+        for (var parent = focused.GetParent(); parent is not null; parent = parent.GetParent())
+        {
+            if (parent is not Scroll { ScrollVertical: > 0 } scroll || !CanFocus(scroll)) continue;
+            scroll.GrabFocus();
+            scroll.ScrollVertical = 0;
+            return;
+        }
     }
 
     /// <summary>Move the focus into what was opened last.</summary>
@@ -577,6 +595,7 @@ public partial class Convoy : Control
         var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
         if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
         first?.GrabFocus();
+        isOpening = true;
         unsettled = 2;
     }
 

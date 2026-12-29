@@ -59,6 +59,8 @@ public partial class Scroll : ScrollContainer
         // If the bar took its room only when needed, text would wrap anew and the height would never settle.
         VerticalScrollMode = ScrollMode.Reserve;
         FollowFocus = true;
+        // Without this the engine never shows that it has the focus.
+        DrawFocusBorder = true;
     }
 
     public override void _Notification(int what)

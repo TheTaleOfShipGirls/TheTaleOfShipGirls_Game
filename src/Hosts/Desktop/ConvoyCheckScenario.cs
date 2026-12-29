@@ -60,6 +60,12 @@ internal sealed partial class ConvoyCheck
             await Use("row-st-3");
             await Use("act-st-3-0");
             Expect(Has("panel") && Says("80 t, 10 kept back. Uses 7 a day. Short on Day 12") && Says("Now, you are here"), "the page has the stocks of the first day");
+            await Frames(3);
+            var pages = Convoy.Find<Scroll>(scene, "panel-scroll")!;
+            Expect(scene.FocusKey() == "panel-scroll" && pages.ScrollVertical == 0, "a long page opens at its beginning, although its first button stands at the end");
+            await Press(Key.Down);
+            Expect(pages.ScrollVertical > 0, "and the arrow keys move it");
+            await Press(Key.Up);
             await Look("scenario-4-station");
             await Press(Key.T);
             // The clock runs, and the page goes with it.

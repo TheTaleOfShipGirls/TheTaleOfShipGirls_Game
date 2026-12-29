@@ -41,7 +41,10 @@ internal static partial class Look
         var outline = Flat(Colors.Transparent, new Color("c2410c"), 3, 0, 0);
         outline.SetExpandMarginAll(6);
         theme.SetStylebox("focus", "Label", outline);
-        theme.SetStylebox("focus", "ScrollContainer", Flat(Colors.Transparent, Blue, 3, 0, 0));
+        // The letters begin at the left edge, and nothing can be drawn outside the page.
+        var around = Flat(Colors.Transparent, Blue, 3, 0, 0);
+        around.BorderWidthLeft = 0;
+        theme.SetStylebox("focus", "ScrollContainer", around);
         theme.SetConstant("separation", "VBoxContainer", 6);
         theme.SetConstant("separation", "HBoxContainer", 8);
         theme.SetConstant("h_separation", "HFlowContainer", 8);
