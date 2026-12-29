@@ -20,6 +20,16 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
+## 2026-12-29 · One map with the land under the ports
+
+The owner ran a scenario of their own and saw ports without a world, large signs, and nothing that moved. See the [plan](plans/one-map.md).
+
+- **The land was on another map behind a key.** A run on the player's own world now has one map: land, coasts, holders, home waters, ports, routes and cargo. `M` opens the list of colours on it.
+- **A cargo is shown where its plan has it,** between the minute it sailed and the minute it is due, both of which the leader was told. An earlier design gave cargo at sea no place.
+- **The coast was drawn where no land is seen.** The file lays water over land, and each outline got its line, also under water. Now a line is drawn only where land meets water.
+- **Names were laid out anew with every cargo.** They stay now until something that is written on the map changes. The land is drawn again only when the view changes.
+- **Next:** this is the first part of a new window frame, in which the map lies under everything and lists and pages float on it.
+
 ## 2026-12-29 · A finished hull becomes a ship
 
 Part C of the [station orders](plans/yard-orders.md), see the plan for [new ships](plans/new-ships.md) and [ADR-0014](adr/0014-ships-that-a-yard-builds.md).

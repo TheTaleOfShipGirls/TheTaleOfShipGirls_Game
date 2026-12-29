@@ -22,6 +22,12 @@ public partial class Convoy
     /// <summary>From what the shown map was made.</summary>
     private (MapScreen Map, Vector2 Size, MapLook? Look, WorldChart? Chart, bool IsBehind, ChartZone? Zone)? drawn;
 
+    /// <summary>
+    /// The names on the world stay until one of these changes. A cargo changes a stock every few minutes, and from afar
+    /// no stock is written on the map.
+    /// </summary>
+    private (string Marks, IReadOnlyList<RouteMark> Routes, Vector2 Size, MapLook? Look, WorldChart? Chart, PortMap Ports, MapNames Names)? named;
+
     private Control MapView()
     {
         var map = MoreOnMap?.Invoke(Run!.Map) ?? Run!.Map;
@@ -136,15 +142,20 @@ public partial class Convoy
             right -= 8;
         }
         var marker = map.Convoy is null ? null : ConvoyButton(map.Convoy);
-        var names = new MapNames(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker?.Text ?? "", x => Needs(x, Small), x => Sea.Takes(GetThemeDefaultFont(), x),
+        var marks = string.Join('\n', map.Stations.Select(x => $"{x.Id} {(ports.IsNear ? AboutPort(x) : x.Name)} {x.Government} {x.IsYours}").Append($"{map.Convoy}"));
+        MapNames names;
+        if (named is { } kept && kept.Marks == marks && kept.Size == size && kept.Look == ports.Look && kept.Chart == ownChart && kept.Routes.SequenceEqual(map.Routes)) (ports, names) = (kept.Ports, kept.Names);
+        else names = new(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker?.Text ?? "", x => Needs(x, Small), x => Sea.Takes(GetThemeDefaultFont(), x),
             ownChart!.Holders.Names.Select(x => (ownChart.Nations[x.Nation], x.At)));
+        named = (marks, map.Routes, size, ports.Look, ownChart, ports, names);
         sea.Show(new(map, ports, Run!.Now, names, globe!.Colours, zone) { Turn = LookAt, Open = Follow, Press = Choose });
         foreach (var (button, box) in tools) sea.AddChild(Put(button, box));
+        var now = map.Stations.ToDictionary(x => x.Id);
         foreach (var port in names.Ports)
         {
             // The map itself draws the sign and takes a press on it, because it knows which one lies on top. This button is for the keys.
             var (button, at) = (PortButton(port.Station, ""), ports.Ports[port.Station.Id]);
-            (button.AccessibilityName, button.Flat, button.MouseFilter) = (AboutPort(port.Station), true, MouseFilterEnum.Ignore);
+            (button.AccessibilityName, button.Flat, button.MouseFilter) = (AboutPort(now[port.Station.Id]), true, MouseFilterEnum.Ignore);
             sea.AddChild(Put(button, new(at.X * size.X - MapNames.Reach, at.Y * size.Y - MapNames.Reach, 2 * MapNames.Reach, 2 * MapNames.Reach)));
         }
         // Without a place it stands in a corner.

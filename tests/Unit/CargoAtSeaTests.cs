@@ -111,6 +111,21 @@ public class CargoAtSeaTests
         Assert.Equal((1, 0, null), (map.NationOf("First"), map.NationOf("Second"), map.NationOf("Third")));
     }
 
+    [Fact]
+    public void A_coast_is_only_where_land_is_seen_beside_water()
+    {
+        // Land, a sea laid over its eastern part and beyond it, and an island in that sea. The last outline lies on its own kind.
+        const string land = """
+            {"kind":"land","outline":[[10,0],[10,8],[10,20],[0,20],[0,8],[0,0]]},{"kind":"sea","outline":[[20,10],[20,40],[-10,40],[-10,10]]},
+            {"kind":"land","outline":[[6,28],[6,32],[2,32],[2,28]]},{"kind":"land","outline":[[8,2],[8,4],[2,4],[2,2]]}
+            """;
+        var world = new WorldChart(JsonWorldSource.Load(new MemoryStream(Encoding.UTF8.GetBytes(
+            "{\"schemaVersion\":1,\"view\":{\"north\":70,\"south\":-60,\"west\":0},\"land\":[" + land + "],\"zones\":[{\"id\":\"z\",\"name\":\"Sea\",\"anchor\":[0,10],\"outline\":[[60,0],[60,90],[-50,90]]}],\"nations\":[{\"id\":\"n\",\"name\":\"N\"}],\"stations\":[{\"id\":\"s\",\"name\":\"S\",\"position\":[0,50],\"zone\":\"z\",\"nation\":\"n\"}],\"routes\":[]}"))));
+        var coast = world.Coast().Select(x => (x.From.X, x.To.X)).ToList();
+        // The land as far as the sea does not cover it, the edge of the sea where it lies on the land, and the island.
+        Assert.Equal([(0, 8), (8, 0), (0, 0), (10, 10), (28, 32), (32, 32), (32, 28), (28, 28)], coast);
+    }
+
     /// <summary>The last port belongs to the second nation, the others to the first.</summary>
     private static (WorldChart, MapScreen) World(params (string Id, double Latitude, double Longitude)[] ports)
     {

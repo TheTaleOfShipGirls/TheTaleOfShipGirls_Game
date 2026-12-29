@@ -60,12 +60,15 @@ public partial class Sea : MapHand
 
     internal void Show(SeaView view)
     {
-        if (View?.Ports.World != view.Ports.World) tracks.Clear();
+        var old = View;
+        if (old?.Ports.World != view.Ports.World) tracks.Clear();
         View = view;
+        cargo.QueueRedraw();
+        // Of a new day only the cargo may be new. The names are the same object then.
+        if (view.Names is not null && old?.Names == view.Names && old.Ports == view.Ports && old.Zone == view.Zone && old.Colours == view.Colours) return;
         FocusMode = IsStill ? FocusModeEnum.None : FocusModeEnum.All;
         MouseDefaultCursorShape = Ports.Look is null ? CursorShape.Arrow : CursorShape.Drag;
         QueueRedraw();
-        cargo.QueueRedraw();
         signs.QueueRedraw();
     }
 
@@ -128,9 +131,11 @@ public partial class Sea : MapHand
             if (!tracks.TryGetValue(item.Way, out var track)) tracks[item.Way] = track = world.Track(item.Way);
             if (track is null || Ports.On(track, item.Way[0], item.Share(View.Now)) is not { } on) continue;
             var (at, ahead) = (new Vector2((float)on.At.X, (float)on.At.Y), new Vector2((float)on.Ahead.X, (float)on.Ahead.Y));
+            var bow = at == ahead ? Vector2.Right : at.DirectionTo(ahead);
+            // Each keeps to its right, so that two that meet on a route are both seen.
+            at -= bow.Orthogonal() * half * 0.7f;
             if (at.X < -half || at.Y < -half || at.X > Size.X + half || at.Y > Size.Y - NotesHeight) continue;
             Drawn.Cargo[item.Id] = at;
-            var bow = at == ahead ? Vector2.Right : at.DirectionTo(ahead);
             foreach (var (long_, color) in new[] { (half + 1.5f, Look.Shore), (half, Look.Paper) })
             {
                 var (forward, side) = (bow * long_, bow.Orthogonal() * long_ * 0.55f);

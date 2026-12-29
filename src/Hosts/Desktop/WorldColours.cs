@@ -25,7 +25,7 @@ internal sealed class WorldColours
     public ArrayMesh Land { get; }
     /// <summary>The zones, each in its colour. It lies under the land.</summary>
     public ArrayMesh Sea { get; }
-    /// <summary>Every coast as a thin line.</summary>
+    /// <summary>Where land meets water, as thin lines.</summary>
     public ArrayMesh Coast { get; }
     public Texture2D Holders { get; }
 
@@ -43,7 +43,6 @@ internal sealed class WorldColours
         {
             var outline = Points(chart.Land[index].Outline);
             var corners = Triangles(outline);
-            coast.Add([.. outline.Zip(outline.Skip(1).Append(outline[0])).SelectMany(x => new[] { x.First, x.Second })], CoastLine, White);
             if (corners.Count == 0) throw new InvalidDataException($"WORLD_LAND Land {index + 1} cannot be drawn. Its outline holds no area.");
             if (chart.Land[index].IsLand)
             {
@@ -56,6 +55,7 @@ internal sealed class WorldColours
                 for (var turn = -MostTurns; turn <= MostTurns; turn++)
                     foreach (var part in Geometry2D.IntersectPolygons(outline, zone.Select(x => x + new Vector2(turn * WorldChart.Turn, 0)).ToArray())) land.Add(Triangles(part), color, White);
         }
+        foreach (var (from, to) in chart.Coast()) coast.Add([.. Points([from, to])], CoastLine, White);
         (Land, Sea, Coast) = (land.Mesh(), sea.Mesh(), coast.Mesh());
     }
 

@@ -17,8 +17,7 @@ internal sealed class CargoDays(Story story, IReadOnlyDictionary<string, GoodRea
 
     public int Count => Kept.Count();
 
-    /// <summary>The newest day first.</summary>
-    /// <summary>Written once, because the newest one stands on the map all the time.</summary>
+    /// <summary>The newest day first. Written once, because the newest one stands on the map all the time.</summary>
     public IReadOnlyList<ListRow> Rows() => rows ??= [.. Kept.OrderByDescending(x => x.Key).Select(day =>
     {
         var (sailed, ordered) = (day.Count(x => x.Kind == EventKind.CargoSailed), day.Count(IsOrdered));

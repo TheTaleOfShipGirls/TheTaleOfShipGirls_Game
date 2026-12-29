@@ -1,6 +1,6 @@
 # One map: the world under the ports of a run
 
-Status: plan, 2026-12-29.
+Status: built, 2026-12-29.
 
 **Goal.** A run on a player's own world shows land, coasts, whose land it is, ports, routes and cargo in one picture. Nobody needs a key to switch between "where the land is" and "where the ships are".
 
@@ -38,6 +38,14 @@ The convoy sample keeps its drawing without land, because its ports have no plac
 | The day's line says what the list says | The window check |
 | Everything can be reached with keys | The window check does all of it twice, with the mouse and with keys |
 | The clock keeps up | A frame at the owner's size at the fastest speed, written in the pull request |
+
+## Changed while building
+
+- A coast is a line only where land is seen beside water. The file's outlines overlap, and drawing each of them put lines on the open sea.
+- Two cargoes that meet keep to their right, so both are seen.
+- A cargo's mark is 10 points long on the whole world and 14 when near.
+- A nation's name comes before the names of foreign ports, or it would find no room among them.
+- Names from afar are kept until something that is written changes.
 
 ## Not here
 

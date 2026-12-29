@@ -46,7 +46,7 @@ To stop on the way, save. **Resume the last save** on the first page goes on fro
 | `I` `O` `R` `J` | Inbox, orders, promises, journal |
 | `N` `F` `H` `T` | The lists of nations, fleets, ships and stations |
 | `C` | What merchant ships carried on each day. Only in a [scenario of your own](#look-at-a-scenario-of-your-own) with an economy |
-| `M` | World map |
+| `M` | World map. On a map that shows your own world already, the list of colours |
 | `G` | Go to what the line of news is about |
 | `Esc` | Close what was opened last |
 | `Tab`, `Enter` | Reach and press any button without a mouse |
@@ -60,9 +60,11 @@ Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/
 
 Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-`. Press a station for its name and holder, or the sea for its zone. **Next station** goes through them all without a mouse. Nothing can be ordered there yet.
 
-**The map of a run** goes by your world too. If your world file names any port of the run, by the same identifier, the ports, routes and the convoy lie where that world has them. A port that it does not name is not drawn: a line at the lower edge says which, and **Stations** still has it. If it names none, the convoy sample keeps its own drawing. The world that comes with the program changes nothing there.
+**The map of a run** goes by your world too. If your world file names any port of the run, by the same identifier, the run has one map: that world's land in the colours of its nations, and on it the ports, routes, convoy and cargo. `M` then opens and closes the list of colours, and so does a press on land or sea, which also says whose it is. A port that it does not name is not drawn: a line at the lower edge says which, and **Stations** still has it. If it names none, the convoy sample keeps its own drawing. The world that comes with the program changes nothing there.
 
-On a large world the whole map has no room for every name, and a line at the lower edge says how many are missing. Come nearer with the wheel, a pinch or the **+** button, and drag the map to move it, but not by a name, because that is a button. Without a mouse, press `Tab` until the map has a frame, then use `+`, `-` and the arrow keys. Your own ports get their names first, then those nearest to the middle. **Whole map** goes back, and **Show the convoy** finds it. A port that you open from **Stations** comes into sight by itself. The convoy sample's own drawing does not zoom.
+A light edge marks your ports, a dark one those of others. Seen from afar they are small and a name stands only where there is room. Come nearer with the wheel, a pinch or the **+** button, and the signs grow, get the letter of their nation, and tell the fuel and the ships of your ports. A sign can be pressed a little beside it too. Drag the map to move it. Without a mouse, press `Tab` until the map has a frame, then use `+`, `-` and the arrow keys. Your own ports get their names first, then those nearest to the middle. **Whole map** goes back, and **Show the convoy** finds it. A port that you open from **Stations** comes into sight by itself. The convoy sample's own drawing does not zoom.
+
+**Each small light ship on the map is a cargo** that you were told has sailed, with its bow where it goes. It moves with the clock and stands where its plan has it. Press it for all cargo of the day it sailed. The line at the lower left counts what sailed and landed on the newest day and what is at sea. Press that for the day's list.
 
 Land has the colour of the nation whose station it goes with, and a tinted sea is home waters: one nation has at least two stations there and no other has any. A plain sea is nobody's. Press land or sea to read whose it is. Each colour is in the list at the lower right.
 
