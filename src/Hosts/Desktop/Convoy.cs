@@ -208,7 +208,7 @@ public partial class Convoy : Control
     {
         // The next run may not have this speed.
         if (Watch is not null) lastSpeed = Math.Min(lastSpeed, SpeedCount - 2);
-        (showsWorld, look, opened) = (false, null, null);
+        (showsWorld, showsColours, chosen, liesOnWorld, look, opened) = (false, false, null, null, null, null);
         (screen, Desk, Watch, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
         urgent.Clear();
@@ -476,7 +476,7 @@ public partial class Convoy : Control
         if (screen != Screen.Run) return;
         if (view == Nothing)
         {
-            if (showsWorld) ToggleWorld();
+            if (showsWorld || showsColours) ToggleWorld();
             return;
         }
         if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);

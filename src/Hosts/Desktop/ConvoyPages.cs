@@ -29,7 +29,7 @@ public partial class Convoy
         var hasNews = urgent.Count > 0 || news is not null;
         var top = hasNews ? NewsHeight + 4 : 0;
         var height = Size.Y - BarHeight - top;
-        body.With(showsWorld ? WorldView() : MapView(), Rail(top), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.List is { } kind ? ListView(kind, top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
+        body.With(showsWorld ? WorldView() : MapView(), showsColours ? ColoursBox() : null, Rail(top), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.List is { } kind ? ListView(kind, top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
         var page = new VBoxContainer().Keyed("page").At(0, 0, 1, 1).With(Desk is null ? WatchBar() : Bar(), body);
         page.AddThemeConstantOverride("separation", 0);
         if (dialog != Dialog.None) page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
@@ -49,7 +49,7 @@ public partial class Convoy
                 Press("orders-button", $"Orders (O) · {bar.Orders}", () => Toggle(Window.Orders), Chosen(Window.Orders)),
                 Press("promises-button", $"Promises (R) · {bar.OpenPromises}", () => Toggle(Window.Promises), Chosen(Window.Promises)),
                 Press("journal-button", "Journal (J)", () => Toggle(Window.Journal), Chosen(Window.Journal)),
-                Press("world-button", "World (M)", ToggleWorld, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null),
+                WorldButton(),
                 Desk.IsFinished ? Press("compare-now", "The run is finished. Compare runs", ShowComparison, "Dark")
                     : bar.Next is null ? null : Press(NextKey(bar.NextLink!), bar.Next, () => Follow(bar.NextLink!), "Dark"),
                 new Control().Wide(),

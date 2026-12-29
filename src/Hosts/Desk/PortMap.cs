@@ -10,7 +10,10 @@ public sealed class PortMap
     /// <summary>How much nearer than the whole map, at least, a place is shown that the player asks for.</summary>
     private const double Nearer = 4;
     /// <summary>Room for names and the legend around the ports, in pixels.</summary>
-    private const double Side = 110, Above = 110, Below = 104;
+    private const double Side = 48, Above = 96, Below = 104;
+    /// <summary>Half of a sign, and the pixels for a degree at which a window shows the whole world.</summary>
+    private const int Smallest = 5, Largest = 9;
+    private const double WholeWorld = 3.2;
     /// <summary>Pixels for a degree at most, so that ports at one place do not blow the map up.</summary>
     private const double Closest = 200;
 
@@ -26,7 +29,8 @@ public sealed class PortMap
 
     private readonly WorldChart? world;
     private readonly Dictionary<string, ChartPoint> laid = [], raw = [];
-    private readonly double edge, left, top, scale = 1, whole = 1;
+    private readonly Dictionary<string, int> nations = [];
+    private readonly double edge, left, top, west, east, scale = 1, whole = 1;
 
     /// <param name="own">The world that the player loaded. Null for the program's own sample.</param>
     /// <param name="width">Of the drawing, in pixels, like the height.</param>
@@ -49,7 +53,11 @@ public sealed class PortMap
                 // Whoever sails over the edge needs the whole turn on the map, or she would leave it.
                 else if (ways.Count > 0) seen.AddRange([.. ways[0].Select(x => x with { X = Turned(x.X, edge) }), new(edge, ways[0][0].Y), new(edge + WorldChart.Turn, ways[0][0].Y)]);
             }
-            var (west, east, north, south) = (seen.Min(x => x.X), seen.Max(x => x.X), seen.Min(x => x.Y), seen.Max(x => x.Y));
+            (west, east) = (seen.Min(x => x.X), seen.Max(x => x.X));
+            var (north, south) = (seen.Min(x => x.Y), seen.Max(x => x.Y));
+            var holders = own!.Stations.ToDictionary(x => x.Id, x => x.Nation);
+            foreach (var government in map.Stations.Where(x => raw.ContainsKey(x.Id)).GroupBy(x => x.Government))
+                nations[government.Key] = government.GroupBy(x => holders[x.Id]).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).First().Key;
             scale = whole = Math.Min(Closest, Math.Min(Fit(width - 2 * Side, east - west), Fit(height - Above - Below, south - north)));
             left = (west + east) / 2 - width / 2 / scale;
             top = (north + south) / 2 - (Above + (height - Above - Below) / 2) / scale;
@@ -70,8 +78,49 @@ public sealed class PortMap
         Convoy = map.Convoy is not { } convoy ? null : convoy.Port is { } port ? Ports.TryGetValue(port, out var at) ? at : null : AtSea(convoy);
     }
 
+    /// <summary>The world whose positions these are. Null on the sample's drawing.</summary>
+    public WorldChart? World => world;
+
     /// <summary>Whether the positions are those of the loaded world.</summary>
     public bool IsOnWorld => world is not null;
+
+    /// <summary>Pixels for a degree. 1 on the sample's drawing.</summary>
+    public double Scale => scale;
+
+    /// <summary>
+    /// Half the size of a port's sign, in pixels. On a whole world it is small, so that land and coasts are seen, and it
+    /// grows until the sign has room for a letter. The sample's drawing has room anyway.
+    /// </summary>
+    public int Radius => world is null ? Largest : (int)Math.Round(Math.Clamp(Smallest + 2 * Math.Log2(scale / WholeWorld), Smallest, Largest));
+
+    /// <summary>Near enough for all there is to say at a port, and for the miles of a route.</summary>
+    public bool IsNear => Radius == Largest;
+
+    /// <summary>The place of the world at a pixel. Only on a world.</summary>
+    public ChartPoint At(double x, double y) => new(left + x / scale, top + y / scale);
+
+    /// <summary>The pixel of a place, in the turn of the globe that the map shows. Only on a world.</summary>
+    public ChartPoint Pixel(ChartPoint place) => new((Turned(place.X, edge) - left) * scale, (place.Y - top) * scale);
+
+    /// <summary>
+    /// The nation of the world file whose colour a government has: the one that holds most of its stations there. So a sign has
+    /// the colour of its land. Null if there is none.
+    /// </summary>
+    public int? NationOf(string government) => nations.TryGetValue(government, out var nation) ? nation : null;
+
+    /// <summary>The pixel after a share of a way, and one farther on in its direction. Null if the way starts at a port without a place.</summary>
+    public (ChartPoint At, ChartPoint Ahead)? On(Track track, string from, double share)
+    {
+        if (!raw.TryGetValue(from, out var start)) return null;
+        var (at, ahead) = track.After(share);
+        var x = at.X + laid[from].X - start.X;
+        // Beyond one edge it is at the other.
+        if (x < west - 1e-6 || x > east + 1e-6) x = Turned(x, edge);
+        return (new((x - left) * scale, (at.Y - top) * scale), new((x + ahead.X - at.X - left) * scale, (ahead.Y - top) * scale));
+    }
+
+    /// <summary>The pixels at which the world is cut. The map goes on beyond them if the ports leave room.</summary>
+    public (double Left, double Right) Ends => ((edge - left) * scale, (edge + WorldChart.Turn - left) * scale);
 
     /// <summary>Of the drawing, in pixels.</summary>
     public double Width { get; }

@@ -20,33 +20,41 @@ public partial class Convoy
     internal Func<MapScreen, MapScreen>? MoreOnMap { get; set; }
 
     /// <summary>From what the shown map was made.</summary>
-    private (MapScreen Map, Vector2 Size, MapLook? Look, WorldChart? Chart, bool IsBehind)? drawn;
+    private (MapScreen Map, Vector2 Size, MapLook? Look, WorldChart? Chart, bool IsBehind, ChartZone? Zone)? drawn;
 
     private Control MapView()
     {
         var map = MoreOnMap?.Invoke(Run!.Map) ?? Run!.Map;
         var size = new Vector2(Math.Max(1, Size.X - RailWidth - (view.Panel is null ? 0 : PanelWidth)), Math.Max(1, Size.Y - BarHeight));
         var isBehind = view.Window is not null || view.HasSide;
+        var zone = chosen is { } pressed ? ownChart?.ZoneAt(pressed) : null;
         // Names look for room anew each time, and with many ports that would take most of a picture.
-        if (opened is null && drawn == (map, size, look, ownChart, isBehind) && Find<Sea>(this, "sea") is not null) return new Sea { IsAsShown = true }.Keyed("sea");
+        if (opened is null && drawn == (map, size, look, ownChart, isBehind, zone) && Find<Sea>(this, "sea") is not null) return new Sea { OnlyTime = Run.Now }.Keyed("sea");
         var ports = WithOpened(new(map, ownChart, size.X, size.Y, look), map, size);
         look = ports.Look;
-        drawn = (map, size, look, ownChart, isBehind);
+        drawn = (map, size, look, ownChart, isBehind, zone);
         var sea = new Sea().Keyed("sea").At(0, 0, 1, 1, RailWidth, toX: view.Panel is null ? 0 : -PanelWidth);
         // What lies under a window or the inbox cannot be reached with Tab.
         if (isBehind) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        var names = ports.IsOnWorld ? NameOnWorld(sea, map, ports, size) : null;
+        var names = ports.IsOnWorld ? NameOnWorld(sea, map, ports, size, zone) : null;
         if (names is null) NameOnSample(sea, map, ports);
-        if (Notes(ports, names, size.X - 24) is { Count: > 0 } notes)
+        // The newest day stands here, so nobody has to open the list to see that something happens.
+        var day = Run.HasCargo && Run.List(ListKind.Cargo) is [var newest, ..] ? Press("map-day", $"{newest.Title}: {newest.Text} {map.Cargo.Count} at sea.", () => Follow(newest.Actions[0].Link!), "Dark").Sized(Small) : null;
+        var taken = day is null ? 12 : 12 + (float)Needs(day.Text, Small).Width + 12;
+        if (day is not null) sea.AddChild(day.At(0, 1, 0, 1, 12, 6 - Sea.NotesHeight, taken - 12, 38 - Sea.NotesHeight));
+        if (Notes(ports, names, size.X - 12 - taken) is { Count: > 0 } notes)
         {
-            var note = Say(string.Join("\n", notes), "OnDark").Sized(Small).Keyed("map-note").At(0, 1, 1, 1, 12, -34, -12, -34);
+            var note = Say(string.Join("\n", notes), "OnDark").Sized(Small).Keyed("map-note").At(0, 1, 1, 1, taken, -34, -12, -34);
             note.GrowVertical = GrowDirection.Begin;
             sea.AddChild(note);
         }
         var nations = map.Stations.GroupBy(x => x.Government).Select(x => x.First()).ToList();
-        // More would not fit into a line.
-        var key = nations.Where(x => nations.Count <= 4 || x.IsYours).Select(x => $"{x.Mark} {x.Government}{(x.IsYours ? ", yours" : "")}").Concat(nations.Count > 4 ? [$"{nations.Count} nations, press a port for its own"] : []);
-        sea.AddChild(Row(Say(string.Join("     ", key) + "    ", "OnDark", wraps: false), map.Convoy is null ? null : new RouteSign(), map.Convoy is null ? null : Say("route with your convoy", "OnDark", wraps: false))
+        string About(StationMark x) => $"{x.Government}{(x.IsYours ? ", yours" : "")}   ";
+        // As many as fit into a line, or else only the leader's own.
+        var isShort = nations.Count > 4 || nations.Sum(x => Needs(About(x)).Width + 30) + (map.Convoy is null ? 0 : 220) > size.X - 24;
+        var key = nations.Where(x => !isShort || x.IsYours).SelectMany(x => new Control[] { new PortSign().Of(x, ports.NationOf(x.Government)), Say(About(x), "OnDark", wraps: false) })
+            .Concat(isShort ? [Say($"{nations.Count} nations, {(ports.IsOnWorld ? "see Colours (M)" : "press a port for its own")}   ", "OnDark", wraps: false)] : []);
+        sea.AddChild(Row([.. key, map.Convoy is null ? null : new RouteSign(), map.Convoy is null ? null : Say("route with your convoy", "OnDark", wraps: false)])
             .Keyed("legend").At(0, 1, 0, 1, 12, -30, 12, -6));
         return sea;
     }
@@ -55,42 +63,38 @@ public partial class Convoy
     private List<string> Notes(PortMap ports, MapNames? names, float width)
     {
         var notes = new List<string>();
-        var (missing, unnamed, outside) = (ports.Missing, names?.Ports.Count(x => x.Text == "") ?? 0, names?.Outside ?? 0);
+        var (missing, outside) = (ports.Missing, names?.Outside ?? 0);
         if (missing.Count > 0)
         {
             var full = $"Not on this map, because no loaded world names {(missing.Count == 1 ? "it" : "them")}: {string.Join(", ", missing.Take(3))}{(missing.Count > 3 ? $" and {missing.Count - 3} more" : "")}. Stations (T) has all ports.";
             // Beside a panel the names may not fit.
             notes.Add(GetThemeDefaultFont().GetStringSize(full, fontSize: Small).X <= width || names is null ? full
-                : $"{missing.Count} {(missing.Count == 1 ? "port is" : "ports are")} not on this map, because no loaded world names {(missing.Count == 1 ? "it" : "them")}. See Stations (T).");
+                : $"{missing.Count} {(missing.Count == 1 ? "port is" : "ports are")} not on this map. See Stations (T).");
         }
-        if (unnamed > 0 && outside > 0) notes.Add($"{unnamed} without a name for want of room, {outside} outside this view. Come nearer, drag the map, or use Stations (T).");
-        else if (unnamed > 0) notes.Add($"{unnamed} {(unnamed == 1 ? "port has" : "ports have")} no name for want of room. Come nearer with + or the wheel, or press a sign.");
-        else if (outside > 0) notes.Add($"{outside} {(outside == 1 ? "port lies" : "ports lie")} outside this view. Drag the map, or use Stations (T).");
+        if (outside > 0) notes.Add($"{outside} {(outside == 1 ? "port lies" : "ports lie")} outside this view.");
         return notes;
     }
 
-    private Act PortButton(StationMark station, string text) => Press($"station-{station.Id}", text, () => OpenPort(station), "OnMap");
-
-    private void OpenPort(StationMark station) => Follow(new(Place.Station, station.Id, station.Name));
+    private Act PortButton(StationMark station, string text) => Press($"station-{station.Id}", text, () => Follow(new(Place.Station, station.Id, station.Name)), "OnMap").Sized(Small);
 
     private static string AboutPort(StationMark station) =>
         station.Name + (station.IsYours ? $"\n{station.Commander} · {station.Fuel} t fuel\n{station.ShipsInPort} in port" : $"\n{station.Government}");
 
     private Act ConvoyButton(ConvoyMark convoy) => Press("convoy", $"{convoy.Name} · {convoy.Status}" + (convoy.Escorts > 0 ? $"\n{convoy.Escorts} escort{(convoy.Escorts == 1 ? "" : "s")}" : ""),
-        () => Follow(new(Place.Convoy, convoy.Id, convoy.Name)), "Dark");
+        () => Follow(new(Place.Convoy, convoy.Id, convoy.Name)), "Dark").Sized(Small);
 
     /// <summary>The drawing of the sample has a free side for each name.</summary>
     private void NameOnSample(Sea sea, MapScreen map, PortMap ports)
     {
-        sea.Show(map, ports, null, null, null);
+        sea.Show(new(map, ports, Run!.Now));
         foreach (var station in map.Stations)
         {
             if (!ports.Ports.TryGetValue(station.Id, out var place)) continue;
             var button = PortButton(station, AboutPort(station)).At((float)place.X, (float)place.Y, (float)place.X, (float)place.Y);
             // Beside or above the sign, where no route runs.
-            if (station.Id == "st-b1") (button.GrowHorizontal, button.GrowVertical, button.OffsetLeft, button.OffsetRight) = (GrowDirection.Begin, GrowDirection.Both, -24, -24);
-            else if (station.Id.StartsWith("st-c", StringComparison.Ordinal)) (button.GrowHorizontal, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, 24, 24);
-            else (button.GrowHorizontal, button.GrowVertical, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, GrowDirection.Begin, -24, -24);
+            if (station.Id == "st-b1") (button.GrowHorizontal, button.GrowVertical, button.OffsetLeft, button.OffsetRight) = (GrowDirection.Begin, GrowDirection.Both, -14, -14);
+            else if (station.Id.StartsWith("st-c", StringComparison.Ordinal)) (button.GrowHorizontal, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, 14, 14);
+            else (button.GrowHorizontal, button.GrowVertical, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, GrowDirection.Begin, -14, -14);
             sea.AddChild(button);
         }
         if (map.Convoy is not { } convoy) return;
@@ -114,7 +118,7 @@ public partial class Convoy
     }
 
     /// <summary>On a world <see cref="MapNames"/> finds the room for each name.</summary>
-    private MapNames NameOnWorld(Sea sea, MapScreen map, PortMap ports, Vector2 size)
+    private MapNames NameOnWorld(Sea sea, MapScreen map, PortMap ports, Vector2 size, ChartZone? zone)
     {
         var tools = new List<(Act Button, Box Box)>();
         var right = size.X - 12;
@@ -132,19 +136,20 @@ public partial class Convoy
             right -= 8;
         }
         var marker = map.Convoy is null ? null : ConvoyButton(map.Convoy);
-        var names = new MapNames(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker?.Text ?? "", Needs, x => GetThemeDefaultFont().GetStringSize(x, fontSize: Small).X);
-        sea.Show(map, ports, names, LookAt, OpenPort);
+        var names = new MapNames(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker?.Text ?? "", x => Needs(x, Small), x => Sea.Takes(GetThemeDefaultFont(), x),
+            ownChart!.Holders.Names.Select(x => (ownChart.Nations[x.Nation], x.At)));
+        sea.Show(new(map, ports, Run!.Now, names, globe!.Colours, zone) { Turn = LookAt, Open = Follow, Press = Choose });
         foreach (var (button, box) in tools) sea.AddChild(Put(button, box));
         foreach (var port in names.Ports)
         {
-            var button = PortButton(port.Station, port.Text);
-            // The map itself takes a press on a sign, because it knows which one lies on top. This button is for the keys.
-            if (port.Text == "") (button.AccessibilityName, button.Flat, button.MouseFilter) = (port.Station.Name, true, MouseFilterEnum.Ignore);
-            sea.AddChild(Put(button, port.Box));
+            // The map itself draws the sign and takes a press on it, because it knows which one lies on top. This button is for the keys.
+            var (button, at) = (PortButton(port.Station, ""), ports.Ports[port.Station.Id]);
+            (button.AccessibilityName, button.Flat, button.MouseFilter) = (AboutPort(port.Station), true, MouseFilterEnum.Ignore);
+            sea.AddChild(Put(button, new(at.X * size.X - MapNames.Reach, at.Y * size.Y - MapNames.Reach, 2 * MapNames.Reach, 2 * MapNames.Reach)));
         }
         // Without a place it stands in a corner.
         if (marker is null) return names;
-        if (names.Convoy is { } at) sea.AddChild(Put(marker, at));
+        if (names.Convoy is { } found) sea.AddChild(Put(marker, found));
         else if (ports.Convoy is null) sea.AddChild(marker.At(0, 0, 0, 0, 12, 48, 12, 48));
         else marker.Free();
         return names;
@@ -153,10 +158,10 @@ public partial class Convoy
     }
 
     /// <summary>The room of a button with this text.</summary>
-    private (double Width, double Height) Needs(string text)
+    private (double Width, double Height) Needs(string text, int size = Look.Body)
     {
         // The margins of a button, and a little for the lines' spacing.
-        var needed = GetThemeDefaultFont().GetMultilineStringSize(text, fontSize: Look.Body) + new Vector2(18, 8 + 2 * text.Count(x => x == '\n'));
+        var needed = GetThemeDefaultFont().GetMultilineStringSize(text, fontSize: size) + new Vector2(18, 8 + 2 * text.Count(x => x == '\n'));
         return (Math.Max(Look.Target, Mathf.Ceil(needed.X)), Math.Max(Look.Target, Mathf.Ceil(needed.Y)));
     }
 

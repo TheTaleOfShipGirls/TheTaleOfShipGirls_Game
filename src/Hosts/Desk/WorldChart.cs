@@ -105,6 +105,16 @@ public sealed class WorldChart
         return way[^1];
     }
 
+    /// <summary>The way past several stations. Null if one of them is missing.</summary>
+    public Track? Track(IReadOnlyList<string> stops)
+    {
+        if (stops.Count < 2 || !stops.All(places.ContainsKey)) return null;
+        List<GeoPoint> line = [places[stops[0]], .. stops.Zip(stops.Skip(1)).SelectMany(x => Line(x.First, x.Second).Skip(1))];
+        return new(Flat(line), [.. line.Zip(line.Skip(1), Angle)]);
+    }
+
+    public bool HasStation(string id) => places.ContainsKey(id);
+
     /// <summary>How far apart two places are on the drawing, the short way round.</summary>
     public static double Distance(ChartPoint a, ChartPoint b)
     {

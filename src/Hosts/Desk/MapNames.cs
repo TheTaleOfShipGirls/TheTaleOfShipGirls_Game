@@ -3,6 +3,7 @@ namespace Maritime.Desk;
 /// <summary>A part of the drawing, in pixels.</summary>
 public readonly record struct Box(double X, double Y, double Width, double Height)
 {
+    public bool Holds(double x, double y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
     public bool Meets(Box other) => X < other.X + other.Width && other.X < X + Width && Y < other.Y + other.Height && other.Y < Y + Height;
 }
 
@@ -11,32 +12,32 @@ public readonly record struct Box(double X, double Y, double Width, double Heigh
 public sealed record PortName(StationMark Station, string Text, Box Box);
 
 /// <summary>
-/// On a world the ports lie as they lie, so each name looks for room: the leader's own ports first, then the nearest to the
-/// middle of the view. A port without room keeps its sign, which can be pressed. One that something covers, or that lies
-/// outside the view, has neither.
+/// On a world the ports lie as they lie, so each name looks for room: the leader's own ports first, then the nations,
+/// then the ports of others, those nearest to the middle of the view before the rest. A port without room keeps its sign,
+/// which can be pressed. One that something covers, or that lies outside the view, has neither.
 /// </summary>
 public sealed class MapNames
 {
-    /// <summary>From a sign to its name, and half of a sign.</summary>
-    private const double Off = 24, HalfSign = 19;
-    /// <summary>Of a sign as it is drawn.</summary>
-    public const int Radius = 15;
+    /// <summary>Half of the part around a sign that takes a press. It is larger than the sign, which would be hard to hit.</summary>
+    public const int Reach = 16;
+    /// <summary>From the edge of a sign to a name.</summary>
+    private const double Gap = 3;
 
     private readonly PortMap ports;
     private readonly double top, bottom;
     private readonly IReadOnlyList<Box> covered;
-    private readonly Func<string, (double Width, double Height)> needs;
     private NameRoom room;
 
     /// <param name="top">Above this pixel, and below the bottom, the map is covered at times.</param>
     /// <param name="covered">What lies on the map between them.</param>
-    /// <param name="about">All there is to say at a port. If there is no room for it, the name alone is tried.</param>
+    /// <param name="about">All there is to say at a port. From afar, or if there is no room for it, there is the name alone.</param>
     /// <param name="convoy">The text of the convoy, if there is one.</param>
     /// <param name="needs">The room of a button with a text.</param>
-    /// <param name="line">The width of a small text.</param>
-    public MapNames(MapScreen map, PortMap ports, double top, double bottom, IReadOnlyList<Box> covered, Func<StationMark, string> about, string convoy, Func<string, (double Width, double Height)> needs, Func<string, double> line)
+    /// <param name="takes">The room of a text on the map itself.</param>
+    /// <param name="lands">The names of the nations and where each stands on its land.</param>
+    public MapNames(MapScreen map, PortMap ports, double top, double bottom, IReadOnlyList<Box> covered, Func<StationMark, string> about, string convoy, Func<string, (double Width, double Height)> needs, Func<string, (double Width, double Height)> takes, IEnumerable<(string Name, ChartPoint At)>? lands = null)
     {
-        (this.ports, this.top, this.bottom, this.covered, this.needs) = (ports, top, bottom, covered, needs);
+        (this.ports, this.top, this.bottom, this.covered) = (ports, top, bottom, covered);
         room = new(ports.Width, top, bottom);
         foreach (var box in covered) room.Hold(box);
         var placed = map.Stations.Where(x => ports.Ports.ContainsKey(x.Id)).ToList();
@@ -44,36 +45,57 @@ public sealed class MapNames
         Outside = placed.Count - seen.Count;
         foreach (var station in seen) room.Hold(Sign(ports.Ports[station.Id]));
         // In port it stands still and comes first. At sea it comes last, or the names would jump as it passes.
-        if (map.Convoy is { IsAtSea: false }) Convoy = PutConvoy(convoy, false);
+        if (map.Convoy is { IsAtSea: false }) Convoy = PutConvoy(needs(convoy), false);
         var names = new Dictionary<string, PortName>();
-        foreach (var station in seen.OrderBy(x => !x.IsYours).ThenBy(x => FromMiddle(ports.Ports[x.Id])))
+        NamePorts(seen.Where(x => x.IsYours));
+        var nations = new List<(string, Box)>();
+        foreach (var (name, at) in ports.IsOnWorld ? lands ?? [] : [])
         {
-            var place = ports.Ports[station.Id];
-            var full = about(station);
-            names[station.Id] = Put(full, place) is { } all ? new(station, full, all)
-                : Put(station.Name, place) is { } name ? new(station, station.Name, name)
-                : new(station, "", Sign(place));
+            // One line in the middle of the land, or a little above or below it.
+            var ((x, y), (width, height)) = (ports.Pixel(at), takes(name));
+            foreach (var by in new[] { -0.5, 0.5, -1.5 })
+            {
+                var box = new Box(x - width / 2, y + by * height, width, height);
+                if (!room.Take(box)) continue;
+                nations.Add((name, box));
+                break;
+            }
         }
+        Nations = nations;
+        NamePorts(seen.Where(x => !x.IsYours));
         // In the order of the list, so that Tab does not jump when a name finds room.
         Ports = [.. seen.Select(x => names[x.Id])];
         // The convoy passes over the miles. They would come and go if they made way for it.
         var free = room.Copy();
         var miles = new List<(double, double, string)>();
-        foreach (var route in map.Routes)
+        // Seen from afar there would be more figures than sea.
+        foreach (var route in ports.IsNear ? map.Routes : [])
         {
             var text = $"{route.Miles} nmi";
             foreach (var way in ports.Way(route.From, route.To))
             {
                 var leg = way.Count / 2;
                 var (x, y) = ((way[leg - 1].X + way[leg].X) / 2 * ports.Width + 8, (way[leg - 1].Y + way[leg].Y) / 2 * ports.Height - 8);
-                if (!room.Take(new(x, y - 14, line(text), 20))) continue;
+                if (!room.Take(new(x, y - 14, takes(text).Width, 20))) continue;
                 miles.Add((x, y, text));
                 break;
             }
         }
         Miles = miles;
         room = free;
-        if (map.Convoy is { IsAtSea: true }) Convoy = PutConvoy(convoy, true);
+        if (map.Convoy is { IsAtSea: true }) Convoy = PutConvoy(needs(convoy), true);
+
+        void NamePorts(IEnumerable<StationMark> stations)
+        {
+            foreach (var station in stations.OrderBy(x => FromMiddle(ports.Ports[x.Id])))
+            {
+                var place = ports.Ports[station.Id];
+                var full = about(station);
+                names[station.Id] = ports.IsNear && Put(takes(full), place) is { } all ? new(station, full, all)
+                    : Put(takes(station.Name), place) is { } name ? new(station, station.Name, name)
+                    : new(station, "", Sign(place));
+            }
+        }
     }
 
     /// <summary>Those in sight, in the order of the list.</summary>
@@ -82,11 +104,18 @@ public sealed class MapNames
     /// <summary>The same in the order in which their signs are drawn: the leader's own lie on top.</summary>
     public IEnumerable<PortName> Signs => Ports.OrderBy(x => x.Station.IsYours);
 
-    /// <summary>The port whose sign is seen at this pixel, or else the nearest one that is just beside it. Null if there is none.</summary>
-    public StationMark? SignAt(double x, double y)
+    /// <summary>The names of nations, on their land.</summary>
+    public IReadOnlyList<(string Name, Box Box)> Nations { get; }
+
+    /// <summary>
+    /// The port whose sign or name is seen at this pixel, with a distance of 0, or else the nearest one that is just beside it.
+    /// Null if there is none.
+    /// </summary>
+    public (StationMark Station, double Far)? PortAt(double x, double y)
     {
-        var near = Signs.Select(port => (port.Station, Far: Math.Sqrt(Math.Pow(ports.Ports[port.Station.Id].X * ports.Width - x, 2) + Math.Pow(ports.Ports[port.Station.Id].Y * ports.Height - y, 2)))).Where(port => port.Far <= HalfSign).ToList();
-        return near.LastOrDefault(port => port.Far <= Radius).Station ?? near.OrderBy(port => port.Far).FirstOrDefault().Station;
+        var near = Signs.Select(port => (port.Station, Far: Math.Sqrt(Math.Pow(ports.Ports[port.Station.Id].X * ports.Width - x, 2) + Math.Pow(ports.Ports[port.Station.Id].Y * ports.Height - y, 2)))).Where(port => port.Far <= Reach).ToList();
+        if ((near.LastOrDefault(port => port.Far <= ports.Radius).Station ?? Ports.FirstOrDefault(port => port.Text != "" && port.Box.Holds(x, y))?.Station) is { } seen) return (seen, 0);
+        return near.Count == 0 ? null : near.MinBy(port => port.Far);
     }
 
     /// <summary>How many ports have a place that is out of sight.</summary>
@@ -101,21 +130,24 @@ public sealed class MapNames
     /// <summary>Whether the convoy found no room, and lies over signs or names.</summary>
     public bool IsConvoyOverOthers { get; private set; }
 
-    /// <summary>Whether a sign at this place would be whole and free.</summary>
+    /// <summary>Whether a sign at this place, with the part that takes a press, would be whole and free.</summary>
     public bool IsInSight(ChartPoint place)
     {
-        var sign = Sign(place);
+        var sign = Around(place, Reach);
         return sign.X >= 0 && sign.X + sign.Width <= ports.Width && sign.Y >= top && sign.Y + sign.Height <= bottom && !covered.Any(sign.Meets);
     }
 
-    private Box Sign(ChartPoint place) => new(place.X * ports.Width - HalfSign, place.Y * ports.Height - HalfSign, 2 * HalfSign, 2 * HalfSign);
+    private Box Sign(ChartPoint place) => Around(place, ports.Radius + 1);
+
+    private Box Around(ChartPoint place, double half) => new(place.X * ports.Width - half, place.Y * ports.Height - half, 2 * half, 2 * half);
 
     private double FromMiddle(ChartPoint place) => Math.Pow((place.X - 0.5) * ports.Width, 2) + Math.Pow(place.Y * ports.Height - (top + bottom) / 2, 2);
 
-    private Box? Put(string text, ChartPoint place, bool isOnLine = false)
+    private Box? Put((double, double) needed, ChartPoint place, bool isOnLine = false)
     {
-        var (x, y, (width, height)) = (place.X * ports.Width, place.Y * ports.Height, needs(text));
-        (double, double)[] corners = [(-width / 2, -Off - height), (-width / 2, Off), (Off, -height / 2), (-Off - width, -height / 2)];
+        var (x, y, off, (width, height)) = (place.X * ports.Width, place.Y * ports.Height, ports.Radius + Gap, needed);
+        // Beside it first, as on a printed map.
+        (double, double)[] corners = [(off, -height / 2), (-off - width, -height / 2), (-width / 2, -off - height), (-width / 2, off)];
         foreach (var (toX, toY) in isOnLine ? corners.Prepend((-width / 2, -height / 2)) : corners)
         {
             var box = new Box(x + toX, y + toY, width, height);
@@ -124,13 +156,13 @@ public sealed class MapNames
         return null;
     }
 
-    private Box? PutConvoy(string text, bool isAtSea)
+    private Box? PutConvoy((double Width, double Height) needed, bool isAtSea)
     {
         if (ports.Convoy is not { } at || !IsInSight(at)) return null;
-        if (Put(text, at, isAtSea) is { } free) return free;
+        if (Put(needed, at, isAtSea) is { } free) return free;
         // It has to be somewhere, so it may cover a name.
-        var (width, height) = needs(text);
-        var box = new Box(Math.Clamp(at.X * ports.Width - width / 2, 0, Math.Max(0, ports.Width - width)), Math.Clamp(at.Y * ports.Height + Off, top, Math.Max(top, bottom - height)), width, height);
+        var (width, height) = needed;
+        var box = new Box(Math.Clamp(at.X * ports.Width - width / 2, 0, Math.Max(0, ports.Width - width)), Math.Clamp(at.Y * ports.Height + ports.Radius + Gap, top, Math.Max(top, bottom - height)), width, height);
         room.Hold(box);
         IsConvoyOverOthers = true;
         return box;
