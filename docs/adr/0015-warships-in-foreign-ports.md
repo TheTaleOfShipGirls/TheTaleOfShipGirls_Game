@@ -15,7 +15,7 @@ Until now a warship could only enter stations of her own government. Some govern
 - **She takes fuel from the port she leaves,** never below its reserve. The tonnes are added up for each pair of governments as owed. Nothing asks for them back yet.
 - **When a port has too little for all, its own fleets go first.** Among guests a draw decides.
 - **The order asks the truth, and everything else asks what is known.** Both leaders are told of a change like of any other event. Offers, checks and forecasts still count on an agreement until the word of its end arrives.
-- **A foreign port never tells its fuel.** In every trial it has enough for our ships. This holds without a news delay too, because it is a secret and not only late.
+- **A foreign port never tells its fuel.** In every trial it has enough for our ships. This holds without a news delay too, because it is a secret and not only late. Only a check that names no office still tells it. No page of a government asks that.
 
 ## Alternatives
 

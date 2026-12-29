@@ -122,7 +122,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             .Where(group => !state.Stores.CanRelease(group.Key, group.Sum(want => want.Need.Tonnes)))
             .Select(group => group.Key).ToHashSet();
         // An order that leaves a port abroad cannot take the ships of one that leaves a port at home, so the two may change places.
-        var abroad = wanted.Where(want => offices.GovernmentOf(want.Need.Origin) != offices.Find(want.Order.Issuer)!.Government).Select(want => want.Order).ToHashSet();
+        // Two that leave the same port may not, also if the second of them is going to be refused.
+        var abroad = given.Where(order => Leaves(state, order.Command) is { } port && state.Stores.Stations.ContainsKey(port)
+            && offices.GovernmentOf(port) != offices.Find(order.Issuer)!.Government).ToHashSet();
         var ranked = new List<(bool IsGuest, string Issuer)>();
         foreach (var equals in given.Select(order => (IsGuest: abroad.Contains(order), order.Issuer)).Distinct()
             .GroupBy(x => (x.IsGuest, Government: x.IsGuest ? "" : offices.Find(x.Issuer)!.Government, Priority: x.IsGuest ? 0 : state.Priorities.GetValueOrDefault(offices.Find(x.Issuer)!.Of)))
@@ -165,6 +167,14 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             state = state with { Fleet = state.Fleet.Depart(map, ships, destination, now).Next };
         }
     }
+
+    /// <summary>The port that an order wants to leave. Null for a ship that is at sea or unknown, and for a convoy, which always leaves a port of its own government.</summary>
+    private static StationId? Leaves(CampaignState state, Command command) => command switch
+    {
+        MoveFleet move => move.From,
+        DispatchEscort dispatch => state.Fleet.Escorts.GetValueOrDefault(dispatch.Escort)?.Station,
+        _ => null
+    };
 
     /// <summary>The fuel a possible departure takes, and where.</summary>
     private (StationId Origin, long Tonnes) Need(CampaignState state, Command command)

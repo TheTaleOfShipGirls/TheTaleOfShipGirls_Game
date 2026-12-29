@@ -76,8 +76,8 @@ public class AccessTests
         Assert.Equal((before - 24, home), (Fuel(campaign, X), Fuel(campaign, A)));
         Assert.Equal(24, campaign.State.Agreements.Between("gov-b", "gov-a").Owed);
 
-        // Both leaders are elsewhere or are not: each counts it from the sailing that has reached her.
-        Assert.Equal((0, 0), (Between(campaign, Leader, "gov-b").WeOwe, Between(campaign, Leader, "gov-b").TheyOwe));
+        // The host's leader stands in that port and sees it. Ours counts it from the news.
+        Assert.Equal((0, 24), (Between(campaign, Leader, "gov-b").WeOwe, Between(campaign, Host, "gov-a").TheyOwe));
         At(campaign, 2802 + 360);
         Assert.Equal((24, 0), (Between(campaign, Leader, "gov-b").WeOwe, Between(campaign, Leader, "gov-b").TheyOwe));
         Assert.Equal((0, 24), (Between(campaign, Host, "gov-a").WeOwe, Between(campaign, Host, "gov-a").TheyOwe));
@@ -277,6 +277,73 @@ public class AccessTests
         }
     }
 
+    /// <summary>Two orders for one ship keep their sequence abroad as at home: the leader's first, then the older.</summary>
+    [Fact]
+    public void Two_orders_for_one_ship_abroad_keep_their_sequence()
+    {
+        var (home, on) = (new MoveFleet(Own, X, A), new MoveFleet(Own, X, Y));
+        Assert.Equal(A, Goes((home, null), (Send(Y), null)));
+        Assert.Equal(Y, Goes((Send(Y), null), (home, null)));
+        Assert.Equal(A, Goes((on, null), (Send(A), Leader)));
+        Assert.Equal(A, Goes((Send(Y), null), (home, Leader)));
+
+        static StationId Goes(params (Command Command, string? Instructed)[] orders)
+        {
+            var campaign = At(Give(Start(World(0, Ours)), FleetPost, Send(X)), 2500);
+            foreach (var (command, instructed) in orders) Give(campaign, FleetPost, command, instructed);
+            At(campaign, 2501);
+            Assert.Equal(OrderCodes.Committed, Refusal(campaign));
+            return campaign.State.Fleet.Escorts[Ship].Voyage!.To;
+        }
+    }
+
+    /// <summary>A second order that is refused does not bring a guest before the port's own fleet, and neither does an order that leaves a port at home.</summary>
+    [Fact]
+    public void Another_order_does_not_bring_a_guest_forward()
+    {
+        foreach (var other in new Command[] { new MoveFleet(Own, X, Y), Send(B, "sh-a5") })
+        {
+            var campaign = At(Give(Start(World(0, Ours)), FleetPost, Send(X)), 2500);
+            At(Give(campaign, HostYard, new SetReserve(X, "fuel", Fuel(campaign, X) - 24)), 2501);
+            Give(Give(campaign, FleetPost, Send(A)), FleetPost, other);
+            At(Give(Give(campaign, HostFleet, Send(Y, "sh-b1")), HostFleet, Send(Y, "sh-b2")), 2502);
+            Assert.Equal((Y, Y, null), (campaign.State.Fleet.Escorts[new("sh-b1")].Voyage?.To, campaign.State.Fleet.Escorts[new("sh-b2")].Voyage?.To, campaign.State.Fleet.Escorts[Ship].Voyage));
+        }
+    }
+
+    /// <summary>Each of two fleets has a ship at home, where there is enough, and one abroad, where there is not. They draw once, for the fuel abroad.</summary>
+    [Fact]
+    public void Fleets_draw_only_where_fuel_is_short()
+    {
+        var file = World(0, Ours);
+        file = file with
+        {
+            Fleets = [.. file.Fleets, new("fl-e", "gov-a")],
+            Posts = [.. file.Posts, new("po-ae", Post.FleetKind, "fl-e", null)],
+            Escorts = [.. file.Escorts.Select(x => x.Id is "sh-a2" or "sh-a3" ? x with { Fleet = "fl-e" } : x)]
+        };
+        var campaign = Start(file);
+        At(Give(Give(campaign, FleetPost, Send(X)), "po-ae", Send(X, "sh-a2"), Leader), 2500);
+        At(Give(campaign, HostYard, new SetReserve(X, "fuel", Fuel(campaign, X) - 24)), 2501);
+        Give(Give(campaign, FleetPost, Send(A)), FleetPost, Send(B, "sh-a5"));
+        Give(Give(campaign, "po-ae", Send(A, "sh-a2"), Leader), "po-ae", Send(B, "sh-a3"), Leader);
+        At(campaign, 2502);
+        Assert.Single(campaign.State.Log.OfType<LotsDrawn>());
+        Assert.All(new[] { "sh-a5", "sh-a3" }, x => Assert.NotNull(campaign.State.Fleet.Escorts[new(x)].Voyage));
+    }
+
+    /// <summary>In the minute before she lands she can already get an order. The port does not say that it has nothing for her, however much it keeps back.</summary>
+    [Fact]
+    public void Nor_does_it_say_so_before_she_lands()
+    {
+        var campaign = At(Give(Start(World(0, Ours)), FleetPost, Send(X)), 100);
+        At(Give(campaign, HostYard, new SetReserve(X, "fuel", 5_000_000_000_000)), 2400);
+        Assert.NotNull(campaign.State.Fleet.Escorts[Ship].Voyage);
+        Assert.Equal((null, null), (Asked(campaign, Send(A)), campaign.Preview(Send(A), FleetPost)));
+        At(Give(campaign, FleetPost, Send(A)), 2401);
+        Assert.Equal((OrderCodes.FuelReserve, OrderCodes.FuelReserve), (Refusal(campaign), campaign.Preview(Send(A))));
+    }
+
     // Many plays
 
     /// <summary>
@@ -376,6 +443,28 @@ public class AccessTests
             Assert.NotNull(node[field]);
             node[field] = JsonNode.Parse(value);
         }
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(file))).Message);
+    }
+
+    /// <summary>The first day was cut. What the days after it say still has to fit.</summary>
+    [Theory]
+    [InlineData(0, "owed", "23")]
+    [InlineData(0, "isAllowed", "true")]
+    [InlineData(1, "isAllowed", "false")]
+    public void A_damaged_save_is_refused_after_a_cut_too(int at, string field, string value)
+    {
+        var scenario = Scenario.From(World(0, Ours) with { HistoryDays = 1 });
+        var campaign = At(Give(Campaign.Start(scenario, 7), FleetPost, Send(X)), 2500);
+        At(Give(campaign, FleetPost, Send(A)), 2600);
+        Give(Give(campaign, Host, new SetAccess("gov-a", false)), Host, new SetAccess("gov-c", true));
+        At(campaign, 3000);
+        Assert.True(campaign.State.Events.First > 1);
+        var file = JsonNode.Parse(campaign.Save())!;
+        Campaign.Load(scenario, Sealed(file));
+        var pair = file["state"]!["agreements"]![at]!;
+        // Fuel is only left out of a save with everything else, so the second pair gets some to stay a pair.
+        pair[field] = JsonNode.Parse(value);
+        if (at == 1) pair["owed"] = 1;
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(file))).Message);
     }
 

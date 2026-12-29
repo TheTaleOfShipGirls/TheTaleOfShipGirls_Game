@@ -134,13 +134,13 @@ public sealed class Campaign
     /// <summary>
     /// The code that would refuse this command if it were given now, or null. An order acts in the next
     /// minute, after its escorts may have arrived and a day may have closed. Orders still waiting are ignored. Name an office to
-    /// check its authority too.
+    /// check its authority too. Then a port of another government does not say that it has too little fuel.
     /// </summary>
     public string? Preview(Command command, string? office = null)
     {
         if (!rules.IsKnown(command)) return OrderCodes.Command;
         if (OrderRules.Texts(command).Contains(null)) return OrderCodes.Text;
-        return rules.Refusal(WhenOrdersAct(state), office, command);
+        return rules.Refusal(WhenOrdersAct(office is not null && offices.Find(office) is { } asking ? supply.WithoutStocksAbroad(state, asking.Government) : state), office, command);
     }
 
     /// <summary>The ships and stocks of the next minute, before any order.</summary>
