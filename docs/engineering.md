@@ -49,6 +49,15 @@ In a scenario of the player's own, `C` lists what merchant ships carried, see it
 - **A day that is cut came back with too few cargoes.** The core keeps the report of a cargo that is still at sea when it cuts the rest of that day. The list now leaves out every day before the first that is kept. The review found it.
 - **An open page vanished with its day** and left an empty strip beside the map. It now says that the day is no longer on record.
 
+## 2026-12-29 · Whole checks take turns
+
+Several checks at once on one computer were the main reason why one took 10 to 15 minutes. Alone it takes two to three.
+
+- **The turn is a lock of the system and not a file that has to be deleted.** The process of the check holds it, and what it starts does not. It is free as soon as that process has ended, also when it was killed. The file only says who has it.
+- **Waiting ends when one check has had the turn for 30 minutes.** Then the next runs beside it and says so. The same happens if the file cannot be opened. A check is never refused because of the turn.
+- **The order is not kept.** Those who wait look once a second, and whoever looks first is next.
+- **The gate sees two more things.** A file of `main` that was emptied counts as a deleted one. The unit tests are listed for the head and for `main`, and fewer cases are off. Cases that a test makes only when it runs are not listed.
+
 ## 2026-12-29 · A gate before a merge
 
 `python3 tools/gate.py <number>` says on one screen whether a pull request can be merged, and exits with 0 only if nothing is off. Until now whoever merged looked these things up by hand.
