@@ -199,6 +199,7 @@ internal static class Figures
                     + $"a page of a station {Several(() => campaign.Read("leader:n-0", new("st-00")))}, the days until a shortage of all her stations {Several(() => campaign.ShortDays("leader:n-0"))}, "
                     + $"the check of an order {Several(() => campaign.Preview(order))}");
             }
+            Line($"what a fleet's move to each station would take {Several(() => campaign.Moves("leader:n-0", new("fl-00"), new("st-00")))}, loading the scenario {Several(() => Campaign.Start(scenario, 7))}");
             var kept = midnights.TakeLast(year - 31).Order().ToList();
             var most = kept[kept.Count * 95 / 100];
             Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {most:F1} ms, longest {kept[^1]:F1} ms. "

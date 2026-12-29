@@ -45,9 +45,10 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             && Subjects(EventKind.LetterSent).SequenceEqual(society.Letters.Keys)
             && Subjects(EventKind.LetterClosed).SequenceEqual(society.Letters.Values.Where(x => x.Answer is not null).Select(x => x.Id))
             && Knows(state) && CarriesForward(state) && HasNews(state, now)
-            // An arrival is reported from its departure.
+            // An arrival is reported from its departure. A convoy can be late, any other ship comes when it was planned.
             && state.Fleet.Escorts.Where(pair => pair.Value.Voyage is not null).All(pair =>
-                passages.Ships.GetValueOrDefault(pair.Key.Value) is { } sailed && events.Find(sailed.Departure)?.Time == pair.Value.Voyage!.Departed)
+                passages.Ships.GetValueOrDefault(pair.Key.Value) is { } sailed && events.Find(sailed.Departure)?.Time == pair.Value.Voyage!.Departed
+                && (pair.Value.Voyage.Convoy is not null || sailed.Facts.Planned == pair.Value.Voyage.Arrives))
             // Every deadline once. Their phase is checked with the schedule.
             && state.Schedule.Pending.Where(pair => pair.Value is Simulation.PromiseDue or Simulation.CommitmentDue or Simulation.LetterDue)
                 .Select(pair => (pair.Key.Time, pair.Key.Source, pair.Value)).ToList() is var pending

@@ -147,7 +147,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
             && (item.Kind == EventKind.CargoSailed
                 ? facts.Subject == Stores.NameOf(new(from), new(to), item.Time).Value && facts.Planned == Arrival(stores, item.Time, miles) && facts.Fuel == FuelFor(stores, miles)
                     && left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys.Append(stores.ShipGood).Distinct().Order(StringComparer.Ordinal))
-                : left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys) && item.Cause is { } cause && (cause < state.Events.First || cause < item.Id)
+                : facts.Subject?.StartsWith($"cargo:{from}:{to}:", StringComparison.Ordinal) == true && left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys) && item.Cause is { } cause && (cause < state.Events.First || cause < item.Id)
                     && (state.Events.Find(cause) is not { } start || start.Kind == EventKind.CargoSailed && start.Facts.Subject == facts.Subject && start.Facts.Planned == item.Time && goods.Equals(start.Facts.Goods)));
     }
 }

@@ -137,6 +137,7 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     {
         (SailConvoy a, SailConvoy b) => a.Convoy == b.Convoy,
         (DispatchEscort a, DispatchEscort b) => a.Escort == b.Escort,
+        (MoveFleet a, MoveFleet b) => (a.Fleet, a.From) == (b.Fleet, b.From),
         _ => false
     };
 

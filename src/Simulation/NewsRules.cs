@@ -97,7 +97,10 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
                 EventKind.Departed or EventKind.Assigned or EventKind.Delayed => facts.Convoy,
                 EventKind.CommitmentJudged => sailing!.Convoy?.Value,
                 _ => null
-            }));
+            })
+            // Whoever sails in a move of her fleet sees the others sail.
+            || item.Kind == EventKind.Departed && own?.Command is MoveFleet && ShipOf(state, person)?.Voyage is { } hers && state.Fleet.Escorts[new(facts.Ship!)].Voyage is { } theirs
+                && hers with { Pace = null } == theirs with { Pace = null } && state.Fleet.FleetOf(new(characters[person].Escort!)) == state.Fleet.FleetOf(new(facts.Ship!)));
     }
 
     /// <summary>

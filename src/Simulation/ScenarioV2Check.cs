@@ -30,6 +30,7 @@ internal static class ScenarioV2Check
         var ships = Index(file.Escorts, x => x.Id);
         var characters = Index(file.Characters, x => x.Id);
         var posts = Index(file.Posts, x => x.Id);
+        var map = new World.WorldMap(Scenario.From(file));
 
         Require(file.Factions.Select(x => x.Government).Concat(file.Stations.Select(x => x.Government))
             .Concat(file.Fleets.Select(x => x.Government)).Concat(file.Characters.Select(x => x.Government))
@@ -45,7 +46,7 @@ internal static class ScenarioV2Check
             Require(economy.Stations.Select(x => x.Id).ToHashSet().SetEquals(stations.Keys), "ECONOMY_STATIONS");
             var shipments = economy.Shipments ?? [];
             Require(shipments.All(x => x is { From: not null, To: not null, Good: not null, Amount: > 0 and <= EconomyRules.Most } && supply.Rules.ShippingFrom(new(x.From)) > 0
-                && supply.Rules.Goods.Contains(x.Good) && file.Routes.Any(route => route.From == x.From && route.To == x.To))
+                && supply.Rules.Goods.Contains(x.Good) && map.Distance(new(x.From), new(x.To)) is not null)
                 && shipments.DistinctBy(x => (x.From, x.To, x.Good)).Count() == shipments.Length, "SHIPMENT");
         }
         Require(file.Escorts.All(x => fleets.ContainsKey(x.Fleet)), "FLEET");
@@ -91,7 +92,7 @@ internal static class ScenarioV2Check
         {
             var convoys = Index(script.Convoys, x => x.Id);
             Require(script.Convoys.All(x => x.Escorts.Length > 0 && AreDistinct(x.Escorts)
-                && file.Routes.Any(route => route.From == x.From && route.To == x.To)
+                && map.Distance(new(x.From), new(x.To)) is not null
                 && stations[x.From].Government == stations[x.To].Government
                 && x.Escorts.All(id => id is not null && ships.TryGetValue(id, out var ship)
                     && ship.Fleet == x.Fleet && ship.Station == x.From)), "CONVOY");
