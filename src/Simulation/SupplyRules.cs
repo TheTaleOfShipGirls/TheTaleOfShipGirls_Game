@@ -106,6 +106,20 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             .Aggregate(changes[0].Before.ToImmutableList(), (all, x) => Stores.With(all, x.Set));
     }
 
+    /// <summary>The same for whoever serves this government: of a station abroad she hears only what is sent to her own.</summary>
+    private ImmutableList<Shipment> ShipmentsAsTold(CampaignState state, string government, StationId station, IReadOnlyCollection<string> readers, long until = long.MaxValue)
+    {
+        var told = ShipmentsAsTold(state, station, readers, until);
+        return IsOf(government, station) ? told : told.RemoveAll(x => !IsOf(government, new(x.To)));
+    }
+
+    private bool IsOf(string government, StationId station) => offices.GovernmentOf(station) == government;
+
+    /// <summary>The stations abroad that send to this government every day, for all that these readers have heard.</summary>
+    private IEnumerable<StationId> SendersAbroad(CampaignState state, string government, IReadOnlyCollection<string> readers) =>
+        state.Stores.Shipments.Keys.Union(state.Daybook.ShipmentChanges.Select(x => new StationId(x.Set.From)))
+            .Where(x => !IsOf(government, x) && !ShipmentsAsTold(state, government, x, readers).IsEmpty).Order();
+
     private bool IsUnheard(long time, SimTime now) => time + news.Delay > now.Minutes;
 
     /// <summary>What a station keeps back, for all that these readers have heard elsewhere: the newest amount that one of them decided or was told of.</summary>
@@ -135,9 +149,11 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         readers.SelectMany(reader => RecentlyTold(state.Knowledge.Of(reader), since)).Select(x => state.Events[x.Event])
             .Any(x => x.Kind == kind && x.Facts.Station == station.Value && x.Time.Minutes >= since);
 
+    private static long FirstWork(YardJob job) => History.DayOf(new(job.Order!.Since)) + 1;
+
     /// <summary>Yards begin to work on a hull with the close of the day in which she was laid down.</summary>
     private static Stores Begin(Stores stores, IEnumerable<KeyValuePair<StationId, YardJob>> laid, long day) => laid
-        .Where(x => History.DayOf(new(x.Value.Order!.Since)) + 1 == day).Aggregate(stores, (all, x) => all.WithJob(x.Key, x.Value));
+        .Where(x => FirstWork(x.Value) == day).Aggregate(stores, (all, x) => all.WithJob(x.Key, x.Value));
 
     /// <summary>
     /// What a government has done of its project. Only its leader's office reads it. It reads the present, because that office begins
@@ -156,51 +172,56 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         news.Delay == 0 || office.Kind == OfficeKind.Station || people.HolderOf(state, reader) is { } person && IsThere(state, person, station);
 
     /// <summary>The first day on which each good will be short, or since when it is, if that comes within a year. Null for whoever may not read of the station.</summary>
-    public IReadOnlyList<ShortDay>? ShortDays(CampaignState state, string reader, StationId station)
+    public IReadOnlyList<ShortDay>? ShortDays(CampaignState state, string reader, StationId station) =>
+        Reader(state, reader, station) is null ? null : ShortDays(state, reader)[station];
+
+    /// <summary>
+    /// The same for every station of which this office may read. All are counted at once, because what a station gets hangs on what its
+    /// senders get, and so on.
+    /// </summary>
+    public IReadOnlyDictionary<StationId, IReadOnlyList<ShortDay>> ShortDays(CampaignState state, string reader)
     {
-        if (Reader(state, reader, station) is not { } office) return null;
-        if (!closesDays) return [];
-        string[] readers = [reader];
+        if (offices.Find(reader) is not { Kind: OfficeKind.Leader or OfficeKind.Station } office) return new Dictionary<StationId, IReadOnlyList<ShortDay>>();
         var isLeader = office.Kind == OfficeKind.Leader;
-        bool IsSeen(StationId x) => isLeader ? ReadsPresent(state, office, reader, x) : x == station;
-        var shipments = StationsOf(office.Government).ToDictionary(x => x, x => IsSeen(x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, x, readers));
-        HashSet<StationId> stations = [station];
-        // Whatever the station gets hangs on what its senders get, and so on. An office of a station does not know what others have.
-        for (var added = true; added;)
-            added = shipments.Where(x => !stations.Contains(x.Key) && x.Value.Any(y => isLeader ? stations.Contains(new(y.To)) : y.To == station.Value)).Select(x => x.Key).ToList() is { Count: > 0 } senders
-                && senders.All(stations.Add) && isLeader;
+        List<StationId> own = isLeader ? [.. StationsOf(office.Government)] : [new(office.Of)];
+        if (!closesDays) return own.ToDictionary(x => x, _ => (IReadOnlyList<ShortDay>)[]);
 
-        // The other receivers of these senders take their share.
-        var present = state.Stores.WithoutCargo().Only(stations.Concat(stations.SelectMany(x => shipments[x]).Select(x => new StationId(x.To))).ToHashSet());
-        var closing = stations.All(IsSeen) ? null : LastHeard(state);
-        var troubles = IsSeen(station) ? state.Daybook.Troubles : closing?.Troubles ?? [];
-        var days = troubles.Where(x => x.Station == station.Value && x.Code == EconomyCodes.Short).ToDictionary(x => x.Good, x => x.Since, StringComparer.Ordinal);
+        string[] readers = [reader];
+        var seen = own.Where(x => ReadsPresent(state, office, reader, x)).ToHashSet();
+        var shipments = StationsOf(office.Government).Concat(SendersAbroad(state, office.Government, readers))
+            .ToDictionary(x => x, x => seen.Contains(x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, office.Government, x, readers));
+        // An office of a station does not know what others have, so its senders are all that counts besides.
+        List<StationId> stations = isLeader ? [.. shipments.Keys] : [.. shipments.Where(x => x.Key == own[0] || x.Value.Any(y => y.To == own[0].Value)).Select(x => x.Key)];
+        List<StationId> unseen = [.. stations.Where(x => !seen.Contains(x))];
+
+        // The other receivers of these senders take their share. What those send themselves is nothing that this office may know.
+        List<StationId> receivers = [.. stations.SelectMany(x => shipments[x]).Select(x => new StationId(x.To)).Except(stations)];
+        var present = receivers.Aggregate(state.Stores.WithoutCargo().Only(stations.Concat(receivers).ToHashSet()), (all, x) => all.WithShipments(x, []));
+        var closing = unseen.Count == 0 ? null : LastHeard(state);
+        var days = own.ToDictionary(x => x, x => (seen.Contains(x) ? state.Daybook.Troubles : closing?.Troubles ?? [])
+            .Where(y => y.Station == x.Value && y.Code == EconomyCodes.Short).ToDictionary(y => y.Good, y => y.Since, StringComparer.Ordinal));
         var laid = new Dictionary<StationId, YardJob>();
-        void Note(IEnumerable<EconomyEntry> entries)
-        {
-            foreach (var entry in entries.Where(x => x.Code == EconomyCodes.Short && x.Of == station.Value)) days.TryAdd(entry.Good!, entry.Day);
-        }
-
         var stores = present;
-        if (!stations.All(IsSeen))
+        // Without a delay everything that has sailed is known, and nothing is expected of a day that has closed.
+        if (unseen.Count > 0 && news.Delay > 0)
         {
-            foreach (var x in stations.Where(x => !IsSeen(x)))
-                if (isLeader && LaidSince(state, x, closing, readers) is { } job) laid.Add(x, job);
-            stores = Replay(state, present, closing, readers, [.. stations.Where(x => !IsSeen(x))], isLeader, laid, IsSeen(station) ? _ => { } : Note);
-            stores = stations.Where(IsSeen).Aggregate(stores, (all, x) => all.WithStation(x, present.Stations[x]));
+            if (isLeader)
+                foreach (var x in unseen)
+                    if (LaidSince(state, x, closing, readers) is { } job) laid.Add(x, job);
+            stores = Replay(state, present, closing, office.Government, readers, unseen, isLeader, laid, entries =>
+            {
+                foreach (var entry in entries.Where(x => x.Code == EconomyCodes.Short)) if (!seen.Contains(new(entry.Of))) Note(entry.Day, new(entry.Of), entry.Good!);
+            });
+            stores = stations.Where(seen.Contains).Aggregate(stores, (all, x) => all.WithStation(x, present.Stations[x]));
         }
+        // Of the others an office of a station counts only what comes to it, and so does a leader of those abroad.
+        stores = stations.Aggregate(stores, (all, x) => (own.Contains(x) ? all : IsOf(office.Government, x) ? Plenty(all, x) : Plenty(all, x).WithUnbounded(x)).WithShipments(x, shipments[x]));
+        var outlook = new Outlook(stores, state.Stores.Day + DaysAhead, x => cargo.Ways(stores, x));
+        foreach (var x in AtSea(state, readers).Where(x => stations.Contains(x.To))) outlook.Expect(stores, x.To, x.Goods, x.Voyage!.Arrives);
+        outlook.Play([.. laid.Select(x => (x.Key, FirstWork(x.Value), x.Value))], Note);
+        return days.ToDictionary(x => x.Key, x => (IReadOnlyList<ShortDay>)[.. x.Value.OrderBy(y => y.Value).ThenBy(y => y.Key, StringComparer.Ordinal).Select(y => new ShortDay(y.Key, y.Value))]);
 
-        stores = stations.Where(x => isLeader || x == station).Aggregate(stores, (all, x) => all.WithShipments(x, shipments[x]));
-        // Of the others an office of a station counts only what comes to it.
-        if (!isLeader) stores = stations.Where(x => x != station).Aggregate(stores, (all, x) => Plenty(all, x).WithShipments(x, shipments[x]));
-        var changes = new Queue<StockMove>(AtSea(state, readers).Where(x => stations.Contains(x.To)).OrderBy(x => x.Voyage!.Arrives).Select(x => new StockMove(x.Voyage!.Arrives.Minutes, true, x.To, x.Goods, false)));
-        for (var day = stores.Day + 1; day <= state.Stores.Day + DaysAhead; day++)
-        {
-            (stores, var entries) = Begin(Until(stores, changes, day * SimTime.MinutesPerDay), laid, day).CloseDay(day);
-            Note(entries);
-            foreach (var from in stations) stores = cargo.Expect(stores, new(day * SimTime.MinutesPerDay), from);
-        }
-        return [.. days.OrderBy(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => new ShortDay(x.Key, x.Value))];
+        void Note(long day, StationId at, string good) => days.GetValueOrDefault(at)?.TryAdd(good, day);
     }
 
     private IEnumerable<StationId> StationsOf(string government) => scenario.Details!.Stations.Where(x => x.Government == government).Select(x => new StationId(x.Id));
@@ -216,9 +237,10 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     /// The stocks of the present, counted from the last closing that has been told: with all that these have read of, with the days that
     /// have closed since, and with the standing shipments that these stations will have sent then. Cargo that is only expected lies in the stores.
     /// </summary>
+    /// <param name="government">Whom the readers serve.</param>
     /// <param name="senders">Whose shipments are expected. Nobody has to expect what she sees.</param>
-    /// <param name="knowsStocks">Whether the readers may know what the senders have.</param>
-    private Stores Replay(CampaignState state, Stores present, Closing? closing, IReadOnlyCollection<string> readers, IReadOnlyCollection<StationId> senders, bool knowsStocks,
+    /// <param name="knowsStocks">Whether the readers may know what the senders of their government have. Of those abroad nobody does.</param>
+    private Stores Replay(CampaignState state, Stores present, Closing? closing, string government, IReadOnlyCollection<string> readers, IReadOnlyCollection<StationId> senders, bool knowsStocks,
         IReadOnlyDictionary<StationId, YardJob> laid, Action<IEnumerable<EconomyEntry>> note)
     {
         var stores = present.AsAt(closing?.Day ?? 0, closing?.Stock, closing?.Jobs);
@@ -232,8 +254,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             stores = Until(stores, moves, midnight + 1).WithSent(SentSince(state, readers, midnight));
             foreach (var from in senders)
             {
-                stores = knowsStocks ? stores.WithReserves(from, ReserveAsTold(state, from, readers, midnight)) : Plenty(stores, from);
-                stores = cargo.Expect(stores.WithShipments(from, ShipmentsAsTold(state, from, readers, midnight)), new(midnight), from);
+                stores = knowsStocks && IsOf(government, from) ? stores.WithReserves(from, ReserveAsTold(state, from, readers, midnight)) : Plenty(stores, from);
+                if (!IsOf(government, from)) stores = stores.WithUnbounded(from);
+                stores = cargo.Expect(stores.WithShipments(from, ShipmentsAsTold(state, government, from, readers, midnight)), new(midnight), from);
             }
         }
         stores = Until(stores, moves, long.MaxValue, state.Schedule.Now.Minutes);
@@ -252,7 +275,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     /// <summary>What these know to have sailed since the first minute of the day that is open. What left later took nothing from the shipments of that minute, but it shows that none went there.</summary>
     private IEnumerable<KeyValuePair<(StationId, StationId), CargoSent>> SentSince(CampaignState state, IReadOnlyCollection<string> readers, long midnight)
     {
-        foreach (var item in readers.SelectMany(reader => RecentlyTold(state.Knowledge.Of(reader), midnight)).DistinctBy(x => x.Event).Select(x => state.Events[x.Event]).Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived))
+        foreach (var item in Heard(state, readers, midnight).Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived))
         {
             var (from, to) = (new StationId(item.Facts.From!), new StationId(item.Facts.To ?? item.Facts.Station!));
             var departed = item.Kind == EventKind.CargoSailed ? item.Time : cargo.Departure(state.Stores, from, to, item.Time);
@@ -274,7 +297,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             var closing = LastHeard(state);
             (stock, reserve) = (closing?.Stock[station] ?? state.Stores.Rules.Stations[station].Opening, ReserveAsTold(state, station, [reader]));
             if (closing is not null) (day, troubles) = (closing.Day, closing.Troubles);
-            foreach (var move in Moves(state, [reader], closing).Where(x => x.IsTotal && x.Station == station))
+            foreach (var move in Moves(state, [reader], closing, station).Where(x => x.IsTotal))
             {
                 stock = stock.SetItems(move.Goods.Amounts);
                 foreach (var good in move.Goods.Amounts.Keys) counted[good] = move.Day;
@@ -289,10 +312,10 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
                 reserve[x.Key], closesDays ? figures.Full[x.Key] : null, figures.Makes.GetValueOrDefault(x.Key), figures.Uses.GetValueOrDefault(x.Key),
                 rules.WorksOn(station, x.Key).Take, rules.WorksOn(station, x.Key).Put, x.Key == rules.ShipGood))],
             [.. troubles.Where(x => x.Station == station.Value).Select(x => new TroubleReading(x.Code, x.Good, x.Since))], figures.HasYard, job is null ? null : new(job.Hull, job.Order!.Fleet, job.DaysDone, job.Days),
-            figures.ShippingPerDay, state.Stores.Sent.Where(x => x.Key.From == station && (isPresent || Know(state, [reader], x.Value.Event) || HasLanded(state, [reader], x.Value.Event))).Sum(x => x.Value.Amount), [.. AtSea(state, [reader]).Where(x => x.To == station).Select(x => new CargoReading(x.Voyage!.From, x.Goods, x.Voyage.Arrives))
-                .Concat(isPresent ? [] : Overdue(state, [reader]).Where(x => x.Facts.Station == station.Value).Select(x => new CargoReading(new(x.Facts.From!), x.Facts.Goods!, x.Time))).OrderBy(x => x.Due).ThenBy(x => x.From)],
-            [.. (isPresent ? state.Stores.ShipmentsFrom(station) : ShipmentsAsTold(state, station, [reader])), .. StationsOf(office.Government).Where(x => x != station).Order()
-                .SelectMany(x => office.Kind == OfficeKind.Leader && ReadsPresent(state, office, reader, x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, x, [reader])).Where(x => x.To == station.Value)]);
+            figures.ShippingPerDay, state.Stores.Sent.Where(x => x.Key.From == station && (isPresent || Know(state, [reader], x.Value.Event) || HasLanded(state, [reader], x.Value.Event))).Sum(x => x.Value.Amount), [.. AtSea(state, [reader], station).Select(x => new CargoReading(x.Voyage!.From, x.Goods, x.Voyage.Arrives))
+                .Concat(isPresent ? [] : Overdue(state, [reader], station).Select(x => new CargoReading(new(x.Facts.From!), x.Facts.Goods!, x.Time))).OrderBy(x => x.Due).ThenBy(x => x.From)],
+            [.. (isPresent ? state.Stores.ShipmentsFrom(station) : ShipmentsAsTold(state, station, [reader])), .. StationsOf(office.Government).Concat(SendersAbroad(state, office.Government, [reader])).Where(x => x != station).Order()
+                .SelectMany(x => office.Kind == OfficeKind.Leader && ReadsPresent(state, office, reader, x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, office.Government, x, [reader])).Where(x => x.To == station.Value)]);
     }
 
     /// <summary>
@@ -307,9 +330,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         string[] hers = [person, .. state.Posts.Holders.Where(x => x.Value == person).Select(x => x.Key), .. offices.LeaderIn(government) == person ? [Offices.LeaderOf(government)] : Array.Empty<string>()];
         var laid = StationsOf(government).Select(x => KeyValuePair.Create(x, LaidSince(state, x, closing, hers))).Where(x => x.Value is not null).ToDictionary(x => x.Key, x => x.Value!);
         List<StationId> unseen = [.. StationsOf(government).Where(x => !IsThere(state, person, x))];
-        var stores = Begin(Replay(state, state.Stores.WithoutCargo(), closing, hers, unseen, true, laid, _ => { }), laid, state.Stores.Day + 1);
+        var stores = Begin(Replay(state, state.Stores.WithoutCargo(), closing, government, hers, [.. unseen, .. SendersAbroad(state, government, hers)], true, laid, _ => { }), laid, state.Stores.Day + 1);
         // Cargo that she has not heard of is not at sea for her, and has taken nothing of the day's capacity.
-        var isHidden = state.Stores.Cargo.Where(x => offices.GovernmentOf(x.Value.To) == government && !Know(state, hers, x.Value.Voyage!.Event)).Select(x => x.Key).ToList();
+        var isHidden = state.Stores.Cargo.Where(x => (IsOf(government, x.Value.To) || IsOf(government, x.Value.Voyage!.From)) && !Know(state, hers, x.Value.Voyage!.Event)).Select(x => x.Key).ToList();
         // What she only expects is at sea for her, and has had its share of the day.
         return state with
         {
@@ -333,29 +356,41 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     /// How stocks changed since a closing, in the order in which it happened, for all that these have read. Cargo that they know to have
     /// sailed lands when it is due, although the word of that is still on its way.
     /// </summary>
-    private IEnumerable<StockMove> Moves(CampaignState state, IReadOnlyCollection<string> readers, Closing? closing)
+    /// <param name="only">Null for every station.</param>
+    private IEnumerable<StockMove> Moves(CampaignState state, IReadOnlyCollection<string> readers, Closing? closing, StationId? only = null)
     {
         var since = (closing?.Day ?? 0) * SimTime.MinutesPerDay;
         // Everyone learned in the order of time, and of nothing before it happened. So only the end of a long list is looked at.
-        return readers.SelectMany(reader => RecentlyTold(state.Knowledge.Of(reader), since)).DistinctBy(x => x.Event).Select(x => state.Events[x.Event])
-            .Select(x => (x.Id, Move: StockMove.Of(x, state.Stores.ShipGood)!))
-            .Concat(Overdue(state, readers).Select(x => (x.Id, Move: new StockMove(x.Time.Minutes, true, new(x.Facts.Station!), x.Facts.Goods!, false))))
-            .Where(x => x.Move is { } move && (move.IsArrival ? move.Minute > since : move.Minute >= since)).OrderBy(x => x.Id).Select(x => x.Move);
+        var heard = Heard(state, readers, since).Where(x => only is not { } one || x.Facts.From == one.Value || x.Facts.Station == one.Value).ToList();
+        return heard.Select(x => (x.Id, Move: StockMove.Of(x, state.Stores.ShipGood)!))
+            // The word of a landing says what its sender gave. Who has the report of the sailing knows what was left there. A sailing is not cut before all have it.
+            .Concat(heard.Where(x => x.Kind == EventKind.CargoArrived && state.Events.Find(x.Cause!.Value) is not null && !Know(state, readers, x.Cause.Value)).Select(x => (Id: x.Cause!.Value, Move: cargo.Given(state.Stores, x))))
+            .Concat(Overdue(state, readers, only).Select(x => (x.Id, Move: new StockMove(x.Time.Minutes, true, new(x.Facts.Station!), x.Facts.Goods!, false))))
+            .Where(x => x.Move is { } move && (only is null || move.Station == only) && (move.IsArrival ? move.Minute > since : move.Minute >= since)).OrderBy(x => x.Id).Select(x => x.Move);
     }
 
     /// <summary>Cargo that has landed unheard, and of which these know that it sailed.</summary>
-    private IEnumerable<EventRecord> Overdue(CampaignState state, IReadOnlyCollection<string> readers) => state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x])
-        .Where(x => x.Kind == EventKind.CargoArrived && Know(state, readers, x.Cause!.Value) && !Know(state, readers, x.Id));
+    private IEnumerable<EventRecord> Overdue(CampaignState state, IReadOnlyCollection<string> readers, StationId? to = null) => state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x])
+        .Where(x => x.Kind == EventKind.CargoArrived && (to is null || x.Facts.Station == to.Value.Value) && Know(state, readers, x.Cause!.Value) && !Know(state, readers, x.Id));
 
     /// <summary>Cargo at sea of which these know that it sailed.</summary>
-    private IEnumerable<Cargo> AtSea(CampaignState state, IReadOnlyCollection<string> readers) =>
-        state.Stores.Cargo.Values.Where(x => Know(state, readers, x.Voyage!.Event));
+    private IEnumerable<Cargo> AtSea(CampaignState state, IReadOnlyCollection<string> readers, StationId? to = null) =>
+        state.Stores.Cargo.Values.Where(x => (to is null || x.To == to) && Know(state, readers, x.Voyage!.Event));
 
     /// <summary>On a short way the word of a landing can be there before that of the sailing, and it tells of both. Of today's sailings.</summary>
     private static bool HasLanded(CampaignState state, IEnumerable<string> readers, long sailing) => readers
         .SelectMany(reader => RecentlyTold(state.Knowledge.Of(reader), state.Stores.Day * SimTime.MinutesPerDay)).Select(x => state.Events[x.Event]).Any(x => x.Kind == EventKind.CargoArrived && x.Cause == sailing);
 
-    private bool Know(CampaignState state, IEnumerable<string> readers, long item) => readers.Any(reader => news.Knows(state, reader, item));
+    private bool Know(CampaignState state, IEnumerable<string> readers, long item) => readers.Any(reader => news.Knows(state, reader, item))
+        || state.Events[item] is { Kind: EventKind.CargoSailed } sailing && sailing.Time.Minutes >= state.Stores.Day * SimTime.MinutesPerDay && readers.Any(x => Sees(state, x, new(sailing.Facts.From!)));
+
+    /// <summary>What these were told of since a minute, and what they can see: whoever is in a port learns there which cargo has left it today.</summary>
+    private IEnumerable<EventRecord> Heard(CampaignState state, IReadOnlyCollection<string> readers, long since) => readers.SelectMany(reader => RecentlyTold(state.Knowledge.Of(reader), since)).Select(x => x.Event)
+        .Concat(state.Stores.Sent.Where(x => x.Value.Event != CargoRules.Expected && readers.Any(reader => Sees(state, reader, x.Key.From))).Select(x => x.Value.Event)).Distinct().Select(x => state.Events[x]);
+
+    /// <summary>Whether this person, or whoever holds this office, is in that port.</summary>
+    private bool Sees(CampaignState state, string reader, StationId station) =>
+        (offices.Find(reader) is { Kind: OfficeKind.Person } ? reader : people.HolderOf(state, reader)) is { } person && news.StationOf(state, person) == station.Value;
 
     /// <summary>By index, because a copy of a long list takes longer than the search.</summary>
     private static IEnumerable<Known> RecentlyTold(ImmutableList<Known> known, long since)
@@ -383,7 +418,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             && shipments.GroupBy(x => x.Set.From).All(changed => changed.Skip(1).Select(x => x.Before).Append([.. state.Stores.ShipmentsFrom(new(changed.Key))])
                 .Zip(changed).All(pair => pair.First.SequenceEqual(Stores.With([.. pair.Second.Before], pair.Second.Set)))))) return false;
         // What a sailing left is what everyone who hears of it counts from.
-        if (state.Events.All.Any(x => x.Kind == EventKind.Departed && x.Facts.FuelLeft is null or < 0)) return false;
+        if (state.Events.All.Any(x => x.Kind == EventKind.Departed && x.Facts.FuelLeft is not (>= 0 and <= Stores.MostOfOneGood))) return false;
         // A yard knows what it builds and for whom, and so does each closing that is still remembered.
         if (!state.Stores.Projects.All(x => offices.Find(Offices.LeaderOf(x.Key)) is not null && offices.GovernmentOf(x.Value.Receiver) == x.Key)
             || !AreJobs(JobsOf(state.Stores), state.Stores.Day, now.Minutes) || !daybook.Closings.All(x => AreJobs(x.Jobs, x.Day, x.Day * SimTime.MinutesPerDay - 1))
@@ -394,7 +429,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             && AreTroubles(daybook.Troubles, today, JobsOf(state.Stores)) && daybook.IsInOrder
             && daybook.Closings.Select(x => x.Day).SequenceEqual(news.Delay == 0 ? [] : today == 0 ? [0L] : [today - 1, today])
             && daybook.Closings.All(x => x.Stock.Keys.SequenceEqual(rules.Stations.Keys) && x.Stock.Values.All(stock => stock.Keys.SequenceEqual(rules.Goods) && stock.Values.All(amount => amount >= 0))
-                && AreTroubles(x.Troubles, x.Day, x.Jobs))
+                && rules.Goods.All(good => Stores.IsWithinLimit(x.Stock.Values.Select(stock => stock[good]))) && AreTroubles(x.Troubles, x.Day, x.Jobs))
             && (daybook.Closings.IsEmpty || daybook.Closings[^1].Troubles.SequenceEqual(daybook.Troubles))
             && shortages.All(x => x.Facts is { Station: { } station, Good: { } good } && rules.Stations.ContainsKey(new(station)) && rules.Goods.Contains(good) && x.Time.Minutes % SimTime.MinutesPerDay == 0)
             // As far as the record is kept, what began and has not ended is what is open. The end of a shortage says when it began.
@@ -424,7 +459,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
 
 /// <summary>One change of a stock during a day, as whoever counts a stock from the news has to take it.</summary>
 /// <param name="IsArrival">In the minute in which a day closes, cargo lands before the close. Everything else leaves after it.</param>
-/// <param name="IsTotal">The goods are what the station then held of each. Otherwise they are added to it.</param>
+/// <param name="IsTotal">The goods are what the station then held of each. Otherwise they are added to it, or taken from it if they are below 0.</param>
 internal sealed record StockMove(long Minute, bool IsArrival, StationId Station, GoodAmounts Goods, bool IsTotal)
 {
     /// <summary>What the record of an event tells of a stock, or null.</summary>
@@ -445,7 +480,7 @@ internal sealed record StockMove(long Minute, bool IsArrival, StationId Station,
         while (moves.TryPeek(out var next) && (next.Minute < close || next.Minute == close && next.IsArrival))
         {
             var stock = stores.Stations[moves.Dequeue().Station].Stock;
-            stores = stores.WithStock(next.Station, stock.SetItems(next.Goods.Amounts.Select(x => KeyValuePair.Create(x.Key, next.IsTotal ? x.Value : stock[x.Key] + x.Value))));
+            stores = stores.WithStock(next.Station, stock.SetItems(next.Goods.Amounts.Select(x => KeyValuePair.Create(x.Key, next.IsTotal ? x.Value : Math.Max(0, stock[x.Key] + x.Value)))));
         }
         return stores;
     }

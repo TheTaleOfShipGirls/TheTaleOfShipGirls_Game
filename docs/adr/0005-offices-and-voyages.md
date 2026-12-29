@@ -40,4 +40,4 @@ Orders of one minute were handled by issuer name, so a name could decide who got
 - Cancel the voyage and start another after an interruption: it would depart and be charged twice.
 
 ## Consequences
-Older saves are refused with `SAVE_RULES`. A ship cannot refuel in another government's port, so she cannot be sent there. Vacant posts give no orders. Both follow from [ADR-0006](0006-people-and-promises.md). A voyage records its delay, which leaves room for later rules for ships that cannot continue.
+Older saves are refused with `SAVE_RULES`. A ship cannot refuel in another government's port, so she cannot be sent there. Vacant posts give no orders of their own, but the leader may act for them. Both follow from [ADR-0006](0006-people-and-promises.md). A voyage records its delay, which leaves room for later rules for ships that cannot continue.

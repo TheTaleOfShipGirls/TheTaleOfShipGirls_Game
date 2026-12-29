@@ -42,6 +42,42 @@ The second row shows how much the hour of the machine matters: in the first run,
 
 All five cases met the target in all three rounds. During the second round the machine became three to four times as fast, for a reason outside the program. So a figure says something only beside another of the same minutes, and the slow hour is close to the target.
 
+**What standing shipments add.** Counted on 2026-12-28: 96 stations with 178 shipments a day, one for every direction of a route, and voyages of ships that take 40 hours. Counts and sizes do not depend on the machine. The times of a midnight follow below.
+
+| After 30 days | Records | Save | Reports the leader can read |
+| --- | --- | --- | --- |
+| 30 ships, without shipments | 2,672 | 0.5 MB | 186 |
+| 30 ships, with them | 12,640 | 3.6 MB | 1,446, of which 1,260 of cargo |
+| 300 ships, without | 26,422 | 5.2 MB | 1,628 |
+| 300 ships, with them | 29,056, kept from day 8 | 6.9 MB | 2,320, of which 1,008 of cargo |
+
+**The time of a midnight with them.** Two runs one after the other on 2026-12-28, on mains power and with little other work, on the code of a67fbf6. The target is 50 ms for 95 of 100 midnights, days 32 to 365.
+
+| Ships, voyage, shipments a day | Median | 95 of 100 below | Longest |
+| --- | --- | --- | --- |
+| 30, 40 hours, 178 | 8.3 and 8.9 ms | 14.5 and 14.7 ms | 25.6 ms |
+| 300, 40 hours, none | 3.3 and 3.5 ms | 10.4 and 9.6 ms | 16.8 ms |
+| 300, 40 hours, 178 | 11.5 and 12.1 ms | 17.9 and 20.6 ms | 39.3 ms |
+| 300, 10 hours, none | 10.7 and 10.8 ms | 18.5 and 18.3 ms | 31.5 ms |
+| 300, 10 hours, 178 | 14.4 and 14.7 ms | 21.6 and 24.1 ms | 43.3 ms |
+
+The target is met in all nine cases. An hour earlier the same program on a very busy computer missed it in two of them, with 53 and 71 ms. The page of a station took 0.17 ms at most, the days until a shortage of all stations of an office 1.2 ms, and the check of an order 6.5 ms.
+
+**Ways over several routes.** On 2026-12-28 a test program built worlds of about 100 stations with a growing number of directed routes, and asked each question for the leader. Three runs on mains power with little other work, on the code of 8e07c62. `tools/figures.sh` does not repeat them.
+
+| Routes | All ways, once at loading | The moves offered to a fleet | The check of an order | Loading a save |
+| ---: | --- | --- | --- | --- |
+| 202 | 16 to 20 ms | 3 to 5 ms | 2 to 3 ms | 47 to 71 ms |
+| 318 | 15 to 19 ms | 3 to 4 ms | 3 ms | 52 to 72 ms |
+| 412 | 9 to 17 ms | 4 to 5 ms | 3 to 4 ms | 61 to 105 ms |
+| 1,612 | 14 to 47 ms | 7 to 11 ms | 5 to 8 ms | 50 to 84 ms |
+
+Nothing grows faster than the number of routes. The offers take less than a frame of 16 ms. No screen asks for them yet.
+
+**The days until a shortage** were counted for one station at a time, and with shipments that means a year of the whole nation for every page. Now one question answers for all stations of an office, in plain numbers. On 2026-12-28 both ran in the same program, one after the other, for a nation of 14 stations: 4.9 ms now for all 14, and 276 ms before for one. The computer ran on battery beside other heavy work, so only the ratio says something.
+
+A shipment writes two records a day, one for the sailing and one for the landing. So a large world with both reaches the limit of 30,000 after about three weeks instead of 30 days, and older days are cut sooner.
+
 An empty year in one step takes 6 ms, because it stops at each midnight. The command now measures 25,000 records and no longer 100,000, which cannot be reached.
 
 ## Method

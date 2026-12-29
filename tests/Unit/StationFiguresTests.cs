@@ -237,6 +237,9 @@ public class StationFiguresTests
         foreach (var other in new[] { "leader:gov-b", Fleet, "po-a1", "ch-a0", "nobody" }) Assert.Null(campaign.ShortDays(other, Away));
         Assert.Null(campaign.ShortDays(Leader, new("st-b1")));
         Assert.Null(campaign.ShortDays(Leader, new("nowhere")));
+        Assert.Equal([Home, Away], campaign.ShortDays(Leader).Keys.Order());
+        Assert.Equal([Away], campaign.ShortDays(Harbor).Keys);
+        foreach (var other in new[] { Fleet, "ch-a0", "nobody" }) Assert.Empty(campaign.ShortDays(other));
         Assert.Equal(campaign.ShortDays(Leader, Away)!, campaign.ShortDays(Harbor, Away)!);
     }
 

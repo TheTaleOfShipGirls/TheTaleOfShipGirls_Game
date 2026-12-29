@@ -139,22 +139,39 @@ public sealed class Campaign
     {
         if (!rules.IsKnown(command)) return OrderCodes.Command;
         if (OrderRules.Texts(command).Contains(null)) return OrderCodes.Text;
+        return rules.Refusal(WhenOrdersAct(state), office, command);
+    }
+
+    /// <summary>The ships and stocks of the next minute, before any order.</summary>
+    private CampaignState WhenOrdersAct(CampaignState start)
+    {
         var next = Now.Plus(1);
-        var ships = command switch { DispatchEscort one => [one.Escort], SailConvoy sail => sail.Escorts, _ => ImmutableArray<EscortId>.Empty };
-        var fleet = ships.Distinct().Where(ship => state.Fleet.Escorts.TryGetValue(ship, out var found) && found.Voyage?.Arrives == next)
-            .Aggregate(state.Fleet, (moved, ship) => moved.Arrive(ship, next));
-        return rules.Refusal(state with { Fleet = fleet, Stores = supply.StoresAt(state, next) }, office, command);
+        var fleet = start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next));
+        return start with { Fleet = fleet, Stores = supply.StoresAt(start, next) };
+    }
+
+    /// <summary>
+    /// What it would take to send the ships of a fleet from one station to each other one, if the order were given now. The fleet's
+    /// office and its leader's may ask, and are answered for all that whoever holds the office has heard. Null for anyone else and for an unknown
+    /// station or fleet. Orders that still wait are ignored. What promises a move would break, a forecast says.
+    /// </summary>
+    public FleetMoves? Moves(string office, FleetId fleet, StationId from)
+    {
+        if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
+        // Nobody has heard anything at a vacant post. Its leader asks for herself.
+        if (people.HolderOf(state, office) is not { } person) return null;
+        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
     }
 
     /// <summary>
     /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
-    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port. The order
-    /// itself can then still be refused.
+    /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port, and one that is late unheard as in time. The order
+    /// itself can then still be refused, or pass where this names a code: a ship that is late unheard counts as arrived, and would need fuel.
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {
         var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
-        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(state, decider), decider), order, others);
+        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, decider), decider), decider), order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.
@@ -228,7 +245,15 @@ public sealed class Campaign
     /// what she learned while she held a post. Of the days that were cut it has only what something still refers to.
     /// </summary>
     public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select(known =>
-        state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order) : null!)];
+        state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order, IsOfHers(observer, item)) : null!)];
+
+    /// <summary>What was left in a port is for the leader of that port.</summary>
+    private bool IsOfHers(string observer, EventRecord item) => item.Kind switch
+    {
+        EventKind.CargoSailed => item.Facts.From,
+        EventKind.CargoArrived => item.Facts.Station,
+        _ => null
+    } is not { } station || offices.GovernmentOf(new StationId(station)) == offices.Find(observer)?.Government;
 
     /// <summary>
     /// What a leader's office or a station's own has heard of the stocks of a station of its government. The figures are those of
@@ -241,9 +266,12 @@ public sealed class Campaign
     /// days are played on with the cargo of which this office has heard that it sailed, and with the standing shipments it has heard of. A leader's
     /// office lets them take what the sender has, as far as it knows. A station does not know what others have, so it counts on the
     /// whole amounts. What else will be ordered and what a project yields are left out. A good that lasts longer than a year is left out. Null for
-    /// whoever may not read of the station. It plays a year, so ask for one station and not for a whole map.
+    /// whoever may not read of the station. For more than one station ask for all of them, which takes as long as one.
     /// </summary>
     public IReadOnlyList<ShortDay>? ShortDays(string office, StationId station) => supply.ShortDays(state, office, station);
+
+    /// <summary>The same for all stations of which this office may read: a leader's office for those of its government, a station's for its own.</summary>
+    public IReadOnlyDictionary<StationId, IReadOnlyList<ShortDay>> ShortDays(string office) => supply.ShortDays(state, office);
 
     /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
     public ProjectReading? Project(string office) => supply.Project(state, office);

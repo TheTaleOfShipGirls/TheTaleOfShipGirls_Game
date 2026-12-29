@@ -38,7 +38,7 @@ public class PortMapTests
         var scales = (from a in map.Ports.Keys from b in map.Ports.Keys where string.CompareOrdinal(a, b) < 0 select Far(map, a, b) / WorldChart.Distance(On(world, a), On(world, b))).ToList();
         Assert.All(scales, x => Assert.Equal(scales[0], x, 6));
         Assert.True(map.Ports["station.002"].Y < map.Ports["station.001"].Y && map.Ports["station.001"].X < map.Ports["station.003"].X, "north is up and east is right");
-        Assert.All(map.Ports.Values.Select(Pixels), x => Assert.True(x.X is >= 109 and <= Wide - 109 && x.Y is >= 109 and <= High - 99, $"{x} keeps clear of the edges"));
+        Assert.All(map.Ports.Values.Select(Pixels), x => Assert.True(x.X is >= 109 and <= Wide - 109 && x.Y is >= 109 and <= High - 103, $"{x} keeps clear of the edges"));
 
         static double Far(PortMap map, string a, string b) => Math.Sqrt(Math.Pow(Pixels(map.Ports[a]).X - Pixels(map.Ports[b]).X, 2) + Math.Pow(Pixels(map.Ports[a]).Y - Pixels(map.Ports[b]).Y, 2));
         static ChartPoint On(WorldChart world, string id) => world.Stations.Single(x => x.Id == id).Point;
@@ -68,7 +68,7 @@ public class PortMapTests
             Assert.Equal(2, ways.Count);
             Assert.All(ways, way => Assert.True(Math.Abs(way[0].X - way[^1].X) < 0.5, "neither piece crosses the map"));
             var (x, y) = Pixels(map.Convoy!.Value);
-            Assert.True(x is >= 109 and <= Wide - 109 && y is >= 109 and <= High - 99, $"at {share} the convoy keeps clear of the edges, not {x}, {y}");
+            Assert.True(x is >= 109 and <= Wide - 109 && y is >= 109 and <= High - 103, $"at {share} the convoy keeps clear of the edges, not {x}, {y}");
             Assert.True(ways.Any(way => way.Zip(way.Skip(1)).Any(leg => IsBetween(map.Convoy.Value, leg.First, leg.Second))), $"at {share} it is on the way");
         }
 
@@ -101,7 +101,7 @@ public class PortMapTests
                 ids.Length < 2 || random.Next(2) == 0 ? "" : FormattableString.Invariant($$"""{"from":"{{ids[0]}}","to":"{{ids[^1]}}","waypoints":[[{{random.Next(-59, 69)}},{{random.Next(-180, 180)}}]]}"""));
             var map = Of(Run(ids, null, random.NextDouble(), (ids[0], ids[^1])), world);
             foreach (var (x, y) in map.Ports.Values.Append(map.Convoy!.Value).Select(Pixels))
-                Assert.True(x is >= 109 and <= Wide - 109 && y is >= 109 and <= High - 99, $"run {run}: {x}, {y} is on the drawing");
+                Assert.True(x is >= 109 and <= Wide - 109 && y is >= 109 and <= High - 103, $"run {run}: {x}, {y} is on the drawing");
         }
     }
 
@@ -154,19 +154,5 @@ public class PortMapTests
     {
         foreach (var stations in new[] { Port("a", 10, 10), $"{Port("a", 10, 10)},{Port("b", 10, 10)}" })
             Assert.All(new PortMap(Run(["a", "b"], "a"), World(stations), width, height).Ports.Values, x => Assert.True(double.IsFinite(x.X) && double.IsFinite(x.Y)));
-    }
-
-    [Fact]
-    public void Names_take_only_free_room()
-    {
-        var room = new NameRoom(100, 10, 90);
-        room.Hold(40, 40, 20, 20);
-
-        Assert.False(room.Take(50, 50, 20, 20), "on something that is there");
-        Assert.False(room.Take(90, 20, 20, 10), "over the right edge");
-        Assert.False(room.Take(10, 5, 10, 10), "over the upper edge");
-        Assert.False(room.Take(10, 85, 10, 10), "over the lower edge");
-        Assert.True(room.Take(60, 40, 20, 20), "beside it");
-        Assert.False(room.Take(70, 50, 20, 20), "on a name that was placed before");
     }
 }

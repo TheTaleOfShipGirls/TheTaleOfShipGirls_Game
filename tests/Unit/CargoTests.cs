@@ -159,7 +159,7 @@ public class CargoTests
     }
 
     [Fact]
-    public void C6_only_to_stations_of_the_same_government() => Assert.Equal(OrderCodes.ForeignDestination, At(Start(), Day).Preview(Send(5, new("st-b1"))));
+    public void C6_it_sails_to_another_government_too() => Assert.Null(At(Start(), Day).Preview(Send(5, new("st-b1"))));
 
     [Theory]
     [InlineData(0)]
@@ -191,8 +191,7 @@ public class CargoTests
     {
         { EconomyCodes.NoShipping, new(new("st-a3"), Home, Of(("supplies", 1))) },
         { OrderCodes.AlreadyThere, Send(5, Home) },
-        { OrderCodes.ForeignDestination, Send(5, new("st-b1")) },
-        { OrderCodes.NoRoute, new(Away, Third, Of(("supplies", 1))) },
+        { OrderCodes.NoRoute, Send(1, new("st-a4")) },
         { OrderCodes.UnknownStation, Send(5, new("st-x")) },
         { OrderCodes.UnknownStation, new(new("st-x"), Away, Of(("supplies", 1))) },
         { EconomyCodes.UnknownGood, new(Home, Away, Of(("supplies", 1), ("tea", 1))) },
@@ -208,10 +207,13 @@ public class CargoTests
     [MemberData(nameof(Refusals))]
     public void Every_refusal_comes_in_the_check_and_in_the_order(string code, SendCargo send)
     {
+        // No route reaches the last port.
         var file = ThreePorts();
         file = file with
         {
-            Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a3" ? x with { ShippingPerDay = 0 } : x)] }
+            Stations = [.. file.Stations, new("st-a4", "gov-a")],
+            Posts = [.. file.Posts, new("po-a4", Post.StationKind, "st-a4", null)],
+            Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a3" ? x with { ShippingPerDay = 0 } : x), new("st-a4", "port")] }
         };
         var office = send.From.Value switch { "st-a2" => Harbor, "st-a3" => "po-a3", _ => Yard };
         foreach (var instructed in new[] { null, Leader })
@@ -636,6 +638,31 @@ public class CargoTests
         Assert.Equal(68, Left(campaign));
 
         static long Left(Campaign campaign) => campaign.Read(Leader, Away)!.Goods.Single(x => x.Good == "supplies").Stock;
+    }
+
+    /// <summary>The record, the cargo and the schedule agree on the hour, and not with the way.</summary>
+    [Fact]
+    public void Cargo_that_is_faster_than_its_way_is_refused() => Refused(state =>
+    {
+        var cargo = state["cargo"]![0]!;
+        var sailed = state["events"]!.AsArray().Single(x => (long)x!["id"]! == (long)cargo["event"]!)!["facts"]!;
+        var due = state["pending"]!.AsArray().Single(x => x!["cargo"] is { } name && (string)name! == (string)sailed["subject"]!)!;
+        Assert.Equal((long)cargo["arrives"]!, (long)due["time"]!);
+        var sooner = (long)due["time"]! - 1;
+        sailed["planned"] = sooner;
+        cargo["arrives"] = sooner;
+        due["time"] = sooner;
+    });
+
+    /// <summary>More than there can be would break the sum when she thinks of an order.</summary>
+    [Theory]
+    [InlineData(1_000_000_000_000_000_001)]
+    [InlineData(long.MaxValue)]
+    public void Too_much_in_a_remembered_day_or_a_report_is_refused(long amount)
+    {
+        Refused(state => state["closings"]![0]!["stock"]![0]![1] = amount);
+        foreach (var isArrival in new[] { false, true })
+            Refused(state => state["events"]!.AsArray().Select(x => x!["facts"]).OfType<JsonObject>().First(x => x["left"] is not null && x["station"] is null != isArrival)["left"]!["supplies"] = amount);
     }
 
     [Fact]

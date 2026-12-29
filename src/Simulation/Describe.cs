@@ -28,6 +28,7 @@ public static class Describe
     {
         DispatchEscort dispatch => $"{dispatch.Escort} to {dispatch.Destination}",
         SailConvoy sail => $"{sail.Convoy} with {string.Join(", ", sail.Escorts)}",
+        MoveFleet move => $"{move.Fleet} from {move.From} to {move.To}",
         SetFuelReserve reserve => $"{reserve.Station} keeps {reserve.Tonnes} t",
         SetReserve reserve => $"{reserve.Station} keeps {reserve.Amount} of {reserve.Good}",
         LayDownHull lay => $"{lay.Station} lays down {lay.Hull} for {lay.Fleet}",

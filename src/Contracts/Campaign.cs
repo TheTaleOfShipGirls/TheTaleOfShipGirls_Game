@@ -58,6 +58,9 @@ public sealed record SailConvoy : Command
     public override int GetHashCode() => Convoy.GetHashCode();
 }
 
+/// <summary>Send all ships of a fleet that lie in one station to another. They sail together, as fast as the slowest.</summary>
+public sealed record MoveFleet(FleetId Fleet, StationId From, StationId To) : Command;
+
 /// <summary>Fuel the station keeps back from departing ships, in whole tonnes.</summary>
 public sealed record SetFuelReserve(StationId Station, int Tonnes) : Command;
 
@@ -132,6 +135,7 @@ public static class OrderCodes
     public const string DisruptionUsed = "DISRUPTION_USED";
     public const string ConvoySailed = "CONVOY_SAILED";
     public const string ConvoyEscorts = "CONVOY_ESCORTS";
+    public const string NoShips = "NO_SHIPS";
     public const string Committed = "SHIP_COMMITTED";
     public const string Elsewhere = "ESCORT_ELSEWHERE";
     public const string FuelReserve = "FUEL_RESERVE";
@@ -173,6 +177,20 @@ public sealed record VoyageView(StationId From, StationId To, SimTime Departed, 
 
 /// <summary>Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voyage);
+
+/// <summary>What it would take to move a fleet, for all that an office has heard.</summary>
+/// <param name="Ships">Those of the fleet that would sail: all that lie there.</param>
+/// <param name="Offers">One for each other station, the nearest first. Empty if no ship lies there.</param>
+public sealed record FleetMoves(IReadOnlyList<EscortId> Ships, IReadOnlyList<MoveOffer> Offers);
+
+/// <param name="Way">The way there, or null if no route leads there.</param>
+/// <param name="Refusal">The code that would refuse the order, or null.</param>
+public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal);
+
+/// <param name="Past">The stations between, in their order. The fleet passes them and does not stop.</param>
+/// <param name="Fuel">Of all ships together, in whole tonnes. All of it is taken when they sail.</param>
+/// <param name="FuelLeft">What the station then has, or would be short of if this is below 0.</param>
+public sealed record MoveWay(IReadOnlyList<StationId> Past, int Miles, long Minutes, long Fuel, long FuelLeft);
 
 public sealed record StationView(StationId Id, long Fuel, long Reserve);
 
