@@ -20,6 +20,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
 - Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
 
+## 2026-12-29 · Whole checks take turns
+
+Several checks at once on one computer were the main reason why one took 10 to 15 minutes. Alone it takes two to three.
+
+- **The turn is a lock of the system and not a file that has to be deleted.** The process of the check holds it, and what it starts does not. It is free as soon as that process has ended, also when it was killed. The file only says who has it.
+- **Waiting ends after 30 minutes.** Then the check runs beside the other and says so. The same happens if the file cannot be opened. A check is never refused because of the turn.
+- **The order is not kept.** Those who wait look once a second, and whoever looks first is next.
+- **The gate sees two more things.** A file of `main` that was emptied counts as a deleted one. The unit tests are listed for the head and for `main`, and fewer cases are off. Cases that a test makes only when it runs are not listed.
+
 ## 2026-12-29 · A gate before a merge
 
 `python3 tools/gate.py <number>` says on one screen whether a pull request can be merged, and exits with 0 only if nothing is off. Until now whoever merged looked these things up by hand.

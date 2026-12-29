@@ -3,12 +3,14 @@
 
 Usage: python3 tools/gate.py <pull request number> [--quick] [--accept NAME ...]
 
+It takes its turn with the other checks on this computer (tools/turn.py). CHECK_TURN=off does not wait.
 Run it from an up-to-date main, so that a pull request cannot change the gate that judges it.
 It needs git, the GitHub command line tool gh with a login, and what tools/check.sh needs.
 Exit 0: nothing is off. 1: something is off, or the check was not run. 2: the gate could not do its work.
 
 --quick   leaves out tools/check.sh. The result is then never 0.
---accept  names a finding that you looked at and accept: workflows, deletions, halves or fork.
+--accept  names a finding that you looked at and accept: workflows, deletions, tests, halves or fork.
+          Deletions are also the files that were emptied.
 """
 import argparse
 import json
@@ -21,6 +23,8 @@ import subprocess
 import sys
 import tempfile
 
+import turn
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # Two people work on two halves of the files, so that their pull requests do not meet.
@@ -32,12 +36,12 @@ NOT_SCREENS = ("src/Hosts/Desk/LeaderFacts.cs", "src/Hosts/Desk/RunFile.cs")
 SHARED = ("docs/engineering.md",)
 
 # What decides whether the check passes. A change here deserves a look, and is not a fault.
-CHECKS = ("tools/", "tests/check.py", "tests/compare.py", "tests/gate_tests.py", "src/BannedSymbols.txt", "Directory.Build.props", "global.json")
+CHECKS = ("tools/", "tests/check.py", "tests/compare.py", "tests/gate_tests.py", "tests/turn_tests.py", "src/BannedSymbols.txt", "Directory.Build.props", "global.json")
 # Only these are not read. Everything else is, whatever git takes it for.
 MEDIA = (".png", ".jpg", ".jpeg", ".webp", ".ico", ".ogg", ".wav", ".mp3", ".ttf", ".otf", ".glb")
 OK_LINES = ("CONVOY_SCENE_OK", "UI_CHECK_OK", "CONVOY_CHECK_OK", "WORLD_CHECK_OK")
 
-ACCEPTABLE = ("workflows", "deletions", "halves", "fork")
+ACCEPTABLE = ("workflows", "deletions", "tests", "halves", "fork")
 PUBLIC_MAIL = re.compile(r"[^@]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com|[^@]+@([\w-]+\.)*example(\.(com|org|net))?|[^@]+@[\w.-]+\.(invalid|test)", re.I)
 MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 LOCAL_PATH = re.compile(r"/Users/\w|/home/\w|/private/(?:tmp|var)/|/var/folders/\w|[A-Za-z]:\\+Users\\", re.I)
@@ -49,8 +53,8 @@ class Stop(Exception):
     """The gate could not do its work."""
 
 
-def run(*command, cwd=ROOT):
-    ran = subprocess.run(command, cwd=cwd, capture_output=True)
+def run(*command, cwd=ROOT, env=None):
+    ran = subprocess.run(command, cwd=cwd, env=env, capture_output=True)
     # Decoded here, because text=True would make a line of its own of what follows a carriage return.
     out, error = (stream.decode("utf-8", "replace") for stream in (ran.stdout, ran.stderr))
     if ran.returncode:
@@ -66,6 +70,19 @@ def is_that_of(repo, commit, path):
     """Whether the file on disk is the one of the commit, which may have none."""
     kept = git("ls-tree", "--object-only", commit, "--", path, cwd=repo).strip()
     return kept == git("hash-object", "--", path, cwd=repo).strip()
+
+
+def emptied(repo, base, head, paths):
+    """Those of the paths that held something in main and hold nothing now, or only blanks."""
+    start = git("merge-base", base, head, cwd=repo).strip()
+    sizes = []
+    for commit in (start, head):
+        rows = [row.split("\t", 1) for row in git("ls-tree", "-r", "-l", "-z", commit, cwd=repo).split("\0") if row]
+        # A submodule has no size.
+        sizes.append({path: int(about.split()[3]) for about, path in rows if about.split()[3] != "-"})
+    before, after = sizes
+    small = [path for path in paths if before.get(path) and after.get(path, 100) < 100]
+    return [path for path in small if not git("show", f"{head}:{path}", cwd=repo).strip() and git("show", f"{start}:{path}", cwd=repo).strip()]
 
 
 def half(path):
@@ -149,7 +166,9 @@ def inspect(repo, base, head, private, texts=()):
     workflows = [path for path in git("diff", "-z", "--no-renames", "--name-only", base, head, "--", ".github", cwd=repo).split("\0") if path]
     rows.append(("workflows", not workflows, f"{len(workflows)} files of .github differ from main" if workflows else ".github is that of main", workflows))
     gone = [path for path in git("diff", "-z", "--no-renames", "--diff-filter=D", "--name-only", changes, cwd=repo).split("\0") if path]
-    rows.append(("deletions", not gone, f"{len(gone)} files of main are deleted" if gone else "no file of main is deleted", gone))
+    hollow = emptied(repo, base, head, paths)
+    rows.append(("deletions", not gone + hollow, f"{len(gone)} files of main are deleted, {len(hollow)} emptied" if gone + hollow else "no file of main is deleted or emptied",
+                 gone + [f"{path} (emptied)" for path in hollow]))
     found = addresses(repo, base, head)
     rows.append(("addresses", not found, f"{len(found)} commits show another address" if found else "every commit has a noreply address", found))
 
@@ -195,6 +214,32 @@ def judge_check(output, status):
     return "check", not wrong, summary, wrong or list(OK_LINES)
 
 
+def judge_tests(main, head):
+    """The row that compares the tests of two commits, each as a list of pairs of method and case."""
+    gone = sorted({method for method, _ in main} - {method for method, _ in head})
+    summary = f"{len(head)} cases are listed, {len(main)} in main" + (f"; {len(gone)} methods of main are gone" if gone else "")
+    # A method that is gone may have a new name. Fewer cases are fewer tests.
+    return "tests", False if len(head) < len(main) else None if gone else True, summary, gone
+
+
+def listed(tree, environment):
+    """The unit tests that a built tree has, without running them. Cases that a test makes only when it runs are not among them."""
+    said = run("dotnet", "run", "--project", "tests/Unit", "--no-build", "--", "-preEnumerateTheories", "-list", "full/json", cwd=tree, env=environment)
+    said = re.sub(r"\x1b\[[0-9;]*m", "", said)
+    try:
+        return [(f"{test['Class']}.{test['Method']}", test["DisplayName"]) for test in json.loads(said[said.index("["):])]
+    except (ValueError, KeyError, TypeError) as error:
+        raise Stop(f"the list of unit tests could not be read: {error}") from None
+
+
+def compare_tests(tree, base, environment):
+    """List the tests of the head, which the check has built, and then those of main in the same tree."""
+    head = listed(tree, environment)
+    git("checkout", "--quiet", "--force", "--detach", base, cwd=tree)
+    run("dotnet", "build", "tests/Unit", cwd=tree, env=environment)
+    return judge_tests(listed(tree, environment), head)
+
+
 def tool(name, usual):
     """A program on the path, or in its usual place."""
     return shutil.which(name) or (usual if os.access(usual, os.X_OK) else None)
@@ -210,11 +255,13 @@ def check_environment():
     environment.setdefault("GODOT", usual if os.access(usual, os.X_OK) else "")
     if not os.access(environment["GODOT"], os.X_OK):
         raise Stop("Set GODOT to the .NET executable.")
+    # The gate takes the turn itself, so that its screen says whom it waits for.
+    environment["CHECK_TURN"] = "held"
     return environment
 
 
-def play_check(repo, head, environment):
-    """Run tools/check.sh of the head in a new worktree. Only what is made here is removed."""
+def play_check(repo, head, environment, compare=None):
+    """Run tools/check.sh of the head in a new worktree, and if it passed what compare does there. Only what is made here is removed."""
     folder = Path(tempfile.mkdtemp(prefix="gate-"))
     tree, log = folder / "tree", folder / "check.log"
     keep = True
@@ -231,7 +278,8 @@ def play_check(repo, head, environment):
                     check.wait()
         name, right, summary, details = judge_check(log.read_text(encoding="utf-8", errors="replace"), status)
         keep = not right
-        return name, right, summary, details + ([f"the whole output: {log}"] if keep else [])
+        rows = [(name, right, summary, details + ([f"the whole output: {log}"] if keep else []))]
+        return rows + [compare(tree)] if right and compare else rows
     finally:
         if tree.exists():
             subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=repo, capture_output=True)
@@ -290,7 +338,7 @@ def main(arguments):
     foreign = request["isCrossRepository"]
     if foreign:
         rows.append(("fork", False, "the branch is in a fork: its code would run on this computer", []))
-    if not is_that_of(ROOT, base, "tools/gate.py"):
+    if not all(is_that_of(ROOT, base, path) for path in ("tools/gate.py", "tools/turn.py")):
         rows.append(("gate", None, "this gate is not the one of main", []))
     rows += inspect(ROOT, base, head, private_names(), [("the title", request["title"]), ("the description", request["body"]), ("the branch", request["headRefName"])])
     off = show(rows, options.accept)
@@ -301,7 +349,12 @@ def main(arguments):
     elif foreign and "fork" not in options.accept:
         off += show([("check", False, "not run, because of the fork", [])], [])
     else:
-        off += show([play_check(ROOT, head, environment)], [])
+        held = turn.take(f"The gate for {options.number}")
+        try:
+            off += show(play_check(ROOT, head, environment, lambda tree: compare_tests(tree, base, environment)), options.accept)
+        finally:
+            if held is not None:
+                os.close(held)
         # The check takes minutes. What it says holds only for these two commits.
         if (pull(options.number)["headRefOid"], main_commit()) != (head, base):
             off += show([("moved", False, "the head or main moved meanwhile: run the gate again", [])], [])

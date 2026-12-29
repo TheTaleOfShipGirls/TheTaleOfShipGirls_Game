@@ -75,6 +75,17 @@ class Repository(unittest.TestCase):
         rows = self.rows(self.commit("Tidy"))
         self.assertEqual((False, ["src/Hosts/Desk/Board.cs", "src/Simulation/Rules.cs"]), rows["deletions"])
 
+    def test_an_emptied_file_counts_as_a_deleted_one(self):
+        self.write("src/Simulation/Rules.cs", "")
+        self.write("docs/engineering.md", " \n\n")
+        self.write("src/Hosts/Desk/Board.cs", "one\n")
+        self.write("new.txt", "")
+        head = self.commit("Empty")
+        self.assertEqual((False, ["docs/engineering.md (emptied)", "src/Simulation/Rules.cs (emptied)"]), self.rows(head)["deletions"])
+        # What was empty before is not emptied by a change of its blanks.
+        self.write("new.txt", "\n")
+        self.assertEqual((True, []), self.rows(self.commit("Blank"), head)["deletions"])
+
     def test_a_changed_and_a_new_workflow_are_named(self):
         self.write(".github/workflows/check.yml", "one\n")
         self.write(".github/workflows/new.yml", "one\n")
@@ -165,23 +176,25 @@ class Repository(unittest.TestCase):
         self.assertFalse(gate.is_that_of(self.repo, self.base, "docs/engineering.md"))
         self.assertFalse(gate.is_that_of(self.repo, self.base, "new.txt"))
 
-    def played(self, script):
+    def played(self, script, compare=None):
         """Run the check of a commit whose tools/check.sh is the given script."""
         self.write("tools/check.sh", script)
         head = self.commit("Check")
         (self.repo / "mine.txt").write_text("not committed")
         before = self.git("worktree", "list"), self.git("status", "--porcelain"), self.git("branch", "--list")
-        row = gate.play_check(self.repo, head, dict(os.environ))
+        rows = gate.play_check(self.repo, head, dict(os.environ), compare)
         self.assertEqual(before, (self.git("worktree", "list"), self.git("status", "--porcelain"), self.git("branch", "--list")))
-        return row
+        return rows
 
     def test_the_check_runs_beside_the_checkout_and_leaves_nothing(self):
         lines = "\n".join(f"echo {line}" for line in gate.OK_LINES)
-        name, right, summary, details = self.played(f"touch made\necho '   Unit  Total: 7, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0'\n{lines}\n")
+        script = f"touch made\necho '   Unit  Total: 7, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0'\n{lines}\n"
+        (_, right, summary, details), compared = self.played(script, lambda tree: (tree / "made").exists())
+        self.assertTrue(compared)
         self.assertEqual((True, "7 unit tests, 4 of 4 scenes", list(gate.OK_LINES)), (right, summary, details))
 
     def test_a_failed_check_keeps_its_output_and_nothing_else(self):
-        name, right, summary, details = self.played("echo broken\nexit 3\n")
+        [(_, right, _, details)] = self.played("echo broken\nexit 3\n", lambda tree: self.fail("a failed check has nothing to compare"))
         self.assertFalse(right)
         self.assertIn("tools/check.sh ended with 3", details)
         log = Path(details[-1].removeprefix("the whole output: "))
@@ -224,6 +237,12 @@ class Parts(unittest.TestCase):
                                self.GOOD.replace("Failed: 0", "Failed: 1"): 0, self.GOOD.replace("Not Run: 0", "Not Run: 1"): 0, "\n".join(gate.OK_LINES): 0,
                                self.GOOD.replace("CONVOY_CHECK_OK", "no CONVOY_CHECK_OK"): 0}.items():
             self.assertFalse(gate.judge_check(output, status)[1], output)
+
+    def test_fewer_tests_than_main_are_off_and_a_new_name_is_shown(self):
+        main = [("A.One", "One"), ("A.Two", "Two(1)"), ("A.Two", "Two(2)")]
+        for head, right, gone in [(main, True, []), ([*main, ("A.Three", "Three")], True, []), (main[:2], False, []),
+                                  ([("A.New", "New"), *main[1:]], None, ["A.One"]), (main[1:], False, ["A.One"])]:
+            self.assertEqual((right, gone), gate.judge_tests(main, head)[1::2], head)
 
     def test_only_an_accepted_finding_is_not_counted(self):
         rows = [("deletions", False, "s", []), ("addresses", False, "s", []), ("checks", None, "s", []), ("main", True, "s", [])]
