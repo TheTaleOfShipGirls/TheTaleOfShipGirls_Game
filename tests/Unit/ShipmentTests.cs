@@ -752,6 +752,21 @@ public class ShipmentTests
     public void A_reason_that_the_record_denies_is_refused(string field, string value) =>
         Refused(Held, At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10).Save(), "unsent/0", field, value);
 
+    /// <summary>The reasons are compared with the record, which can be damaged itself.</summary>
+    [Theory]
+    [InlineData("goods")]
+    [InlineData("from")]
+    [InlineData("to")]
+    [InlineData("left")]
+    [InlineData(null)]
+    public void A_damaged_sailing_beside_a_reason_is_refused(string? fact)
+    {
+        var campaign = At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10);
+        Assert.Single(campaign.State.Daybook.Unsent);
+        var sailed = campaign.State.Events.All.ToList().FindIndex(x => x.Kind == EventKind.CargoSailed);
+        Refused(Held, campaign.Save(), fact is null ? $"events/{sailed}" : $"events/{sailed}/facts", fact ?? "facts", "null");
+    }
+
     /// <summary>An order had served the port, so its goods stayed for want of room or a turn, and never because of a reserve. Goods that sailed were not without room.</summary>
     [Fact]
     public void The_record_of_that_midnight_decides_which_reasons_can_be()

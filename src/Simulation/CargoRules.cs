@@ -91,8 +91,9 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
     {
         if (unsent.Count == 0) return true;
         // Looked up once for all of them: a large world has thousands of records and hundreds of shipments that wait.
+        // The records are checked later, and one without goods is refused there.
         var midnight = state.Stores.Day * SimTime.MinutesPerDay;
-        var sailings = state.Events.All.Where(x => x.Kind == EventKind.CargoSailed && x.Time.Minutes == midnight).ToLookup(x => (x.Facts.From, x.Facts.To));
+        var sailings = state.Events.All.Where(x => x is { Kind: EventKind.CargoSailed, Facts.Goods: not null } && x.Time.Minutes == midnight).ToLookup(x => (x.Facts.From, x.Facts.To));
         return unsent.All(x => x is { From: not null, To: not null, Code: not null }
             && AreShipments(state.Stores, new(x.From), [new(x.From, x.To, x.Good, 1)])
             && (x.Day == state.Stores.Day ? sailings[(x.From, x.To)].FirstOrDefault() : null) is var sailed
