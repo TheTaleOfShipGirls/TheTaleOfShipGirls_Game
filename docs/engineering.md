@@ -20,6 +20,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
 - Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
 
+## 2026-12-29 · A gate before a merge
+
+`python3 tools/gate.py <number>` says on one screen whether a pull request can be merged, and exits with 0 only if nothing is off. Until now whoever merged looked these things up by hand.
+
+- **It holds for two commits.** The head and `main` are read at the start and again after the check. If one moved, the result does not count.
+- **It says where, not what.** A leaked path, address or name is reported by its file and line, so that the report itself can be passed on. The names of private repositories are asked from GitHub when it runs and stand nowhere in this repository.
+- **The code of a fork is not run** unless that is accepted by name, because the check runs on the computer of whoever merges.
+- **It is a help and not a lock.** It never merges, and nothing forces anyone to run it. Pictures are not read, only named.
+
 ## 2026-12-28 · Cargo sails to other governments
 
 B3 of the plan for [cargo](plans/cargo.md). One sailing or a standing shipment may go to a station of another government. It was planned for the step after this one and comes earlier, because a large world in which some governments cannot feed themselves needs trade to run at all.

@@ -5,6 +5,7 @@ dotnet build Maritime.slnx
 dotnet format whitespace Maritime.slnx --verify-no-changes --no-restore
 dotnet run --project tests/Unit --no-build
 python3 tests/check.py
+python3 -B tests/gate_tests.py
 if [[ -n ${GODOT:-} ]]; then
     # Starting the scene must replace an outdated build.
     : >src/Hosts/Desktop/.godot/mono/temp/bin/Debug/Desktop.dll

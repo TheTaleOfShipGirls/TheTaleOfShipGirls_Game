@@ -1,0 +1,199 @@
+"""Tests of tools/gate.py that need no network. They build small repositories in a temporary folder.
+
+What must not stand in public is put together here from parts, so that the gate does not find it in this file."""
+import contextlib
+import io
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import gate  # noqa: E402
+
+NOREPLY = "1+someone@users.noreply.github.com"
+OTHER = "someone" + "@" + "university.edu"
+HOME = "/Us" + "ers/someone/notes"
+PRIVATE = ["Hidden_Plans"]
+
+
+class Repository(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = Path(folder.name) / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        for name in ("src/Simulation/Rules.cs", "src/Hosts/Desk/Board.cs", ".github/workflows/check.yml", "docs/engineering.md"):
+            self.write(name, "one\ntwo\n")
+        self.base = self.commit("Start")
+        self.git("switch", "-q", "-c", "work")
+
+    def git(self, *arguments, mail=NOREPLY):
+        who = {"GIT_AUTHOR_NAME": "t", "GIT_COMMITTER_NAME": "t", "GIT_AUTHOR_EMAIL": mail, "GIT_COMMITTER_EMAIL": NOREPLY,
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+        return subprocess.run(["git", *arguments], cwd=self.repo, env={**os.environ, **who}, capture_output=True, text=True, check=True).stdout.strip()
+
+    def write(self, name, text):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text if isinstance(text, bytes) else text.encode())
+
+    def commit(self, message, mail=NOREPLY):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message, mail=mail)
+        return self.git("rev-parse", "HEAD")
+
+    def rows(self, head, base=None, private=PRIVATE, texts=()):
+        return {name: (right, details) for name, right, _, details in gate.inspect(self.repo, base or self.base, head, private, texts)}
+
+    def off(self, *arguments, **named):
+        return [name for name, (right, _) in self.rows(*arguments, **named).items() if right is False]
+
+    def test_a_clean_change_has_no_finding(self):
+        self.write("src/Simulation/Rules.cs", "one\ntwo\nthree\n")
+        self.write("docs/engineering.md", "one\ntwo\nthree\n")
+        self.assertEqual([], self.off(self.commit("Add a rule")))
+
+    def test_a_head_without_the_last_main_is_off(self):
+        self.write("src/Simulation/Rules.cs", "one\n")
+        head = self.commit("Change a rule")
+        self.git("switch", "-q", "main")
+        self.write("README.md", "new\n")
+        main = self.commit("Move main")
+        rows = self.rows(head, main)
+        self.assertFalse(rows["main"][0])
+        # What main added meanwhile is not something that the pull request deletes.
+        self.assertTrue(rows["deletions"][0])
+
+    def test_a_deleted_and_a_renamed_file_are_named(self):
+        self.git("rm", "-q", "src/Simulation/Rules.cs")
+        self.git("mv", "src/Hosts/Desk/Board.cs", "src/Hosts/Desk/Table.cs")
+        rows = self.rows(self.commit("Tidy"))
+        self.assertEqual((False, ["src/Hosts/Desk/Board.cs", "src/Simulation/Rules.cs"]), rows["deletions"])
+
+    def test_a_changed_and_a_new_workflow_are_named(self):
+        self.write(".github/workflows/check.yml", "one\n")
+        self.write(".github/workflows/new.yml", "one\n")
+        rows = self.rows(self.commit("Workflows"))
+        self.assertEqual((False, [".github/workflows/check.yml", ".github/workflows/new.yml"]), rows["workflows"])
+
+    def test_an_author_and_a_trailer_with_another_address_are_found(self):
+        self.write("a.txt", "a\n")
+        first = self.commit("One", mail=OTHER)
+        self.write("b.txt", "b\n")
+        second = self.commit(f"Two\n\nCo-Authored-By: Someone <{OTHER}>")
+        self.write("c.txt", "c\n")
+        head = self.commit("Three\n\nCo-Authored-By: A tool <noreply@anthropic.com>")
+        right, details = self.rows(head)["addresses"]
+        self.assertFalse(right)
+        self.assertEqual({f"{second[:7]} (trailer)", f"{first[:7]} (author)"}, set(details))
+        self.assertNotIn(OTHER, str(details))
+
+    def test_leaks_are_found_where_they_stand(self):
+        self.write("docs/engineering.md", f"one\nin {HOME}\ntwo\nsee hidden_plans\n")
+        self.write("hidden_plans.txt", "nothing\n")
+        head = self.commit(f"Read {HOME}")
+        right, details = self.rows(head, texts=[("the title", "Fine"), ("the description", f"ask {OTHER}")])["hygiene"]
+        self.assertFalse(right)
+        self.assertEqual(["docs/engineering.md:2 has a local path", "docs/engineering.md:4 has a private repository",
+                          "the name of a file has a private repository", "the description has a mail address", "a commit message has a local path"], details)
+
+    def test_only_added_lines_count(self):
+        self.git("switch", "-q", "main")
+        self.write("notes.txt", f"{HOME}\nrest\n")
+        base = self.commit("Notes")
+        self.git("switch", "-q", "-C", "work")
+        self.write("notes.txt", "rest\n")
+        self.assertEqual([], self.off(self.commit("Remove it"), base))
+
+    def test_an_added_line_that_looks_like_a_header_is_read(self):
+        self.write("a.txt", f"++ b/{HOME}\n-- x\n")
+        self.assertEqual(["a.txt:1 has a local path"], self.rows(self.commit("Odd"))["hygiene"][1])
+
+    def test_names_that_nobody_can_see_are_not_called_clean(self):
+        self.write("a.txt", "a\n")
+        self.assertEqual(["hygiene"], self.off(self.commit("One"), private=[]))
+
+    def test_a_binary_file_is_said_to_be_unread(self):
+        self.write("a.png", b"\0\1\2")
+        right, details = self.rows(self.commit("Picture"))["hygiene"]
+        self.assertEqual((True, ["not read: a.png"]), (right, details))
+
+    def test_a_change_across_the_halves_names_the_fewer_files(self):
+        for name in ("src/Hosts/Desk/Board.cs", "src/Hosts/Desktop/Convoy.cs", "src/Simulation/Rules.cs", "docs/engineering.md"):
+            self.write(name, "new\n")
+        self.assertEqual((False, ["src/Simulation/Rules.cs"]), self.rows(self.commit("Both"))["halves"])
+
+    def test_a_change_of_the_check_is_shown_and_not_refused(self):
+        self.write("tools/check.sh", "exit 0\n")
+        self.assertEqual((None, ["tools/check.sh"]), self.rows(self.commit("Check"))["checks"])
+
+    def played(self, script):
+        """Run the check of a commit whose tools/check.sh is the given script."""
+        self.write("tools/check.sh", script)
+        head = self.commit("Check")
+        (self.repo / "mine.txt").write_text("not committed")
+        before = self.git("worktree", "list"), self.git("status", "--porcelain"), self.git("branch", "--list")
+        row = gate.play_check(self.repo, head, dict(os.environ))
+        self.assertEqual(before, (self.git("worktree", "list"), self.git("status", "--porcelain"), self.git("branch", "--list")))
+        return row
+
+    def test_the_check_runs_beside_the_checkout_and_leaves_nothing(self):
+        lines = "\n".join(f"echo {line}" for line in gate.OK_LINES)
+        name, right, summary, details = self.played(f"touch made\necho '   Unit  Total: 7, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0'\n{lines}\n")
+        self.assertEqual((True, "7 unit tests, 4 of 4 scenes", list(gate.OK_LINES)), (right, summary, details))
+
+    def test_a_failed_check_keeps_its_output_and_nothing_else(self):
+        name, right, summary, details = self.played("echo broken\nexit 3\n")
+        self.assertFalse(right)
+        self.assertIn("tools/check.sh ended with 3", details)
+        log = Path(details[-1].removeprefix("the whole output: "))
+        self.addCleanup(lambda: (log.unlink(), log.parent.rmdir()))
+        self.assertEqual("broken\n", log.read_text())
+        self.assertEqual([log], list(log.parent.iterdir()))
+
+
+class Parts(unittest.TestCase):
+    GOOD = "\x1b[0m   Unit  Total: 401, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0\n" + "\n".join(gate.OK_LINES)
+
+    def test_the_halves(self):
+        for path, half in {"src/Hosts/Desktop/Sea.cs": "screens", "src/Hosts/Desk/Board.cs": "screens", "src/Hosts/Desk/LeaderFacts.cs": "rules",
+                           "src/Hosts/Desk/RunFile.cs": "rules", "src/Hosts/Headless/Program.cs": "rules", "tests/Unit/DeskScreenTests.cs": "screens",
+                           "tests/Unit/CargoTests.cs": "rules", "docs/play.md": "screens", "docs/play.md.txt": "rules", "docs/engineering.md": "shared"}.items():
+            self.assertEqual(half, gate.half(path), path)
+
+    def test_the_named_files_exist(self):
+        for path in (*gate.SCREENS, *gate.NOT_SCREENS, *gate.SHARED, *gate.CHECKS):
+            self.assertTrue((ROOT / path).exists(), path)
+
+    def test_what_may_be_said(self):
+        for text in ("~/Library/Application Support/Godot", "/Applications/Godot_mono.app", NOREPLY, "a@example.com", "Hidden_Plansx", "/usr/bin", "uses: actions/checkout@3d3c42e"):
+            self.assertEqual([], gate.leaks(text, PRIVATE), text)
+
+    def test_what_may_not_be_said(self):
+        for text, kind in {HOME: "a local path", "/ho" + "me/me/x": "a local path", "C:" + "\\Users\\me": "a local path", "/private" + "/tmp/x": "a local path",
+                           OTHER: "a mail address", "ghp" + "_" + "a" * 36: "something like a key", "x/Hidden_Plans#3": "a private repository"}.items():
+            self.assertEqual([kind], gate.leaks(text, PRIVATE), text)
+
+    def test_a_good_check(self):
+        self.assertEqual((True, "401 unit tests, 4 of 4 scenes"), gate.judge_check(self.GOOD, 0)[1:3])
+
+    def test_a_check_that_ended_well_but_said_too_little_is_off(self):
+        for output, status in {self.GOOD: 1, self.GOOD.replace("Total: 401", "Total: 0"): 0, self.GOOD.replace("Skipped: 0", "Skipped: 2"): 0,
+                               self.GOOD.replace("Failed: 0", "Failed: 1"): 0, "\n".join(gate.OK_LINES): 0,
+                               self.GOOD.replace("CONVOY_CHECK_OK", "no CONVOY_CHECK_OK"): 0}.items():
+            self.assertFalse(gate.judge_check(output, status)[1], output)
+
+    def test_only_an_accepted_finding_is_not_counted(self):
+        rows = [("deletions", False, "s", []), ("addresses", False, "s", []), ("checks", None, "s", []), ("main", True, "s", [])]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(2, gate.show(rows, []))
+            self.assertEqual(1, gate.show(rows, ["deletions"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
