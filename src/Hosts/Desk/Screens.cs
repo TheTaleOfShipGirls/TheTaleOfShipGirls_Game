@@ -1,7 +1,7 @@
 namespace Maritime.Desk;
 
 /// <summary>Where a link or an inbox item leads.</summary>
-public enum Place { Decision, Reading, Station, Convoy, Person, Fleet, Promises, Journal }
+public enum Place { Decision, Reading, Station, Convoy, Person, Fleet, Promises, Journal, Cargo }
 public sealed record Link(Place Place, string Id, string Text);
 
 /// <summary>A label and its text, or a plain line if the label is empty.</summary>
@@ -14,7 +14,7 @@ public sealed record Section(string Title, IReadOnlyList<Line> Lines);
 public sealed record TopBar(string You, string Here, Link? HereLink, string Clock, string? Next, Link? NextLink, int NewItems, int Orders, int OpenPromises);
 
 /// <summary>The lists beside the map.</summary>
-public enum ListKind { Nation, Fleets, Ships, Stations }
+public enum ListKind { Nation, Fleets, Ships, Stations, Cargo }
 public sealed record ListRow(string Id, string Title, string Text, IReadOnlyList<ListAction> Actions);
 
 /// <param name="Link">Where it leads. Null if it cannot be done now, and then Why says the reason.</param>
@@ -31,7 +31,8 @@ public sealed record ConvoyMark(string Id, string Name, string From, string To, 
 {
     public bool IsAtSea => Port is null;
 }
-public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark Convoy);
+/// <param name="Convoy">Null for a scenario without one.</param>
+public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark? Convoy);
 
 /// <param name="Portrait">Only on an officer's page. The first three lines stand beside it.</param>
 public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false, Portrait? Portrait = null);

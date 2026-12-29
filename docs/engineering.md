@@ -16,9 +16,27 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Speeds are whole knots, so close speeds can round apart.
 - **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
-- **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
-- **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
-- Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
+- **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. It refuses such a scenario with a sentence. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
+- **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
+- Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
+
+## 2026-12-29 · A finished hull becomes a ship
+
+Part C of the [station orders](plans/yard-orders.md), see the plan for [new ships](plans/new-ships.md) and [ADR-0014](adr/0014-ships-that-a-yard-builds.md).
+
+- **She sails from the minute in which her yard finishes her,** by the order of the fleet that was named. Her class says how fast. A class that does not say it gives no ship, so older files play as before.
+- **Changed from the plan:** the office of her fleet hears of her too. The plan told only the yard's office and the leader, and then the one office that may order her would not have known her.
+- **The scenario is no longer the list of ships.** The core now says which ships an office knows, and the desk takes its list from there.
+- **A planted fault found a real one.** An officer who sailed beside a new ship did not have her on the list of ships. Now those who sail together know each other, and whoever reads that a convoy has sailed knows each of its ships.
+- **The review found two questions that stopped the program,** when the page for sending a new ship was opened, and when an office asked about an order while a ship it had not heard of was landing. A test now lets every office ask everything in random plays.
+- **Two findings of the review of standing shipments are closed here.** No test noticed when each port got all that a yard can load in a day. One does now. And an order for a standing shipment has the same upper limit as a scenario.
+
+## 2026-12-29 · A list of the cargo of each day
+
+In a scenario of the player's own, `C` lists what merchant ships carried, see its [plan](plans/cargo-list.md). It is a row for each day with the routes inside. One row for each route and day, as first asked for, would be longer than the reports.
+
+- **A day that is cut came back with too few cargoes.** The core keeps the report of a cargo that is still at sea when it cuts the rest of that day. The list now leaves out every day before the first that is kept. The review found it.
+- **An open page vanished with its day** and left an empty strip beside the map. It now says that the day is no longer on record.
 
 ## 2026-12-29 · Whole checks take turns
 
@@ -77,6 +95,17 @@ B2 of the plan for [cargo](plans/cargo.md): standing shipments, set by an order 
 **The second review found two errors, both new with the count for all stations at once.** When a port counted its days until a shortage, the ports that share its senders kept their own real shipments in the count. A chain of three stations stopped it with an error, and a port could notice a shipment before the news of it. These ports now only receive in the count. Two tests hold it. The question of a leader was never wrong.
 
 **The leader acts for a vacant post.** A world can have fewer officers than posts, and an instruction to a vacant post was refused, so its station could send nothing. Now the instruction is carried out, for stations and fleets alike. A standing shipment never needed a holder, and a test now holds that. The reasons are in [ADR-0006](adr/0006-people-and-promises.md).
+
+## 2026-12-28 · The window opens a scenario of the player's own
+
+Pull request 67. Plans: [the run](plans/scenario-window.md) and [the stores](plans/economy-panel.md).
+
+- **A second kind of run that only looks on.** The convoy's pages tell one scripted story, so they stay out of it. `IRun` is what both kinds share: the map, the lists and the panels.
+- **A station's page says what will run out and when.** The day comes from the core, which plays the days on. The page adds up nothing.
+- **Unchanged parts of the screen cost the most.** With 100 ports, looking up each ship's port again for each station and drawing an unchanged map again took most of a step. Both are now done once.
+- **A fourth speed for it,** two days a second, so that a year can be watched in three minutes.
+- **A fleet whose post is vacant can be instructed from its row and from those of its ships,** in the convoy sample too, as the core allows since standing shipments.
+- **Not in it yet:** orders, saves, an inbox, cargo that is on its way, and scenarios with a news delay.
 
 ## 2026-12-27 · A station sends goods to another
 

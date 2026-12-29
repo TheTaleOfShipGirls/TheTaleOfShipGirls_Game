@@ -172,16 +172,18 @@ internal static class Figures
             for (var i = 0; i < SimTime.MinutesPerDay; i++) idle.AdvanceTo(idle.Now.Plus(1));
         });
         Line($"an empty day, minute by minute: {empty.TotalMilliseconds:F2} ms");
-        foreach (var (busy, distance, hasEconomy, hasShipments) in new[] { (ships / 10, 600, false, false), (ships, 600, false, false), (ships / 10, 600, true, false), (ships / 10, 600, true, true), (ships, 600, true, false), (ships, 600, true, true),
-            (ships, 150, false, false), (ships, 150, true, false), (ships, 150, true, true) })
+        foreach (var (busy, distance, hasEconomy, hasShipments, isBuilding) in new[] { (ships / 10, 600, false, false, false), (ships, 600, false, false, false), (ships / 10, 600, true, false, false), (ships / 10, 600, true, true, false), (ships, 600, true, false, false), (ships, 600, true, true, false),
+            (ships, 150, false, false, false), (ships, 150, true, false, false), (ships, 150, true, true, false), (ships, 600, true, true, true) })
         {
             scenario = WholeWorld(nations, stations, ships, distance);
             if (hasEconomy) scenario = WithEconomy(scenario);
             if (hasShipments) scenario = WithShipments(scenario);
-            Line($"-- {busy} ships at sea, a voyage takes {distance / 15} hours{(hasEconomy ? ", with an economy" : "")}{(hasShipments ? $", with {scenario.Details!.Economy!.Shipments!.Length} shipments a day" : "")}");
+            if (isBuilding) scenario = WithHulls(scenario);
+            Line($"-- {busy} ships at sea, a voyage takes {distance / 15} hours{(hasEconomy ? ", with an economy" : "")}{(hasShipments ? $", with {scenario.Details!.Economy!.Shipments!.Length} shipments a day" : "")}{(isBuilding ? ", and every yard builds" : "")}");
             var campaign = Campaign.Start(scenario, 7);
             var midnights = new List<double>();
             var traffic = Shuttle(campaign, stations, busy, distance, midnights);
+            if (isBuilding) traffic = Building(campaign, stations, traffic);
             // The first day compiles the code, and by the third every ship is at sea.
             traffic(3);
             // One can be in port for a minute between two voyages.
@@ -192,6 +194,8 @@ internal static class Figures
             Line($"{busy} ships at sea, day 31: {Time(() => traffic(31)).TotalMilliseconds:F1} ms");
             Line($"{busy} ships at sea, from there to the end of the year: {Time(() => { for (var day = 32; day <= year; day++) traffic(day); }).TotalSeconds:F1} s");
             Report(scenario, campaign, "leader:n-0");
+            if (isBuilding && campaign.View().Escorts.Count < 2 * ships) throw new InvalidOperationException("The yards did not build.");
+            if (isBuilding) Line($"{campaign.View().Escorts.Count - ships} new ships, the leader's list of ships {Several(() => campaign.Ships("leader:n-0"))}");
             if (hasEconomy)
             {
                 var order = new Order("ps-00", 99_999, new SetReserve(new("st-00"), "supplies", 1)) { InstructedBy = "leader:n-0" };
@@ -259,6 +263,34 @@ internal static class Figures
                 Shipments = [.. file.Routes.Select(x => new Shipment(x.From, x.To, "supplies", 2))]
             }
         });
+    }
+
+    /// <summary>A hull takes ten days and becomes a ship.</summary>
+    private static Scenario WithHulls(Scenario world)
+    {
+        var economy = world.Details!.Economy!;
+        return Scenario.From(world.Details with { Economy = economy with { Plan = economy.Plan with { Hulls = [new("escort", "steel", new(10, 1), new(10, 1), 15, 50)] } } });
+    }
+
+    /// <summary>After each midnight every yard that is free lays down a hull for the fleet of its port.</summary>
+    private static Action<int> Building(Campaign campaign, int stations, Action<int> traffic)
+    {
+        var played = 0;
+        return day =>
+        {
+            while (played < day)
+            {
+                traffic(++played);
+                for (var yard = 0; yard < stations; yard += 3)
+                {
+                    var (office, command) = ($"ps-{yard:D2}", new LayDownHull(new($"st-{yard:D2}"), "escort", new($"fl-{yard:D2}")));
+                    // Nobody holds these posts, so the leader decides.
+                    var order = new Order(office, campaign.NextNumber(office), command) { InstructedBy = $"leader:n-{yard % 7}" };
+                    if (campaign.Preview(order) is not null) continue;
+                    if (campaign.Submit(order) is { Rejection: { } code }) throw new InvalidOperationException(code);
+                }
+            }
+        };
     }
 
     /// <summary>The next station of the same nation, or the one before at the end of the chain.</summary>

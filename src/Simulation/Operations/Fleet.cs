@@ -17,7 +17,15 @@ public sealed record EscortState
     public static EscortState On(Voyage voyage) => new() { Voyage = voyage };
 }
 
-/// <summary>Sole owner of escort locations.</summary>
+/// <summary>A ship that a yard finished. She has no character, and her identifier says where and when it was.</summary>
+/// <param name="Day">The day whose close finished her.</param>
+public sealed record BuiltShip(string Station, long Day, string Hull, string Fleet)
+{
+    /// <summary>A yard finishes one hull a day at most. A colon never appears in an identifier of a scenario.</summary>
+    public static EscortId NameOf(string station, long day) => new($"ship:{station}:{day}");
+}
+
+/// <summary>Sole owner of the ships and their locations.</summary>
 public sealed record Fleet
 {
     private Fleet() { }
@@ -32,6 +40,9 @@ public sealed record Fleet
     /// <summary>Empty for a v1 world.</summary>
     private ImmutableSortedDictionary<EscortId, Ship> Ships { get; init; } = ImmutableSortedDictionary<EscortId, Ship>.Empty;
 
+    /// <summary>Those of the ships that the scenario does not have.</summary>
+    public ImmutableSortedDictionary<EscortId, BuiltShip> Built { get; private init; } = ImmutableSortedDictionary<EscortId, BuiltShip>.Empty;
+
     public static Fleet From(Scenario scenario) => new()
     {
         Fleets = [.. (scenario.Details?.Fleets ?? []).Select(fleet => new FleetId(fleet.Id))],
@@ -43,9 +54,15 @@ public sealed record Fleet
     };
 
     /// <exception cref="InvalidDataException">The saved locations do not fit the scenario or the clock.</exception>
-    public static Fleet Restore(Scenario scenario, ISeaRoutes map, SimTime now, IEnumerable<KeyValuePair<EscortId, EscortState>> saved)
+    public static Fleet Restore(Scenario scenario, ISeaRoutes map, SimTime now, IEnumerable<KeyValuePair<EscortId, EscortState>> saved, IEnumerable<BuiltShip> built)
     {
         var fleet = From(scenario);
+        foreach (var ship in built)
+        {
+            if ((scenario.Details?.Economy?.Plan.Hulls ?? []).FirstOrDefault(x => x.Id == ship.Hull) is not { SpeedKnots: not null } hull
+                || ship.Station is null || ship.Fleet is null || !fleet.HasFleet(new(ship.Fleet))) throw new InvalidDataException(SaveCodes.Invalid);
+            fleet = fleet.With(ship, hull);
+        }
         var escorts = saved.ToImmutableSortedDictionary();
         if (!escorts.Keys.SequenceEqual(fleet.Escorts.Keys) || !escorts.All(pair => Fits(pair.Key, pair.Value)))
             throw new InvalidDataException(SaveCodes.Invalid);
@@ -56,7 +73,7 @@ public sealed record Fleet
         return fleet with { Escorts = escorts };
 
         bool Fits(EscortId id, EscortState escort) => escort.Voyage is { } voyage
-            ? map.Distance(voyage.From, voyage.To) is { } miles
+            ? voyage.Departed.Minutes >= (fleet.Built.GetValueOrDefault(id)?.Day ?? 0) * SimTime.MinutesPerDay && map.Distance(voyage.From, voyage.To) is { } miles
                 && voyage.Departed.Minutes >= 0 && voyage.Departed <= now && voyage.Arrives > now
                 // The voyage of a convoy is checked with the convoy.
                 && (voyage.Convoy is not null ? voyage.Pace is null : voyage.Pace is null or > 0 && voyage.Arrives == voyage.Departed.Plus(TravelMinutes(miles, voyage.Pace ?? fleet.SpeedKnots[id])))
@@ -82,6 +99,23 @@ public sealed record Fleet
         return (this with { Escorts = Escorts.SetItems(ships.Select(id => KeyValuePair.Create(id, EscortState.On(Speed(id) == pace ? voyage : voyage with { Pace = pace })))) }, voyage);
     }
 
+    /// <summary>A yard has finished this ship, and she lies there.</summary>
+    /// <param name="hull">Her class, which says how she sails.</param>
+    public Fleet With(BuiltShip built, HullClass hull)
+    {
+        var (id, speed) = (BuiltShip.NameOf(built.Station, built.Day), hull.SpeedKnots!.Value);
+        return this with
+        {
+            Built = Built.Add(id, built),
+            Ships = Ships.Add(id, new(id.Value, built.Fleet, built.Station, speed, hull.BurnMilliPerNm!.Value)),
+            SpeedKnots = SpeedKnots.Add(id, speed),
+            Escorts = Escorts.Add(id, EscortState.DockedAt(new(built.Station)))
+        };
+    }
+
+    /// <summary>For the look-ahead of someone who has not heard that this ship was finished.</summary>
+    public Fleet Without(EscortId id) => this with { Built = Built.Remove(id), Ships = Ships.Remove(id), SpeedKnots = SpeedKnots.Remove(id), Escorts = Escorts.Remove(id) };
+
     /// <summary>The ships of a fleet that lie in a station.</summary>
     public ImmutableArray<EscortId> ShipsIn(StationId station, FleetId fleet) =>
         [.. Escorts.Where(x => x.Value.Station == station && Ships[x.Key].Fleet == fleet.Value).Select(x => x.Key)];
@@ -100,12 +134,16 @@ public sealed record Fleet
 
     public bool HasFleet(FleetId fleet) => Fleets.Contains(fleet);
     public int Speed(EscortId id) => SpeedKnots[id];
+    public int Burn(EscortId id) => Ships[id].BurnMilliPerNm;
     public FleetId FleetOf(EscortId id) => new(Ships[id].Fleet);
 
     /// <summary>
     /// Whole tonnes, rounded up. Capped just above the largest possible stock, so that a sum cannot overflow.
     /// </summary>
-    public long FuelFor(EscortId id, int miles) => Math.Min(int.MaxValue + 1L, ((long)miles * Ships[id].BurnMilliPerNm + 999) / 1000);
+    public long FuelFor(EscortId id, int miles) => FuelFor(Burn(id), miles);
+
+    /// <param name="burnMilliPerNm">Thousandths of a tonne for each mile.</param>
+    public static long FuelFor(int burnMilliPerNm, int miles) => Math.Min(int.MaxValue + 1L, ((long)miles * burnMilliPerNm + 999) / 1000);
 
     public Fleet Arrive(EscortId id, SimTime now)
     {

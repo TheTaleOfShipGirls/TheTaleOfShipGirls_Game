@@ -233,6 +233,7 @@ public class ShipmentTests
     {
         { EconomyCodes.NoShipping, new(new("st-b1"), Away, "supplies", 5) }, { OrderCodes.AlreadyThere, new(Home, Home, "supplies", 5) },
         { OrderCodes.NoRoute, new(Home, Third, "supplies", 5) }, { EconomyCodes.UnknownGood, new(Home, Away, "tea", 5) }, { OrderCodes.Amount, new(Home, Away, "supplies", -1) },
+        { OrderCodes.Amount, new(Home, Away, "supplies", 1_000_001) },
         { OrderCodes.UnknownStation, new(Home, new("st-x"), "supplies", 5) }, { OrderCodes.UnknownStation, new(new("st-x"), Away, "supplies", 5) }
     };
 
@@ -518,6 +519,30 @@ public class ShipmentTests
         // The yard keeps all of its supplies back.
         var campaign = At(Give(Start(With(CargoTests.Sample(), To(Away, 7))), Yard, new SetReserve(Home, "supplies", 100_000)), 1000);
         Assert.Equal(((long?)12, (long?)null), (Short(campaign, Leader), Short(campaign, Harbor)));
+    }
+
+    /// <summary>What goes to the first port is not there for the second. The days are compared with a game that is played on.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    public void Two_ports_share_what_a_yard_can_load_in_a_day(int delay)
+    {
+        var shared = 0;
+        for (var capacity = 1; capacity <= 12; capacity++)
+            foreach (var (first, second) in new[] { (3, 9), (9, 3), (6, 6), (2, 4) })
+            {
+                var file = With(CargoTests.Shipping(CargoTests.ThreePorts(), capacity) with { NewsDelay = delay, Fixture = null }, To(Away, first), To(Third, second));
+                var played = At(Start(file), 29 * Day);
+                foreach (var port in new[] { Away, Third })
+                {
+                    var began = played.State.Events.All.FirstOrDefault(x => x.Kind == EventKind.ShortageBegan && x.Facts.Station == port.Value && x.Facts.Good == "supplies")?.Time.Minutes / Day;
+                    var told = Short(Start(file), Leader, port);
+                    Assert.Equal(began, told > 29 ? null : told);
+                    // Alone, the port would get more and last longer.
+                    if (Short(Start(With(file, port == Away ? To(Away, first) : To(Third, second))), Leader, port) != told) shared++;
+                }
+            }
+        Assert.InRange(shared, 10, int.MaxValue);
     }
 
     /// <summary>Three ports that all reach each other.</summary>

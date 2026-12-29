@@ -91,6 +91,9 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
                 Positive(terms.Days, $"The days of hull class '{id}'");
                 Positive(terms.PerDay, $"The material a day of hull class '{id}'");
             }
+            if (hull.SpeedKnots is null != hull.BurnMilliPerNm is null) throw Fault("HULL", $"Hull class '{id}' has only one of a speed and a use of fuel.");
+            Positive(hull.SpeedKnots ?? 1, $"The speed of hull class '{id}'");
+            Positive(hull.BurnMilliPerNm ?? 1, $"What hull class '{id}' burns");
         }
         if (plan.Project is { } project)
         {

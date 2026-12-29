@@ -50,7 +50,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     public string? Refusal(CampaignState state, string? office, Command command, bool isInstruction = false)
     {
         if (Unknown(state, office, command) is { } unknown) return unknown;
-        if (offices.Exist && office is not null && !offices.MayOrder(office, command)) return OrderCodes.NotAuthorized;
+        if (offices.Exist && office is not null && !offices.MayOrder(office, command, state.Fleet.FleetOf)) return OrderCodes.NotAuthorized;
         if (offices.Exist && office is not null && !isInstruction && people.HolderOf(state, office) is null) return OrderCodes.Vacant;
         return command switch
         {

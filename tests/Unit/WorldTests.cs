@@ -192,7 +192,7 @@ public class WorldTests
         double At(long minute)
         {
             desk.Advance(minute - desk.Now.Minutes);
-            return desk.Map.Convoy.Share;
+            return desk.Map.Convoy!.Share;
         }
         Assert.Equal(0, At(14399));
         var question = desk.Question!;

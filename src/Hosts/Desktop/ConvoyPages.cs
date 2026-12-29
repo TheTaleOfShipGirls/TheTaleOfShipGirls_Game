@@ -9,7 +9,7 @@ public partial class Convoy
 {
     private Control StartPage() => new PanelContainer { ThemeTypeVariation = "Page" }.Keyed("page").At(0, 0, 1, 1).With(new VBoxContainer().With(
         // The first focus. Enter pressed once too often on the way here must not start a run.
-        Say("World and convoy", "Title", wraps: false).Focusable("title").Narrow(),
+        Say("World and convoy", "Title", wraps: false).Focusable("title").Narrow()).With(ScenarioPart()).With(
         Row(Press("world-open", "World map", ShowWorld, isOff: globe is null), Say(worldProblem is null ? $"Look around. Nothing can be ordered there yet. {worldNote}" : $"The world file cannot be used. {worldProblem}")),
         Say("The convoy", "Heading"),
         Say(introduction),
@@ -30,7 +30,7 @@ public partial class Convoy
         var top = hasNews ? NewsHeight + 4 : 0;
         var height = Size.Y - BarHeight - top;
         body.With(showsWorld ? WorldView() : MapView(), Rail(top), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.List is { } kind ? ListView(kind, top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
-        var page = new VBoxContainer().Keyed("page").At(0, 0, 1, 1).With(Bar(), body);
+        var page = new VBoxContainer().Keyed("page").At(0, 0, 1, 1).With(Desk is null ? WatchBar() : Bar(), body);
         page.AddThemeConstantOverride("separation", 0);
         if (dialog != Dialog.None) page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return page;
@@ -42,13 +42,8 @@ public partial class Convoy
     private Control Bar()
     {
         var bar = Desk!.Top;
-        var speeds = Enumerable.Range(0, Speeds.Length).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
-            () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Desk.IsFinished));
         return new PanelContainer { ThemeTypeVariation = "Bar", CustomMinimumSize = new(0, BarHeight) }.Keyed("bar").With(new VBoxContainer().With(
-            Row([Press("you", bar.You, () => ToggleList(ListKind.Nation), "Dark"),
-                Press("here", bar.Here, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null),
-                Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 100), .. speeds,
-                new Control().Wide(),
+            Row([.. ClockPart(bar), new Control().Wide(),
                 Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark")]),
             Row(Press("inbox-button", $"Inbox (I) · {bar.NewItems} new", ToggleInbox, view.HasInbox ? "DarkChosen" : "Dark"),
                 Press("orders-button", $"Orders (O) · {bar.Orders}", () => Toggle(Window.Orders), Chosen(Window.Orders)),
@@ -63,18 +58,40 @@ public partial class Convoy
         string Chosen(Window window) => view.Window == window ? "DarkChosen" : "Dark";
     }
 
-    /// <summary>The four lists. Always there, so that a list is one press away whatever else is open.</summary>
+    /// <summary>Who and where the player is, the time and its speeds.</summary>
+    private IEnumerable<Control> ClockPart(TopBar bar) =>
+    [
+        Short(Press("you", bar.You, () => ToggleList(ListKind.Nation), "Dark")),
+        Short(Press("here", bar.Here, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null)),
+        Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 100),
+        .. Enumerable.Range(0, SpeedCount).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
+            () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Run!.IsFinished))
+    ];
+
+    /// <summary>The names of a player's own scenario can be longer than the bar has room for. The pointer and a screen reader still get all of it.</summary>
+    private Act Short(Act button)
+    {
+        const int most = 240;
+        if (Needs(button.Text).Width <= most) return button;
+        (button.ClipText, button.TextOverrunBehavior, button.TooltipText, button.AccessibilityName) = (true, TextServer.OverrunBehavior.TrimEllipsis, button.Text, button.Text);
+        button.CustomMinimumSize = new(most, button.CustomMinimumSize.Y);
+        return button;
+    }
+
+    /// <summary>The lists. Always there, so that a list is one press away whatever else is open.</summary>
     private Control Rail(float top)
     {
-        var rail = new VBoxContainer().With(new[] { (ListKind.Nation, "N"), (ListKind.Fleets, "F"), (ListKind.Ships, "H"), (ListKind.Stations, "T") }.Select(x =>
-            Press($"list-{x.Item1}", $"{x.Item1} ({x.Item2})\n{Desk!.List(x.Item1).Count}", () => ToggleList(x.Item1), view.List == x.Item1 ? "DarkChosen" : "Dark").Sized(Look.Small)));
+        var rail = new VBoxContainer().With(new[] { (ListKind.Nation, "N"), (ListKind.Fleets, "F"), (ListKind.Ships, "H"), (ListKind.Stations, "T"), (ListKind.Cargo, "C") }.Where(x => x.Item1 != ListKind.Cargo || Run!.HasCargo).Select(x =>
+            Press($"list-{x.Item1}", $"{x.Item1} ({x.Item2})\n{Run!.CountOf(x.Item1)}", () => ToggleList(x.Item1), view.List == x.Item1 ? "DarkChosen" : "Dark").Sized(Look.Small)));
         return new PanelContainer { ThemeTypeVariation = "Rail" }.Keyed("rail").At(0, 0, 0, 1, 0, top, RailWidth, 0).With(rail);
     }
 
     private Control ListView(ListKind kind, float top, float height)
     {
         var list = new VBoxContainer().Wide();
-        foreach (var row in Desk!.List(kind))
+        var rows = Run!.List(kind);
+        if (rows.Count == 0) list.AddChild(Say(kind == ListKind.Cargo ? "No cargo is on record." : "None.", "Quiet"));
+        foreach (var row in rows)
         {
             var isOpen = openRow == row.Id;
             list.AddChild(Item($"row-{row.Id}", () =>
@@ -95,7 +112,7 @@ public partial class Convoy
 
     private Control? PanelView(float top, float height)
     {
-        if (view.Panel is not { } link || Desk!.Panel(link.Place, link.Id) is not { } panel) return null;
+        if (view.Panel is not { } link || Run!.Panel(link.Place, link.Id) is not { } panel) return null;
         var actions = new HFlowContainer().With(panel.Links.Select(x => Press($"panel-link-{x.Place}-{x.Id}", x.Text, () => Follow(x))));
         if (panel.CanInstruct) actions.AddChild(Press("instruct", "Instruct this office", OpenDecision));
         var sheet = Sheet("panel", panel.Title, height, panel.Portrait is { } portrait ? OfficerView(panel, portrait) : Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
@@ -252,17 +269,11 @@ public partial class Convoy
     {
         var shown = Shown!;
         var waiting = urgent.Count(x => x != shown);
-        var text = shown.Notice.Text + (shown.Others > 0 ? $". And {shown.Others} more in the inbox." : waiting > 0 ? $" ({waiting} more)" : "");
+        var text = shown.Notice.Text + (shown.Others > 0 ? $". And {shown.Others} more{(Desk is null ? "" : " in the inbox")}." : waiting > 0 ? $" ({waiting} more)" : "");
         var line = Say(text, wraps: false);
         line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         return new PanelContainer { ThemeTypeVariation = "News" }.Keyed("news").At(0, 0, 1, 0, toY: NewsHeight).With(Row(line,
-            shown.Notice.Link is { } link ? Press($"news-open-{shown.Number}", "Open", () =>
-            {
-                news = null;
-                Follow(link);
-                // Its target may be open already.
-                Refresh();
-            }) : null,
+            shown.Notice.Link is null ? null : Press($"news-open-{shown.Number}", "Open (G)", OpenNews),
             Press($"news-dismiss-{shown.Number}", "Dismiss", () =>
             {
                 if (!urgent.Remove(shown)) news = null;
@@ -270,6 +281,16 @@ public partial class Convoy
                 // The player goes through them one by one.
                 if (Shown is { } next) Focus($"news-dismiss-{next.Number}");
             })));
+    }
+
+    /// <summary>With a key of its own, because the line would be gone before Tab has passed the ports of a large world.</summary>
+    private void OpenNews()
+    {
+        if (Shown?.Notice.Link is not { } link) return;
+        news = null;
+        Follow(link);
+        // Its target may be open already.
+        Refresh();
     }
 
     /// <summary>The open dialog over everything else, or nothing.</summary>
@@ -349,7 +370,10 @@ public partial class Convoy
     {
         // Esc goes back, which is not always the same.
         var close = Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
-        var scroll = Scrolled($"{key}-scroll", height - 70, new VBoxContainer().Wide().With(content));
+        close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        // The name of a port can need several lines here. The other sheets have short titles of their own.
+        var lines = key == "panel" ? GetThemeDefaultFont().GetMultilineStringSize(title, width: PanelWidth - (float)Needs(close.Text).Width - 36, fontSize: TitleSize).Y : 0;
+        var scroll = Scrolled($"{key}-scroll", height - 38 - Math.Max(Target, lines), new VBoxContainer().Wide().With(content));
         // A scrolling part inside it follows the focus itself.
         scroll.FollowFocus = !All(scroll).OfType<Scroll>().Any();
         return new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed(key).With(new VBoxContainer().With(

@@ -58,6 +58,21 @@ bash tools/play.sh -- --pictures "/full/path/to/pictures"
 | ☐ 28 | Press **Amber Quay** on her page, then **Marrow** | "M" and "no picture" in the same frame, because the folder has none for her |
 | ☐ 29 | Press **Menu**, **Leave without saving**, then close the window | The program ends |
 
+**A scenario of your own.** Any scenario without a news delay does. [Look at a scenario of your own](play.md#look-at-a-scenario-of-your-own) has a command that writes one.
+
+```bash
+bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
+```
+
+| | Do | You should see |
+| --- | --- | --- |
+| ☐ A | Press **Your scenario** | The nation you lead and where you are in the top bar. No inbox, no orders and no **Save** |
+| ☐ B | Press `T`, one of your stations, then **Open**. Press `3` and wait for two days, then `P` | Its stocks change at the end of each day, and the clock runs without stutter |
+| ☐ C | Go on until a line of news says that something is short, then press `G` | The page of that station. What is short stands first, with a `!` and the day |
+| ☐ D | Press `4`, wait for ten seconds, then `P` | About 20 days pass, without stutter. The clock stops at once |
+| ☐ E | Press `C`, then a day and **Open**. Needs a file with standing shipments | A line for each route, with its goods and when they are due. Every line can be read |
+| ☐ F | Press **Menu** | The first page at once, without a question |
+
 **A world that does not say whose the land is.** On a Mac, this makes a copy of your world file without that part, beside it. Your own file stays as it is.
 
 ```bash

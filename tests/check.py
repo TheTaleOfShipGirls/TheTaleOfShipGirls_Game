@@ -406,6 +406,21 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     told = [line for line in ran.stdout.splitlines() if re.search("HULL|PROJECT|YARD", line)]
     assert [re.sub(r"^\d+\. ", "", line).split(" | ")[0] for line in told] == [
         "Day 1 00:01  HULL_LAID_DOWN ORDERED_BY_LEADER", "Day 6 00:01  REFUSED YARD_BUSY", "Day 10 00:00  HULL_FINISHED HULL_COMPLETE"], ran
+    # A class with a speed gives a ship, which sails in the minute of the close that finishes her. One with a speed alone is refused.
+    launching = json.loads((root / "samples/supply.json").read_text(encoding="utf-8"))
+    launching["economy"]["plan"]["hulls"][0]["speedKnots"] = 12
+    ships = Path(directory) / "ships.json"
+    ships.write_text(json.dumps(launching), encoding="utf-8")
+    ran = subprocess.run(["dotnet", host, "--fixture", ships], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    assert (ran.returncode, "ECONOMY_HULL" in ran.stdout + ran.stderr) == (1, True), ran
+    launching["economy"]["plan"]["hulls"][0]["burnMilliPerNm"] = 50
+    ships.write_text(json.dumps(launching), encoding="utf-8")
+    maiden = Path(directory) / "maiden.json"
+    maiden.write_text(json.dumps({"seed": 7, "untilMinute": 11 * 1440, "orders": [station_orders[1],
+        {"atMinute": 9 * 1440 - 1, "issuer": "po-af", "escort": "ship:st-a1:9", "destination": "st-a2"}]}))
+    ran = subprocess.run(["dotnet", host, "--fixture", "replay", ships, maiden, "--reports", "po-a2"], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    told = [re.sub(r"^\d+\. ", "", line).split(" | ")[0] for line in ran.stdout.splitlines() if "ship ship:st-a1:9" in line]
+    assert told == ["Day 10 00:00  DEPARTED SHIP_SAILED", "Day 10 20:00  ARRIVED ARRIVED_IN_TIME"], ran
     # One sailing of cargo, as in the plan for it: what is left at the yard, and the minutes of the sailing and the landing.
     shipment = {"atMinute": 1440, "issuer": "po-a1", "station": "st-a1", "destination": "st-a2", "cargo": {"supplies": 60}}
     cargo = Path(directory) / "cargo.json"

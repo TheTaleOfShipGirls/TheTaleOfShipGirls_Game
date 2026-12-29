@@ -12,15 +12,14 @@ public sealed record Office(string Id, OfficeKind Kind, string Of, string Govern
 public sealed class Offices
 {
     private readonly ImmutableSortedDictionary<string, Office> offices;
-    private readonly ImmutableSortedDictionary<string, string> fleets, governments, posts, leaders;
+    private readonly ImmutableSortedDictionary<string, string> convoys, governments, posts, leaders;
 
     public Offices(ScenarioV2? file)
     {
-        // Stations and fleets have a government. Ships and convoys have a fleet.
+        // Stations and fleets have a government. Convoys have a fleet. Ships have one too, but yards add to them.
         governments = Sorted(file is null ? [] : file.Stations.Select(x => (x.Id, x.Government))
             .Concat(file.Fleets.Select(x => (x.Id, x.Government))));
-        fleets = Sorted(file is null ? [] : file.Escorts.Select(x => (x.Id, x.Fleet))
-            .Concat(file.Fixture?.Convoys.Select(x => (x.Id, x.Fleet)) ?? []));
+        convoys = Sorted(file?.Fixture?.Convoys.Select(x => (x.Id, x.Fleet)) ?? []);
         offices = Sorted(file is null ? [] : file.Governments
             .Select(x => new Office(LeaderOf(x.Id), OfficeKind.Leader, x.Id, x.Id))
             .Concat(file.Posts.Select(x => new Office(x.Id,
@@ -72,12 +71,14 @@ public sealed class Offices
     };
 
     /// <summary>The subject must exist.</summary>
-    public bool MayOrder(string id, Command command)
+    /// <param name="fleetOf">The fleet of a ship.</param>
+    public bool MayOrder(string id, Command command, Func<EscortId, FleetId> fleetOf)
     {
         var subject = Subject(command).Id;
         return Find(id) is { } office && command switch
         {
-            SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],
+            SailConvoy => office.Kind == OfficeKind.Fleet && office.Of == convoys[subject],
+            DispatchEscort dispatch => office.Kind == OfficeKind.Fleet && office.Of == fleetOf(dispatch.Escort).Value,
             MoveFleet => office.Kind == OfficeKind.Fleet && office.Of == subject,
             SetFuelReserve or SetReserve or LayDownHull or SendCargo or SetShipment => office.Kind == OfficeKind.Station && office.Of == subject,
             SetFleetPriority or SetFleetDelegation or BeginProject => office.Kind == OfficeKind.Leader && office.Of == governments[subject],

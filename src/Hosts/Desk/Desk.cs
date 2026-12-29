@@ -6,7 +6,7 @@ namespace Maritime.Desk;
 /// One run as the leader plays it. It gives orders through offices, keeps the script of the run and hands out
 /// screens. The scene draws them and sends input back.
 /// </summary>
-public sealed class Desk
+public sealed class Desk : IRun
 {
     private readonly Demonstration demonstration;
     private readonly ICampaignStore store;
@@ -34,8 +34,11 @@ public sealed class Desk
     public string Introduction => Board.Introduction();
     public TopBar Top => Board.Top();
     public IReadOnlyList<ListRow> List(ListKind kind) => Board.List(kind);
+    public int CountOf(ListKind kind) => Board.CountOf(kind);
     public MapScreen Map => Board.Map();
     public IReadOnlyList<InboxGroup> Inbox => Board.Inbox();
+    /// <summary>The sample has no economy.</summary>
+    public bool HasCargo => false;
     public Decision Decision => Board.Decision();
     public IReadOnlyList<ShipChoice> Ships => Board.Ships();
     /// <returns>Null for a ship that is not the leader's, or an unknown station.</returns>

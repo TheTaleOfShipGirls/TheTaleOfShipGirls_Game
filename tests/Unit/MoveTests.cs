@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Maritime.Simulation;
+using Maritime.Simulation.Operations;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.World;
 using Xunit;
@@ -277,6 +278,20 @@ public class MoveTests
     }
 
     // Ways
+
+    /// <summary>What a page shows of a way is what a ship then sails, and time and fuel count for all its miles at once.</summary>
+    [Fact]
+    public void The_way_that_is_told_is_the_one_that_is_sailed()
+    {
+        var campaign = Start(World());
+        var way = campaign.Way(A, C)!;
+        Assert.Equal((540, "st-a2"), (way.Miles, string.Join(' ', way.Past)));
+        Assert.Empty(campaign.Way(A, B)!.Past);
+        Assert.Equal((null, null, null), (campaign.Way(A, Island), campaign.Way(A, A), campaign.Way(A, new("st-x"))));
+        At(Give(campaign, FleetPost, new DispatchEscort(Ship("sh-a1"), C)), 1);
+        var sailed = campaign.State.Log.OfType<EscortDeparted>().Single();
+        Assert.Equal((Fleet.FuelFor(50, way.Miles), 1 + Fleet.TravelMinutes(way.Miles, 12)), (sailed.Fuel, sailed.Planned.Minutes));
+    }
 
     /// <summary>A file of version 1 keeps direct routes.</summary>
     [Fact]

@@ -499,8 +499,31 @@ public class DeskScreenTests
 
         var vacant = Open(change: x => x["posts"]!.AsArray().Single(one => (string?)one!["id"] == "po-af")!["holder"] = null);
         Assert.StartsWith("Its post is vacant.", vacant.List(ListKind.Fleets)[0].Text, StringComparison.Ordinal);
-        Assert.Equal("First Flotilla cannot be ordered: its post is vacant.", vacant.List(ListKind.Fleets)[0].Actions[0].Why);
-        Assert.Equal("Fulmar cannot be ordered: nobody commands the fleet.", vacant.List(ListKind.Ships)[4].Actions[0].Why);
+    }
+
+    /// <summary>The leader gives the orders of a post that nobody holds, for the convoy and for one ship.</summary>
+    [Fact]
+    public void A_fleet_whose_post_is_vacant_takes_her_instructions()
+    {
+        static Desk.Desk Vacant() => Open(change: x => x["posts"]!.AsArray().Single(one => (string?)one!["id"] == "po-af")!["holder"] = null);
+        var desk = Vacant();
+        Assert.Equal(("Instruct", Place.Decision, null), (desk.List(ListKind.Fleets)[0].Actions[0].Label, desk.List(ListKind.Fleets)[0].Actions[0].Link!.Place, desk.List(ListKind.Fleets)[0].Actions[0].Why));
+        Assert.Equal(("Send her alone", new Link(Place.Decision, "sh-a5", ""), null), (desk.List(ListKind.Ships)[4].Actions[0].Label, desk.List(ListKind.Ships)[4].Actions[0].Link, desk.List(ListKind.Ships)[4].Actions[0].Why));
+        Assert.Equal("Without an instruction the convoy stays in port, because nobody commands the fleet.", desk.Decision.Default);
+        Assert.Contains(desk.Decision.Background.SelectMany(x => x.Lines), x => x.Text == "Its post is vacant, so only your instruction orders the escorts.");
+        Sails(desk, Both);
+        To(desk, 14401);
+        Assert.Contains("under way", desk.List(ListKind.Fleets)[0].Text, StringComparison.Ordinal);
+
+        // Without one the convoy stays, as the text says, and a ship sent alone sails.
+        var alone = Vacant();
+        Assert.True(alone.InstructShip("sh-a5", "st-a2").IsQueued);
+        var question = alone.Question!;
+        Assert.EndsWith("because nobody commands the fleet.", question.Text, StringComparison.Ordinal);
+        Assert.True(question.Accept());
+        To(alone, 14401);
+        Assert.DoesNotContain("under way", alone.List(ListKind.Fleets)[0].Text, StringComparison.Ordinal);
+        Assert.Contains("At sea", alone.List(ListKind.Ships)[4].Text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
