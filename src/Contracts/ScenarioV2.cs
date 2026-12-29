@@ -4,6 +4,7 @@ namespace Maritime;
 /// <param name="Fitness">Exactly in version 3. So is NewsDelay.</param>
 /// <param name="NewsDelay">Minutes until news reach whoever was not there.</param>
 /// <param name="HistoryDays">Whole days of the record that a campaign keeps, 30 if there is none. Only in version 3.</param>
+/// <param name="Agreements">Whose warships may use the stations of another government at the start. Only in version 3.</param>
 /// <param name="Economy">Null if stations only have fuel, which nothing refills. Only in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
@@ -20,7 +21,8 @@ public sealed record ScenarioV2(
     Fitness? Fitness = null,
     int? NewsDelay = null,
     int? HistoryDays = null,
-    EconomyBlock? Economy = null)
+    EconomyBlock? Economy = null,
+    Agreement[]? Agreements = null)
 {
     public const int Version = 2, WithAbilities = 3;
 }
@@ -35,6 +37,8 @@ public sealed record Abilities(int Tactics, int Logistics, int Administration);
 
 /// <summary>The leader is a character who may be a ship or a person at a station.</summary>
 public sealed record Government(string Id, string? Leader);
+/// <summary>The warships of the guest may use all stations of the host.</summary>
+public sealed record Agreement(string Host, string Guest);
 public sealed record Faction(string Id, string Government);
 
 /// <summary>Fuel in whole tonnes. The reserve is what the station keeps back from departing ships. With an economy its class says both.</summary>

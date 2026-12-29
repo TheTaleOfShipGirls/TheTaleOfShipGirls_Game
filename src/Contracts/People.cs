@@ -84,7 +84,10 @@ public enum EventKind
     ProjectEnded,
     /// <summary>The subject is the name of the cargo.</summary>
     CargoSailed,
-    CargoArrived
+    CargoArrived,
+    /// <summary>A government lets the warships of another one use its stations, or no longer. The subject is the other one.</summary>
+    AccessGranted,
+    AccessEnded
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>

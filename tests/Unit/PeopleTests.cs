@@ -1243,8 +1243,9 @@ public class PeopleTests
                 for (var count = random.Next(3); count > 0; count--)
                 {
                     var ship = $"sh-a{random.Next(1, 6)}";
-                    var (office, command) = random.Next(6) switch
+                    var (office, command) = random.Next(7) switch
                     {
+                        6 => ("leader:gov-b", new SetAccess("gov-a", random.Next(2) == 0)),
                         0 => (FleetPost, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
                         1 => (FleetPost, Sail("cv-2", random.Next(2) == 0 ? ["sh-a1", "sh-a3"] : ["sh-a3"])),
                         2 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", FleetPost], 1)[0])),
