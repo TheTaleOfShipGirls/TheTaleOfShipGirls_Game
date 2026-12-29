@@ -36,6 +36,7 @@ Nobody gives orders in it, so no ship sails. What moves is the economy.
 
 - **The map stays as it is until a day closes or news come.** With 100 ports a new one for each minute took most of a picture, although nothing on it had changed.
 - **`G` opens what the line of news is about**, in both kinds of run. With 100 ports the line was gone before `Tab` had passed them all.
+- **A fourth speed, only in this run:** two days a second. At the third a year takes 73 minutes. The convoy sample does not have it, because it would pass over the decision and the letters.
 
 ## How it is proven
 
@@ -44,6 +45,7 @@ Nobody gives orders in it, so no ship sails. What moves is the economy.
 | The figures on a page are those the campaign gives, on several days | Unit test with an invented scenario |
 | About 100 ports and ships open and keep a usable speed | A unit test and the window check make such a scenario and print the time of a step. No limit is set for it, because the machines of the hosted checks differ |
 | Every refusal has its sentence | Unit test for each |
+| A year passes in about three minutes, and Pause holds at once | The window check plays three days at the fastest speed and pauses. The whole year was measured by hand, see the pull request |
 | No page gives an order or names a convoy | Unit test over all pages and links of all governments |
 | It works with the mouse and with keys alone, and every text fits | The window check |
 | The convoy sample is as before | Its own checks |

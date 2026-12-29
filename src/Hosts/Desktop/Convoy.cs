@@ -12,7 +12,10 @@ public partial class Convoy : Control
 {
     internal const float BarHeight = 76, PanelWidth = 380, InboxWidth = 418, RailWidth = 98, NewsHeight = 38;
     private const double NewsSeconds = 6;
-    private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120)];
+    private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120), ("Fastest", 2 * (int)SimTime.MinutesPerDay)];
+
+    /// <summary>The last one is for a scenario that is only looked at. It would pass over the decision and the letters of the convoy.</summary>
+    private int SpeedCount => Watch is null ? Speeds.Length - 1 : Speeds.Length;
 
     private enum Screen { Start, Run, Comparison, World }
     internal enum Window { Decision, Reading, Orders, Order, Promises, Journal }
@@ -178,7 +181,7 @@ public partial class Convoy : Control
         }
         if (key.AltPressed || key.CtrlPressed || key.MetaPressed) return;
         // By position, because the digit row gives other signs on some keyboards. Some keyboards on a screen give no position.
-        var digit = (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode) switch { Key.Key1 or Key.Kp1 => 1, Key.Key2 or Key.Kp2 => 2, Key.Key3 or Key.Kp3 => 3, _ => 0 };
+        var digit = (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode) switch { Key.Key1 or Key.Kp1 => 1, Key.Key2 or Key.Kp2 => 2, Key.Key3 or Key.Kp3 => 3, Key.Key4 or Key.Kp4 => 4, _ => 0 };
         if (digit > 0)
         {
             SetSpeed(digit);
@@ -202,6 +205,8 @@ public partial class Convoy : Control
 
     internal void GoToStart()
     {
+        // The next run may not have this speed.
+        if (Watch is not null) lastSpeed = Math.Min(lastSpeed, SpeedCount - 2);
         (showsWorld, look, opened) = (false, null, null);
         (screen, Desk, Watch, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
@@ -281,6 +286,7 @@ public partial class Convoy : Control
 
     internal void SetSpeed(int index)
     {
+        if (index >= SpeedCount) return;
         if (index > 0) lastSpeed = index;
         if (index > 0 && Run!.IsFinished) return;
         if (index > 0 && Desk?.Question is not null)

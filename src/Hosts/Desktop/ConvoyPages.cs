@@ -64,7 +64,7 @@ public partial class Convoy
         Short(Press("you", bar.You, () => ToggleList(ListKind.Nation), "Dark")),
         Short(Press("here", bar.Here, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null)),
         Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 100),
-        .. Enumerable.Range(0, Speeds.Length).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
+        .. Enumerable.Range(0, SpeedCount).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
             () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Run!.IsFinished))
     ];
 

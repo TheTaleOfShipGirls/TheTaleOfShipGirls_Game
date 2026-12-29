@@ -26,6 +26,7 @@ Pull request 67. Plans: [the run](plans/scenario-window.md) and [the stores](pla
 - **A second kind of run that only looks on.** The convoy's pages tell one scripted story, so they stay out of it. `IRun` is what both kinds share: the map, the lists and the panels.
 - **A station's page says what will run out and when.** The day comes from the core, which plays the days on. The page adds up nothing.
 - **Unchanged parts of the screen cost the most.** With 100 ports, looking up each ship's port again for each station and drawing an unchanged map again took most of a step. Both are now done once.
+- **A fourth speed for it,** two days a second, so that a year can be watched in three minutes.
 - **Not in it yet:** orders, saves, an inbox, cargo, and scenarios with a news delay.
 
 ## 2026-12-27 · A station sends goods to another

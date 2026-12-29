@@ -42,6 +42,7 @@ To stop on the way, save. **Resume the last save** on the first page goes on fro
 | --- | --- |
 | `P` | Pause and go on |
 | `1` `2` `3` | Slow, normal, fast |
+| `4` | Fastest, two days a second. Only in a [scenario of your own](#look-at-a-scenario-of-your-own) |
 | `I` `O` `R` `J` | Inbox, orders, promises, journal |
 | `N` `F` `H` `T` | The lists of nations, fleets, ships and stations |
 | `M` | World map |
@@ -84,9 +85,11 @@ The window can open a [scenario file](../contracts/README.md) of yours, to look 
 bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 ```
 
+- `4` or **Fastest** passes two days each second, so a year takes about three minutes. `P` stops it at once.
 - The first page has the button **Your scenario** above everything else. If the file cannot be used, the page says why there.
-- `--government` takes the identifier of the nation you want to lead. Without it, you lead the first one in the file that has a leader.
+- `--government` takes the identifier of the nation you want to lead. Without it, you lead the first one in the file that has a leader. To lead another, close the window and start it again with its identifier. The top bar says whom you lead.
 - The ports lie where your world file has the same identifiers. A port without a place is not drawn, and **Stations** has them all. Only the identifiers of the invented samples have places without a world of yours.
+- To name a world file for this start only, add `--world /full/path/to/world.json`.
 - The variables `MARITIME_SCENARIO` and `MARITIME_GOVERNMENT` do the same as the options.
 - **Refused:** a file whose news take time (`newsDelay` above 0), one of version 1, and one with scripted test data (`fixture`).
 
