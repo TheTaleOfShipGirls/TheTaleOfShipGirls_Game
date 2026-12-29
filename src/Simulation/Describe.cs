@@ -38,6 +38,7 @@ public static class Describe
         BeginProject begin => $"the project begins, for {begin.Station}",
         SetFleetPriority priority => $"{priority.Fleet} has priority {priority.Priority}",
         SetFleetDelegation delegation => $"{delegation.Fleet} is {(delegation.IsDelegated ? "delegated" : "limited")}",
+        SetAccess access => $"{access.Guest} may {(access.IsAllowed ? "use our stations" : "no longer use our stations")}",
         AppointOfficer appoint => $"{appoint.Officer} takes {appoint.Post}",
         AnswerLetter answer => $"{answer.Letter} answered: {PeopleRules.Code(answer.Answer)}",
         _ => throw new NotSupportedException(command.GetType().Name)

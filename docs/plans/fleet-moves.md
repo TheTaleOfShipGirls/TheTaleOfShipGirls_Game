@@ -1,6 +1,6 @@
 # Fleets go anywhere: moves, agreements, stays
 
-Status: part A is built, B and C are proposed. 2026-12-28. Step 4 of the plan for a thin and complete game.
+Status: part A is built, 2026-12-28, and part B, 2026-12-29. C is next. Step 4 of the plan for a thin and complete game.
 
 **Goal.** A leader sends a fleet from any station to any other of her government, over as many routes as it takes. With an agreement it may use the stations of another government. It can also lie in a station's waters for some days and come home. Each order is carried out or refused with its reason, survives a reload, and is heard of like other news.
 
@@ -9,8 +9,8 @@ Status: part A is built, B and C are proposed. 2026-12-28. Step 4 of the plan fo
 | # | What | Done when |
 | --- | --- | --- |
 | A | The shortest way over several routes, for every voyage and for cargo. The order to move a fleet, and what it would cost | M1 to M6. The screen of the move order can be built |
-| B | Stations of others by agreement, for warships and for cargo | M7 to M10 |
-| C | The order to stay in a station's waters, and the recall | M11 to M14. Battles need it, nothing else does |
+| B | Stations of others by agreement, for warships. Cargo already goes everywhere, see the plan for [cargo](cargo.md) | M7 to M10 |
+| C | The order to stay in a station's waters, and the recall | M11 to M15. Battles need it, nothing else does |
 
 Two gaps of a larger world close with A: a ship reaches every station of her government that routes lead to, and **an officer reaches a vacant post of a station**, because she is her ship and sails there first. A post of a fleet needs only that she is in some port, as today.
 
@@ -19,8 +19,8 @@ Two gaps of a larger world close with A: a ship reaches every station of her gov
 | Order | Who gives it | Refused with |
 | --- | --- | --- |
 | `MoveFleet(Fleet, From, To)` | The fleet's office | In this order: `UNKNOWN_FLEET`, `UNKNOWN_STATION`, `ALREADY_THERE`, `NO_SHIPS` (none of the fleet lies in `From` when it acts), `NO_ROUTE`, `FOREIGN_DESTINATION`, `FUEL_RESERVE` |
-| `SetAccess(Guest, Ships, Cargo)`: what the leader's government allows another one at all its stations | The leader's office | `UNKNOWN_GOVERNMENT`, `OWN_GOVERNMENT` |
-| `StayAt(Fleet, From, Waters, Days)` | The fleet's office | As for `MoveFleet`, without `FOREIGN_DESTINATION`, and `ORDER_AMOUNT` for fewer than 1 or more than 365 days |
+| `SetAccess(Guest, IsAllowed)`: whether the warships of another government may use all stations of the leader's | The leader's office | `UNKNOWN_GOVERNMENT`, `OWN_GOVERNMENT` |
+| `StayAt(Fleet, From, Waters, Days)`. `Waters` may be those of `From` | The fleet's office | As for `MoveFleet`, without `FOREIGN_DESTINATION` and `ALREADY_THERE`, and `ORDER_AMOUNT` for fewer than 1 or more than 365 days |
 | `RecallFleet(Fleet, Waters)` | The fleet's office | `NOT_STAYING`: no ships of the fleet are on their way there or lie there |
 
 The leader can instruct a fleet as she does today. `DispatchEscort`, for one ship, stays as it is and gains the longer way.
@@ -40,11 +40,12 @@ The figures are invented. A lies 240 miles from B, and B 300 miles from C. No ro
 | M7 Without an agreement | A fleet from C to X | `FOREIGN_DESTINATION` |
 | M8 With one | X's leader allows our ships. One ship goes to X and back to C | She lands. The fuel home comes from X, 5 t, never below X's reserve. Our government owes X 5 t |
 | M9 It ends | X ends it while she is on her way | She lands all the same, and may sail to a station of her own government only, on fuel that is owed too. The next ship to X: `FOREIGN_DESTINATION` |
-| M10 Cargo | C sends iron to X, a standing shipment | It sails while X admits cargo. X has it on arrival, and nothing is owed for it. If X ends it, the shipment stays set and waits |
+| M10 News of it | X's leader ends the agreement in minute 1,000. Our leader is told in minute 1,360 | Until then the offers and the check of an order still allow X. A ship that is sent in minute 1,100 is refused with `FOREIGN_DESTINATION`, and our leader learns it from that |
 | M11 A stay | One ship of 12 knots from A in the waters of B for 3 days. She sails in minute 1,001 | Arrives 2,201. Her whole days are days 3 to 5. She leaves at 7,200 and is home at 8,400. A gives 12 t for the way out, 39 t for four days and 12 t for the way home |
 | M12 The first minute | She arrives in minute 2,880 | That day does not count. She leaves at 8,640 |
 | M13 A recall there | In minute 4,000 | She leaves in minute 4,001. The fuel is not given back |
 | M14 A recall on the way out | In minute 1,500 | She goes on to B, turns round there at once and is home at 3,401 |
+| M15 In her own port | The same ship in the waters of A for 3 days, from minute 1,001 | She is there at once. Her whole days are days 2 to 4, and she docks at 5,760. 39 t for four days, and none for a way |
 
 M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 
@@ -61,12 +62,15 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 
 ## Choices for B
 
-- **An agreement is a permission that one government gives another,** for all its stations: one for warships, one for cargo. It works one way, can be ended at any time and needs no answer. Asking for one, with a deadline and a refusal, needs somebody on the other side who decides, so it comes with war and peace and with the game's own planning.
-- **At the start a scenario says it:** `agreements[]` with `host`, `guest`, `ships` and `cargo`. Without the list every government admits the cargo of every other one and nobody's warships. Everyone is at peace until the step of war.
+- **An agreement is a permission that one government gives another,** for its warships at all its stations, fuel included. It works one way, can be ended at any time and needs no answer. Asking for one, with a deadline and a refusal, needs somebody on the other side who decides, so it comes with war and peace and with the game's own planning.
+- **At the start a scenario says it:** `agreements[]` with `host` and `guest`. Without the list nobody admits the warships of another. Every government admits the cargo of every other one. That can only change with war, so the list says nothing of cargo until then. Everyone is at peace until the step of war.
 - **It is asked when the ship sails** and not when she lands. Whoever is under way arrives.
 - **Fuel is owed and counted,** in tonnes for each pair of governments. Nothing asks for it back yet.
 - **What a foreign port has is not told.** For a fleet in such a port the offer leaves `FuelLeft` empty, and the check of an order says nothing of fuel. The order itself can then still be refused with `FUEL_RESERVE`, and that is an answer the port would give.
 - **Who hears of it.** Both leaders of an agreement. Of a landing and a sailing the port and its leader too, as anyone who is there.
+- **What is owed is a figure of both leaders.** Each counts it from the sailings she has heard of. The host's leader reads of each, because it happens in her port, and the guest's because it is her ship.
+- **Whether it is allowed is news like any other.** The order asks the truth. Offers, checks and forecasts ask what the person who decides has heard.
+- **Those at home take scarce fuel first.** Fleets of the port's own government go before its guests. Among guests a draw decides, because the priority that one government gives its fleets says nothing to another.
 - **She has to be able to go home.** A ship in a foreign port may always sail to her own government's stations, with or without the agreement.
 
 ## Choices for C
@@ -74,6 +78,7 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 - **A stay is one voyage that ends where it began.** It has three times: when she is there, when she leaves, when she is home. So nothing new can be docked nowhere. The step of battles reads from it who lies in which waters.
 - **A day counts if she was there for the whole of it.** Her first is the one after she arrives.
 - **All fuel is taken when she sails:** the way out, the days ordered and one more, and the way home. Lying there costs as much as 8 knots. The scenario gives that speed as `stayKnots`.
+- **A fleet can stay in the waters of the port where it lies.** Otherwise it could not defend its own port, because battles are fought only by those who were ordered to stay. The way out and home are then 0 miles.
 - **Any station's waters will do,** also those of others and without an agreement, because she does not dock.
 - **Two news of it:** that she has arrived there and that she has left. Nothing else happens there before the step of battles.
 
@@ -86,7 +91,8 @@ A and C add fields that may be absent. B adds the agreements and what is owed. T
 - Every refusal, by the office itself and by an instruction. All ways of random maps against a second, slower calculation.
 - Random campaigns with all orders: reloaded, cut and played in other steps they end the same. Without a news delay an offer keeps its word: ships, time, fuel and refusal are those that follow.
 - Two plays that differ only in what the leader has not heard give her the same offers and pages. The same for the fuel of a foreign port.
-- Damaged saves: a pace that no ship of the group has, a way that does not exist, a ship in a foreign port that no agreement ever covered, a stay that leaves before it arrives.
+- Damaged saves: a pace that no ship of the group has, a way that does not exist, a stay that leaves before it arrives.
+- Only the rules of supply write the stocks: a test of the sources holds the list of callers.
 - 96 stations and 300 ships: loading, one offer for all stations (target 100 ms), and a year.
 
 ## Not here
@@ -96,5 +102,5 @@ Stops on the way, patrols, joining and splitting fleets, a place at sea that is 
 ## Open, with the answer this plan takes
 
 1. **Is the stay in this step?** It is planned here as the last part. If war is wanted sooner, C can be the first part of that step, and nothing in A or B changes.
-2. **May cargo cross between governments without anyone asking?** Yes, as long as there is peace, unless the scenario says otherwise.
+2. **May cargo cross between governments without anyone asking?** Yes, as long as there is peace. Built with cargo.
 3. **Does a passage need an agreement?** No. Straits and canals that somebody can close belong to the step of war.

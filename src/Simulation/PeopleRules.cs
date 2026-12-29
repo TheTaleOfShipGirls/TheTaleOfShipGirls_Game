@@ -151,7 +151,7 @@ internal sealed class PeopleRules
         foreach (var (ship, fuel) in ships.Zip(charges))
         {
             state = Record(state, now, EventKind.Departed, order, null, facts with { Ship = ship.Value, Person = PersonOf(ship.Value), Fuel = fuel, FuelLeft = left },
-                [.. Told(PersonOf(ship.Value), reason), .. Desks(state, reason, post, leader, offices.PostOf(voyage.From.Value)),
+                [.. Told(PersonOf(ship.Value), reason), .. Desks(state, reason, [post, leader, .. offices.HostsOf(voyage.From, fleet)]),
                     .. Desks(state, plan is null ? Reasons.ShipSailed : Reasons.ConvoySailed, offices.PostOf(voyage.To.Value))]);
             var gone = state.Events.Newest;
             state = state with { Passages = state.Passages.With(new Passage(ship.Value, gone.Id, reference, gone.DecidedBy, WithoutFuel(gone.Facts))) };
@@ -189,7 +189,7 @@ internal sealed class PeopleRules
         {
             var sailed = state.Passages.Ships[ship.Value];
             state = Add(state, new(Next(state), EventKind.Arrived, now, sailed.DecidedBy, sailed.Facts with { From = null, To = null, Station = station }, sailed.Order, sailed.Departure),
-                [.. Told(PersonOf(ship.Value), reason), .. Movers(state, ship, reason), .. Desks(state, reason, offices.PostOf(station))]);
+                [.. Told(PersonOf(ship.Value), reason), .. Movers(state, ship, reason), .. Desks(state, reason, offices.HostsOf(new(station), state.Fleet.FleetOf(ship)))]);
         }
         return AtEndOf(now, state);
     }

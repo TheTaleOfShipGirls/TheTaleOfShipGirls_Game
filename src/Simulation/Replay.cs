@@ -73,7 +73,7 @@ public sealed class Replay
     private static Order Read(ReplayOrder order, long number)
     {
         if (order.Issuer is null || new object?[] { order.Escort ?? (order.Station is null ? order.Destination : null), order.Convoy ?? (object?)order.Escorts,
-            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? order.Amount ?? (object?)order.Cargo, order.Project, (order.Hull is null && order.Destination is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer }
+            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? order.Amount ?? (object?)order.Cargo, order.Project, (order.Hull is null && order.Destination is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer, order.Guest ?? order.Access }
             .Count(field => field is not null) != 1) throw Malformed();
         return new(order.Issuer, number, order switch
         {
@@ -88,6 +88,7 @@ public sealed class Replay
             { Project: { } id } => new BeginProject(new(id)),
             { Fleet: { } id, Priority: { } priority, Delegation: null } => new SetFleetPriority(new(id), priority),
             { Fleet: { } id, Priority: null, Delegation: "delegated" or "limited" } => new SetFleetDelegation(new(id), order.Delegation == "delegated"),
+            { Guest: { } guest, Access: "allowed" or "ended" } => new SetAccess(guest, order.Access == "allowed"),
             { Officer: { } officer, Post: { } post } => new AppointOfficer(officer, post),
             { Letter: { } letter, Answer: "explain" } => new AnswerLetter(letter, LetterAnswer.Explain),
             { Letter: { } letter, Answer: "promise" } => new AnswerLetter(letter, LetterAnswer.Promise),

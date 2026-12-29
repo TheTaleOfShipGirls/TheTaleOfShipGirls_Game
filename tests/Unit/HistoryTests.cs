@@ -247,6 +247,8 @@ public class HistoryTests
         var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
         var (office, command) = random.Next(hasEconomy ? 20 : 10) switch
         {
+            5 => ("leader:gov-b", new SetAccess("gov-a", random.Next(2) == 0)),
+            6 => (fleet, Send(ship, "st-b1")),
             0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
             1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
             8 => ("leader:gov-b", Sail("cv-1", "sh-a1")),
