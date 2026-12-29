@@ -724,6 +724,14 @@ public class ShipmentTests
     public void A_reason_that_the_record_denies_is_refused(string field, string value) =>
         Refused(Held, At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10).Save(), "unsent/0", field, value);
 
+    /// <summary>The older midnight comes first, or one play could have two forms.</summary>
+    [Fact]
+    public void Reasons_out_of_order_are_refused()
+    {
+        var unsent = JsonNode.Parse(Waiting().Save())!["state"]!["unsent"]!.AsArray();
+        Refused(Held, Waiting().Save(), "", "unsent", new JsonArray([.. unsent.Skip(1).Append(unsent[0]).Select(x => x!.DeepClone())]).ToJsonString());
+    }
+
     /// <summary>A save from before the reasons has none until the next midnight.</summary>
     [Fact]
     public void A_save_without_reasons_loads()
