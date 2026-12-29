@@ -20,12 +20,18 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves are not kept across the three parts of the [station orders](plans/yard-orders.md).** The first part and cargo still load those of format 6. What follows may not, and then a save is refused with a sentence. No release has been made yet.
 - Ships cannot visit another government. Cargo can, and nothing sinks it yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is only reported.
 
-## 2026-12-28 · A list of the cargo of each day
+## 2026-12-29 · A list of the cargo of each day
 
 In a scenario of the player's own, `C` lists what merchant ships carried, see its [plan](plans/cargo-list.md). It is a row for each day with the routes inside. One row for each route and day, as first asked for, would be longer than the reports.
 
 - **A day that is cut came back with too few cargoes.** The core keeps the report of a cargo that is still at sea when it cuts the rest of that day. The list now leaves out every day before the first that is kept. The review found it.
 - **An open page vanished with its day** and left an empty strip beside the map. It now says that the day is no longer on record.
+
+## 2026-12-29 · The parts of the check run at the same time
+
+- **On the hosted Mac 255 of 512 seconds passed before the long convoy scene began.** Building took 22 seconds, formatting 13, the unit tests 132, the program checks 67 and the first scenes 20. The convoy check then took 257. On Linux it was 190 of 311 seconds. After the build and the first scenes, everything now runs side by side, so the convoy check sets the time.
+- **Nothing is left out.** Each part shows its whole output, its time and its result. One that fails fails the check.
+- **What is left is the convoy check itself.** It plays four branches twice, once with the mouse and once with the keys, in one engine. Those could be separate runs.
 
 ## 2026-12-28 · Cargo sails to other governments
 
