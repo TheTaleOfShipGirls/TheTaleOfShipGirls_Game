@@ -136,6 +136,63 @@ public class AlertTests
         Assert.Equal((0, 4), (seen.Goods.Single(x => x.Good == "steel").WorksTake, seen.Goods.Single(x => x.Good == "steel").WorksPut));
     }
 
+    // Besides the examples
+
+    [Fact]
+    public void Those_that_did_not_sail_stand_by_station_and_good()
+    {
+        var third = new StationId("st-a3");
+        var file = With(CargoTests.ThreePorts(), new Shipment(Home.Value, third.Value, "supplies", 5), Ship("supplies", 5), Ship("steel", 5));
+        var campaign = At(Give(Start(file), Yard, new SetReserve(Home, "fuel", 5000)), Day);
+        Assert.Equal([(Away, "steel"), (Away, "supplies"), (third, "supplies")], Of(campaign, AlertKind.NotSailed).Select(x => (x.To!.Value, x.Good!)));
+    }
+
+    /// <summary>An order of the last minute sails at midnight too, and before the shipment for the same port.</summary>
+    [Fact]
+    public void Cargo_sent_by_an_order_is_no_shipment()
+    {
+        var campaign = At(Start(With(CargoTests.Sample(0), Ship("supplies", 5))), Day - 1);
+        At(Give(campaign, Yard, new SendCargo(Home, Away, CargoTests.Of(("supplies", 5)))), Day);
+        Assert.Equal((1, 0), (campaign.Overview(Leader)!.Shipments, campaign.Overview(Leader)!.Sailed));
+        Assert.Equal((1, 1), (At(campaign, 2 * Day).Overview(Leader)!.Shipments, campaign.Overview(Leader)!.Sailed));
+    }
+
+    /// <summary>The voyage takes 1,200 minutes and the news 1,440, so the leader in a third port hears of the sailing when it is over.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_ship_is_at_sea_as_late_as_the_news(bool holdsThePort)
+    {
+        var file = CargoTests.ThreePorts();
+        file = file with
+        {
+            NewsDelay = 1440,
+            Fixture = null,
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a2", Abilities = new(10, 10, 10) } : x)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a2" ? x with { Station = "st-a3" } : x)],
+            Posts = [.. file.Posts.Select(x => holdsThePort && x.Id == Yard ? x with { Holder = "ch-a0" } : x)]
+        };
+        var campaign = At(Give(Start(file), Fleet, new DispatchEscort(new("sh-a1"), Away)), 1);
+        // The port that she sails from hears it at once, and so does whoever holds its post.
+        Assert.Equal(holdsThePort ? 1 : 0, campaign.Overview(Leader)!.AtSea);
+        Assert.Equal(holdsThePort ? 1 : 0, At(campaign, 1440).Overview(Leader)!.AtSea);
+        Assert.Equal(1, At(campaign, 1441).Overview(Leader)!.AtSea);
+        Assert.Equal(1, At(campaign, 2640).Overview(Leader)!.AtSea);
+        Assert.Equal(0, At(campaign, 2641).Overview(Leader)!.AtSea);
+    }
+
+    [Fact]
+    public void A_leader_who_comes_into_port_sees_who_is_there()
+    {
+        var file = CargoTests.Sample(1440, "st-a2");
+        file = file with { Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a2", Abilities = new(10, 10, 10) } : x)] };
+        var campaign = At(Give(Start(file), Fleet, new DispatchEscort(new("sh-a1"), Away)), 100);
+        Give(campaign, Fleet, new DispatchEscort(new("sh-a2"), Away));
+        // The first is in at 1,201, which nobody can tell the leader at sea.
+        Assert.Equal(2, At(campaign, 1300).Overview(Leader)!.AtSea);
+        Assert.Equal(0, At(campaign, 1301).Overview(Leader)!.AtSea);
+    }
+
     // Against what they are made of
 
     /// <summary>Random plays. Each figure is worked out again from the pages that the leader has.</summary>
