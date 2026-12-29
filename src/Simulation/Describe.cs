@@ -31,6 +31,8 @@ public static class Describe
         SetFuelReserve reserve => $"{reserve.Station} keeps {reserve.Tonnes} t",
         SetReserve reserve => $"{reserve.Station} keeps {reserve.Amount} of {reserve.Good}",
         LayDownHull lay => $"{lay.Station} lays down {lay.Hull} for {lay.Fleet}",
+        SetShipment { Amount: 0 } set => $"{set.From} ends its shipments of {set.Good} to {set.To}",
+        SetShipment set => $"{set.From} sends {set.Amount} {set.Good} to {set.To} every day",
         SendCargo send => $"{send.From} sends {send.Goods} to {send.To}",
         BeginProject begin => $"the project begins, for {begin.Station}",
         SetFleetPriority priority => $"{priority.Fleet} has priority {priority.Priority}",

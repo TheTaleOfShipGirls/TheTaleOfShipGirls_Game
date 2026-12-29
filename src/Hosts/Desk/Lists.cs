@@ -56,7 +56,7 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         return new(fleet.Id, story.NameOf(fleet.Id), $"{(commander is null ? "Its post is vacant" : $"Commanded by {story.NameOf(commander)}")}. {Count(ships.Count, "ship")}: {List(where)}."
             + (isConvoys ? $" {story.Name}: {story.Status.ToLowerInvariant()}." : ""), !isConvoys ? [.. About(commander)] :
             [
-                isOver ? new("Instruct", null, Over) : commander is null ? new("Instruct", null, $"{story.NameOf(fleet.Id)} cannot be ordered: its post is vacant.") : new("Instruct", new(Place.Decision, "", "")),
+                isOver ? new("Instruct", null, Over) : new("Instruct", new(Place.Decision, "", "")),
                 new("Open", new(Place.Fleet, fleet.Id, "")),
                 .. About(commander)
             ]);
@@ -69,7 +69,7 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
         var actions = new List<ListAction>();
         if (story.HasConvoy && ship.Fleet == story.Plan.Fleet)
             actions.Add(isOver ? new(send, null, Over) : port is null ? new(send, null, $"{name} cannot be ordered: the ship is {(story.GoneFrom(ship) is { } left ? $"gone from {story.NameOf(left)}" : "at sea")}.")
-                : facts.HolderOf(facts.FleetPost) is null ? new(send, null, $"{name} cannot be ordered: nobody commands the fleet.") : new(send, new(Place.Decision, ship.Id, "")));
+                : new(send, new(Place.Decision, ship.Id, "")));
         actions.AddRange(About(officer));
         if (port is not null) actions.Add(new($"Open {story.NameOf(port)}", new(Place.Station, port, "")));
         return new(ship.Id, name, $"{story.NameOf(ship.Fleet)}. {(officer is null ? "No officer" : $"Officer: {story.NameOf(officer)}")}. {Capital(story.WhereNow(ship))}.", actions);

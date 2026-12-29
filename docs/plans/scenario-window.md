@@ -15,7 +15,7 @@ The window was built around one scripted convoy, and most of its pages tell that
 | The pages of a station and of an officer | The inbox, promises and the journal |
 | A line when a good runs short at a station of hers, or a shortage ends | Saves. Leaving the run ends it |
 
-Nobody gives orders in it, so no ship sails. What moves is the economy.
+Nobody gives orders in it, so no warship sails. What moves is the economy, with the standing shipments of the file.
 
 ## How it is opened
 

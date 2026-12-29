@@ -97,6 +97,7 @@ public static class Reasons
     public const string ConvoySailed = "CONVOY_SAILED";
     public const string ShipSailed = "SHIP_SAILED";
     public const string CargoSailed = "CARGO_SAILED";
+    public const string Shipment = "STANDING_SHIPMENT";
     public const string InTime = "ARRIVED_IN_TIME";
     public const string DelayedAtSea = "DELAYED_AT_SEA";
     public const string RouteInterrupted = "ROUTE_INTERRUPTED";

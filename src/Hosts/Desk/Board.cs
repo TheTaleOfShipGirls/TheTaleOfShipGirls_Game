@@ -159,7 +159,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     public string[][] EscortChoices => [[.. story.Plan.Escorts], [.. story.Plan.Escorts.Where(ship => ship != story.OfficersShip.Id)]];
 
     /// <summary>What happens without an instruction. A waiting order of the leader's can make the plan impossible.</summary>
-    public string Default => facts.RefusalOf(facts.Sail(story.Plan.Escorts)) is not { } code
+    public string Default => facts.HolderOf(facts.FleetPost) is null ? "Without an instruction the convoy stays in port, because nobody commands the fleet."
+        : facts.RefusalOf(facts.Sail(story.Plan.Escorts)) is not { } code
         ? $"Without an instruction the fleet's plan stands: sail with {story.NamesOf(story.Plan.Escorts)}."
         : $"Without an instruction the convoy stays in port, because the fleet's plan would be refused: {Refusal(code)} ({code})";
 
@@ -190,7 +191,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
             ]),
             new("Who decides what",
             [
-                new("Fleet", $"{story.HolderName(facts.FleetPost)} orders the escorts. Your instruction outranks that order."),
+                new("Fleet", facts.HolderOf(facts.FleetPost) is { } holder ? $"{story.NameOf(holder)} orders the escorts. Your instruction outranks that order." : "Its post is vacant, so only your instruction orders the escorts."),
                 new("Fuel", $"{story.From} has {stock.Fuel} t and keeps {stock.Reserve} t back. The sailing order releases the fuel."),
                 new("Receiver", $"{story.HolderName(story.Receiver)} asked for the escorts and does not command them.")
             ])
@@ -451,6 +452,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         SetFuelReserve reserve => $"Keep {reserve.Tonnes} t of fuel back at {story.NameOf(reserve.Station.Value)}",
         SetReserve reserve => $"Keep {reserve.Amount} of {reserve.Good} back at {story.NameOf(reserve.Station.Value)}",
         LayDownHull lay => $"Lay down a hull ({lay.Hull}) at {story.NameOf(lay.Station.Value)} for {story.NameOf(lay.Fleet.Value)}",
+        SetShipment { Amount: 0 } set => $"End the daily shipments of {set.Good} from {story.NameOf(set.From.Value)} to {story.NameOf(set.To.Value)}",
+        SetShipment set => $"Send {set.Amount} {set.Good} from {story.NameOf(set.From.Value)} to {story.NameOf(set.To.Value)} every day",
         SendCargo send => $"Send {send.Goods} from {story.NameOf(send.From.Value)} to {story.NameOf(send.To.Value)}",
         BeginProject begin => $"Begin the project for {story.NameOf(begin.Station.Value)}",
         SetFleetPriority priority => $"Give {story.NameOf(priority.Fleet.Value)} priority {priority.Priority} for fuel",

@@ -773,7 +773,7 @@ public class NewsTests
 
     /// <summary>ch-a4 commands the fleet. She takes a post in the other port, and the fleet's office is vacant.</summary>
     [Fact]
-    public void A_refusal_does_not_tell_of_a_post_that_became_vacant_unheard()
+    public void The_leader_orders_a_ship_whether_or_not_she_has_heard_that_the_post_is_vacant()
     {
         var file = LeaderAt("st-a1", 1440);
         var campaign = Start(file);
@@ -784,7 +784,7 @@ public class NewsTests
         Assert.Null(campaign.View().People.Posts.Single(x => x.Id == FleetPost).Holder);
         Assert.Equal((FleetCommander, null), (campaign.HolderAsTold(Leader, FleetPost), Seen(campaign, file).RefusalOf(order)));
         At(campaign, 1210 + 1440);
-        Assert.Equal((null, OrderCodes.Vacant), (campaign.HolderAsTold(Leader, FleetPost), Seen(campaign, file).RefusalOf(order)));
+        Assert.Equal((null, null), (campaign.HolderAsTold(Leader, FleetPost), Seen(campaign, file).RefusalOf(order)));
     }
 
     /// <summary>A ship of the convoy's plan sails alone and unheard. What the leader expects of the convoy must not change before the news.</summary>

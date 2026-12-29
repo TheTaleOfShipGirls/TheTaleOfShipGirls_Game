@@ -79,7 +79,7 @@ open "build/Harbor Check.app" --args -- --world /full/path/to/world.json
 
 ## Look at a scenario of your own
 
-The window can open a [scenario file](../contracts/README.md) of yours, to look on. You lead one of its nations, let days pass, and see what your stations have, what will run out and when. Nothing can be ordered, so no ship sails, and the run cannot be saved.
+The window can open a [scenario file](../contracts/README.md) of yours, to look on. You lead one of its nations, let days pass, and see what your stations have, what will run out and when. Nothing can be ordered, so no warship sails. The standing shipments of the file do sail, and the stocks change with them. The run cannot be saved.
 
 ```bash
 bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b

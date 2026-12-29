@@ -73,7 +73,9 @@ internal static partial class StateCodec
             List(state.Daybook.ReserveChanges),
             List(state.Stores.Projects.Select(pair => new SavedProject(pair.Key, pair.Value.Receiver.Value, pair.Value.DaysDone))),
             List(state.Stores.Cargo.Values.Select(x => new SavedCargo(x.Voyage!.From.Value, x.To.Value, x.Voyage.Departed.Minutes, x.Voyage.Arrives.Minutes, x.Voyage.Event, x.Goods))),
-            List(state.Stores.Sent.Select(x => new SavedSent(x.Key.From.Value, x.Key.To.Value, x.Value.Amount, x.Value.Event)))), Options);
+            List(state.Stores.Sent.Select(x => new SavedSent(x.Key.From.Value, x.Key.To.Value, x.Value.Amount, x.Value.Event))),
+            List(state.Stores.Shipments.SelectMany(x => x.Value)),
+            List(state.Daybook.ShipmentChanges)), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -168,7 +170,9 @@ internal static partial class StateCodec
             Classes = Sorted(plan.Classes.Select(x => x with { Makes = Sorted(x.Makes), Uses = Sorted(x.Uses), Opening = Sorted(x.Opening), Reserve = Sorted(x.Reserve), Full = Sorted(x.Full) }), x => x.Id),
             Hulls = Sorted(plan.Hulls, x => x.Id),
             Labels = null
-        }, Sorted(economy.Stations.Select(x => x with { Makes = x.Makes is { } own ? Sorted(own) : null, Opening = x.Opening is { } first ? Sorted(first) : null }), x => x.Id)),
+        }, Sorted(economy.Stations.Select(x => x with { Makes = x.Makes is { } own ? Sorted(own) : null, Opening = x.Opening is { } first ? Sorted(first) : null }), x => x.Id),
+            // The order of one station's own is the order of their turns. Between stations it means nothing.
+            economy.Shipments is not { Length: > 0 } shipments ? null : Sorted(shipments, x => x.From)),
         Fixture = file.Fixture is not { } script ? null : new(
             Sorted(script.Convoys.Select(x => x with { Escorts = Sorted(x.Escorts, id => id) }), x => x.Id),
             Sorted(script.Promises, x => x.Id),
@@ -212,6 +216,7 @@ internal static partial class StateCodec
         LayDownHull lay => new(order.Issuer, order.Number, Station: lay.Station.Value, Hull: lay.Hull, Fleet: lay.Fleet.Value),
         BeginProject begin => new(order.Issuer, order.Number, Project: begin.Station.Value),
         SendCargo send => new(order.Issuer, order.Number, Destination: send.To.Value, Station: send.From.Value, Goods: send.Goods),
+        SetShipment set => new(order.Issuer, order.Number, Destination: set.To.Value, Station: set.From.Value, Good: set.Good, Amount: set.Amount),
         SetFleetPriority priority => new(order.Issuer, order.Number, Fleet: priority.Fleet.Value, Priority: priority.Priority),
         SetFleetDelegation delegation => new(order.Issuer, order.Number, Fleet: delegation.Fleet.Value, Delegated: delegation.IsDelegated),
         AppointOfficer appoint => new(order.Issuer, order.Number, Officer: appoint.Officer, Post: appoint.Post),
@@ -250,7 +255,8 @@ internal sealed record SavedState(
     long? FirstEvent = null, EventRecord[]? Held = null, long? Since = null, string? Part = null, string? EffectsPart = null,
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
     Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null,
-    SavedProject[]? Projects = null, SavedCargo[]? Cargo = null, SavedSent[]? Sent = null);
+    SavedProject[]? Projects = null, SavedCargo[]? Cargo = null, SavedSent[]? Sent = null,
+    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);

@@ -144,11 +144,13 @@ public class DeskScreenTests
         [
             new AppointOfficer("ch-a4", "po-a1"), new SetFuelReserve(new("st-a1"), 50), new SetFleetPriority(new("fl-a"), 2), new SetFleetDelegation(new("fl-a"), true),
             new SetReserve(new("st-a1"), "steel", 5), new LayDownHull(new("st-a1"), "escort", new("fl-a")), new BeginProject(new("st-a1")),
-            new SendCargo(new("st-a1"), new("st-a2"), new([KeyValuePair.Create("steel", 5L)]))
+            new SendCargo(new("st-a1"), new("st-a2"), new([KeyValuePair.Create("steel", 5L)])),
+            new SetShipment(new("st-a1"), new("st-a2"), "steel", 5), new SetShipment(new("st-a1"), new("st-a2"), "steel", 0)
         ];
         foreach (var command in commands) Assert.True(desk.Campaign.Submit(new("leader:gov-a", desk.Campaign.NextNumber("leader:gov-a"), command)).IsQueued, command.ToString());
         Assert.Equal(["Appoint Fulmar to command Amber Quay", "Keep 50 t of fuel back at Amber Quay", "Give First Flotilla priority 2 for fuel", "Let First Flotilla decide on its convoys alone",
-                "Keep 5 of steel back at Amber Quay", "Lay down a hull (escort) at Amber Quay for First Flotilla", "Begin the project for Amber Quay", "Send 5 steel from Amber Quay to Saltmere"],
+                "Keep 5 of steel back at Amber Quay", "Lay down a hull (escort) at Amber Quay for First Flotilla", "Begin the project for Amber Quay", "Send 5 steel from Amber Quay to Saltmere",
+                "Send 5 steel from Amber Quay to Saltmere every day", "End the daily shipments of steel from Amber Quay to Saltmere"],
             desk.Orders.Reverse().Select(x => x.What));
         Assert.All(desk.Orders, x => Assert.Equal("Your office", x.Through));
         desk.Advance(1);
@@ -157,7 +159,7 @@ public class DeskScreenTests
         Assert.True(desk.Campaign.Submit(new("ch-a0", desk.Campaign.NextNumber("ch-a0"), new AnswerLetter(Letter, LetterAnswer.Explain))).IsQueued);
         Assert.Equal("Answer a letter you do not have: explain", desk.Orders[0].What);
         // Those above, and the three that other tests show.
-        Assert.Equal(commands.Length + 3, typeof(Command).Assembly.GetTypes().Count(x => x.IsSubclassOf(typeof(Command))));
+        Assert.Equal(commands.DistinctBy(x => x.GetType()).Count() + 3, typeof(Command).Assembly.GetTypes().Count(x => x.IsSubclassOf(typeof(Command))));
     }
 
     private static void To(Desk.Desk desk, long minute) => desk.Advance(minute - desk.Now.Minutes);
@@ -496,8 +498,31 @@ public class DeskScreenTests
 
         var vacant = Open(change: x => x["posts"]!.AsArray().Single(one => (string?)one!["id"] == "po-af")!["holder"] = null);
         Assert.StartsWith("Its post is vacant.", vacant.List(ListKind.Fleets)[0].Text, StringComparison.Ordinal);
-        Assert.Equal("First Flotilla cannot be ordered: its post is vacant.", vacant.List(ListKind.Fleets)[0].Actions[0].Why);
-        Assert.Equal("Fulmar cannot be ordered: nobody commands the fleet.", vacant.List(ListKind.Ships)[4].Actions[0].Why);
+    }
+
+    /// <summary>The leader gives the orders of a post that nobody holds, for the convoy and for one ship.</summary>
+    [Fact]
+    public void A_fleet_whose_post_is_vacant_takes_her_instructions()
+    {
+        static Desk.Desk Vacant() => Open(change: x => x["posts"]!.AsArray().Single(one => (string?)one!["id"] == "po-af")!["holder"] = null);
+        var desk = Vacant();
+        Assert.Equal(("Instruct", Place.Decision, null), (desk.List(ListKind.Fleets)[0].Actions[0].Label, desk.List(ListKind.Fleets)[0].Actions[0].Link!.Place, desk.List(ListKind.Fleets)[0].Actions[0].Why));
+        Assert.Equal(("Send her alone", new Link(Place.Decision, "sh-a5", ""), null), (desk.List(ListKind.Ships)[4].Actions[0].Label, desk.List(ListKind.Ships)[4].Actions[0].Link, desk.List(ListKind.Ships)[4].Actions[0].Why));
+        Assert.Equal("Without an instruction the convoy stays in port, because nobody commands the fleet.", desk.Decision.Default);
+        Assert.Contains(desk.Decision.Background.SelectMany(x => x.Lines), x => x.Text == "Its post is vacant, so only your instruction orders the escorts.");
+        Sails(desk, Both);
+        To(desk, 14401);
+        Assert.Contains("under way", desk.List(ListKind.Fleets)[0].Text, StringComparison.Ordinal);
+
+        // Without one the convoy stays, as the text says, and a ship sent alone sails.
+        var alone = Vacant();
+        Assert.True(alone.InstructShip("sh-a5", "st-a2").IsQueued);
+        var question = alone.Question!;
+        Assert.EndsWith("because nobody commands the fleet.", question.Text, StringComparison.Ordinal);
+        Assert.True(question.Accept());
+        To(alone, 14401);
+        Assert.DoesNotContain("under way", alone.List(ListKind.Fleets)[0].Text, StringComparison.Ordinal);
+        Assert.Contains("At sea", alone.List(ListKind.Ships)[4].Text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

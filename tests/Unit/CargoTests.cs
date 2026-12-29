@@ -22,7 +22,7 @@ public class CargoTests
         }
     };
 
-    private static ScenarioV2 Sample(int delay = 360, string leaderAt = "st-a1")
+    internal static ScenarioV2 Sample(int delay = 360, string leaderAt = "st-a1")
     {
         using var stream = File.OpenRead(Repo.PathTo("samples/supply.json"));
         var file = new JsonScenarioSource(allowFixture: true).Load(stream).Details!;
@@ -30,7 +30,7 @@ public class CargoTests
     }
 
     /// <summary>A second port of the same government, as far from the yard as the first. The two ports have no route between them.</summary>
-    private static ScenarioV2 ThreePorts()
+    internal static ScenarioV2 ThreePorts()
     {
         var file = Sample();
         return file with
@@ -379,7 +379,7 @@ public class CargoTests
             foreach (var (office, station) in new[] { (Leader, Home), (Leader, Away), (Harbor, Away) })
             {
                 var reading = campaign.Read(office, station)!;
-                text.AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', campaign.ShortDays(office, station)!);
+                text.Append(reading.ShippingUsed).AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', campaign.ShortDays(office, station)!);
             }
             foreach (var amount in new[] { 1, 30, 60 }) text.Append(campaign.Preview(new Order(Yard, 99, Send(amount)) { InstructedBy = Leader })).Append('|');
             foreach (var office in new[] { Leader, Harbor }) text.AppendJoin('|', campaign.Reports(office).Select(x => $"{x.Kind} {x.Told.Minutes} {x.Facts}"));
@@ -636,6 +636,31 @@ public class CargoTests
         Assert.Equal(68, Left(campaign));
 
         static long Left(Campaign campaign) => campaign.Read(Leader, Away)!.Goods.Single(x => x.Good == "supplies").Stock;
+    }
+
+    /// <summary>The record, the cargo and the schedule agree on the hour, and not with the way.</summary>
+    [Fact]
+    public void Cargo_that_is_faster_than_its_way_is_refused() => Refused(state =>
+    {
+        var cargo = state["cargo"]![0]!;
+        var sailed = state["events"]!.AsArray().Single(x => (long)x!["id"]! == (long)cargo["event"]!)!["facts"]!;
+        var due = state["pending"]!.AsArray().Single(x => x!["cargo"] is { } name && (string)name! == (string)sailed["subject"]!)!;
+        Assert.Equal((long)cargo["arrives"]!, (long)due["time"]!);
+        var sooner = (long)due["time"]! - 1;
+        sailed["planned"] = sooner;
+        cargo["arrives"] = sooner;
+        due["time"] = sooner;
+    });
+
+    /// <summary>More than there can be would break the sum when she thinks of an order.</summary>
+    [Theory]
+    [InlineData(1_000_000_000_000_000_001)]
+    [InlineData(long.MaxValue)]
+    public void Too_much_in_a_remembered_day_or_a_report_is_refused(long amount)
+    {
+        Refused(state => state["closings"]![0]!["stock"]![0]![1] = amount);
+        foreach (var isArrival in new[] { false, true })
+            Refused(state => state["events"]!.AsArray().Select(x => x!["facts"]).OfType<JsonObject>().First(x => x["left"] is not null && x["station"] is null != isArrival)["left"]!["supplies"] = amount);
     }
 
     [Fact]

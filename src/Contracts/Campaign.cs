@@ -76,6 +76,10 @@ public sealed record BeginProject(StationId Station) : Command;
 /// <summary>Send goods to another station with merchant ships. No escort goes with them.</summary>
 public sealed record SendCargo(StationId From, StationId To, GoodAmounts Goods) : Command;
 
+/// <summary>Send this much of a good to another station in the first minute of every day, or what there is of it. A new amount replaces the old one.</summary>
+/// <param name="Amount">0 ends it.</param>
+public sealed record SetShipment(StationId From, StationId To, string Good, long Amount) : Command;
+
 /// <summary>A higher number goes first when fleets of one government want the same fuel. The default is 0.</summary>
 public sealed record SetFleetPriority(FleetId Fleet, int Priority) : Command;
 

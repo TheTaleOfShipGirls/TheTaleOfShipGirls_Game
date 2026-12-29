@@ -24,6 +24,9 @@ internal sealed record DayDue : CampaignEvent;
 /// <summary>Merchant ships land their cargo.</summary>
 internal sealed record CargoDue(ConvoyId Cargo) : CampaignEvent;
 
+/// <summary>The standing shipments of a new day sail, after the orders of its first minute. Never saved, because a minute always ends.</summary>
+internal sealed record ShipmentsDue : CampaignEvent;
+
 /// <summary>News of this event arrive.</summary>
 internal sealed record NewsDue(long Event) : CampaignEvent;
 

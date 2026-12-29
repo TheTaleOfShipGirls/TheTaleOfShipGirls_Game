@@ -47,7 +47,7 @@ public sealed record Stores
 {
     private Stores(EconomyRules rules) => Rules = rules;
 
-    private const long MostOfOneGood = 1_000_000_000_000_000_000;
+    internal const long MostOfOneGood = 1_000_000_000_000_000_000;
 
     internal EconomyRules Rules { get; private init; }
 
@@ -59,12 +59,15 @@ public sealed record Stores
     /// <summary>Of the day that is open. The next one begins empty.</summary>
     public ImmutableSortedDictionary<(StationId From, StationId To), CargoSent> Sent { get; private init; } = ImmutableSortedDictionary<(StationId, StationId), CargoSent>.Empty;
 
+    /// <summary>What a station sends every day, in the order of their turns. A station that sends nothing so is left out.</summary>
+    public ImmutableSortedDictionary<StationId, ImmutableList<Shipment>> Shipments { get; private init; } = ImmutableSortedDictionary<StationId, ImmutableList<Shipment>>.Empty;
+
     /// <summary>One for each government that ever began one.</summary>
     public ImmutableSortedDictionary<string, Project> Projects { get; private init; } = ImmutableSortedDictionary.Create<string, Project>(StringComparer.Ordinal);
 
     /// <summary>Those of a scenario at its start. Empty for a v1 world.</summary>
     /// <exception cref="InvalidDataException">The economy does not fit together.</exception>
-    public static Stores From(Scenario scenario) => Open(RulesOf(scenario));
+    public static Stores From(Scenario scenario) => Open(RulesOf(scenario)) with { Shipments = Sorted(scenario.Details?.Economy?.Shipments ?? []) };
 
     private static EconomyRules RulesOf(Scenario scenario) => scenario.Details is { Economy: { } economy } ? EconomyRules.From(economy.Plan, economy.Stations)
         : EconomyRules.FuelOnly(scenario.Details?.Stations ?? []);
@@ -87,9 +90,9 @@ public sealed record Stores
 
     /// <exception cref="InvalidDataException">The saved stocks do not fit the scenario.</exception>
     public static Stores Restore(Scenario scenario, long day, IEnumerable<KeyValuePair<StationId, StationStores>> stores, IEnumerable<KeyValuePair<string, Project>> projects,
-        IEnumerable<Cargo> cargo, IEnumerable<KeyValuePair<(StationId, StationId), CargoSent>> sent)
+        IEnumerable<Cargo> cargo, IEnumerable<KeyValuePair<(StationId, StationId), CargoSent>> sent, IEnumerable<Shipment> shipments)
     {
-        var restored = Restore(RulesOf(scenario), day, stores, cargo.Select(x => KeyValuePair.Create(NameOf(x.Voyage!.From, x.To, x.Voyage.Departed), x)), projects) with { Sent = sent.ToImmutableSortedDictionary() };
+        var restored = Restore(RulesOf(scenario), day, stores, cargo.Select(x => KeyValuePair.Create(NameOf(x.Voyage!.From, x.To, x.Voyage.Departed), x)), projects) with { Sent = sent.ToImmutableSortedDictionary(), Shipments = Sorted(shipments) };
         // Nothing refills a station without an economy.
         return restored.Rules.ClosesDays || restored.Stations.All(x => x.Value.Stock.All(stock => stock.Value <= restored.Rules.Stations[x.Key].Opening[stock.Key]))
             ? restored : throw new InvalidDataException(SaveCodes.Invalid);
@@ -117,6 +120,8 @@ public sealed record Stores
         throw new InvalidDataException(SaveCodes.Invalid);
     }
 
+    private static ImmutableSortedDictionary<StationId, ImmutableList<Shipment>> Sorted(IEnumerable<Shipment> shipments) =>
+        shipments.GroupBy(x => x?.From ?? throw new InvalidDataException(SaveCodes.Invalid)).ToImmutableSortedDictionary(x => new StationId(x.Key), x => x.ToImmutableList());
     private static ImmutableSortedDictionary<string, long> Sorted(IEnumerable<KeyValuePair<string, long>> goods) => goods.ToImmutableSortedDictionary(StringComparer.Ordinal);
 
     private bool IsConsistent()
@@ -149,10 +154,13 @@ public sealed record Stores
     }
 
     /// <summary>All of one good, on land and at sea. The rest of the longest campaign then cannot overflow a stock. A reserve may be anything.</summary>
-    private bool IsWithinLimit(string good)
+    private bool IsWithinLimit(string good) =>
+        IsWithinLimit(Stations.Values.Select(x => x.Stock[good]).Concat(Cargo.Values.SelectMany(x => x.Ships.Values).Select(x => x.GetValueOrDefault(good))));
+
+    internal static bool IsWithinLimit(IEnumerable<long> amounts)
     {
         var room = MostOfOneGood;
-        foreach (var amount in Stations.Values.Select(x => x.Stock[good]).Concat(Cargo.Values.SelectMany(x => x.Ships.Values).Select(x => x.GetValueOrDefault(good))))
+        foreach (var amount in amounts)
         {
             if (amount > room) return false;
             room -= amount;
@@ -251,6 +259,39 @@ public sealed record Stores
         return (next with { Cargo = next.Cargo.SetItem(name, next.Cargo[name] with { Voyage = voyage }), Sent = Sent.Add((voyage.From, to), new(goods.Values.Sum(), voyage.Event)) }, name);
     }
 
+    // Standing shipments
+
+    public ImmutableList<Shipment> ShipmentsFrom(StationId station) => Shipments.GetValueOrDefault(station, []);
+
+    public string? ShipmentRefusal(string good, long amount) => good is null || !Rules.Goods.Contains(good) ? EconomyCodes.UnknownGood : amount < 0 ? OrderCodes.Amount : null;
+
+    /// <summary>A new amount keeps the turn, 0 ends the shipment, and a new one comes last.</summary>
+    internal static ImmutableList<Shipment> With(ImmutableList<Shipment> shipments, Shipment set)
+    {
+        var place = shipments.FindIndex(x => (x.To, x.Good) == (set.To, set.Good));
+        return set.Amount == 0 ? place < 0 ? shipments : shipments.RemoveAt(place) : place < 0 ? shipments.Add(set) : shipments.SetItem(place, set);
+    }
+
+    internal Stores WithShipments(StationId station, ImmutableList<Shipment> shipments) =>
+        this with { Shipments = shipments.IsEmpty ? Shipments.Remove(station) : Shipments.SetItem(station, shipments) };
+
+    /// <summary>What the shipments to one station can take now, after those that had their turn before. Null if nothing sails.</summary>
+    /// <param name="fuel">What the sailing burns. It is taken before any goods.</param>
+    internal GoodAmounts? Due(StationId from, StationId to, long fuel)
+    {
+        if (Sent.ContainsKey((from, to)) || Stations[from].Free(ShipGood) < fuel) return null;
+        var room = Rules.ShippingFrom(from) - Sent.Where(x => x.Key.From == from).Sum(x => x.Value.Amount);
+        var goods = new Dictionary<string, long>();
+        foreach (var shipment in ShipmentsFrom(from).Where(x => x.To == to.Value))
+        {
+            var amount = Math.Min(Math.Min(shipment.Amount, room), Stations[from].Free(shipment.Good) - (shipment.Good == ShipGood ? fuel : 0));
+            if (amount <= 0) continue;
+            goods.Add(shipment.Good, amount);
+            room -= amount;
+        }
+        return goods.Count == 0 ? null : new(goods);
+    }
+
     private (Stores Next, Cargo Cargo) Take(ConvoyId convoy, long day)
     {
         Expect(day);
@@ -282,6 +323,8 @@ public sealed record Stores
     internal Stores WithStock(StationId station, ImmutableSortedDictionary<string, long> stock) =>
         this with { Stations = Stations.SetItem(station, Stations[station] with { Stock = stock }) };
 
+    internal Stores WithStation(StationId station, StationStores stores) => this with { Stations = Stations.SetItem(station, stores) };
+
     /// <summary>For a look-ahead of someone who has not heard what the station keeps back now.</summary>
     internal Stores WithReserves(StationId station, ImmutableSortedDictionary<string, long> reserve) =>
         this with { Stations = Stations.SetItem(station, Stations[station] with { Reserve = reserve }) };
@@ -297,8 +340,17 @@ public sealed record Stores
         Sent = Sent.RemoveRange(Sent.Where(x => !isSent(x.Key.From, x.Value)).Select(x => x.Key))
     };
 
-    /// <summary>For a look at one station, which without cargo and projects depends on no other.</summary>
-    internal Stores Only(StationId station) => this with { Cargo = Cargo.Clear(), Sent = Sent.Clear(), Projects = Projects.Clear(), Stations = Stations.Where(x => x.Key == station).ToImmutableSortedDictionary() };
+    /// <summary>For a count of days. Which cargo is at sea, the caller says.</summary>
+    internal Stores WithoutCargo() => this with { Cargo = Cargo.Clear(), Sent = Sent.Clear(), Projects = Projects.Clear() };
+
+    /// <summary>For a look at stations that depend on no other.</summary>
+    internal Stores Only(IReadOnlySet<StationId> stations) => this with { Stations = Stations.Where(x => stations.Contains(x.Key)).ToImmutableSortedDictionary() };
+
+    /// <summary>For a count of days that knows of these sailings of the day that is open.</summary>
+    internal Stores WithSent(IEnumerable<KeyValuePair<(StationId, StationId), CargoSent>> sent) => this with { Sent = Sent.SetItems(sent) };
+
+    /// <summary>For a look-ahead of someone who expects this cargo.</summary>
+    internal Stores WithCargo(IEnumerable<KeyValuePair<ConvoyId, Cargo>> cargo) => this with { Cargo = Cargo.SetItems(cargo) };
 
     /// <summary>Fuel for ships that sail without cargo. How much they burn is for the caller to say.</summary>
     public Stores Release(StationId station, long amount)
@@ -385,48 +437,10 @@ public sealed record Stores
 
     private StationStores Work(StationId id, StationStores station, long day, ImmutableArray<EconomyEntry>.Builder entries)
     {
-        var figures = Rules.Stations[id];
-        var stock = station.Stock.ToBuilder();
-        var canWork = true;
-        foreach (var (good, use) in figures.Uses)
-        {
-            var missing = Math.Max(0, use - stock[good]);
-            stock[good] -= use - missing;
-            if (missing == 0) continue;
-            entries.Add(new(day, EconomyCodes.Short, id.Value, good, missing));
-            if (good == Rules.WorkGood) canWork = false;
-        }
-        if (!canWork) return station with { Stock = stock.ToImmutable() };
-
-        // The works come before what the station makes itself, so they run on yesterday's input.
-        if (Rules.Works is { } works)
-        {
-            var wanted = Math.Min(figures.WorksPerDay, Room(works.Output)) / works.OutputAmount;
-            var batches = Math.Min(wanted, stock[works.Input] / works.InputAmount);
-            stock[works.Input] -= batches * works.InputAmount;
-            stock[works.Output] += batches * works.OutputAmount;
-            if (batches < wanted) entries.Add(new(day, EconomyCodes.WorksWaiting, id.Value, works.Input));
-        }
-        foreach (var (good, makes) in figures.Makes) stock[good] += Math.Min(makes, Room(good));
-
-        var job = station.Job;
-        if (job is not null)
-        {
-            var material = Rules.Hulls[job.Hull].Material;
-            if (stock[material] < job.PerDay) entries.Add(new(day, EconomyCodes.YardWaiting, id.Value, material));
-            else
-            {
-                stock[material] -= job.PerDay;
-                job = job with { DaysDone = job.DaysDone + 1 };
-                if (job.DaysDone == job.Days)
-                {
-                    entries.Add(new(day, EconomyCodes.HullComplete, id.Value, Hull: job.Hull));
-                    job = null;
-                }
-            }
-        }
-        return station with { Stock = stock.ToImmutable(), Job = job };
-
-        long Room(string good) => Math.Max(0, figures.Full[good] - stock[good]);
+        long[] stock = [.. station.Stock.Values];
+        var (job, notes) = (station.Job, new List<DayNote>());
+        Rules.Work[id].Do(stock, ref job, notes);
+        foreach (var note in notes) entries.Add(new(day, note.Code, id.Value, note.Good, note.Amount, note.Hull));
+        return station with { Stock = station.Stock.SetItems(station.Stock.Keys.Zip(stock, KeyValuePair.Create)), Job = job };
     }
 }
