@@ -151,6 +151,12 @@ public sealed class Campaign
     }
 
     /// <summary>
+    /// The way that ships and cargo take from one station to another, with its miles and the stations between. Null if no route leads there,
+    /// for a station to itself and for an unknown one. The map is no secret, so no office is asked for.
+    /// </summary>
+    public WayReading? Way(StationId from, StationId to) => map.Way(from, to) is { } way ? new(way.Past, way.Miles) : null;
+
+    /// <summary>
     /// What it would take to send the ships of a fleet from one station to each other one, if the order were given now. The fleet's
     /// office and its leader's may ask, and are answered for all that whoever holds the office has heard. Null for anyone else and for an unknown
     /// station or fleet. Orders that still wait are ignored. What promises a move would break, a forecast says.

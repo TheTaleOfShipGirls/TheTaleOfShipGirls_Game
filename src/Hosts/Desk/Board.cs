@@ -498,7 +498,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     private Link PersonLink(string id) => new(Place.Person, id, story.NameOf(id));
     private IEnumerable<Link> ReceiverLink => facts.HolderOf(story.Receiver) is { } holder ? [PersonLink(holder)] : [];
     private Link FleetLink => new(Place.Fleet, story.Plan.Fleet, story.NameOf(story.Plan.Fleet));
-    private long FuelFor(string ship, int miles) => Fleet.From(demonstration.Scenario).FuelFor(new(ship), miles);
+    private long FuelFor(string ship, int miles) => Fleet.FuelFor(facts.ReadingOf(ship)!.BurnMilliPerNm, miles);
     private static IEnumerable<string> ShipsOf(Command command) => command switch { SailConvoy sail => sail.Escorts.Select(x => x.Value), DispatchEscort one => [one.Escort.Value], _ => [] };
     private static bool Same(string a, string b, string x, string y) => (a, b) == (x, y) || (a, b) == (y, x);
 }

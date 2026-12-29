@@ -198,6 +198,10 @@ public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal);
 /// <param name="FuelLeft">What the station then has, or would be short of if this is below 0.</param>
 public sealed record MoveWay(IReadOnlyList<StationId> Past, int Miles, long Minutes, long Fuel, long FuelLeft);
 
+/// <summary>The way that a voyage takes from one station to another.</summary>
+/// <param name="Past">The stations between, in their order. Empty for a direct route.</param>
+public sealed record WayReading(IReadOnlyList<StationId> Past, int Miles);
+
 public sealed record StationView(StationId Id, long Fuel, long Reserve);
 
 /// <summary>Plan is the fleet's own plan. Escorts are the ships that sailed, or the plan before. Departed and later values are null until the convoy sails. The planned arrival never changes.</summary>

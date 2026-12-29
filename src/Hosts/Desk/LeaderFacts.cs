@@ -119,6 +119,9 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>Her ships at the start and those that her yards have finished since, as far as she has heard. A new one has her yard as her first station.</summary>
     public IReadOnlyList<Ship> ShipsOfHers => Known.Ships;
 
+    /// <summary>The way that a voyage takes, over one or more routes, or null if none leads there. Time and fuel count for the whole of its miles at once.</summary>
+    public WayReading? Way(string from, string to) => campaign.Way(new(from), new(to));
+
     /// <summary>What she knows of one of her ships, with class, yard and day if a yard of hers has built it. Null for a ship she has not heard of and for another government's.</summary>
     public ShipReading? ReadingOf(string ship) => Known.Readings.FirstOrDefault(x => x.Id.Value == ship);
 

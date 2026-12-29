@@ -140,7 +140,10 @@ public sealed record Fleet
     /// <summary>
     /// Whole tonnes, rounded up. Capped just above the largest possible stock, so that a sum cannot overflow.
     /// </summary>
-    public long FuelFor(EscortId id, int miles) => Math.Min(int.MaxValue + 1L, ((long)miles * Burn(id) + 999) / 1000);
+    public long FuelFor(EscortId id, int miles) => FuelFor(Burn(id), miles);
+
+    /// <param name="burnMilliPerNm">Thousandths of a tonne for each mile.</param>
+    public static long FuelFor(int burnMilliPerNm, int miles) => Math.Min(int.MaxValue + 1L, ((long)miles * burnMilliPerNm + 999) / 1000);
 
     public Fleet Arrive(EscortId id, SimTime now)
     {

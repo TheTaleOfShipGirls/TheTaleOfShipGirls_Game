@@ -363,6 +363,33 @@ public class NewShipTests
         Assert.Equal(Away.Value, facts.PortOf(At(campaign, 11 * Day) is not null ? hers : null!));
     }
 
+    /// <summary>Every page is asked for each day: with a new ship in port, sent alone by the leader, back again, and one that sails in the convoy.</summary>
+    [Fact]
+    public void Every_page_of_the_desk_has_an_answer_with_a_new_ship()
+    {
+        var scenario = Scenario.From(Sailing(CargoTests.Sample()));
+        var campaign = At(Give(Campaign.Start(scenario, 7), Yard, Escort), 9 * Day);
+        var desk = Desk.Desk.Open(new Demonstration(scenario, campaign.Save(), "gov-a", 14400, "di-1", 14999, 43200), new DeskStore(), RunKind.Calm);
+        Ask();
+        // 240 miles at 50 thousandths of a tonne, as in N3.
+        Assert.Contains(desk.Ship(First.Value, Away.Value)!.Effects, x => x.Text == "12 t.");
+        Assert.True(desk.InstructShip(First.Value, Away.Value).IsQueued);
+        for (var day = 0; day < 2; day++) { desk.Advance(700); Ask(); }
+        Assert.Equal(Away, desk.Campaign.State.Fleet.Escorts[First].Station);
+        Assert.True(desk.InstructConvoy(["sh-a1", "sh-a2"]).IsQueued);
+        for (var day = 0; day < 8; day++) { desk.Advance(Day); Ask(); }
+
+        void Ask()
+        {
+            _ = (desk.Top, desk.Map, desk.Inbox, desk.Decision, desk.Orders, desk.Promises, desk.Journal, desk.Column, desk.Ending, desk.Question?.Text);
+            foreach (var kind in Enum.GetValues<ListKind>()) _ = desk.List(kind);
+            foreach (var ship in desk.Ships) foreach (var (station, _) in ship.Destinations) Assert.NotNull(desk.Ship(ship.Ship, station));
+            foreach (var station in desk.Map.Stations) _ = desk.Panel(Place.Station, station.Id);
+            _ = (desk.Panel(Place.Convoy, "cv-1"), desk.Panel(Place.Fleet, "fl-a"), desk.Panel(Place.Person, "ch-a4"));
+            foreach (var item in desk.Inbox.SelectMany(x => x.Items).Where(x => x.Target.Place == Place.Reading)) Assert.NotNull(desk.Read(item.Key));
+        }
+    }
+
     // Saves
 
     /// <summary>A first ship is at sea since the minute in which she was finished, a second one lies in the yard's port, and a third is being built.</summary>
