@@ -32,7 +32,9 @@ public class StoredSaveTests
     /// <summary>With hulls that become ships.</summary>
     private static readonly Scenario Launching = Scenario.From(NewShipTests.World());
     private static readonly Scenario Moving = Scenario.From(MoveTests.World());
-    private static Scenario WorldOf(string name) => name switch { "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    /// <summary>With an agreement from the start.</summary>
+    private static readonly Scenario Visiting = Scenario.From(AccessTests.World(360, new Agreement("gov-b", "gov-a")));
+    private static Scenario WorldOf(string name) => name switch { "save-access" => Visiting, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -145,6 +147,9 @@ public class StoredSaveTests
 
         // One new ship is under way, one lies in port with an order that waits, and the yard builds a third.
         yield return ("save-ships", NewShipTests.Busy());
+
+        // One ship is on her way home from a port abroad and one lies there. Its leader has ended the agreement, and an order for another waits.
+        yield return ("save-access", AccessTests.Busy());
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -182,6 +187,7 @@ public class StoredSaveTests
     [InlineData("save-shipments", "ddab3273c051c5bda9793460fc324e769a2ddb3b05144fef39e3bdf67bcad8f3")]
     [InlineData("save-moves", "e1d0cd2a457149708537296360342b04e43db86e578fd393454d1be84d685922")]
     [InlineData("save-ships", "6ab7d4a30e0654ff3175e050a9868ad8939e92e178aa551d96b88f729f8ee8bc")]
+    [InlineData("save-access", "e9714d0f8e4d9affa628bd8b56f0d2dd94c8c77f8296078b8b5f1ada6ca815a0")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {

@@ -58,6 +58,7 @@ public sealed class Campaign
             new(),
             ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
+            Agreements.From(scenario.Details),
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
             Posts.From(scenario),
             Society.From(scenario),
@@ -133,13 +134,13 @@ public sealed class Campaign
     /// <summary>
     /// The code that would refuse this command if it were given now, or null. An order acts in the next
     /// minute, after its escorts may have arrived and a day may have closed. Orders still waiting are ignored. Name an office to
-    /// check its authority too.
+    /// check its authority too. Then a port of another government does not say that it has too little fuel.
     /// </summary>
     public string? Preview(Command command, string? office = null)
     {
         if (!rules.IsKnown(command)) return OrderCodes.Command;
         if (OrderRules.Texts(command).Contains(null)) return OrderCodes.Text;
-        return rules.Refusal(WhenOrdersAct(state), office, command);
+        return rules.Refusal(WhenOrdersAct(office is not null && offices.Find(office) is { } asking ? supply.WithoutStocksAbroad(state, asking.Government) : state), office, command);
     }
 
     /// <summary>The ships and stocks of the next minute, before any order.</summary>
@@ -166,7 +167,7 @@ public sealed class Campaign
         if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
         // Nobody has heard anything at a vacant post. Its leader asks for herself.
         if (people.HolderOf(state, office) is not { } person) return null;
-        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person, office)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
+        return rules.Moves(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
     }
 
     /// <summary>
@@ -178,7 +179,7 @@ public sealed class Campaign
     {
         var office = rules.AsItCounts(state, order).DecidingOffice;
         var decider = people.HolderOf(state, office);
-        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, decider), decider), decider, office), order, others);
+        var (trial, number) = Trial(ForTrial(AsHeard(decider), decider, office), order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.
@@ -186,6 +187,12 @@ public sealed class Campaign
             if (trial.state.Log[index] is OrderRefused refused && refused.Order.Issuer == order.Issuer && refused.Order.Number == number) return refused.Code;
         return null;
     }
+
+    private CampaignState AsHeard(string? person) => supply.AsKnownTo(news.AsKnownTo(state, person), person);
+
+    /// <summary>What an order of this office finds, for all that whoever decides it may know.</summary>
+    private CampaignState ForTrial(CampaignState heard, string? person, string office) => news.WithoutUnheard(heard, person, office) is var known
+        && offices.Find(office) is { } asking ? supply.WithoutStocksAbroad(known, asking.Government) : known;
 
     /// <summary>A copy in which only these orders wait, with fresh numbers. The number of the first is 0 if it cannot be given.</summary>
     private (Campaign Trial, long Number) Trial(CampaignState start, Order order, IEnumerable<Order> others)
@@ -257,7 +264,7 @@ public sealed class Campaign
     /// <summary>What was left in a port is for the leader of that port.</summary>
     private bool IsOfHers(string observer, EventRecord item) => item.Kind switch
     {
-        EventKind.CargoSailed => item.Facts.From,
+        EventKind.CargoSailed or EventKind.Departed => item.Facts.From,
         EventKind.CargoArrived => item.Facts.Station,
         _ => null
     } is not { } station || offices.GovernmentOf(new StationId(station)) == offices.Find(observer)?.Government;
@@ -296,6 +303,18 @@ public sealed class Campaign
     /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
     public ProjectReading? Project(string office) => supply.Project(state, office);
 
+    /// <summary>
+    /// How a government stands with each other one: who admits whose warships, and what is owed for the fuel they took, for all that the
+    /// leader's office has heard. Empty for any other office.
+    /// </summary>
+    public IReadOnlyList<AccessReading> Access(string office)
+    {
+        if (offices.Find(office) is not { Kind: OfficeKind.Leader, Government: var own }) return [];
+        var told = news.AgreementsAsTold(state, own);
+        return [.. scenario.Details!.Governments.Select(x => x.Id).Where(x => x != own).Order(StringComparer.Ordinal).Select(x =>
+            new AccessReading(x, told.Admits(x, own), told.Admits(own, x), news.OwedAsTold(state, office, x, own), news.OwedAsTold(state, office, own, x)))];
+    }
+
     /// <summary>Who holds a post, for all that a leader's office has been told. Null for a vacant post and for one of another government.</summary>
     public string? HolderAsTold(string leadersOffice, string post) => offices.Find(leadersOffice) is { Kind: OfficeKind.Leader } leader
         && offices.Find(post)?.Government == leader.Government ? news.PostsAsTold(state, leadersOffice).Holders.GetValueOrDefault(post) : null;
@@ -332,8 +351,8 @@ public sealed class Campaign
     {
         var office = rules.AsItCounts(state, order).DecidingOffice;
         var decider = people.HolderOf(state, office);
-        var known = supply.AsKnownTo(news.AsKnownTo(state, decider), decider);
-        var (trial, number) = Trial(news.WithoutUnheard(known, decider, office), order, others);
+        var known = AsHeard(decider);
+        var (trial, number) = Trial(ForTrial(known, decider, office), order, others);
         if (number == 0) return [];
         var (commitments, promises) = people.Foreseeable(known, decider);
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();
