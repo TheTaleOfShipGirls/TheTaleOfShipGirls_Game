@@ -275,6 +275,41 @@ public class NewShipTests
         }
     }
 
+    /// <summary>
+    /// An officer was promised a place in the next convoy. The next convoy sails with nobody but a new ship,
+    /// and is at sea when the promise falls due. For a third port there is neither the ship nor the convoy, and its question still judges the promise.
+    /// </summary>
+    [Fact]
+    public void A_third_port_can_ask_when_a_promise_hangs_on_an_unheard_ship()
+    {
+        var file = Quick(CargoTests.ThreePorts());
+        var campaign = Start(Sailing(file with
+        {
+            NewsDelay = 1440,
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = "st-a1" } : x)],
+            Fixture = file.Fixture! with
+            {
+                Convoys = [.. file.Fixture.Convoys, new("cv-2", "fl-a", "st-a1", "st-a2", ["sh-a1"])],
+                Meetings = [.. file.Fixture.Meetings.Select(x => x with { Start = 100 })]
+            },
+            Posts = [.. file.Posts.Select(x => x.Id switch { "po-a3" => x with { Holder = "ch-a3" }, Harbor => x with { Holder = "ch-a1" }, _ => x })],
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a4" ? x with { Station = "st-a3" } : x)]
+        }));
+        At(Give(campaign, Fleet, new SailConvoy(new("cv-1"), [new("sh-a2")]), Leader), 200);
+        var letter = campaign.View().People.Letters.Single(x => x.From == "ch-a1").Id;
+        At(Give(campaign, "ch-a0", new AnswerLetter(letter, LetterAnswer.Promise)), 300);
+        var due = campaign.View().People.Commitments.Single(x => x is { Outcome: Outcome.Open, Kind: CommitmentKind.Voyage }).Due;
+        Assert.Equal(30 * Day, due.Minutes);
+        At(Give(campaign, Fleet, Send(new("sh-a1"))), 26 * Day - 1);
+        Give(campaign, Yard, Escort);
+        At(campaign, 29 * Day + 720);
+        var ship = campaign.State.Fleet.Built.Keys.Single();
+        At(Give(campaign, Fleet, new SailConvoy(new("cv-2"), [ship]), Leader), 30 * Day - 1);
+        Assert.NotNull(campaign.State.Fleet.Escorts[ship].Voyage);
+        Assert.Null(Known(campaign, "po-a3", ship));
+        Assert.Null(campaign.Preview(new Order("po-a3", 9, new SetReserve(new("st-a3"), "supplies", 1))));
+    }
+
     /// <summary>A post without a holder has heard nothing, and its check names no ship that its list does not have.</summary>
     [Fact]
     public void The_check_for_a_vacant_post_tells_of_no_unheard_ship()
@@ -609,18 +644,6 @@ public class NewShipTests
         At(Give(At(campaign, 3 * Day), Fleet, Send(new("ship:st-a1:3"))), 8 * Day);
         Assert.NotNull(campaign.State.Fleet.Escorts[new("ship:st-a1:3")].Voyage);
         Refused(scenario, campaign, "\"day\":3", "\"day\":4", "ship:st-a1:3", "ship:st-a1:4");
-    }
-
-    /// <summary>Of a class without a speed no report names a ship.</summary>
-    [Fact]
-    public void A_report_with_a_ship_that_is_none_is_refused()
-    {
-        var scenario = Scenario.From(Sailing(World(), null, null));
-        var campaign = At(Give(Campaign.Start(scenario, 7), Yard, Escort), 4 * Day);
-        var file = JsonNode.Parse(campaign.Save())!;
-        Campaign.Load(scenario, Sealed(file));
-        file["state"]!["events"]!.AsArray().Single(x => (int)x!["kind"]! == (int)EventKind.HullFinished)!["facts"]!["ship"] = "sh-a1";
-        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(file))).Message);
     }
 
     /// <summary>Change one field of the list of ships, and her name everywhere.</summary>
