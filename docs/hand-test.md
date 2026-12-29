@@ -70,7 +70,8 @@ bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 | ☐ B | Press `T`, one of your stations, then **Open**. Press `3` and wait for two days, then `P` | Its stocks change at the end of each day, and the clock runs without stutter |
 | ☐ C | Go on until a line of news says that something is short, then press `G` | The page of that station. What is short stands first, with a `!` and the day |
 | ☐ D | Press `4`, wait for ten seconds, then `P` | About 20 days pass, without stutter. The clock stops at once |
-| ☐ E | Press **Menu** | The first page at once, without a question |
+| ☐ E | Press `C`, then a day and **Open**. Needs a file with standing shipments | A line for each route, with its goods and when they are due. Every line can be read |
+| ☐ F | Press **Menu** | The first page at once, without a question |
 
 **A world that does not say whose the land is.** On a Mac, this makes a copy of your world file without that part, beside it. Your own file stays as it is.
 
