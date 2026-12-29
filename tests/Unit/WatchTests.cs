@@ -332,8 +332,8 @@ public class WatchTests
     {
         var run = Watch.Open(Read(Large()), "gov-3");
         Assert.Equal((100, 10), (run.Map.Stations.Count, run.Map.Stations.Count(x => x.IsYours)));
-        Assert.Equal([10, 1, 11, 100], Lists.Select(x => run.List(x).Count));
-        Assert.Equal([10, 1, 11, 100], Lists.Select(run.CountOf));
+        Assert.Equal([10, 1, 11, 100, 0], Lists.Select(x => run.List(x).Count));
+        Assert.Equal([10, 1, 11, 100, 0], Lists.Select(run.CountOf));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         // Two seconds at the fastest speed. Each step draws the map, a page and the four lists.
         for (var step = 0; step < 120; step++)
