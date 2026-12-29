@@ -147,7 +147,7 @@ public sealed class Campaign
     {
         var next = Now.Plus(1);
         var fleet = start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next));
-        return start with { Fleet = fleet, Stores = supply.StoresAt(start, next) };
+        return supply.At(start with { Fleet = fleet }, next);
     }
 
     /// <summary>
@@ -272,6 +272,19 @@ public sealed class Campaign
 
     /// <summary>The same for all stations of which this office may read: a leader's office for those of its government, a station's for its own.</summary>
     public IReadOnlyDictionary<StationId, IReadOnlyList<ShortDay>> ShortDays(string office) => supply.ShortDays(state, office);
+
+    /// <summary>
+    /// The ships of an office's government: those of the scenario, and those that its yards have finished. Such a ship is on the list for
+    /// whoever has read of her or sees her, and for everyone once the news have had their time. Empty for an unknown office.
+    /// </summary>
+    public IReadOnlyList<ShipReading> Ships(string office)
+    {
+        if (offices.Find(office) is not { } asking) return [];
+        var unheard = news.UnheardShips(state, people.HolderOf(state, office), office).ToHashSet();
+        return [.. state.Fleet.Escorts.Keys.Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x)) == asking.Government && !unheard.Contains(x)).Select(x =>
+            state.Fleet.Built.GetValueOrDefault(x) is var built ? new ShipReading(x, state.Fleet.FleetOf(x), state.Fleet.Speed(x), state.Fleet.Burn(x),
+                built?.Hull, built is null ? null : new StationId(built.Station), built?.Day) : null!)];
+    }
 
     /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
     public ProjectReading? Project(string office) => supply.Project(state, office);

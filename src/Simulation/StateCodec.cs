@@ -75,7 +75,8 @@ internal static partial class StateCodec
             List(state.Stores.Cargo.Values.Select(x => new SavedCargo(x.Voyage!.From.Value, x.To.Value, x.Voyage.Departed.Minutes, x.Voyage.Arrives.Minutes, x.Voyage.Event, x.Goods))),
             List(state.Stores.Sent.Select(x => new SavedSent(x.Key.From.Value, x.Key.To.Value, x.Value.Amount, x.Value.Event))),
             List(state.Stores.Shipments.SelectMany(x => x.Value)),
-            List(state.Daybook.ShipmentChanges)), Options);
+            List(state.Daybook.ShipmentChanges),
+            List(state.Fleet.Built.Values)), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -257,7 +258,7 @@ internal sealed record SavedState(
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
     Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null,
     SavedProject[]? Projects = null, SavedCargo[]? Cargo = null, SavedSent[]? Sent = null,
-    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null);
+    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);

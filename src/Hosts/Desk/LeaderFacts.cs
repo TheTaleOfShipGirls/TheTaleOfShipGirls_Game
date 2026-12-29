@@ -116,7 +116,19 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>By when it happened: news of a departure can come after the ship herself. A ship can arrive and leave in one minute, but not the other way round.</summary>
     private static Report? Newest(IEnumerable<Report> told, Func<Report, bool> about) => told.Where(about).OrderBy(x => (x.Time, x.Kind == EventKind.Departed)).LastOrDefault();
 
-    public IEnumerable<Ship> ShipsOfHers => world.Escorts.Where(ship => world.Fleets.Single(x => x.Id == ship.Fleet).Government == Government);
+    /// <summary>Her ships at the start and those that her yards have finished since, as far as she has heard. A new one has her yard as her first station.</summary>
+    public IReadOnlyList<Ship> ShipsOfHers
+    {
+        get
+        {
+            // The list is asked for again and again for one page, and only time can change it.
+            if (ships is not { } known || known.At != campaign.Now)
+                ships = known = (campaign.Now, [.. campaign.Ships(LeadersOffice).Select(x => x.BuiltAt is { } yard ? new Ship(x.Id.Value, x.Fleet.Value, yard.Value, x.SpeedKnots, x.BurnMilliPerNm) : world.Escorts.Single(ship => ship.Id == x.Id.Value))]);
+            return known.Ships;
+        }
+    }
+
+    private (SimTime At, Ship[] Ships)? ships;
 
     /// <summary>Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.</summary>
     private IReadOnlyList<Order> Given => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id).Select(x => x.Order)];

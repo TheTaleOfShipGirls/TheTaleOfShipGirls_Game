@@ -184,7 +184,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
     {
         var ships = story.Plan.Escorts;
         var title = $"Instruct {story.NameOf(story.Plan.Fleet)} ({story.HolderName(facts.FleetPost)})";
-        var minutes = Fleet.TravelMinutes(story.Miles, ships.Min(ship => facts.World.Escorts.Single(x => x.Id == ship).SpeedKnots));
+        var minutes = Fleet.TravelMinutes(story.Miles, ships.Min(ship => facts.ShipsOfHers.Single(x => x.Id == ship).SpeedKnots));
         var isOpen = now.Minutes < demonstration.DecideBefore;
         var route = new Line("Route", $"{story.From} to {story.To}, {story.Miles} nautical miles, {Span(minutes)}.");
         if (story.Sailed is { } sailed)

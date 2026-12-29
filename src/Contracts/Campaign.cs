@@ -178,6 +178,12 @@ public sealed record VoyageView(StationId From, StationId To, SimTime Departed, 
 /// <summary>Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voyage);
 
+/// <summary>What an office knows of a ship of its government, wherever she is.</summary>
+/// <param name="Hull">The class of a ship that a yard finished in play. Null for one of the scenario, and so are the next two.</param>
+/// <param name="BuiltAt">The yard's station.</param>
+/// <param name="Day">The day whose close finished her.</param>
+public sealed record ShipReading(EscortId Id, FleetId Fleet, int SpeedKnots, int BurnMilliPerNm, string? Hull = null, StationId? BuiltAt = null, long? Day = null);
+
 /// <summary>What it would take to move a fleet, for all that an office has heard.</summary>
 /// <param name="Ships">Those of the fleet that would sail: all that lie there.</param>
 /// <param name="Offers">One for each other station, the nearest first. Empty if no ship lies there.</param>

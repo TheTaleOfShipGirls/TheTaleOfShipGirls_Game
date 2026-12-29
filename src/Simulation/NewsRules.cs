@@ -216,12 +216,34 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var convoys = unheard.Select(x => x.Facts.Convoy).OfType<string>().Select(x => new ConvoyId(x)).ToHashSet();
         return state with
         {
-            Fleet = ports.Aggregate(state.Fleet, (fleet, x) => fleet.PutBack(x.Key, x.Value)),
+            Fleet = UnheardShips(state, person).Aggregate(ports.Aggregate(state.Fleet, (fleet, x) => fleet.PutBack(x.Key, x.Value)), (fleet, ship) => fleet.Without(ship)),
             Convoys = convoys.Aggregate(state.Convoys, (all, convoy) => all.Without(convoy)),
             Schedule = state.Schedule.Pending.Values.Where(x => x is EscortDue due && ports.ContainsKey(due.Escort) || x is ConvoyDue lead && convoys.Contains(lead.Convoy))
                 .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item)),
             Posts = PostsKnownTo(state, person)
         };
+    }
+
+    /// <summary>
+    /// The ships that a yard has finished and of which that is still news to come: neither this person nor an office of hers has read
+    /// of it or of a move of that ship, and she does not lie in the port where the person is.
+    /// </summary>
+    /// <param name="office">Asked too, and alone if nobody holds it.</param>
+    public IEnumerable<EscortId> UnheardShips(CampaignState state, string? person, string? office = null)
+    {
+        var fresh = state.Fleet.Built.Where(x => x.Value.Day * SimTime.MinutesPerDay + Delay > state.Schedule.Now.Minutes).ToList();
+        if (fresh.Count == 0) return [];
+        var since = fresh.Min(x => x.Value.Day) * SimTime.MinutesPerDay;
+        var told = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var reader in state.Posts.Holders.Where(x => x.Value == person).Select(x => x.Key).Append(person).Append(office).OfType<string>())
+        {
+            var known = state.Knowledge.Of(reader);
+            // By index, because a copy of a long list takes longer than the search.
+            for (var index = known.Count - 1; index >= 0 && known[index].Told.Minutes >= since; index--)
+                if (state.Events[known[index].Event].Facts.Ship is { } ship) told.Add(ship);
+        }
+        var here = person is null ? null : StationOf(state, person);
+        return fresh.Select(x => x.Key).Where(x => !told.Contains(x.Value) && (here is null || state.Fleet.Escorts[x].Station?.Value != here));
     }
 
     /// <summary>The posts for a trial: held as she was told. Whoever took one unheard is still appointed to it.</summary>
