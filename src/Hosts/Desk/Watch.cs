@@ -38,6 +38,7 @@ public sealed class Watch : IRun
     private readonly Dictionary<string, IReadOnlyList<ShortDay>> shorts = new(StringComparer.Ordinal);
     private Story story;
     private MapScreen? map;
+    private CargoDays? cargo;
 
     private Watch(Campaign campaign, LeaderFacts facts) => (Campaign, this.facts, story) = (campaign, facts, new(facts, campaign.Now));
 
@@ -70,14 +71,19 @@ public sealed class Watch : IRun
     public TopBar Top => new($"You lead the {story.NameOf(facts.Government)}", Lists.Here, story.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(Now), null, null, 0, 0, 0);
     /// <summary>The same object until a day closes or news come. Nothing on it changes before that.</summary>
     public MapScreen Map => map ??= new StationPage(facts, story).Map();
-    public IReadOnlyList<ListRow> List(ListKind kind) => Lists.Of(kind);
-    public int CountOf(ListKind kind) => Lists.CountOf(kind);
+    public bool HasCargo => facts.World.Economy is not null;
+    public IReadOnlyList<ListRow> List(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Rows() ?? [] : Lists.Of(kind);
+    public int CountOf(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Count ?? 0 : Lists.CountOf(kind);
+    /// <summary>The page of any station of hers names all goods. A nation without a station hears of no cargo.</summary>
+    private CargoDays? Cargo => cargo ??= HasCargo && facts.World.Stations.FirstOrDefault(x => facts.IsOwnStation(x.Id)) is { } own
+        ? new(story, facts.Read(own.Id)!.Goods.ToDictionary(x => x.Good, StringComparer.Ordinal), facts.Kept.FromDay ?? 1) : null;
     private Lists Lists => new(facts, story, isOver: false);
 
     public Panel? Panel(Place place, string id) => place switch
     {
         Place.Station when facts.World.Stations.Any(x => x.Id == id) => new StationPage(facts, story).Of(id, () => ShortDays(id)),
         Place.Person when facts.World.Characters.Any(x => x.Id == id && x.Government == facts.Government && x.Escort is not null) => Officer(id),
+        Place.Cargo => Cargo?.Page(id),
         _ => null
     };
 
@@ -92,6 +98,7 @@ public sealed class Watch : IRun
         if (DayOf(before) != DayOf(Now) || story.Told.Any(x => x.Told > before))
         {
             map = null;
+            cargo = null;
             shorts.Clear();
         }
         return [.. story.Told.Where(x => x.Told > before && x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).Select(x => new Notice(Shortage(x), false, new(Place.Station, x.Facts.Station!, "")))];
