@@ -61,7 +61,7 @@ All five cases met the target in all three rounds. During the second round the m
 | 300, 10 hours, none | 10.7 and 10.8 ms | 18.5 and 18.3 ms | 31.5 ms |
 | 300, 10 hours, 178 | 14.4 and 14.7 ms | 21.6 and 24.1 ms | 43.3 ms |
 
-**What new ships add.** Two runs on 2026-12-28 (UTC-8), on mains power and with little other work, on the code of ef3cc2b with the case for the yards corrected. 32 yards lay down a hull of ten days whenever they are free, so 928 ships join the 300 in a year. They stay in port. The machine was quieter than for the table above, so compare only within this one.
+**What new ships add.** Two runs for each row, a few minutes apart, on 2026-12-28 (UTC-8), on mains power and with little other work, on the code of ef3cc2b with the case for the yards corrected. 32 yards lay down a hull of ten days whenever they are free, so 928 ships join the 300 in a year. They stay in port. The machine was quieter than for the table above, so compare only within this one.
 
 | Ships, voyage, shipments a day | Median | 95 of 100 below | Longest |
 | --- | --- | --- | --- |
