@@ -231,7 +231,7 @@ public class ShipmentTests
 
     public static TheoryData<string, SetShipment> Refusals => new()
     {
-        { EconomyCodes.NoShipping, new(new("st-b1"), Away, "supplies", 5) }, { OrderCodes.AlreadyThere, new(Home, Home, "supplies", 5) }, { OrderCodes.ForeignDestination, new(Home, new("st-b1"), "supplies", 5) },
+        { EconomyCodes.NoShipping, new(new("st-b1"), Away, "supplies", 5) }, { OrderCodes.AlreadyThere, new(Home, Home, "supplies", 5) },
         { OrderCodes.NoRoute, new(Home, Third, "supplies", 5) }, { EconomyCodes.UnknownGood, new(Home, Away, "tea", 5) }, { OrderCodes.Amount, new(Home, Away, "supplies", -1) },
         { OrderCodes.UnknownStation, new(Home, new("st-x"), "supplies", 5) }, { OrderCodes.UnknownStation, new(new("st-x"), Away, "supplies", 5) }
     };
@@ -271,7 +271,7 @@ public class ShipmentTests
     [InlineData("st-a1", "st-a2", "tea", 5)]
     [InlineData("st-a1", "st-a2", "supplies", 0)]
     [InlineData("st-a1", "st-a2", "supplies", 1_000_001)]
-    [InlineData("st-a1", "st-b1", "supplies", 5)]
+    [InlineData("st-a1", "st-x", "supplies", 5)]
     [InlineData("st-a1", "st-a1", "supplies", 5)]
     [InlineData("st-x", "st-a2", "supplies", 5)]
     [InlineData("st-a1", null, "supplies", 5)]

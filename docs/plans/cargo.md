@@ -1,15 +1,16 @@
 # Cargo between stations
 
-Status: B1 is built, 2026-12-27, and B2, 2026-12-28. Part B of the [orders for a station](yard-orders.md).
+Status: B1 is built, 2026-12-27, and B2 and B3, 2026-12-28. Part B of the [orders for a station](yard-orders.md).
 
 **Goal.** A shortage at one station ends because another one sent the good. A larger world keeps going without a person who gives every order.
 
-## Two pull requests
+## Three pull requests
 
 | # | What | Done when |
 | --- | --- | --- |
 | B1 | One sailing: a station's office orders it, the goods are at sea, and they are credited on arrival | C1 to C7 |
 | B2 | Standing shipments: a station sends the same goods again and again. A scenario can open with some | C8 to C11 |
+| B3 | Both may go to a station of another government | C6 and C12 to C15 |
 
 **B2 is what keeps a larger world alive.** With B1 alone a person would have to order each sailing of each station, and nobody orders for the other governments before their planning exists.
 
@@ -17,7 +18,7 @@ Status: B1 is built, 2026-12-27, and B2, 2026-12-28. Part B of the [orders for a
 
 | Order | Who gives it | Refused with |
 | --- | --- | --- |
-| B1 `SendCargo(From, To, Goods)`: an amount of each good | The office of `From`, alone or on the leader's word | `NO_SHIPPING`, `ALREADY_THERE`, `FOREIGN_DESTINATION`, `NO_ROUTE`, `UNKNOWN_GOOD`, `ORDER_AMOUNT`, `SHIPPING_CAPACITY`, `SHIPPING_BUSY`, `FUEL_RESERVE`, `CARGO_RESERVE` |
+| B1 `SendCargo(From, To, Goods)`: an amount of each good | The office of `From`, alone or on the leader's word | `NO_SHIPPING`, `ALREADY_THERE`, `NO_ROUTE`, `UNKNOWN_GOOD`, `ORDER_AMOUNT`, `SHIPPING_CAPACITY`, `SHIPPING_BUSY`, `FUEL_RESERVE`, `CARGO_RESERVE` |
 | B2 `SetShipment(From, To, Good, Amount)`: 0 ends it | The same | The same, but nothing about stocks, reserves or capacity, which are asked at each sailing |
 
 ## The merchant ships
@@ -48,18 +49,24 @@ With `samples/supply.json`, whose figures are invented. New in it: 8 knots, 40 t
 | C3 The reserve | `st-a1` keeps back 70 of its 125 of supplies, and 60 are to go | `CARGO_RESERVE`. 55 may go |
 | C4 Twice a day | 20 to `st-a2` at minute 1,440, 20 more at 1,500 and 20 more at 2,880 | The second is `SHIPPING_BUSY`, although 40 of the capacity are left. The third leaves, on the next day |
 | C5 Who knows | The sailing of C1. The leader is at `st-a1` | She and that office know at once. `st-a2` reads at 1,801 what comes and when, and only then its short day goes from 12 to 21. It sees the arrival at 3,241, and she reads of it at 3,601 |
-| C6 Another government | A sailing to `st-b1` | `FOREIGN_DESTINATION` |
+| C6 Another government | A sailing to `st-b1` | Until B3 `FOREIGN_DESTINATION`. Since then it sails, as C1. The way is 480 miles, so it takes 3,600 minutes and 20 of fuel |
 | C7 A reload | Saved at sea and loaded | The same stocks at the same minutes |
 | C8 A standing shipment | `st-a1` sends 5 of supplies a day to `st-a2` | One sailing in the minute of each close. An order for 5 more on the same day is `SHIPPING_BUSY` |
 | C9 Not enough | Only 3 above the reserve | It sends 3. With nothing to spare, or without the fuel, nothing sails and nobody is told each day |
 | C10 One sender, two receivers | A third port `st-a3`, also 240 miles from `st-a1`. Shipments of 40 of supplies to `st-a2` and then 40 to `st-a3`. `st-a1` has 125 and keeps back 30 | On that day 40 go to `st-a2` and 20 to `st-a3`, which is the capacity of 60. If `st-a1` keeps back 75, 40 and 10 go. If it keeps back 90, 35 go to `st-a2` and nothing to `st-a3` |
+| C12 Who hears abroad | The sailing of C6, at minute 1 | The port `st-b1` and its leader read of it at 361: what comes and when. The leader of the sender reads of the landing 360 minutes after it |
+| C13 What nobody reads abroad | The reports of C12 | What is left in the other government's port is in neither report. Its pages stay closed |
+| C14 A shipment abroad | `st-a1` sends 7 of supplies a day to `st-b1`, and sets it to 0 at minute 100 | `st-b1` and its leader count on it until 460, and on the whole amount, whatever `st-a1` has |
+| C15 What the sender does besides | `st-a1` also sends to `st-a2` | Nothing that `st-b1` or its leader can ask tells of that shipment |
 | C11 A world that keeps going | A year with a shipment of 7 of supplies a day to `st-a2` in the file, and no order. `st-a1` makes 18 of supplies and 15 of fuel a day | `st-a2` is never short of supplies |
 
 C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies a day than it uses, and the port uses 7. Nobody there makes fuel, so after some weeks none would be left for the sailings. The test changes the figures and the sample stays.
 
 ## Choices
 
-- **Only to stations of the same government.** At first on a direct route, and since [moves over several routes](fleet-moves.md) on the shortest way. The wider case is not free: another government has to agree, and has to hear of what it gets. The step for moves opens it.
+- **Until B3 only to stations of the same government.** At first on a direct route, and since [moves over several routes](fleet-moves.md) on the shortest way. The wider case is not free: another government has to hear of what it gets.
+- **To other governments, since B3.** All are at peace until war exists, so every government takes the cargo of every other one. A way for a scenario or a leader to forbid it comes with the agreements in the plan for [moving fleets](fleet-moves.md). Nothing is said about prices, and nothing is counted as owed. The sender pays the fuel. A shipment in the scenario is the trade agreement for now.
+- **Across a border each side reads what it is part of, and no stocks.** The receiving port and its leader hear of a sailing, a landing, and a shipment to them that is set or ended. The sender's leader hears of the landing. What a report says was left in a port is for the leader of that port. Of a foreign sender they know only the shipments to themselves, so they count on the whole amount, even if its capacity is too small for all.
 - **No escort is needed, and none can be given yet.** A warship sails only by an order of her fleet. Until battles exist nothing attacks a cargo, so nothing sinks.
 - **The planned convoys of a scenario stay without cargo.** The Economy module could load them, but no order would say what.
 - **Two orders of one minute for different destinations both act.** For the same destination the newer replaces the older.
@@ -72,7 +79,7 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 - **A reading says how much of the day's capacity has been used,** as far as the reader has heard.
 - **A reading lists what is on its way to a station:** from where, which goods, and when it is due. Cargo stays in the list until the reader hears that it landed, so for the leader it can be past its hour.
 - **What the station then holds is told to the leader's office only,** like the fuel that a warship leaves. A port hears what comes, and not how much the sender has.
-- **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size was counted again, see the [figures](../figures.md). The time of a midnight with shipments is still to be measured.
+- **Standing shipments are not repeated orders.** They write no order into the log. Each sailing is an event like any other, so a year of 96 stations that send every day adds about 200 events a day. A campaign keeps 30,000 records at most, so the size was counted again, see the [figures](../figures.md). A midnight with shipments stays within its target of 50 ms.
 
 ## The save
 
@@ -85,11 +92,11 @@ B1 adds the cargo at sea and what each station has sent on the present day and w
 - Every refusal, alone and on the leader's word. The check before an order says the same.
 - Pairs of random plays that differ in one unheard sailing: no answer to the leader or to the receiving station differs before the news arrive.
 - Random campaigns with cargo: reloads, cuts and other steps of the clock change nothing.
-- Damaged saves: a cargo without an arrival, or due in the past, to another government, of an unknown good, or with the event of another one.
+- Damaged saves: a cargo without an arrival, or due in the past, of an unknown good, or with the event of another one.
 
 ## Not here
 
-Single merchant ships, losses at sea, escorts for cargo, several routes in one sailing, trade between governments, prices, and a rule that decides by itself who needs what.
+Single merchant ships, losses at sea, escorts for cargo, several routes in one sailing, prices, debts, and a rule that decides by itself who needs what.
 
 ## Decided
 

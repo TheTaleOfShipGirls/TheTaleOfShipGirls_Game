@@ -46,7 +46,7 @@ internal static class ScenarioV2Check
             Require(economy.Stations.Select(x => x.Id).ToHashSet().SetEquals(stations.Keys), "ECONOMY_STATIONS");
             var shipments = economy.Shipments ?? [];
             Require(shipments.All(x => x is { From: not null, To: not null, Good: not null, Amount: > 0 and <= EconomyRules.Most } && supply.Rules.ShippingFrom(new(x.From)) > 0
-                && supply.Rules.Goods.Contains(x.Good) && map.Distance(new(x.From), new(x.To)) is not null && stations[x.From].Government == stations[x.To].Government)
+                && supply.Rules.Goods.Contains(x.Good) && map.Distance(new(x.From), new(x.To)) is not null)
                 && shipments.DistinctBy(x => (x.From, x.To, x.Good)).Count() == shipments.Length, "SHIPMENT");
         }
         Require(file.Escorts.All(x => fleets.ContainsKey(x.Fleet)), "FLEET");

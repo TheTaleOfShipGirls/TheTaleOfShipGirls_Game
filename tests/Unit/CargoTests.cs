@@ -159,7 +159,7 @@ public class CargoTests
     }
 
     [Fact]
-    public void C6_only_to_stations_of_the_same_government() => Assert.Equal(OrderCodes.ForeignDestination, At(Start(), Day).Preview(Send(5, new("st-b1"))));
+    public void C6_it_sails_to_another_government_too() => Assert.Null(At(Start(), Day).Preview(Send(5, new("st-b1"))));
 
     [Theory]
     [InlineData(0)]
@@ -191,7 +191,6 @@ public class CargoTests
     {
         { EconomyCodes.NoShipping, new(new("st-a3"), Home, Of(("supplies", 1))) },
         { OrderCodes.AlreadyThere, Send(5, Home) },
-        { OrderCodes.ForeignDestination, Send(5, new("st-b1")) },
         { OrderCodes.NoRoute, Send(1, new("st-a4")) },
         { OrderCodes.UnknownStation, Send(5, new("st-x")) },
         { OrderCodes.UnknownStation, new(new("st-x"), Away, Of(("supplies", 1))) },

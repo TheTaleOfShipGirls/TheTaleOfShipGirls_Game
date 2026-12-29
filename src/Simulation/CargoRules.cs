@@ -22,7 +22,6 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
 
     private string? WayRefusal(Stores stores, StationId from, StationId to) => stores.Rules.ShippingFrom(from) == 0 ? EconomyCodes.NoShipping
         : from == to ? OrderCodes.AlreadyThere
-        : offices.GovernmentOf(from) != offices.GovernmentOf(to) ? OrderCodes.ForeignDestination
         : map.Distance(from, to) is null ? OrderCodes.NoRoute : null;
 
     private int Miles(StationId from, StationId to) => map.Distance(from, to)!.Value;
@@ -72,7 +71,6 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         var fuel = FuelFor(state.Stores, miles);
         var voyage = new CargoVoyage(send.From, now, Arrival(state.Stores, now, miles), state.Events.Last + 1);
         var (stores, id) = state.Stores.Send(send.To, send.Goods.Amounts, fuel, voyage);
-        var leader = Offices.LeaderOf(offices.GovernmentOf(send.From));
         return people.Record(state with { Stores = stores, Schedule = state.Schedule.Add(voyage.Arrives, Phase.Completion, id.Value, new CargoDue(id)) },
             now, EventKind.CargoSailed, order, null, new()
             {
@@ -83,7 +81,8 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
                 Goods = send.Goods,
                 Fuel = fuel,
                 Left = Left(stores, send.From, send.Goods.Amounts.Keys.Append(stores.ShipGood))
-            }, [.. people.Desks(state, order is null ? Reasons.Shipment : PeopleRules.ByWhom(order), offices.PostOf(send.From.Value), leader), .. people.Desks(state, Reasons.CargoSailed, offices.PostOf(send.To.Value))]);
+            }, [.. people.Desks(state, order is null ? Reasons.Shipment : PeopleRules.ByWhom(order), offices.PostOf(send.From.Value), LeaderOf(send.From)),
+                .. people.Desks(state, Reasons.CargoSailed, [offices.PostOf(send.To.Value), .. LeaderAbroad(send.From, send.To)])]);
     }
 
     public CampaignState Arrive(CampaignState state, SimTime now, ConvoyId id)
@@ -98,8 +97,13 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
             Subject = id.Value,
             Goods = goods,
             Left = Left(stores, to, goods.Amounts.Keys)
-        }, [.. people.Desks(state, EconomyCodes.CargoReceived, offices.PostOf(to.Value), Offices.LeaderOf(offices.GovernmentOf(to)))]);
+        }, [.. people.Desks(state, EconomyCodes.CargoReceived, [offices.PostOf(to.Value), LeaderOf(to), .. LeaderAbroad(to, voyage.From)])]);
     }
+
+    private string LeaderOf(StationId station) => Offices.LeaderOf(offices.GovernmentOf(station));
+
+    /// <summary>The leader's office of the other station, if that has another government.</summary>
+    private string[] LeaderAbroad(StationId here, StationId there) => LeaderOf(here) == LeaderOf(there) ? [] : [LeaderOf(there)];
 
     private static GoodAmounts Left(Stores stores, StationId station, IEnumerable<string> goods) => new(goods.Distinct().Select(x => KeyValuePair.Create(x, stores.Stations[station].Stock[x])));
 
@@ -139,11 +143,11 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
             && rules.ShippingFrom(new(from)) is > 0 and var most && goods.Amounts.Count > 0 && goods.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value > 0 && x.Value <= most)
             && left.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value is >= 0 and <= Stores.MostOfOneGood)
             && (item.Kind == EventKind.CargoSailed ? facts.To : facts.Station) is { } to && rules.Stations.ContainsKey(new(to))
-            && offices.GovernmentOf(new StationId(from)) == offices.GovernmentOf(new StationId(to)) && map.Distance(new(from), new(to)) is { } miles
+            && map.Distance(new(from), new(to)) is { } miles
             && (item.Kind == EventKind.CargoSailed
                 ? facts.Subject == Stores.NameOf(new(from), new(to), item.Time).Value && facts.Planned == Arrival(stores, item.Time, miles) && facts.Fuel == FuelFor(stores, miles)
                     && left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys.Append(stores.ShipGood).Distinct().Order(StringComparer.Ordinal))
-                : left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys) && item.Cause is { } cause && (cause < state.Events.First || cause < item.Id)
+                : facts.Subject?.StartsWith($"cargo:{from}:{to}:", StringComparison.Ordinal) == true && left.Amounts.Keys.SequenceEqual(goods.Amounts.Keys) && item.Cause is { } cause && (cause < state.Events.First || cause < item.Id)
                     && (state.Events.Find(cause) is not { } start || start.Kind == EventKind.CargoSailed && start.Facts.Subject == facts.Subject && start.Facts.Planned == item.Time && goods.Equals(start.Facts.Goods)));
     }
 }

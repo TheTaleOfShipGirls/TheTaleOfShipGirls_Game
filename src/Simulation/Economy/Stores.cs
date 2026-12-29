@@ -272,6 +272,9 @@ public sealed record Stores
         return set.Amount == 0 ? place < 0 ? shipments : shipments.RemoveAt(place) : place < 0 ? shipments.Add(set) : shipments.SetItem(place, set);
     }
 
+    /// <summary>For a look-ahead of whoever does not know how much this station can load in a day.</summary>
+    internal Stores WithUnbounded(StationId station) => this with { Rules = Rules.WithUnbounded(station) };
+
     internal Stores WithShipments(StationId station, ImmutableList<Shipment> shipments) =>
         this with { Shipments = shipments.IsEmpty ? Shipments.Remove(station) : Shipments.SetItem(station, shipments) };
 
