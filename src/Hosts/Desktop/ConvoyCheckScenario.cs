@@ -167,6 +167,13 @@ internal sealed partial class ConvoyCheck
             Expect(Says("Home waters of Nation"), "a press on the sea says whose waters it is");
             await Look("scenario-8-sea");
         }
+        else
+        {
+            Map.GrabFocus();
+            await Press(Key.Enter);
+            var middle = Map.Ports.At(Map.Size.X / 2, Map.Size.Y / 2);
+            Expect(!Has("panel") && Says(chart.ZoneAt(middle)?.Name ?? "Land of"), "Enter says what lies in the middle of the map");
+        }
         await SeenOnMap((Inland, WorldColours.OfLand(0), "land"), (AtSea, WorldColours.OfHomeWaters(0), "home waters"));
         await Press(Key.Escape);
         Expect(!Has("world-info") && Has("station-st-3"), "Esc closes the colours alone");

@@ -11,6 +11,8 @@ public class MapNamesTests
     private static readonly Box Tools = new(Wide - 330, Top, 318, 32);
     private static readonly (double Latitude, double Longitude)[] Places = [.. Invent()];
     private static readonly WorldChart World = Chart(Places);
+    /// <summary>Some lie at a port, so that not all find room.</summary>
+    private static readonly (string, ChartPoint)[] Lands = [.. World.Stations.Where((_, index) => index % 7 == 0).Select(x => ($"Nation of {x.Id}", x.Point))];
     private static readonly MapScreen Run = Screen(Places.Length);
 
     private static IEnumerable<(double, double)> Invent()
@@ -39,7 +41,7 @@ public class MapNamesTests
 
     private static PortMap Map(MapLook? look = null, double width = Wide, double height = High) => new(Run, World, width, height, look);
 
-    private static MapNames Names(PortMap map, MapScreen? run = null) => new(run ?? Run, map, Top, Bottom, [Tools], x => $"{x.Name}\nNation", "Convoy", Button, Text);
+    private static MapNames Names(PortMap map, MapScreen? run = null) => new(run ?? Run, map, Top, Bottom, [Tools], x => $"{x.Name}\nNation", "Convoy", Button, Text, Lands);
 
     /// <summary>About what the letters of the window take.</summary>
     private static (double, double) Button(string text)
@@ -102,7 +104,7 @@ public class MapNamesTests
     [Fact]
     public void Nothing_lies_on_anything_in_any_view()
     {
-        var (free, over) = (false, false);
+        var (free, over, placed) = (false, false, 0);
         // At sea, and in each port.
         foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Concat(Run.Stations.Select(x => Screen(100, x.Id)).Select(x => (new PortMap(x, World, Wide, High), x))))
         {
@@ -121,6 +123,8 @@ public class MapNamesTests
                 if (!run.Convoy!.IsAtSea) Assert.DoesNotContain(texts, x => x.Box.Meets(convoy));
                 (free, over) = (free || !isOver, over || isOver);
             }
+            placed += names.Nations.Count;
+            texts.AddRange(names.Nations.Select(x => (x.Name, x.Box)));
             for (var index = 0; index < texts.Count; index++)
             {
                 var (id, box) = texts[index];
@@ -131,6 +135,7 @@ public class MapNamesTests
             Assert.All(signs.Select(x => (x.Id, Box: Around(map, x.Id, MapNames.Reach))), x => Assert.True(x.Box.X >= 0 && x.Box.X + 32 <= Wide && x.Box.Y >= Top && x.Box.Y + 32 <= Bottom && !x.Box.Meets(Tools), $"the sign of {x.Id} can be pressed"));
         }
         Assert.True(free && over, "the convoy was seen with room and without");
+        Assert.True(placed > 200, $"nations had names, {placed} in all views");
     }
 
     [Fact]

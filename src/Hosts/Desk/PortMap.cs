@@ -102,6 +102,14 @@ public sealed class PortMap
     /// <summary>The pixel of a place, in the turn of the globe that the map shows. Only on a world.</summary>
     public ChartPoint Pixel(ChartPoint place) => new((Turned(place.X, edge) - left) * scale, (place.Y - top) * scale);
 
+    /// <summary>A closed line around a part of the world, in pixels, once for each turn of the globe in which some of it is in sight. Only on a world.</summary>
+    public IEnumerable<IReadOnlyList<ChartPoint>> Outlines(IReadOnlyList<ChartPoint> outline)
+    {
+        var (west, east) = (outline.Min(x => x.X), outline.Max(x => x.X));
+        for (var turn = Math.Ceiling((left - east) / WorldChart.Turn); west + turn * WorldChart.Turn <= left + Width / scale; turn++)
+            yield return [.. outline.Append(outline[0]).Select(x => new ChartPoint((x.X + turn * WorldChart.Turn - left) * scale, (x.Y - top) * scale))];
+    }
+
     /// <summary>
     /// The nation of the world file whose colour a government has: the one that holds most of its stations there. So a sign has
     /// the colour of its land. Null if there is none.

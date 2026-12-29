@@ -36,7 +36,7 @@ The convoy sample keeps its drawing without land, because its ports have no plac
 | No two names or signs that are drawn hide each other | The unit test of names in 200 views |
 | Cargo moves with the clock, only between ports and only if it was told | Unit tests; the window check compares places before and after |
 | The day's line says what the list says | The window check |
-| Everything can be reached with keys | The window check does all of it twice, with the mouse and with keys |
+| Everything can be reached with keys | The window check does it twice, with the mouse and with keys. A single cargo can only be pressed: with keys its day is in the list `C` |
 | The clock keeps up | A frame at the owner's size at the fastest speed, written in the pull request |
 
 ## Changed while building
@@ -45,6 +45,7 @@ The convoy sample keeps its drawing without land, because its ports have no plac
 - Two cargoes that meet keep to their right, so both are seen.
 - A cargo's mark is 10 points long on the whole world and 14 when near.
 - A nation's name comes before the names of foreign ports, or it would find no room among them.
+- `Enter` on the map says what lies in its middle, where a cross stands. Whose land or sea a place is could be asked only with the mouse before.
 - Names from afar are kept until something that is written changes.
 
 ## Not here

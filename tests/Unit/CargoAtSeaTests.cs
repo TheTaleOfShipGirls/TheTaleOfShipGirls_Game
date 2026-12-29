@@ -9,12 +9,12 @@ namespace Maritime.Tests;
 /// <summary>Cargo on the map of a run: only what its leader was told, and where the plan has it. See docs/plans/one-map.md.</summary>
 public class CargoAtSeaTests
 {
-    private static Watch Open(string government)
+    private static Watch Open(string government, string? shipments = null)
     {
         var sample = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/supply.json")))!;
         sample.AsObject().Remove("fixture");
         sample["newsDelay"] = 0;
-        sample["economy"]!["shipments"] = JsonNode.Parse("""
+        sample["economy"]!["shipments"] = JsonNode.Parse(shipments ?? """
             [{"from":"st-a1","to":"st-a2","good":"steel","amount":5},{"from":"st-a1","to":"st-b1","good":"steel","amount":3},{"from":"st-b1","to":"st-a1","good":"supplies","amount":2}]
             """);
         return Watch.Open(new JsonScenarioSource().Load(new MemoryStream(Encoding.UTF8.GetBytes(sample.ToJsonString()))), government);
@@ -41,6 +41,31 @@ public class CargoAtSeaTests
         Assert.Contains("st-a1 st-a2 0.43 day-6", AtSea(sender));
         sender.Advance(17 * 60);
         Assert.DoesNotContain(AtSea(sender), x => x.StartsWith("st-a1 st-a2", StringComparison.Ordinal) && x.EndsWith("day-6", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_cargo_without_a_route_of_its_own_goes_past_the_ports_between()
+    {
+        var run = Open("gov-a", """[{"from":"st-a1","to":"st-c1","good":"steel","amount":1}]""");
+        run.Advance(2 * SimTime.MinutesPerDay);
+        Assert.All(run.Map.Cargo, x => Assert.Equal(["st-a1", "st-b1", "st-c1"], x.Way));
+        Assert.NotEmpty(run.Map.Cargo);
+    }
+
+    [Fact]
+    public void The_outline_of_a_sea_is_drawn_where_it_was_pressed_also_beyond_the_cut()
+    {
+        // The map is a little wider than a turn, and the sea lies over its cut.
+        var (world, run) = World(("a", 0, -100), ("b", 0, 0), ("c", 0, 100));
+        var map = new PortMap(run with { Routes = [new("a", "b", 1, false), new("b", "c", 1, false), new("a", "c", 1, false)] }, world, 1200, 640);
+        var west = world.PlaceOf(20, 140).X;
+        ChartPoint[] sea = [world.PlaceOf(20, 140), new(west + 80, world.PlaceOf(20, 0).Y), new(west + 80, world.PlaceOf(-20, 0).Y), world.PlaceOf(-20, 140)];
+        for (var x = 5; x < 1200; x += 10)
+        {
+            var isSea = ((map.At(x, 0).X - west) % WorldChart.Turn + WorldChart.Turn) % WorldChart.Turn <= 80;
+            Assert.Equal(isSea, map.Outlines(sea).Any(line => line.Min(p => p.X) <= x && line.Max(p => p.X) >= x));
+        }
+        Assert.Equal(2, map.Outlines(sea).Count());
     }
 
     [Fact]

@@ -86,6 +86,12 @@ public partial class Sea : MapHand
 
     protected override void Pan(Vector2 pixels) => View.Turn!(Ports.Moved(pixels.X, pixels.Y));
 
+    /// <summary>Of land and sea alone. A port and the days of cargo have buttons.</summary>
+    protected override void Ask()
+    {
+        if (Ports.IsOnWorld) View.Press!(Ports.At(Size.X / 2, Size.Y / 2));
+    }
+
     /// <summary>By what is drawn, because signs can lie on each other: a port, else a cargo, else the land or the sea.</summary>
     protected override void Pick(Vector2 at)
     {
@@ -104,7 +110,7 @@ public partial class Sea : MapHand
         {
             var corner = Ports.At(0, 0);
             Drawn.LandCorners = colours.Draw(this, new((float)(-corner.X * Ports.Scale), (float)(-corner.Y * Ports.Scale)), (float)Ports.Scale, Size);
-            if (View.Zone is { } zone) DrawPolyline([.. zone.Outline.Append(zone.Outline[0]).Select(x => OnSea(x, zone.Outline[0]))], Look.Light, 2, true);
+            foreach (var line in View.Zone is { } zone ? Ports.Outlines(zone.Outline) : []) DrawPolyline([.. line.Select(x => new Vector2((float)x.X, (float)x.Y))], Look.Light, 2, true);
             // Beyond the cut it is the same land once more, without its ports.
             var (left, right) = ((float)Ports.Ends.Left, (float)Ports.Ends.Right);
             if (left > 0) DrawRect(new(0, 0, left, Size.Y), new(Look.Shore, 0.6f));
@@ -163,7 +169,11 @@ public partial class Sea : MapHand
             layer.DrawCircle(Point(Ports.Convoy!.Value), 4.5f, Look.Amber, antialiased: true);
         }
         layer.DrawRect(new(0, Size.Y - NotesHeight, Size.X, NotesHeight), Look.Water);
-        if (HasFocus()) layer.DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+        if (HasFocus())
+        {
+            layer.DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+            DrawCross(layer);
+        }
 
         void Sign(Vector2 at, StationMark station) => PortSign.Mark(layer, at, Ports.Radius, station, Ports.NationOf(station.Government));
 
@@ -211,13 +221,6 @@ public partial class Sea : MapHand
             // Under a world of ports and land the net of routes is only a hint.
             else DrawLine(from, to, new(Look.Haze, Ports.IsNear ? 0.6f : 0.35f), 1, true);
         }
-    }
-
-    /// <summary>In the turn of the globe in which the first point is seen, so that no outline jumps over the map.</summary>
-    private Vector2 OnSea(ChartPoint place, ChartPoint first)
-    {
-        var (start, scale) = (Ports.Pixel(first), Ports.Scale);
-        return new((float)(start.X + (place.X - first.X) * scale), (float)(start.Y + (place.Y - first.Y) * scale));
     }
 
     private Vector2 Point(ChartPoint share) => new Vector2((float)share.X, (float)share.Y) * Size;

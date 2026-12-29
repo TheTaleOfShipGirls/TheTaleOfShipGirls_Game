@@ -204,7 +204,9 @@ public partial class WorldMap : MapHand
             if (!Label(chart.Nations[nation], Globe.On(at), Look.Paper, taken, isCentered: true)) Label(chart.Nations[nation], Globe.On(at), Look.Paper, taken);
         foreach (var station in chart.Stations) if (station != Globe.Station) Label(station.Name, Globe.On(station.Point), Look.Light, taken);
         foreach (var zone in chart.Zones) Label(zone.Name, Globe.On(zone.Anchor), Look.Haze, taken, isCentered: true);
-        if (HasFocus()) DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+        if (!HasFocus()) return;
+        DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+        DrawCross(this);
     }
 
     /// <returns>Whether any of it is in sight.</returns>
