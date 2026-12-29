@@ -8,6 +8,8 @@ public interface IRun
     bool IsFinished { get; }
     TopBar Top { get; }
     MapScreen Map { get; }
+    /// <summary>It has an economy, so merchant ships can sail and <see cref="ListKind.Cargo"/> is offered.</summary>
+    bool HasCargo { get; }
     IReadOnlyList<ListRow> List(ListKind kind);
 
     /// <summary>How long that list is, without writing it.</summary>

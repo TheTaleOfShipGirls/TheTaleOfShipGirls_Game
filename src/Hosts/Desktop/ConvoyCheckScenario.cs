@@ -99,6 +99,22 @@ internal sealed partial class ConvoyCheck
             Expect(Has("world") && !Has("world-convoy") && !Says("convoy"), "the world map has no convoy");
             await Look("scenario-8-world");
             await Press(Key.M);
+            // What merchant ships carried. Two ports abroad send something to two of hers.
+            await (keyboard ? Press(Key.C) : Use("list-Cargo"));
+            Expect(Has("list") && Has("row-cargo-2") && Says("2 cargoes sailed.") && Says("2 cargoes sailed, 2 landed."), "C lists the days with cargo");
+            await Use("row-cargo-3");
+            await Look("scenario-9-cargo");
+            await Use("act-cargo-3-0");
+            Expect(Has("panel") && Says($"Harbour 4 to {LongName}: {More[0]} 1 t. Due ") && Says($"{LongName}, from Harbour 4: {More[0]} 1 t"), "a day has a line for each route");
+            await Look("scenario-9-day");
+            // Days are kept for 30 days, and the page is still open when its day goes.
+            scene.Step(40 * SimTime.MinutesPerDay);
+            await Frames(2);
+            Expect(Has("panel") && Says("are no longer on record") && Says("No cargo is on record."), "a page whose day is no longer kept says so");
+            await Look("scenario-9-gone");
+            await CloseTop();
+            await CloseTop();
+            Expect(!Has("list") && !Has("panel"), "both close");
             // Two days a second, and Pause holds on the minute at which it was pressed. This comes last, because a slow window passes any number of days meanwhile.
             await Press(Key.Key4);
             Expect(scene.Pacer.Rate == 2880 && ChosenSpeed() == "speed-4" && Says("Fastest"), "4 is the fastest speed");
@@ -123,6 +139,8 @@ internal sealed partial class ConvoyCheck
         await Use("let-stand");
         Expect(scene.Pacer.Rate == 120, $"and goes on at the third speed, not {scene.Pacer.Rate}");
         await Use("speed-0");
+        await Press(Key.C);
+        Expect(!Has("list") && !Has("list-Cargo"), "the sample has no list of cargo");
         Expect(scene is { Desk: not null, Watch: null } && Has("save") && Has("inbox-button"), "the convoy sample opens beside it");
         await Leave();
         Directory.Delete(folder, recursive: true);
@@ -155,9 +173,10 @@ internal sealed partial class ConvoyCheck
              "posts": {{Rows(ports.Select(x => $"{{\"id\":\"po-{x}\",\"kind\":\"station\",\"of\":\"st-{x}\",\"holder\":\"ch-{x}\"}}")
                 .Concat(nations.Select(x => $"{{\"id\":\"pf-{x}\",\"kind\":\"fleet\",\"of\":\"fl-{x}\",\"holder\":\"ch-{100 + x}\"}}")))}},
              "economy": {"plan": {"goods": ["fuel", "supplies", "steel", {{string.Join(", ", More.Select(x => $"\"{x}\""))}}], "shipGood": "fuel", "workGood": "supplies",
-               "classes": [{"id": "port", "makes": {}, "uses": {"fuel": 3, "supplies": 7}, "opening": {"fuel": 120, "supplies": 80, {{string.Join(", ", More.Select(x => $"\"{x}\": 5"))}}}, "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250}, "hasYard": false, "worksPerDay": 0}],
+               "classes": [{"id": "port", "makes": {}, "uses": {"fuel": 3, "supplies": 7}, "opening": {"fuel": 120, "supplies": 80, {{string.Join(", ", More.Select(x => $"\"{x}\": 5"))}}}, "reserve": {"fuel": 20, "supplies": 10}, "full": {"fuel": 300, "supplies": 250}, "hasYard": false, "worksPerDay": 0, "shippingPerDay": 9}], "shipping": {"speedKnots": 10, "burnMilliPerNm": 1},
                "hulls": [], "labels": [{"good": "fuel", "name": "Fuel"}, {"good": "supplies", "name": "Supplies"}, {"good": "steel", "name": "Steel"}]},
-              "stations": {{Rows(ports.Select(x => $"{{\"id\":\"st-{x}\",\"class\":\"port\"}}"))}}}
+              "stations": {{Rows(ports.Select(x => $"{{\"id\":\"st-{x}\",\"class\":\"port\"}}"))}},
+              "shipments": [{"from": "st-4", "to": "st-3", "good": "{{More[0]}}", "amount": 1}, {"from": "st-12", "to": "st-13", "good": "{{More[1]}}", "amount": 1}]}
             }
             """;
     }

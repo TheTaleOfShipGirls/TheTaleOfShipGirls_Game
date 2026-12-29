@@ -31,6 +31,13 @@ Part C of the [station orders](plans/yard-orders.md), see the plan for [new ship
 - **The review found two questions that stopped the program,** when the page for sending a new ship was opened, and when an office asked about an order while a ship it had not heard of was landing. A test now lets every office ask everything in random plays.
 - **Two findings of the review of standing shipments are closed here.** No test noticed when each port got all that a yard can load in a day. One does now. And an order for a standing shipment has the same upper limit as a scenario.
 
+## 2026-12-29 · A list of the cargo of each day
+
+In a scenario of the player's own, `C` lists what merchant ships carried, see its [plan](plans/cargo-list.md). It is a row for each day with the routes inside. One row for each route and day, as first asked for, would be longer than the reports.
+
+- **A day that is cut came back with too few cargoes.** The core keeps the report of a cargo that is still at sea when it cuts the rest of that day. The list now leaves out every day before the first that is kept. The review found it.
+- **An open page vanished with its day** and left an empty strip beside the map. It now says that the day is no longer on record.
+
 ## 2026-12-29 · The parts of the check run at the same time
 
 - **On the hosted Mac 255 of 512 seconds passed before the long convoy scene began.** Building took 22 seconds, formatting 13, the unit tests 132, the program checks 67 and the first scenes 20. The convoy check then took 257. On Linux it was 190 of 311 seconds. After the build and the first scenes, everything now runs side by side, so the convoy check sets the time.

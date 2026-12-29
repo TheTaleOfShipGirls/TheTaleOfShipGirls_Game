@@ -174,7 +174,7 @@ public partial class Convoy
         opened = null;
         // It can have been closed again while the world map was shown.
         if (link is null || link != view.Panel) return ports;
-        var place = link.Place == Place.Convoy ? ports.Convoy : ports.Ports.TryGetValue(link.Id, out var at) ? at : null;
+        var place = link.Place == Place.Convoy ? ports.Convoy : link.Place == Place.Station && ports.Ports.TryGetValue(link.Id, out var at) ? at : null;
         if (ports.Look is null || place is not { } wanted) return ports;
         var left = view.HasSide ? InboxWidth : 0;
         // As far from the edges as from the tools above.

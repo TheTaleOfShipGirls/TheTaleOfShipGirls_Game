@@ -332,10 +332,10 @@ public class WatchTests
     {
         var run = Watch.Open(Read(Large()), "gov-3");
         Assert.Equal((100, 10), (run.Map.Stations.Count, run.Map.Stations.Count(x => x.IsYours)));
-        Assert.Equal([10, 1, 11, 100], Lists.Select(x => run.List(x).Count));
-        Assert.Equal([10, 1, 11, 100], Lists.Select(run.CountOf));
+        Assert.Equal([10, 1, 11, 100, 0], Lists.Select(x => run.List(x).Count));
+        Assert.Equal([10, 1, 11, 100, 0], Lists.Select(run.CountOf));
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        // Two seconds at the fastest speed. Each step draws the map, a page and the four lists.
+        // Two seconds at the fastest speed. Each step draws the map, a page and the lists.
         for (var step = 0; step < 120; step++)
         {
             run.Advance(48);
@@ -345,6 +345,23 @@ public class WatchTests
         TestContext.Current.TestOutputHelper!.WriteLine($"A step took {clock.Elapsed.TotalMilliseconds / 120:F1} ms.");
         ToDay(run, 40);
         Assert.Contains(Page(run, "st-3"), x => x.StartsWith("Supplies: ! Short since Day 12", StringComparison.Ordinal));
+    }
+
+    /// <summary>Every port sends something to both of its neighbours every day. In 60 days a leader is told of well over a thousand cargoes.</summary>
+    [Fact]
+    public void The_list_of_cargo_is_as_long_as_the_days_that_are_kept()
+    {
+        var sample = Large();
+        var port = sample["economy"]!["plan"]!["classes"]!.AsArray().Single(x => (string?)x!["id"] == "port")!;
+        port["makes"] = JsonNode.Parse("""{"fuel":60,"supplies":60}""");
+        sample["economy"]!["shipments"] = JsonNode.Parse($"[{string.Join(',', sample["routes"]!.AsArray().Select(x => $$"""{"from":"{{x!["from"]}}","to":"{{x["to"]}}","good":"supplies","amount":1}"""))}]");
+        var run = Watch.Open(Read(sample), "gov-3");
+        ToDay(run, 61);
+        var rows = run.List(ListKind.Cargo);
+        Assert.InRange(rows.Count, 25, 32);
+        // Ten ports with two neighbours each, all of other nations.
+        Assert.All(rows.Skip(1).SkipLast(1), x => Assert.Equal("40 cargoes sailed, 40 landed.", x.Text));
+        Assert.All(rows, x => Assert.InRange(run.Panel(Place.Cargo, x.Actions[0].Link!.Id)!.Lines.Count, 1, 80));
     }
 
     /// <summary>Ten nations with ten ports each. Every port has a ship, and every nation a second one at its first port.</summary>
