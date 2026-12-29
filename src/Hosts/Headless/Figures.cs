@@ -194,6 +194,7 @@ internal static class Figures
             Line($"{busy} ships at sea, day 31: {Time(() => traffic(31)).TotalMilliseconds:F1} ms");
             Line($"{busy} ships at sea, from there to the end of the year: {Time(() => { for (var day = 32; day <= year; day++) traffic(day); }).TotalSeconds:F1} s");
             Report(scenario, campaign, "leader:n-0");
+            if (isBuilding && campaign.View().Escorts.Count < 2 * ships) throw new InvalidOperationException("The yards did not build.");
             if (isBuilding) Line($"{campaign.View().Escorts.Count - ships} new ships, the leader's list of ships {Several(() => campaign.Ships("leader:n-0"))}");
             if (hasEconomy)
             {
@@ -283,8 +284,10 @@ internal static class Figures
                 for (var yard = 0; yard < stations; yard += 3)
                 {
                     var (office, command) = ($"ps-{yard:D2}", new LayDownHull(new($"st-{yard:D2}"), "escort", new($"fl-{yard:D2}")));
-                    if (campaign.Preview(command, office) is not null) continue;
-                    if (campaign.Submit(new(office, campaign.NextNumber(office), command)) is { Rejection: { } code }) throw new InvalidOperationException(code);
+                    // Nobody holds these posts, so the leader decides.
+                    var order = new Order(office, campaign.NextNumber(office), command) { InstructedBy = $"leader:n-{yard % 7}" };
+                    if (campaign.Preview(order) is not null) continue;
+                    if (campaign.Submit(order) is { Rejection: { } code }) throw new InvalidOperationException(code);
                 }
             }
         };
