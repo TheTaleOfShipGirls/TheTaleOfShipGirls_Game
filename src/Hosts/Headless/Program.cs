@@ -53,7 +53,7 @@ try
                        Headless resume <scenario.json> <folder> <until minute> [<script.json> [--state]]
                        Headless bench <escorts> <days>
                        Headless world <world.json>
-                       Headless figures <runs | save | idle | records | length | world> <checkout>
+                       Headless figures <runs | save | idle | records | length | world | leader> <checkout>
                 Put --fixture first to allow scripted test data in the scenario.
                 """);
             return 2;

@@ -1,6 +1,6 @@
 # What needs a leader now
 
-Status: planned, 2026-12-29. Two questions that a window may ask the campaign. Nothing new is saved and no rule changes.
+Status: built, 2026-12-29. Two questions that a window may ask the campaign. Nothing new is saved and no rule changes.
 
 **Goal.** A page can show in one row what is wrong and can be acted on, and a few numbers that say how a nation stands, without reading every station itself.
 
@@ -34,12 +34,13 @@ Status: planned, 2026-12-29. Two questions that a window may ask the campaign. N
 
 Null for anyone but a leader's office.
 
+- **In the port where she is, the leader reads the present,** as on its page. So two stations can count for different midnights.
 - **A shipment that sent a part has sailed.** One that was set after that midnight was not due yet. Cargo sent by an order is not counted.
 - **A ship is at sea until the office hears that she arrived,** and in port until it hears that she sailed. If the leader is in a port, she sees who is there.
 
 ## When to ask
 
-After a midnight, after news, and after an order of hers. In between only the last hours of a finished ship run out. A window should keep the answer and not ask for each picture. The times are measured in the pull request at 96 stations with about 290 standing shipments, for one government and for the one where it takes longest.
+After a midnight, after news, and after an order of hers. In between only the last hours of a finished ship run out. A window should keep the answer and not ask for each picture. `figures leader` of the command line measures both at 96 stations with 290 standing shipments, for each of seven governments and for one that holds everything. Both take milliseconds for one of seven and tens of them for the one, too much for each picture.
 
 ## Worked examples
 
@@ -48,12 +49,12 @@ With `samples/supply.json`, whose figures are invented.
 | Example | Input | Result |
 | --- | --- | --- |
 | A1 Short now | A port closed a day without enough supplies | `ShortNow`, the port, supplies, since that day. It is gone after the close of a day with enough |
-| A2 Short soon | A port uses 7 supplies a day more than it gets and has 50 | Its last whole day is the 7th, so the 8th closes short. With 8 days it is in the list on day 0, with 7 it is not |
+| A2 Short soon | A port uses 7 supplies a day, gets none and begins with 80 | 11 days take 77, so the 12th closes short. Asked at the start with 12 days it is in the list, with 11 it is not |
 | A3 Did not sail | A shipment of supplies whose sender keeps all back | `NotSailed` after the first midnight, with `CARGO_RESERVE` and the receiver. It is gone when the shipment is ended |
 | A4 A new ship | A hull is finished in the close of day 9, minute 12,960. News take 360 minutes | In the leader's list from minute 13,320 to 14,759, with the ship's name |
 | A5 News take time | A1 with news of 360 minutes | The leader's list changes 360 minutes after the port's own |
 | A6 Not for others | A fleet's post, a person, an unknown name | An empty list, and no overview |
-| A7 The overview | Two stations, one short, two shipments of which one found no fuel, two ships of which one sails | 2 stations, 1 in need, 1 of 2 sailed, 1 of 2 ships at sea |
+| A7 The overview | Two stations, one short, two shipments of which one kept its goods back, five ships of which one sails | 2 stations, 1 in need, 1 of 2 sailed, 1 of 5 ships at sea |
 | A8 A part sailed | A shipment of 5 of which 3 were there | Counts as sailed, and no alert |
 
 ## Tests besides

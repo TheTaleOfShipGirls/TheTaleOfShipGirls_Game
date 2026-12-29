@@ -20,6 +20,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
+## 2026-12-29 · What needs a leader now
+
+The new frame of the window asked for it. The [plan](plans/leader-alerts.md) has the rules. No page uses it yet.
+
+- `Campaign.Alerts` lists what is short, what soon will be, what did not sail and which ships are new. `Campaign.Overview` gives a few figures on a whole nation.
+- Both are gathered from what an office may read already, so they add no way to learn more, and nothing is saved.
+- They read every station of a nation, so a window asks after a midnight, news or an order, and keeps the answer.
+
 ## 2026-12-29 · What the cargo pages may ask
 
 B4 of the plan for [cargo](plans/cargo.md). Both answers were asked for by the author of the screens. No page uses them yet.

@@ -128,6 +128,29 @@ public sealed record GoodReading(string Good, string Name, string Unit, long Sto
 /// <param name="Day">The first day that closes with too little. It can be past already, if no news of that has come.</param>
 public sealed record ShortDay(string Good, long Day);
 
+/// <summary>What a leader or the office of a station can act on now.</summary>
+public enum AlertKind { ShortNow = 1, ShortSoon = 2, NotSailed = 3, ShipFinished = 4 }
+
+/// <param name="Station">Where it is: for a shipment the one that sends, for a ship her yard.</param>
+/// <param name="Day">Short since this day or from this day on, nothing sailed after this day, or the ship was finished on it.</param>
+/// <param name="Good">Null for a ship.</param>
+/// <param name="To">Who waits for the shipment. Null for any other kind, and so is the next one.</param>
+/// <param name="Code">Why nothing sailed, as in an <see cref="UnsentReading"/>.</param>
+/// <param name="Ship">Null for any other kind, and for a hull whose class gives no ship.</param>
+/// <param name="Hull">The class of the finished hull. Null for any other kind.</param>
+public sealed record Alert(AlertKind Kind, StationId Station, long Day, string? Good = null, StationId? To = null, string? Code = null, EscortId? Ship = null, string? Hull = null);
+
+/// <summary>How a nation stands, for all that its leader's office has heard.</summary>
+/// <param name="InNeed">Stations that are short of something.</param>
+/// <param name="Shipments">Standing shipments from her stations that were due at the last midnight of which she has heard.</param>
+/// <param name="Sailed">Those of them that sent something.</param>
+/// <param name="AtSea">Ships of which she has heard that they sailed, and not yet that they arrived.</param>
+public sealed record Overview(int Stations, int InNeed, int Shipments, int Sailed, int Ships, int AtSea, IReadOnlyList<GoodTotal> Goods);
+
+/// <summary>A good in all stations of a nation. The figures of one station are in a <see cref="GoodReading"/>. What is at sea is not in it.</summary>
+/// <param name="OldestDay">The oldest day that one of these stocks is from. Null without an economy.</param>
+public sealed record GoodTotal(string Good, string Name, string Unit, long Stock, long Makes, long Uses, long WorksTake, long WorksPut, long? OldestDay);
+
 /// <param name="Code">SHORT, WORKS_WAITING or YARD_WAITING.</param>
 /// <param name="Good">What is missing.</param>
 /// <param name="Since">The first day that closed with it.</param>

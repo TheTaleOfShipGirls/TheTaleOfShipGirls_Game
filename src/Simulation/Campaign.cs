@@ -22,6 +22,7 @@ public sealed class Campaign
     private readonly HistoryRules history;
     private readonly SupplyRules supply;
     private readonly CargoRules cargo;
+    private readonly LeaderRules leading;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -37,6 +38,7 @@ public sealed class Campaign
         cargo = new(map, offices, people);
         supply = new(scenario, offices, people, news, cargo);
         rules = new(map, offices, people, supply, cargo);
+        leading = new(scenario, offices, people, news, supply);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -299,6 +301,17 @@ public sealed class Campaign
 
     /// <summary>The same for all stations of which this office may read: a leader's office for those of its government, a station's for its own.</summary>
     public IReadOnlyDictionary<StationId, IReadOnlyList<ShortDay>> ShortDays(string office) => supply.ShortDays(state, office);
+
+    /// <summary>
+    /// What needs an office now, for all that it has heard: what is short, what will be within so many days, which shipments did not
+    /// sail, and which ships were finished of which it heard in the last 1,440 minutes. In this order. For a leader's office, or for
+    /// a station's own. Empty for anyone else. It counts days ahead, so ask after a midnight, news or an order and keep the answer,
+    /// and do not ask for each picture.
+    /// </summary>
+    public IReadOnlyList<Alert> Alerts(string office, int days) => leading.Alerts(state, office, days);
+
+    /// <summary>A few figures on all stations and ships of a leader's government. Null for anyone but her office. Ask as seldom as for <see cref="Alerts"/>.</summary>
+    public Overview? Overview(string office) => leading.Overview(state, office);
 
     /// <summary>
     /// The ships of an office's government: those of the scenario, and those that its yards have finished. Such a ship is on the list for

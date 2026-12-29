@@ -19,6 +19,7 @@ internal static class Figures
             case "records": Records(root); break;
             case "length": Length(root); break;
             case "world": World(); break;
+            case "leader": Leader(); break;
             default: return false;
         }
         return true;
@@ -208,6 +209,36 @@ internal static class Figures
             var most = kept[kept.Count * 95 / 100];
             Line($"the minute of midnight, days 32 to 365: median {kept[kept.Count / 2]:F1} ms, 95 of 100 below {most:F1} ms, longest {kept[^1]:F1} ms. "
                 + $"Target of {MidnightTarget} ms for 95 of 100: {(most <= MidnightTarget ? "met" : "NOT MET")}");
+        }
+    }
+
+    /// <summary>
+    /// What a window asks once a day, in a world of 96 stations with 290 standing shipments: for each of seven nations, and for one that
+    /// holds all of it, which is the most that there can be.
+    /// </summary>
+    private static void Leader()
+    {
+        const int stations = 96, ships = 300, shipments = 290;
+        foreach (var nations in new[] { 7, 1 })
+        {
+            var scenario = WithShipments(WithEconomy(WholeWorld(nations, stations, ships)));
+            var economy = scenario.Details!.Economy!;
+            var supplies = economy.Shipments!;
+            scenario = Scenario.From(scenario.Details with { Economy = economy with { Shipments = [.. supplies, .. supplies.Take(shipments - supplies.Length).Select(x => x with { Good = "fuel" })] } });
+            var campaign = Campaign.Start(scenario, 7);
+            // Every fifth station keeps all supplies back, so there is something to tell.
+            for (var station = 0; station < stations; station += 5)
+                if (campaign.Submit(new($"ps-{station:D2}", 1, new SetReserve(new($"st-{station:D2}"), "supplies", 1_000_000)) { InstructedBy = $"leader:n-{station % nations}" }) is { Rejection: { } code })
+                    throw new InvalidOperationException(code);
+            Shuttle(campaign, stations, ships, 600, [])(31);
+            Line($"-- {nations} nations, {stations} stations, {scenario.Details!.Economy!.Shipments!.Length} shipments, {ships} ships, day 31");
+            for (var nation = 0; nation < nations; nation++)
+            {
+                var office = $"leader:n-{nation}";
+                var seen = campaign.Overview(office)!;
+                Line($"{office}, {seen.Stations} stations: {campaign.Alerts(office, 15).Count} alerts {Several(() => campaign.Alerts(office, 15))}, the overview {Several(() => campaign.Overview(office))}, "
+                    + $"of these the days until a shortage {Several(() => campaign.ShortDays(office))}, {seen.Sailed} of {seen.Shipments} shipments sailed");
+            }
         }
     }
 
