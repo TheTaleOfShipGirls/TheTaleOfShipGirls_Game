@@ -28,6 +28,7 @@ Part C of the [station orders](plans/yard-orders.md), see the plan for [new ship
 - **Changed from the plan:** the office of her fleet hears of her too. The plan told only the yard's office and the leader, and then the one office that may order her would not have known her.
 - **The scenario is no longer the list of ships.** The core now says which ships an office knows, and the desk takes its list from there.
 - **A planted fault found a real one.** An officer who sailed beside a new ship did not have her on the list of ships. Now those who sail together know each other, and whoever reads that a convoy has sailed knows each of its ships.
+- **The review found two questions that stopped the program,** when the page for sending a new ship was opened, and when an office asked about an order while a ship it had not heard of was landing. A test now lets every office ask everything in random plays.
 - **Two findings of the review of standing shipments are closed here.** No test noticed when each port got all that a yard can load in a day. One does now. And an order for a standing shipment has the same upper limit as a scenario.
 
 ## 2026-12-28 · Cargo sails to other governments

@@ -166,7 +166,7 @@ public sealed class Campaign
         if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
         // Nobody has heard anything at a vacant post. Its leader asks for herself.
         if (people.HolderOf(state, office) is not { } person) return null;
-        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
+        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person, office)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
     }
 
     /// <summary>
@@ -176,8 +176,9 @@ public sealed class Campaign
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {
-        var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
-        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, decider), decider), decider), order, others);
+        var office = rules.AsItCounts(state, order).DecidingOffice;
+        var decider = people.HolderOf(state, office);
+        var (trial, number) = Trial(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, decider), decider), decider, office), order, others);
         if (number == 0) return OrderCodes.Command;
         trial.AdvanceTo(Now.Plus(1));
         // The newest entries are those of this one minute.
@@ -329,9 +330,10 @@ public sealed class Campaign
     /// </summary>
     public IReadOnlyList<Forecast> Forecast(Order order, params IReadOnlyList<Order> others)
     {
-        var decider = people.HolderOf(state, rules.AsItCounts(state, order).DecidingOffice);
+        var office = rules.AsItCounts(state, order).DecidingOffice;
+        var decider = people.HolderOf(state, office);
         var known = supply.AsKnownTo(news.AsKnownTo(state, decider), decider);
-        var (trial, number) = Trial(news.WithoutUnheard(known, decider), order, others);
+        var (trial, number) = Trial(news.WithoutUnheard(known, decider, office), order, others);
         if (number == 0) return [];
         var (commitments, promises) = people.Foreseeable(known, decider);
         var end = commitments.Select(x => x.Due).Concat(promises.Select(x => new SimTime(x.Deadline))).Append(Now.Plus(1)).Max();

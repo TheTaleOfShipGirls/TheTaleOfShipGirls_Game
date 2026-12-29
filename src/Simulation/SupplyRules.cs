@@ -457,8 +457,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
                     .Concat(daybook.Troubles.Select(x => (x.Station, x.Good, x.Since)))));
 
         // Every finished hull of the record is a ship if her class sails, and a yard needs its days for each.
-        bool AreShips(CampaignState state, EconomyRules rules) => state.Fleet.Built is var built && built.Values.All(x => x.Day >= 1 && x.Day <= state.Stores.Day
-                && rules.Stations.TryGetValue(new(x.Station), out var yard) && yard.HasYard && offices.GovernmentOf(new FleetId(x.Fleet)) == offices.GovernmentOf(new StationId(x.Station)))
+        bool AreShips(CampaignState state, EconomyRules rules) => state.Fleet.Built is var built
+            && built.Values.All(x => rules.Stations.TryGetValue(new(x.Station), out var yard) && yard.HasYard
+                && offices.GovernmentOf(new FleetId(x.Fleet)) == offices.GovernmentOf(new StationId(x.Station)))
             && built.Values.GroupBy(x => x.Station, StringComparer.Ordinal).All(yard => yard.OrderBy(x => x.Day).Aggregate((Day: 0L, IsRight: true), (last, x) => (x.Day, last.IsRight && x.Day - last.Day >= FewestDays(x.Hull)))
                 is var last && last.IsRight && !(state.Stores.Stations[new(yard.Key)].Job?.Order?.Since < last.Day * SimTime.MinutesPerDay))
             && state.Events.All.Where(x => x.Kind == EventKind.HullFinished).ToList() is var finished

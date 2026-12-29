@@ -21,7 +21,7 @@ With `samples/supply.json`, whose figures are invented, and a class of escorts t
 ## Choices
 
 - **Her identifier says where and when she was finished:** `ship:`, the station and the day. A yard finishes one hull at a time and a hull takes a day at least, so it is unique. The plan before this one had a running number for each class. Its gaps would have told of hulls that nobody has reported, as with cargo. No scenario can hold such an identifier, because a colon is not allowed there.
-- **`HullClass` gets `speedKnots` and `burnMilliPerNm`,** both or neither, in the ranges that a ship of the scenario has. One of the two alone is refused with `ECONOMY_HULL`.
+- **`HullClass` gets `speedKnots` and `burnMilliPerNm`,** both or neither, from 1 to 1,000,000 like every amount of the economy. (The plan said the ranges of a ship.) One of the two alone is refused with `ECONOMY_HULL`.
 - **The Fleet module owns the ships.** It holds those of the scenario and those that were built: `Built(Id, Hull, Fleet, Station, Day)`. Every rule asks it for a ship's fleet, speed and fuel, as today. The scenario stays what it was at the start.
 - **The hosts get a list.** `Campaign.Ships(office)` gives `ShipReading(Id, Fleet, SpeedKnots, BurnMilliPerNm, Hull, BuiltAt, Day)`, for ships of that government. The last three are empty for a ship of the scenario. A ship is on it for whoever was told that she is finished. Today the screens take this list from the scenario, and they have to take it from here.
 - **She has no name yet.** A screen can write her class and her yard, for example "Escort of Amber Quay, day 9". The name comes with her character.
@@ -62,4 +62,5 @@ Names, characters and awakening. More than one hull at a yard. Repair and scrapp
 - **The office of her fleet is told as well.** It is the one that may order her.
 - **In the last minute of a day** an order can already count on a ship that is due at the close, also for a leader who is elsewhere: she expects it. From the close on she waits for the news.
 - **Whoever sails with her, or reads that her convoy has sailed, knows her** before the news of the yard come.
+- **The review found two errors that stopped the program:** the page for sending a new ship, and the check of an order by an office that had not heard of a ship at sea whose sailing was no longer news to anyone. It also found that the check for a vacant post told of an unheard ship. All three are fixed and tested.
 - **A known limit:** a person who saw her in port and leaves again before the news come does not have her on the list until then.

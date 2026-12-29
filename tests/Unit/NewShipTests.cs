@@ -27,6 +27,19 @@ public class NewShipTests
     /// <summary>The sample. The leader is where the yard is not.</summary>
     private static ScenarioV2 Sample(int delay = 360, string leaderAt = "st-a2") => Sailing(CargoTests.Sample(delay, leaderAt));
 
+    /// <summary>The sample with hulls of three days and enough steel for twenty.</summary>
+    private static ScenarioV2 Quick(ScenarioV2 file) => file with
+    {
+        Economy = file.Economy! with
+        {
+            Plan = file.Economy.Plan with
+            {
+                Classes = [.. file.Economy.Plan.Classes.Select(x => x.HasYard ? x with { Opening = new Dictionary<string, long>(x.Opening) { ["steel"] = 60, ["fuel"] = 900 } } : x)],
+                Hulls = [new("escort", "steel", new(3, 1), new(2, 1))]
+            }
+        }
+    };
+
     private static Campaign Start(ScenarioV2? file = null) => Campaign.Start(Scenario.From(file ?? Sample()), 7);
 
     private static Campaign At(Campaign campaign, long minute)
@@ -232,6 +245,49 @@ public class NewShipTests
         Assert.NotNull(Known(campaign, "po-a3"));
     }
 
+    /// <summary>Everyone who is told of the sailing is there and reads of it at once, so no news of it is on the way. A third port still has not heard of her, and its questions need an answer.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_third_port_can_ask_while_an_unheard_ship_lands(bool convoy, bool another)
+    {
+        var file = CargoTests.ThreePorts();
+        string Holder(Post post) => post.Id switch { Harbor => "ch-a1", "po-a3" => "ch-a3", _ => post.Holder! };
+        var campaign = Give(Start(Sailing(file with
+        {
+            NewsDelay = 1440,
+            // Judged in the trial of the second question.
+            Fixture = file.Fixture! with { Promises = [.. file.Fixture.Promises.Select(x => x with { Deadline = 9 * (int)Day + 601 })] },
+            Posts = [.. file.Posts.Select(x => x with { Holder = Holder(x) })],
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a4" ? x with { Station = "st-a3" } : x)]
+        })), Yard, Escort);
+        At(campaign, 9 * Day - 1);
+        At(Give(campaign, Fleet, convoy ? new SailConvoy(new("cv-1"), another ? [First, new("sh-a2")] : [First]) : Send(First)), 9 * Day);
+        Assert.Null(Refusal(campaign));
+        foreach (var minute in new[] { 1L, 600, 1199, 1200, 1300 })
+        {
+            At(campaign, 9 * Day + minute);
+            Assert.Null(Known(campaign, "po-a3"));
+            Assert.Null(campaign.Preview(new SetReserve(new("st-a3"), "supplies", 1), "po-a3"));
+            Assert.Equal(OrderCodes.UnknownEscort, campaign.Preview(new Order("po-a3", 9, Send(First))));
+            _ = campaign.Forecast(new Order("po-a3", 9, new SetReserve(new("st-a3"), "supplies", 1)));
+        }
+    }
+
+    /// <summary>A post without a holder has heard nothing, and its check names no ship that its list does not have.</summary>
+    [Fact]
+    public void The_check_for_a_vacant_post_tells_of_no_unheard_ship()
+    {
+        var file = CargoTests.ThreePorts();
+        var campaign = Start(Sailing(file with { NewsDelay = 1440, Posts = [.. file.Posts.Select(x => x.Id == "po-a3" ? x with { Holder = null } : x)] }));
+        At(Give(campaign, Yard, Escort), 9 * Day);
+        Assert.Null(Known(campaign, "po-a3"));
+        Assert.Equal(OrderCodes.UnknownEscort, campaign.Preview(new Order("po-a3", 1, Send(First))));
+        Assert.NotNull(Known(At(campaign, 10 * Day), "po-a3"));
+        Assert.Equal(OrderCodes.NotAuthorized, campaign.Preview(new Order("po-a3", 1, Send(First))));
+    }
+
     /// <summary>A post that nobody holds has only what its office was told.</summary>
     [Fact]
     public void An_office_without_a_holder_has_its_list_too()
@@ -341,6 +397,83 @@ public class NewShipTests
         Assert.True(built > 20 && sailed > 15 && inConvoy > 1, $"{built} {sailed} {inConvoy}");
     }
 
+    /// <summary>
+    /// Three ports, officers in any posts, some of them vacant. Every office and person asks about everything in each round. All have an
+    /// answer, and the check of an order knows exactly the ships that are on the list of the office.
+    /// </summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void Every_office_can_ask_everything_at_any_time(int delay)
+    {
+        var (unheard, atSea) = (0, 0);
+        for (var seed = 0; seed < 25; seed++)
+        {
+            var random = new Random(seed);
+            var file = Sailing(Quick(CargoTests.ThreePorts()));
+            var officers = new[] { "ch-a1", "ch-a2", "ch-a3", "ch-a4", null };
+            random.Shuffle(officers);
+            var posts = file.Posts.Where(x => x.Id.StartsWith("po-a", StringComparison.Ordinal)).Select(x => x.Id).ToList();
+            var ports = new[] { Home, Away, new("st-a3") };
+            file = file with
+            {
+                NewsDelay = delay, HistoryDays = 1 + seed % 3,
+                Posts = [.. file.Posts.Select(x => posts.IndexOf(x.Id) is >= 0 and var index ? x with { Holder = officers[index] } : x)],
+                Escorts = [.. file.Escorts.Select(x => x.Id is "sh-a3" or "sh-a4" ? x with { Station = random.GetItems(ports, 1)[0].Value } : x)]
+            };
+            var campaign = Start(file);
+            string[] asking = [.. posts, Leader, "ch-a0", .. officers.OfType<string>()];
+            for (var round = 0; round < 40; round++)
+            {
+                var ships = campaign.State.Fleet.Escorts.Where(x => x.Value.Station is not null && campaign.State.Fleet.FleetOf(x.Key).Value == "fl-a").Select(x => x.Key).ToArray();
+                if (ships.Length > 0)
+                {
+                    Command move = random.Next(5) == 0 ? new SailConvoy(new("cv-1"), [.. ships.Where(x => campaign.State.Fleet.Escorts[x].Station == Home).TakeLast(1 + round % 2)])
+                        : random.Next(3) == 0 ? new MoveFleet(new("fl-a"), Home, ports[random.Next(1, 3)]) : Send(ships[^random.Next(1, Math.Min(3, ships.Length + 1))], ports[random.Next(3)]);
+                    Give(campaign, Fleet, move, Leader);
+                }
+                if (campaign.Preview(Escort, Yard) is null) Give(campaign, Yard, Escort, Leader);
+                At(campaign, campaign.Now.Minutes + (random.Next(3) == 0 ? Day - campaign.Now.Minutes % Day : random.Next(1, 900)));
+                foreach (var office in asking)
+                {
+                    var known = campaign.Ships(office).Select(x => x.Id).ToHashSet();
+                    foreach (var from in ports) if (campaign.Moves(office, new("fl-a"), from) is { } moves) Assert.All(moves.Ships, x => Assert.Contains(x, known));
+                    foreach (var command in new Command[] { new SetReserve(new("st-a3"), "supplies", 1), new MoveFleet(new("fl-a"), Home, Away), new SailConvoy(new("cv-1"), [new("sh-a2")]) })
+                        _ = (campaign.Preview(new Order(office, 99, command)), campaign.Forecast(new Order(office, 99, command)));
+                    foreach (var (ship, _) in campaign.State.Fleet.Built)
+                    {
+                        Assert.Equal(!known.Contains(ship), campaign.Preview(new Order(office, 99, Send(ship))) == OrderCodes.UnknownEscort);
+                        if (known.Contains(ship)) continue;
+                        unheard++;
+                        if (campaign.State.Fleet.Escorts[ship].Voyage is not null) atSea++;
+                    }
+                }
+            }
+        }
+        Assert.True(unheard > 100 && atSea > 20, $"{unheard} {atSea}");
+    }
+
+    /// <summary>Two classes. Each ship sails as her own class says, and two that sail together at the pace of the slower one know each other.</summary>
+    [Fact]
+    public void Each_class_sails_in_its_own_way()
+    {
+        var file = Quick(CargoTests.ThreePorts());
+        var plan = file.Economy!.Plan;
+        var scenario = file with { NewsDelay = 1440, Economy = file.Economy with { Plan = plan with { Hulls = [plan.Hulls[0] with { Id = "slow", SpeedKnots = 6, BurnMilliPerNm = 90 }, plan.Hulls[0] with { SpeedKnots = 20, BurnMilliPerNm = 30 }] } } };
+        var campaign = Give(Start(scenario), Yard, Escort);
+        var days = plan.Hulls[0].Terms.Days;
+        Give(At(campaign, days * Day), Yard, Escort with { Hull = "slow" });
+        At(campaign, 2 * days * Day);
+        EscortId fast = new($"ship:st-a1:{days}"), slow = new($"ship:st-a1:{2 * days}");
+        Assert.Equal([(fast, 20, 30), (slow, 6, 90)], campaign.Ships(Yard).Where(x => x.Hull is not null).Select(x => (x.Id, x.SpeedKnots, x.BurnMilliPerNm)));
+        var reloaded = Campaign.Load(Scenario.From(scenario), campaign.Save());
+        Assert.Equal(campaign.Ships(Yard), reloaded.Ships(Yard));
+        // The officer's ship makes 12 knots, the new one 6, and she sees her beside her.
+        At(Give(campaign, Fleet, new MoveFleet(new("fl-a"), Home, Away)), 2 * days * Day + 1);
+        Assert.Equal((null, 6), (campaign.State.Fleet.Escorts[slow].Voyage!.Pace, campaign.State.Fleet.Escorts[new("sh-a1")].Voyage!.Pace));
+        Assert.NotNull(Known(campaign, "po-a3", slow));
+    }
+
     // The screens
 
     /// <summary>The leader's own facts come from the same list, so a page has the ship from the minute of the news.</summary>
@@ -433,31 +566,78 @@ public class NewShipTests
         Refused(state => state["events"]!.AsArray().First(x => (int)x!["kind"]! == (int)EventKind.HullFinished)!["facts"]!["subject"] = "raft");
     }
 
-    /// <summary>Without the record of those days only the days of the yard can tell. After a project a hull takes two.</summary>
+    /// <summary>Without the record of those days only the days of the yard can tell. After a project a hull takes two. The last two are in days whose record is kept, and that has no such ship.</summary>
     [Theory]
-    [InlineData(0, 1)]
-    [InlineData(1, 4)]
-    [InlineData(1, 40)]
-    public void A_yard_needs_its_days_for_each_ship(int ship, int day)
+    [InlineData(3, 1)]
+    [InlineData(6, 4)]
+    [InlineData(6, 20)]
+    [InlineData(6, 40)]
+    public void A_yard_needs_its_days_for_each_ship(int day, int changed)
     {
         var scenario = Scenario.From(World() with { HistoryDays = 1 });
         var campaign = Give(Campaign.Start(scenario, 7), Yard, Escort);
         Give(At(campaign, 3 * Day), Yard, Escort);
-        var file = JsonNode.Parse(At(campaign, 20 * Day).Save())!;
-        Campaign.Load(scenario, Sealed(file));
-        var old = $"ship:st-a1:{(ship == 0 ? 3 : 6)}";
-        file["state"]!["builtShips"]![ship]!["day"] = day;
-        file["state"]!["escorts"]!.AsArray().Single(x => (string?)x!["id"] == old)!["id"] = $"ship:st-a1:{day}";
-        Campaign.Load(scenario, Sealed(With(file, ship == 0 ? 3 : 6)));
-        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(With(file, day)))).Message);
+        Refused(scenario, At(campaign, 20 * Day), $"\"day\":{day}", $"\"day\":{changed}", $"ship:st-a1:{day}", $"ship:st-a1:{changed}");
+    }
 
-        JsonNode With(JsonNode file, int changed)
-        {
-            var other = JsonNode.Parse(file.ToJsonString())!;
-            other["state"]!["builtShips"]![ship]!["day"] = changed;
-            other["state"]!["escorts"]!.AsArray().Single(x => (string?)x!["id"] == $"ship:st-a1:{day}")!["id"] = $"ship:st-a1:{changed}";
-            return other;
-        }
+    /// <summary>The record of those days is cut, so nothing but the check of the ships themselves can notice these.</summary>
+    [Theory]
+    [InlineData("\"station\":\"st-a1\",\"day\":3", "\"station\":\"st-a2\",\"day\":3", "ship:st-a1:3", "ship:st-a2:3")] // No yard there.
+    [InlineData("\"day\":3,\"hull\":\"escort\",\"fleet\":\"fl-a\"", "\"day\":3,\"hull\":\"escort\",\"fleet\":\"fl-b\"", "", "")] // Of another government.
+    [InlineData("\"station\":\"st-a1\",\"day\":3", "\"station\":\"st-b1\",\"day\":3", "ship:st-a1:3", "ship:st-b1:3")] // Built by one, sailing for another.
+    [InlineData("\"day\":6", "\"day\":12", "ship:st-a1:6", "ship:st-a1:12")] // Finished while the yard was at the next hull.
+    public void A_ship_that_cannot_be_is_refused_after_the_record_is_cut(string field, string changed, string name, string renamed)
+    {
+        var file = World();
+        var plan = file.Economy!.Plan;
+        var scenario = Scenario.From(file with { HistoryDays = 1, Economy = file.Economy with { Plan = plan with { Hulls = [.. plan.Hulls, plan.Hulls[0] with { Id = "barge", Terms = new(9, 1), AfterProject = new(9, 1) }] } } });
+        var campaign = Give(Campaign.Start(scenario, 7), Yard, Escort);
+        Give(At(campaign, 3 * Day), Yard, Escort);
+        At(Give(At(campaign, 10 * Day + 1), Yard, Escort with { Hull = "barge" }), 18 * Day);
+        Assert.NotNull(campaign.Read(Yard, Home)!.Hull);
+        Refused(scenario, campaign, field, changed, name, renamed);
+    }
+
+    /// <summary>A long voyage outlives the record of the day on which she was finished.</summary>
+    [Fact]
+    public void A_ship_that_sailed_before_she_was_finished_is_refused()
+    {
+        var file = World();
+        var scenario = Scenario.From(file with { HistoryDays = 1, Routes = [.. file.Routes.Select(x => x with { DistanceNm = 2400 })] });
+        var campaign = Give(Campaign.Start(scenario, 7), Yard, Escort);
+        At(Give(At(campaign, 3 * Day), Fleet, Send(new("ship:st-a1:3"))), 8 * Day);
+        Assert.NotNull(campaign.State.Fleet.Escorts[new("ship:st-a1:3")].Voyage);
+        Refused(scenario, campaign, "\"day\":3", "\"day\":4", "ship:st-a1:3", "ship:st-a1:4");
+    }
+
+    /// <summary>Of a class without a speed no report names a ship.</summary>
+    [Fact]
+    public void A_report_with_a_ship_that_is_none_is_refused()
+    {
+        var scenario = Scenario.From(Sailing(World(), null, null));
+        var campaign = At(Give(Campaign.Start(scenario, 7), Yard, Escort), 4 * Day);
+        var file = JsonNode.Parse(campaign.Save())!;
+        Campaign.Load(scenario, Sealed(file));
+        file["state"]!["events"]!.AsArray().Single(x => (int)x!["kind"]! == (int)EventKind.HullFinished)!["facts"]!["ship"] = "sh-a1";
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(file))).Message);
+    }
+
+    /// <summary>Change one field of the list of ships, and her name everywhere.</summary>
+    private static void Refused(Scenario scenario, Campaign campaign, string field, string changed, string name, string renamed)
+    {
+        var file = JsonNode.Parse(campaign.Save())!;
+        Campaign.Load(scenario, Sealed(file));
+        var ships = file["state"]!["builtShips"]!.ToJsonString();
+        Assert.Contains(field, ships, StringComparison.Ordinal);
+        file["state"]!["builtShips"] = JsonNode.Parse(ships.Replace(field, changed, StringComparison.Ordinal));
+        if (name != "") file = JsonNode.Parse(file.ToJsonString().Replace($"\"{name}\"", $"\"{renamed}\"", StringComparison.Ordinal))!;
+        // A save is written in the order of the names, and one in another order is refused for that alone.
+        Sort("escorts", x => (string)x["id"]!);
+        Sort("builtShips", x => $"ship:{x["station"]}:{x["day"]}");
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(file))).Message);
+
+        void Sort(string list, Func<JsonNode, string> name) =>
+            file["state"]![list] = new JsonArray([.. file["state"]![list]!.AsArray().Select(x => x!.DeepClone()).OrderBy(name, StringComparer.Ordinal)]);
     }
 
     private static void Refused(Action<JsonNode> damage)

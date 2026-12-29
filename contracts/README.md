@@ -50,7 +50,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `plan.shipGood`, `plan.workGood` | What ships burn. What a station needs to work at all: if it is short of it, its works and its yard rest that day |
 | `plan.classes[]` | `id`, and for each station of the class: `makes` and `uses` a day, `opening` (the stock at the start), `reserve` (kept back from departing ships at the start), `full` (it makes no more above this), `hasYard`, and `worksPerDay`, the most its works put out in a day. All are required. Optional is `shippingPerDay`, the most that may leave as cargo in a day, all goods and destinations together. Without it nothing leaves, and with it the plan needs `shipping` |
 | `plan.works` | Optional. One batch of the works: `input`, `inputAmount`, `output`, `outputAmount` |
-| `plan.hulls[]` | Required, can be empty. `id`, `material`, and `terms` and `afterProject`, each with `days` and `perDay`: what a hull takes before and after its government's project. Optional are `speedKnots` and `burnMilliPerNm`, as for a ship, both or neither: then a finished hull is a ship of the fleet that was named. Without them it is only reported. Saves belong to a file with the same values |
+| `plan.hulls[]` | Required, can be empty. `id`, `material`, and `terms` and `afterProject`, each with `days` and `perDay`: what a hull takes before and after its government's project. Optional are `speedKnots` and `burnMilliPerNm`, both or neither, from 1 to 1,000,000: then a finished hull is a ship of the fleet that was named, from the close of the day on which she is finished. She lies at the yard's station and her identifier is `ship:<station>:<day>`, for example `ship:st-a1:9`. The first day is 1. Orders name her by it in `escort` and `escorts`. Without them it is only reported. Saves belong to a file with the same values |
 | `plan.project` | Optional. `days`, and then `amount` of `good`. |
 | `plan.awakening` | Optional. `good` and `amount` that an awakening costs. Nothing awakens yet |
 | `plan.shipping` | Optional. The merchant ships that carry cargo: `speedKnots`, and `burnMilliPerNm`, thousandths of the fuel for each nautical mile. A sailing burns the fuel for the whole way when it leaves, rounded up |
@@ -92,7 +92,7 @@ A developer format for tests and comparisons, not for published data. It has no 
 | Keep any good back | `issuer`, `station`, `good`, `amount` | The post of that station. For what ships burn it is the same order as the one above |
 | Lay down a hull | `issuer`, `station`, `hull`: its class, `fleet`: the one it will join | The post of that station |
 | Send cargo | `issuer`, `station`, `destination`, `cargo`: an object from good to amount | The post of `station` |
-| Set a standing shipment | `issuer`, `station`, `destination`, `good`, `amount`: every day, and 0 ends it | The post of `station` |
+| Set a standing shipment | `issuer`, `station`, `destination`, `good`, `amount`, up to 1,000,000: every day, and 0 ends it | The post of `station` |
 | Begin the project | `issuer`, `project`: the station that receives the yield | The leader |
 | Rank a fleet | `issuer`, `fleet`, `priority`: any integer, higher first, 0 at the start | The leader |
 | Delegate a fleet | `issuer`, `fleet`, `delegation`: `delegated`, or `limited` as at the start | The leader |

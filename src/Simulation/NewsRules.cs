@@ -160,7 +160,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
             if (move is { Kind: EventKind.Departed, Facts.Convoy: { } convoy }) sailed.Add(convoy);
         }
         return [.. open.Where(x => !(x.Sailed.Facts.Convoy is { } convoy && sailed.Contains(convoy)) && !x.Ships.Any(ship => known.GetValueOrDefault(ship) > x.Sailed.Id
-            || here is not null && here != x.Sailed.Facts.From && state.Fleet.Escorts[ship].Station?.Value == here)).Select(x => x.Sailed)];
+            || here is not null && here != x.Sailed.Facts.From && state.Fleet.Escorts.GetValueOrDefault(ship)?.Station?.Value == here)).Select(x => x.Sailed)];
     }
 
     /// <summary>The ship of a sailing, and all others if it was a convoy's.</summary>
@@ -205,22 +205,38 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// <summary>
     /// For the trial of an order this person thinks of: ships whose sailing is still news to come lie in the port where she last
     /// knew them, their convoys have not sailed, and the posts are held as she was told. A ship that she believes to be at sea is
-    /// not put anywhere else.
+    /// not put anywhere else. A new ship of which she has not heard is in none of it.
     /// </summary>
-    public CampaignState WithoutUnheard(CampaignState state, string? person)
+    /// <param name="office">The one that decides. If nobody holds it, only the new ships are left out.</param>
+    public CampaignState WithoutUnheard(CampaignState state, string? person, string office)
     {
-        if (Delay == 0 || person is null) return state;
+        if (Delay == 0) return state;
+        var unknown = UnheardShips(state, person, office).ToHashSet();
+        if (person is null) return Without(state, unknown);
         var unheard = Unheard(state, person, state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.Departed));
         // A ship can sail more than once in the time that news take. The first of these sailings tells where she lay.
         var ports = unheard.DistinctBy(x => x.Facts.Ship).ToDictionary(x => new EscortId(x.Facts.Ship!), x => new StationId(x.Facts.From!));
         var convoys = unheard.Select(x => x.Facts.Convoy).OfType<string>().Select(x => new ConvoyId(x)).ToHashSet();
-        return state with
+        return Without(state with
         {
-            Fleet = UnheardShips(state, person).Aggregate(ports.Aggregate(state.Fleet, (fleet, x) => fleet.PutBack(x.Key, x.Value)), (fleet, ship) => fleet.Without(ship)),
+            Fleet = ports.Aggregate(state.Fleet, (fleet, x) => fleet.PutBack(x.Key, x.Value)),
             Convoys = convoys.Aggregate(state.Convoys, (all, convoy) => all.Without(convoy)),
             Schedule = state.Schedule.Pending.Values.Where(x => x is EscortDue due && ports.ContainsKey(due.Escort) || x is ConvoyDue lead && convoys.Contains(lead.Convoy))
                 .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item)),
             Posts = PostsKnownTo(state, person)
+        }, unknown);
+    }
+
+    /// <summary>These ships do not exist: they land nowhere, and a convoy has only its others, or did not sail.</summary>
+    private static CampaignState Without(CampaignState state, HashSet<EscortId> ships)
+    {
+        var convoys = ships.Aggregate(state.Convoys, (all, ship) => all.Without(ship));
+        return state with
+        {
+            Fleet = ships.Aggregate(state.Fleet, (fleet, ship) => fleet.Without(ship)),
+            Convoys = convoys,
+            Schedule = state.Schedule.Pending.Values.Where(x => x is EscortDue due && ships.Contains(due.Escort) || x is ConvoyDue lead && !convoys.Voyages.ContainsKey(lead.Convoy))
+                .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item))
         };
     }
 
