@@ -3,12 +3,14 @@
 What must not stand in public is put together here from parts, so that the gate does not find it in this file."""
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -77,7 +79,7 @@ class Repository(unittest.TestCase):
 
     def test_an_emptied_file_counts_as_a_deleted_one(self):
         self.write("src/Simulation/Rules.cs", "")
-        self.write("docs/engineering.md", " \n\n")
+        self.write("docs/engineering.md", "\ufeff" + " \n" * 200)
         self.write("src/Hosts/Desk/Board.cs", "one\n")
         self.write("new.txt", "")
         head = self.commit("Empty")
@@ -175,6 +177,31 @@ class Repository(unittest.TestCase):
         self.write("new.txt", "new\n")
         self.assertFalse(gate.is_that_of(self.repo, self.base, "docs/engineering.md"))
         self.assertFalse(gate.is_that_of(self.repo, self.base, "new.txt"))
+
+    def compared(self, main, head):
+        """Compare two commits with a dotnet that knows only what the test tells it."""
+        self.write("dotnet", "#!/bin/sh\n[ $1 != build ] || { echo no such luck; exit $(cat code); }\ncat list\n")
+        (self.repo / "dotnet").chmod(0o755)
+        for name, (code, methods) in {"main": main, "head": head}.items():
+            self.write("code", str(code))
+            self.write("list", "\x1b[0m" + json.dumps([{"Class": "A", "Method": method, "DisplayName": method} for method in methods]) + "\x1b[0m")
+            commit = self.commit(name)
+            base = commit if name == "main" else base
+        tree = self.repo.parent / "tree"
+        self.git("worktree", "add", "--detach", str(tree), commit)
+        with mock.patch.dict(os.environ, {"PATH": f"{self.repo}{os.pathsep}{os.environ['PATH']}"}):
+            return gate.compare_tests(tree, base, dict(os.environ))
+
+    def test_the_tests_of_main_are_listed_from_its_own_build(self):
+        self.assertEqual(("tests", False, "1 cases are listed, 2 in main; 1 methods of main are gone", ["A.Two"]),
+                         self.compared((0, ["One", "Two"]), (0, ["One"])))
+
+    def test_a_main_that_does_not_build_is_a_finding_that_can_be_accepted(self):
+        row = self.compared((1, ["One"]), (0, ["One"]))
+        self.assertEqual(("tests", False), row[:2])
+        self.assertIn("no such luck", str(row[3]))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, gate.show([row], ["tests"]))
 
     def played(self, script, compare=None):
         """Run the check of a commit whose tools/check.sh is the given script."""

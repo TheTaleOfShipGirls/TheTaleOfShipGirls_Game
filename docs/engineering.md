@@ -25,7 +25,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 Several checks at once on one computer were the main reason why one took 10 to 15 minutes. Alone it takes two to three.
 
 - **The turn is a lock of the system and not a file that has to be deleted.** The process of the check holds it, and what it starts does not. It is free as soon as that process has ended, also when it was killed. The file only says who has it.
-- **Waiting ends after 30 minutes.** Then the check runs beside the other and says so. The same happens if the file cannot be opened. A check is never refused because of the turn.
+- **Waiting ends when one check has had the turn for 30 minutes.** Then the next runs beside it and says so. The same happens if the file cannot be opened. A check is never refused because of the turn.
 - **The order is not kept.** Those who wait look once a second, and whoever looks first is next.
 - **The gate sees two more things.** A file of `main` that was emptied counts as a deleted one. The unit tests are listed for the head and for `main`, and fewer cases are off. Cases that a test makes only when it runs are not listed.
 

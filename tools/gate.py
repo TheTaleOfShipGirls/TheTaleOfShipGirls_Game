@@ -81,8 +81,9 @@ def emptied(repo, base, head, paths):
         # A submodule has no size.
         sizes.append({path: int(about.split()[3]) for about, path in rows if about.split()[3] != "-"})
     before, after = sizes
-    small = [path for path in paths if before.get(path) and after.get(path, 100) < 100]
-    return [path for path in small if not git("show", f"{head}:{path}", cwd=repo).strip() and git("show", f"{start}:{path}", cwd=repo).strip()]
+    # A file of only blanks is small. The mark at the start of some text files is a blank too.
+    small = [path for path in paths if before.get(path) and after.get(path, 10_000) < 10_000]
+    return [path for path in small if not git("show", f"{head}:{path}", cwd=repo).strip("\ufeff \t\r\n") and git("show", f"{start}:{path}", cwd=repo).strip("\ufeff \t\r\n")]
 
 
 def half(path):
@@ -235,9 +236,14 @@ def listed(tree, environment):
 def compare_tests(tree, base, environment):
     """List the tests of the head, which the check has built, and then those of main in the same tree."""
     head = listed(tree, environment)
-    git("checkout", "--quiet", "--force", "--detach", base, cwd=tree)
-    run("dotnet", "build", "tests/Unit", cwd=tree, env=environment)
-    return judge_tests(listed(tree, environment), head)
+    try:
+        git("checkout", "--quiet", "--force", "--detach", base, cwd=tree)
+        run("dotnet", "build", "tests/Unit", cwd=tree, env=environment)
+        main = listed(tree, environment)
+    except Stop as stop:
+        # So that a pull request that repairs main can be accepted.
+        return "tests", False, "those of main could not be listed", str(stop).splitlines()[-5:]
+    return judge_tests(main, head)
 
 
 def tool(name, usual):
