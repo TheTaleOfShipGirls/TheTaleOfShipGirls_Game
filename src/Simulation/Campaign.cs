@@ -160,13 +160,13 @@ public sealed class Campaign
         if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
         // Nobody has heard anything at a vacant post. Its leader asks for herself.
         if (people.HolderOf(state, office) is not { } person) return null;
-        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person)), offices.PostOf(fleet.Value), fleet, from);
+        return rules.Moves(WhenOrdersAct(news.WithoutUnheard(supply.AsKnownTo(news.AsKnownTo(state, person), person), person)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
     }
 
     /// <summary>
     /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
     /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port, and one that is late unheard as in time. The order
-    /// itself can then still be refused.
+    /// itself can then still be refused, or pass where this names a code: a ship that is late unheard counts as arrived, and would need fuel.
     /// </summary>
     public string? Preview(Order order, params IReadOnlyList<Order> others)
     {

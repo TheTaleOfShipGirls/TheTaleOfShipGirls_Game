@@ -281,14 +281,15 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         : state.Fleet.Refusal(map, first, move.To) ?? DepartureRefusal(state, first, move.To, move);
 
     /// <summary>What it would take to move these ships, which lie in one station, and what would refuse it.</summary>
-    public FleetMoves Moves(CampaignState state, string office, FleetId fleet, StationId from)
+    /// <param name="isInstruction">Whether the leader asks. She may order a fleet whose post nobody holds.</param>
+    public FleetMoves Moves(CampaignState state, string office, FleetId fleet, StationId from, bool isInstruction)
     {
         var ships = state.Fleet.ShipsIn(from, fleet);
         return new(ships, ships.IsEmpty ? [] : [.. state.Stores.Stations.Keys.Where(to => to != from).Select(to =>
         {
             var command = new MoveFleet(fleet, from, to);
             return new MoveOffer(to, map.Way(from, to) is { } way && Need(state, command).Tonnes is var fuel ? new(way.Past, way.Miles,
-                Operations.Fleet.TravelMinutes(way.Miles, ships.Min(state.Fleet.Speed)), fuel, state.Stores.Stations[from].Stock[state.Stores.ShipGood] - fuel) : null, Refusal(state, office, command));
+                Operations.Fleet.TravelMinutes(way.Miles, ships.Min(state.Fleet.Speed)), fuel, state.Stores.Stations[from].Stock[state.Stores.ShipGood] - fuel) : null, Refusal(state, office, command, isInstruction));
         }).OrderBy(x => x.Way?.Miles ?? int.MaxValue).ThenBy(x => x.To)]);
     }
 

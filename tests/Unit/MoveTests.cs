@@ -244,7 +244,20 @@ public class MoveTests
     {
         var campaign = Start(TwoFleets("sh-a3"));
         Assert.Null(campaign.Moves(OtherPost, new("fl-e"), A));
-        Assert.Equal(["sh-a3"], campaign.Moves(Leader, new("fl-e"), A)!.Ships.Select(x => x.Value));
+        var moves = campaign.Moves(Leader, new("fl-e"), A)!;
+        Assert.Equal(["sh-a3"], moves.Ships.Select(x => x.Value));
+
+        // What she is offered is what the check and the order say, also where nobody holds the post.
+        foreach (var offer in moves.Offers)
+        {
+            var order = new Order(OtherPost, 1, new MoveFleet(new("fl-e"), A, offer.To)) { InstructedBy = Leader };
+            Assert.Equal((offer.To, offer.Refusal), (offer.To, campaign.Preview(order)));
+            var truth = Start(TwoFleets("sh-a3"));
+            At(Give(truth, OtherPost, order.Command, Leader), 1);
+            Assert.Equal((offer.To, offer.Refusal), (offer.To, Refusal(truth)));
+        }
+        Assert.Contains(moves.Offers, x => x.Refusal is null);
+        Assert.Contains(moves.Offers, x => x.Refusal == OrderCodes.ForeignDestination);
     }
 
     /// <summary>The convoy is late, and the leader reads of it six hours later. Until then neither the offer nor the check tells.</summary>
