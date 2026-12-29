@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Maritime.Simulation.Kernel;
 
 /// <summary>Order of work within one minute. The numbers are saved, so never reuse one. 1 to 6 were used up to format 5.</summary>
-public enum Phase { Completion = 10, Loss = 20, DayEnd = 30, Command = 40, Deadline = 50, Planning = 60, Report = 70 }
+public enum Phase { Completion = 10, Loss = 20, DayEnd = 30, Command = 40, Shipment = 45, Deadline = 50, Planning = 60, Report = 70 }
 
 public readonly record struct EventKey(SimTime Time, Phase Phase, string Source, long Sequence) : IComparable<EventKey>
 {

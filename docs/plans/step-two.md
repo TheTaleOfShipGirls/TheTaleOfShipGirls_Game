@@ -31,7 +31,7 @@ Pull request 4 comes in small parts. The first is the frame: who the player is, 
 | Fitness | Two officers with 10.8 and 10.0 | "Little to choose" |
 | Appointment | Teal is appointed and still at sea, then Lark is appointed to the same post | Teal and the leader read that her appointment was overtaken |
 | Authority | A fleet sets a station's reserve from 60 to 40 | `NOT_AUTHORIZED`, still 60 |
-| Authority | The leader instructs a station without a commander | `OFFICE_VACANT`, still 60 |
+| Authority | A station without a commander gives an order by itself | `OFFICE_VACANT`, still 60. The leader's instruction to it is carried out (changed 2026-12-28, see [ADR-0006](../adr/0006-people-and-promises.md)) |
 | News | A convoy is interrupted at 15000, the delay is 360 | Aboard it is known at 15000, to the leader at 15360 |
 | Delegation | Delegated, and the convoy leaves an officer's meeting unkept | The meeting is missed and the leader is not at fault |
 

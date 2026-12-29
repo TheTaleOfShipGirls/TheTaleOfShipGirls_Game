@@ -489,7 +489,8 @@ public class PeopleTests
         Assert.Equal(["ch-a0", "ch-a2", Commander, Leader, Harbor, Receiver], Knowing(campaign, set));
         Assert.Equal(OrderCodes.Vacant, campaign.Preview(new SetFuelReserve(new("st-a2"), 5), Receiver));
         Assert.Equal(OrderCodes.Vacant, Refused(Do(campaign, 1500, Receiver, new SetFuelReserve(new("st-a2"), 5))));
-        Assert.Equal(OrderCodes.Vacant, Refused(Do(campaign, 1600, Receiver, new SetFuelReserve(new("st-a2"), 5), instructed: true)));
+        // The leader acts for a post that nobody holds.
+        Assert.Equal(5, Do(campaign, 1600, Receiver, new SetFuelReserve(new("st-a2"), 5), instructed: true).View().Stations.Single(x => x.Id.Value == "st-a2").Reserve);
         Assert.Equal(OrderCodes.AlreadyAppointed, campaign.Preview(new AppointOfficer(Commander, Harbor), Leader));
         // Going to sea does not cost her the post.
         Assert.Equal(Commander, Held(At(Do(campaign, 1700, FleetPost, Send("sh-a4", "st-a2")), 3000), Harbor).Holder);

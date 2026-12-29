@@ -52,7 +52,7 @@ public sealed class Offices
     public static string Reference(Order order) => $"{order.Issuer}/{order.Number}";
     public static string IssuerOf(string reference) => reference[..reference.LastIndexOf('/')];
 
-    /// <summary>What an order is about. Two orders of one office about the same subject exclude each other, unless they keep back different goods or send cargo to different stations.</summary>
+    /// <summary>What an order is about. Two orders of one office about the same subject exclude each other, unless they keep back different goods, send cargo to different stations or set different shipments.</summary>
     public static (string Kind, string Id) Subject(Command command) => command switch
     {
         SailConvoy sail => ("convoy", sail.Convoy.Value),
@@ -62,6 +62,7 @@ public sealed class Offices
         LayDownHull lay => ("yard", lay.Station.Value),
         BeginProject begin => ("project", begin.Station.Value),
         SendCargo send => ("cargo", send.From.Value),
+        SetShipment set => ("shipment", set.From.Value),
         SetFleetPriority priority => ("fleet", priority.Fleet.Value),
         SetFleetDelegation delegation => ("delegation", delegation.Fleet.Value),
         AppointOfficer appoint => ("officer", appoint.Officer),
@@ -76,7 +77,7 @@ public sealed class Offices
         return Find(id) is { } office && command switch
         {
             SailConvoy or DispatchEscort => office.Kind == OfficeKind.Fleet && office.Of == fleets[subject],
-            SetFuelReserve or SetReserve or LayDownHull or SendCargo => office.Kind == OfficeKind.Station && office.Of == subject,
+            SetFuelReserve or SetReserve or LayDownHull or SendCargo or SetShipment => office.Kind == OfficeKind.Station && office.Of == subject,
             SetFleetPriority or SetFleetDelegation or BeginProject => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
             AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,
             // Whose letter it is, the letter says.

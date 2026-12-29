@@ -41,8 +41,12 @@ internal static class ScenarioV2Check
         Require(file.Stations.All(x => file.Economy is null ? x.FuelReserve >= 0 && x.Fuel >= x.FuelReserve : x is { Fuel: null, FuelReserve: null }), "FUEL");
         if (file.Economy is { } economy)
         {
-            Stores.Open(economy.Plan, economy.Stations);
+            var supply = Stores.Open(economy.Plan, economy.Stations);
             Require(economy.Stations.Select(x => x.Id).ToHashSet().SetEquals(stations.Keys), "ECONOMY_STATIONS");
+            var shipments = economy.Shipments ?? [];
+            Require(shipments.All(x => x is { From: not null, To: not null, Good: not null, Amount: > 0 and <= EconomyRules.Most } && supply.Rules.ShippingFrom(new(x.From)) > 0
+                && supply.Rules.Goods.Contains(x.Good) && file.Routes.Any(route => route.From == x.From && route.To == x.To) && stations[x.From].Government == stations[x.To].Government)
+                && shipments.DistinctBy(x => (x.From, x.To, x.Good)).Count() == shipments.Length, "SHIPMENT");
         }
         Require(file.Escorts.All(x => fleets.ContainsKey(x.Fleet)), "FLEET");
         Require(file.Escorts.All(x => x.BurnMilliPerNm > 0), "BURN");
@@ -102,7 +106,7 @@ internal static class ScenarioV2Check
             Require(script.Disruptions.All(x => convoys.ContainsKey(x.Convoy) && x.Delay > 0), "DISRUPTION");
         }
         return $"Governments={governments.Count} Stations={stations.Count} Routes={file.Routes.Length} "
-            + $"Fleets={fleets.Count} Escorts={ships.Count} Characters={characters.Count}{(file.Economy is { } supply ? $" Goods={supply.Plan.Goods.Length}" : "")}";
+            + $"Fleets={fleets.Count} Escorts={ships.Count} Characters={characters.Count}{(file.Economy is { } goods ? $" Goods={goods.Plan.Goods.Length}" : "")}";
 
         string GovernmentOf(Post post) => post.Kind == Post.StationKind ? stations[post.Of].Government : fleets[post.Of].Government;
     }

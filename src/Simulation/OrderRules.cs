@@ -24,7 +24,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
 
     /// <summary>A v1 world has no fuel, convoys or offices to command.</summary>
     public bool IsKnown(Command command) =>
-        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetReserve or LayDownHull or BeginProject or SendCargo or SetFleetPriority or SetFleetDelegation or AppointOfficer
+        command is DispatchEscort || (offices.Exist && command is SailConvoy or SetFuelReserve or SetReserve or LayDownHull or BeginProject or SendCargo or SetShipment or SetFleetPriority or SetFleetDelegation or AppointOfficer
             or AnswerLetter { Answer: LetterAnswer.Explain or LetterAnswer.Promise });
 
     public static IEnumerable<string?> Texts(Command command) => command switch
@@ -36,6 +36,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         LayDownHull lay => [lay.Station.Value, lay.Hull, lay.Fleet.Value],
         BeginProject begin => [begin.Station.Value],
         SendCargo send => [send.From.Value, send.To.Value, .. send.Goods?.Amounts.Keys ?? (IEnumerable<string?>)[null]],
+        SetShipment set => [set.From.Value, set.To.Value, set.Good],
         SetFleetPriority priority => [priority.Fleet.Value],
         SetFleetDelegation delegation => [delegation.Fleet.Value],
         AppointOfficer appoint => [appoint.Officer, appoint.Post],
@@ -44,11 +45,12 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     };
 
     /// <summary>The code that prevents a command, or null. Without an office, authority is not checked.</summary>
-    public string? Refusal(CampaignState state, string? office, Command command)
+    /// <param name="isInstruction">The leader acts for a post that nobody holds, so her instruction needs no holder there.</param>
+    public string? Refusal(CampaignState state, string? office, Command command, bool isInstruction = false)
     {
         if (Unknown(state, office, command) is { } unknown) return unknown;
         if (offices.Exist && office is not null && !offices.MayOrder(office, command)) return OrderCodes.NotAuthorized;
-        if (offices.Exist && office is not null && people.HolderOf(state, office) is null) return OrderCodes.Vacant;
+        if (offices.Exist && office is not null && !isInstruction && people.HolderOf(state, office) is null) return OrderCodes.Vacant;
         return command switch
         {
             DispatchEscort dispatch => state.Fleet.Refusal(map, dispatch.Escort, dispatch.Destination)
@@ -61,6 +63,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 ?? (offices.GovernmentOf(lay.Fleet) != offices.GovernmentOf(lay.Station) ? EconomyCodes.ForeignFleet : null),
             BeginProject begin => state.Stores.ResearchRefusal(offices.GovernmentOf(begin.Station), begin.Station),
             SendCargo send => cargo.Refusal(state, send),
+            SetShipment set => cargo.Refusal(state, set),
             _ => people.Refusal(state, command)
         };
     }
@@ -91,13 +94,14 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         return state;
     }
 
-    /// <summary>One order acts for each of these. A station keeps back each good by itself and sends to each other one, and a government has one project.</summary>
+    /// <summary>One order acts for each of these. A station keeps back each good by itself and sends to each other one, with a standing shipment for each good, and a government has one project.</summary>
     private static (string Issuer, (string Kind, string Id), string? Of) Key(CampaignState state, Order order) => order.Command switch
     {
         SetFuelReserve => (order.Issuer, Offices.Subject(order.Command), state.Stores.ShipGood),
         SetReserve reserve => (order.Issuer, Offices.Subject(order.Command), reserve.Good),
         BeginProject => (order.Issuer, ("project", ""), null),
         SendCargo send => (order.Issuer, Offices.Subject(order.Command), send.To.Value),
+        SetShipment set => (order.Issuer, Offices.Subject(order.Command), $"{set.To} {set.Good}"),
         _ => (order.Issuer, Offices.Subject(order.Command), null)
     };
 
@@ -161,7 +165,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     // The missing leader comes first. Otherwise the fleet that acted before would decide which reason is given.
     private string? Refusal(CampaignState state, Order given) => AsItCounts(state, given) is var order
         && order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
-            : Refusal(state, order.Issuer, order.Command);
+            : Refusal(state, order.Issuer, order.Command, order.InstructedBy is not null);
 
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
@@ -201,6 +205,8 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 return supply.BeginProject(state, now, order, begin.Station);
             case SendCargo send:
                 return cargo.Send(state, now, order, send);
+            case SetShipment set:
+                return supply.SetShipment(state, now, set, order.DecidingOffice);
             case SetFleetPriority { Fleet: var ranked, Priority: var priority }:
                 // The default is not stored, so equal states stay equal.
                 return state with
@@ -257,6 +263,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         LayDownHull lay => !state.Stores.Stations.ContainsKey(lay.Station) ? OrderCodes.UnknownStation : !state.Fleet.HasFleet(lay.Fleet) ? OrderCodes.UnknownFleet : null,
         BeginProject begin => !state.Stores.Stations.ContainsKey(begin.Station) ? OrderCodes.UnknownStation : null,
         SendCargo send => !state.Stores.Stations.ContainsKey(send.From) || !state.Stores.Stations.ContainsKey(send.To) ? OrderCodes.UnknownStation : null,
+        SetShipment set => !state.Stores.Stations.ContainsKey(set.From) || !state.Stores.Stations.ContainsKey(set.To) ? OrderCodes.UnknownStation : null,
         SetFleetPriority priority => !state.Fleet.HasFleet(priority.Fleet) ? OrderCodes.UnknownFleet : null,
         SetFleetDelegation delegation => !state.Fleet.HasFleet(delegation.Fleet) ? OrderCodes.UnknownFleet : null,
         AppointOfficer or AnswerLetter => people.Unknown(state, office, command),
