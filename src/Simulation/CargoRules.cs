@@ -18,7 +18,9 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         ?? state.Stores.SendRefusal(send.From, send.To, send.Goods.Amounts, FuelFor(state.Stores, Miles(send.From, send.To)));
 
     /// <summary>Whether there is enough is asked anew at each sailing. Both stations exist.</summary>
-    public string? Refusal(CampaignState state, SetShipment set) => WayRefusal(state.Stores, set.From, set.To) ?? state.Stores.ShipmentRefusal(set.Good, set.Amount);
+    public string? Refusal(CampaignState state, SetShipment set) => WayRefusal(state.Stores, set.From, set.To) ?? state.Stores.ShipmentRefusal(set.Good, set.Amount)
+        // As in a scenario. A save from before may hold more.
+        ?? (set.Amount > EconomyRules.Most ? OrderCodes.Amount : null);
 
     private string? WayRefusal(Stores stores, StationId from, StationId to) => stores.Rules.ShippingFrom(from) == 0 ? EconomyCodes.NoShipping
         : from == to ? OrderCodes.AlreadyThere
