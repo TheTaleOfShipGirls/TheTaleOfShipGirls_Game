@@ -43,7 +43,7 @@ public sealed class PortMap
             (var start, edge) = Cut([.. raw.Values.Select(x => Turned(x.X, 0)).Order()]);
             foreach (var (id, point) in raw) laid[id] = point with { X = Turned(point.X, start) };
             var seen = laid.Values.ToList();
-            foreach (var ways in map.Routes.Select(x => (x.From, x.To)).Append((map.Convoy.From, map.Convoy.To)).Select(x => Ways(x.From, x.To)))
+            foreach (var ways in map.Routes.Select(x => (x.From, x.To)).Concat(map.Convoy is { } sails ? [(sails.From, sails.To)] : []).Select(x => Ways(x.From, x.To)))
             {
                 if (ways is [var whole]) seen.AddRange(whole);
                 // Whoever sails over the edge needs the whole turn on the map, or she would leave it.
@@ -67,8 +67,7 @@ public sealed class PortMap
         }
         Missing = [.. map.Stations.Where(x => !laid.ContainsKey(x.Id)).Select(x => x.Name)];
         Ports = laid.ToDictionary(x => x.Key, x => Share(x.Value));
-        var convoy = map.Convoy;
-        Convoy = convoy.Port is { } port ? Ports.TryGetValue(port, out var at) ? at : null : AtSea(convoy);
+        Convoy = map.Convoy is not { } convoy ? null : convoy.Port is { } port ? Ports.TryGetValue(port, out var at) ? at : null : AtSea(convoy);
     }
 
     /// <summary>Whether the positions are those of the loaded world.</summary>

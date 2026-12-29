@@ -845,7 +845,7 @@ internal sealed partial class ConvoyCheck
     {
         await Frames(3);
         Expect(scene.Size == new Vector2(1280, 720), $"the check runs at 1280×720, not {scene.Size}");
-        if (Has("you")) Expect((TextOf("you"), TextOf("here")) == (Desk.Top.You, Desk.Top.Here), $"{name}: the bar says who the player is and where");
+        if (Has("you")) Expect((TextOf("you"), TextOf("here")) == (scene.Run!.Top.You, scene.Run.Top.Here), $"{name}: the bar says who the player is and where");
         foreach (var control in All())
         {
             measured++;
@@ -877,7 +877,7 @@ internal sealed partial class ConvoyCheck
         foreach (var drawn in All().OfType<Sea>())
         {
             if (drawn.Names is not null && Convoy.Find<Label>(drawn, "map-note") is { } note) Expect(note.Position.Y >= drawn.Size.Y - Sea.NotesHeight, $"{name}: the notes stay below the ports, not from {note.Position.Y}");
-            var way = drawn.Map.Convoy;
+            if (drawn.Map.Convoy is not { } way) continue;
             var ends = new[] { way.From, way.To }.Where(drawn.Ports.Ports.ContainsKey).Select(x => On(drawn, drawn.Ports.Ports[x])).ToList();
             Expect(drawn.Ports.IsOnWorld || ends.Count == 2, $"{name}: the sample has a place for both ends of the route");
             Expect(drawn.Marked.Count == (way.IsAtSea && ends.Count == 2 ? 1 : 0) && drawn.Marked.All(x => ends.Contains(x.From) && ends.Contains(x.To) && x.From != x.To), $"{name}: marks the convoy's route while it is at sea");

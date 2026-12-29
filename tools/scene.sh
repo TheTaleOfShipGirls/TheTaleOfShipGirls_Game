@@ -31,13 +31,13 @@ else
     # A world that someone set for playing, or keeps beside the saves, is not the sample that the checks expect.
     # The engine finds that folder by HOME on macOS and by the other variable on Linux. Several scenes run at once. On Linux the engine keeps its shader cache here, and one scene read what another was writing.
     data=$(mktemp -d)
-    run=(env -u MARITIME_WORLD "HOME=$data" "XDG_DATA_HOME=$data" "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
+    run=(env -u MARITIME_WORLD -u MARITIME_SCENARIO -u MARITIME_GOVERNMENT "HOME=$data" "XDG_DATA_HOME=$data" "$GODOT" "${screen[@]}" --path src/Hosts/Desktop)
 fi
 limit=${LIMIT:-900}
 # An alarm of 0 would mean no limit.
 [[ $limit =~ ^[1-9][0-9]*$ ]] || { echo "LIMIT must be a whole number of seconds, not $limit." >&2; exit 2; }
 # A check ends by itself. The first page does not, whatever world it is given.
-[[ ${1:-} != --world ]] || run+=(--quit-after 5)
+[[ ${1:-} != --world && ${1:-} != --scenario ]] || run+=(--quit-after 5)
 if (($#)); then run+=(-- "$@"); else run+=(--quit-after 5); fi
 status=0
 perl -e 'alarm shift; exec @ARGV or die "Cannot start $ARGV[0]\n"' "$limit" "${run[@]}" 2>&1 | tee "$log" || status=$?

@@ -93,8 +93,7 @@ public partial class Convoy
     /// <summary>The convoy, if this world has both its stations.</summary>
     private ConvoyPin? Pin()
     {
-        if (globe is null || Desk is null) return null;
-        var convoy = Desk.Map.Convoy;
+        if (globe is null || Desk?.Map.Convoy is not { } convoy) return null;
         return globe.Chart.Along(convoy.From, convoy.To, convoy.Share) is { } at
             ? new($"{convoy.Name} · {convoy.Status}", globe.Chart.Way(convoy.From, convoy.To)!, at) : null;
     }
@@ -113,7 +112,7 @@ public partial class Convoy
     {
         var pin = Pin();
         var map = new WorldMap { Globe = globe!, Convoy = pin, Changed = Refresh }.Keyed("world").At(0, 0, 1, 1);
-        if (pin is not null) map.OpenConvoy = () => Follow(new(Place.Convoy, Desk!.Map.Convoy.Id, Desk.Map.Convoy.Name));
+        if (pin is not null) map.OpenConvoy = () => Follow(new(Place.Convoy, Desk!.Map.Convoy!.Id, Desk.Map.Convoy.Name));
         var tools = Row(
             Press("world-in", "+", () => View(x => x.Zoom(1.5f, x.Size / 2)), "Dark"),
             Press("world-out", "−", () => View(x => x.Zoom(1 / 1.5f, x.Size / 2)), "Dark"),
@@ -137,7 +136,7 @@ public partial class Convoy
         info.With(Say(globe.Chart.Holders.HasLand ? "Station, land and home waters by holder" : "Station and home waters by holder. This file does not say whose the land is.", "Quiet"), new Scroll { Highest = 250 }.Keyed("world-nations").Wide().With(nations));
         var box = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("world-info").With(info).At(1, 1, 1, 1, -InfoWidth - 12, -12, -12, -12);
         box.GrowVertical = GrowDirection.Begin;
-        var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, Desk is null ? 0 : RailWidth, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);
+        var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, Run is null ? 0 : RailWidth, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);
         if (view.Window is not null || view.HasSide) whole.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return whole;
 

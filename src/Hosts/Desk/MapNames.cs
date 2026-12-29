@@ -31,7 +31,7 @@ public sealed class MapNames
     /// <param name="top">Above this pixel, and below the bottom, the map is covered at times.</param>
     /// <param name="covered">What lies on the map between them.</param>
     /// <param name="about">All there is to say at a port. If there is no room for it, the name alone is tried.</param>
-    /// <param name="convoy">The text of the convoy.</param>
+    /// <param name="convoy">The text of the convoy, if there is one.</param>
     /// <param name="needs">The room of a button with a text.</param>
     /// <param name="line">The width of a small text.</param>
     public MapNames(MapScreen map, PortMap ports, double top, double bottom, IReadOnlyList<Box> covered, Func<StationMark, string> about, string convoy, Func<string, (double Width, double Height)> needs, Func<string, double> line)
@@ -44,7 +44,7 @@ public sealed class MapNames
         Outside = placed.Count - seen.Count;
         foreach (var station in seen) room.Hold(Sign(ports.Ports[station.Id]));
         // In port it stands still and comes first. At sea it comes last, or the names would jump as it passes.
-        if (!map.Convoy.IsAtSea) Convoy = PutConvoy(convoy, false);
+        if (map.Convoy is { IsAtSea: false }) Convoy = PutConvoy(convoy, false);
         var names = new Dictionary<string, PortName>();
         foreach (var station in seen.OrderBy(x => !x.IsYours).ThenBy(x => FromMiddle(ports.Ports[x.Id])))
         {
@@ -73,7 +73,7 @@ public sealed class MapNames
         }
         Miles = miles;
         room = free;
-        if (map.Convoy.IsAtSea) Convoy = PutConvoy(convoy, true);
+        if (map.Convoy is { IsAtSea: true }) Convoy = PutConvoy(convoy, true);
     }
 
     /// <summary>Those in sight, in the order of the list.</summary>

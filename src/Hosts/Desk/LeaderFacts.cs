@@ -87,6 +87,9 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>All goods of her own station as she last heard of them, and the day they are from. Null for another government's.</summary>
     public StationReading? Read(string station) => campaign.Read(LeadersOffice, new(station));
 
+    /// <summary>When each good of her own station runs short, for all she has heard. It plays a year, so ask for one page. Null for another government's.</summary>
+    public IReadOnlyList<ShortDay>? ShortDays(string station) => campaign.ShortDays(LeadersOffice, new(station));
+
     /// <summary>The fuel of her own station as she last heard of it, and its reserve. Null for another government's.</summary>
     public StationView? Stock(string station) => !IsOwnStation(station) ? null
         : Read(station)!.Goods.Single(x => x.IsShipFuel) is var fuel ? new(new(station), fuel.Stock, fuel.Reserve) : null;
