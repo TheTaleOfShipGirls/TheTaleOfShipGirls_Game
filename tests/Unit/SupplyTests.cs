@@ -300,7 +300,7 @@ public class SupplyTests
         var scenario = Scenario.From(file);
         var offices = new Offices(file);
         var news = new NewsRules(scenario, offices);
-        return new SupplyRules(scenario, offices, new PeopleRules(scenario, offices, news), news, new(new(scenario), offices, new(scenario, offices, news))).AsKnownTo(campaign.State, person).Stores.Stations[Home].Stock["fuel"];
+        return new SupplyRules(scenario, offices, new PeopleRules(scenario, offices, news), news, new(new(scenario), offices, new(scenario, offices, news), new(scenario, offices))).AsKnownTo(campaign.State, person).Stores.Stations[Home].Stock["fuel"];
     }
 
     /// <summary>Her own ship leaves the yard and that day is cut. Later a ship of the other fleet leaves, which nobody tells her.</summary>

@@ -1,0 +1,366 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Maritime.Simulation;
+using Maritime.Simulation.Kernel;
+using Xunit;
+
+namespace Maritime.Tests;
+
+/// <summary>What a commander changes. The examples K1 to K12 are those of docs/plans/commander-effect.md.</summary>
+public class CommanderTests
+{
+    private const string Leader = "leader:gov-a", Yard = "po-a1", Fleet = "po-af", Free = "ch-a1", Chief = "ch-a2", Admiral = "ch-a4";
+    private const long Day = SimTime.MinutesPerDay;
+    private static readonly StationId Home = new("st-a1"), Away = new("st-a2"), Third = new("st-a3");
+    private static readonly FleetId Ships = new("fl-a");
+    private static readonly FitnessEffect Usual = new(100, 20, 20, 150);
+
+    /// <summary>Whoever has the same figure in every ability has that fitness for every post.</summary>
+    internal static ScenarioV2 Counting(ScenarioV2 file, FitnessEffect? effect, params (string Officer, int Points)[] fitness) => file with
+    {
+        Fitness = file.Fitness! with { Effect = effect },
+        Characters = [.. file.Characters.Select(x => fitness.FirstOrDefault(y => y.Officer == x.Id) is { Points: > 0 and var points } ? x with { Abilities = new(points, points, points) } : x)]
+    };
+
+    /// <summary>The yard loads 60 a day, a ship takes 30 to the next port, and the commander of both has this fitness. With 0 there is none.</summary>
+    private static ScenarioV2 World(int points, int delay = 0, FitnessEffect? effect = null, long perDay = 60, string leaderAt = "st-a1")
+    {
+        var file = CargoTests.Shipping(CargoTests.ThreePorts(), perDay);
+        return Counting(file with
+        {
+            NewsDelay = delay,
+            Fixture = null,
+            // Enough of everything, so that only the loading stops cargo.
+            Economy = file.Economy! with
+            {
+                Stations = [.. file.Economy.Stations.Select(x => x.Id.StartsWith("st-a", StringComparison.Ordinal)
+                ? x with { Opening = new Dictionary<string, long> { ["supplies"] = 30_000, ["steel"] = 30_000, ["fuel"] = 30_000 } } : x)]
+            },
+            Escorts = [.. file.Escorts.Select(x => x with { BurnMilliPerNm = 125 })],
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = leaderAt } : x)],
+            Posts = [.. file.Posts.Select(x => x.Id == "po-a3" ? x with { Holder = null } : points == 0 && (x.Id is Yard or Fleet) ? x with { Holder = null } : x)]
+        }, effect ?? Usual, (Chief, points == 0 ? 10 : points), (Admiral, points == 0 ? 10 : points), (Free, 12));
+    }
+
+    private static Campaign Start(ScenarioV2 file) => Campaign.Start(Scenario.From(file), 7);
+
+    private static Campaign At(Campaign campaign, long minute)
+    {
+        campaign.AdvanceTo(new(minute));
+        return campaign;
+    }
+
+    /// <summary>The leader orders. All but an appointment goes through the office of the post.</summary>
+    private static Order By(Campaign campaign, Command command)
+    {
+        var office = command switch
+        {
+            SendCargo send => "po-a" + send.From.Value[^1],
+            SetShipment set => "po-a" + set.From.Value[^1],
+            MoveFleet or StayAt => Fleet,
+            _ => Leader
+        };
+        return new(office, campaign.NextNumber(office), command) { InstructedBy = office == Leader ? null : Leader, DecidedBy = Decider.Player };
+    }
+
+    private static Campaign Give(Campaign campaign, Command command)
+    {
+        Assert.Null(campaign.Submit(By(campaign, command)).Rejection);
+        return campaign;
+    }
+
+    private static SendCargo Send(long amount, StationId to) => new(Home, to, CargoTests.Of(("supplies", amount)));
+    private static string? Refusal(Campaign campaign) => campaign.View().Log.OfType<OrderRefused>().LastOrDefault()?.Code;
+    private static long Loading(Campaign campaign, string reader = Leader) => campaign.Read(reader, Home)!.ShippingPerDay;
+    private static long[] Fuel(Campaign campaign) => [.. campaign.View().Log.OfType<EscortDeparted>().Select(x => x.Fuel)];
+
+    // The worked examples
+
+    [Theory]
+    [InlineData(0, null, 60, 30)]
+    [InlineData(10, null, 60, 30)]
+    [InlineData(12, null, 62, 29)]
+    [InlineData(8, null, 57, 32)]
+    [InlineData(20, null, 69, 26)]
+    [InlineData(1, null, 51, 35)]
+    [InlineData(0, 60, 55, 33)]
+    public void K1_to_K5_and_K12_the_commander_moves_the_loading_and_the_fuel(int points, int? vacant, long loading, long fuel)
+    {
+        var file = World(points, effect: Usual with { Vacant = vacant });
+        var campaign = At(Start(file), 100);
+        Assert.Equal(loading, Loading(campaign));
+
+        // Cargo: the most that may leave, and not one more. The offer says it before.
+        Assert.Equal(EconomyCodes.ShippingCapacity, campaign.Shipping(Leader, Home, CargoTests.Of(("supplies", loading + 1)))![0].Refusal);
+        Assert.Null(campaign.Shipping(Leader, Home, CargoTests.Of(("supplies", loading)))![0].Refusal);
+        At(Give(campaign, Send(loading + 1, Away)), 101);
+        Assert.Equal(EconomyCodes.ShippingCapacity, Refusal(campaign));
+        At(Give(campaign, Send(loading, Away)), 102);
+        Assert.Single(campaign.State.Stores.Cargo);
+
+        // Ships: the offer, the offer of a stay and what is taken.
+        var offer = campaign.Moves(Leader, Ships, Home)!;
+        Assert.Equal(offer.Ships.Count * fuel, offer.Offers.Single(x => x.To == Away).Way!.Fuel);
+        var stay = campaign.Stay(Leader, Ships, Home, Away, 2)!.Plan!.Fuel;
+        var other = Campaign.Load(Scenario.From(file), campaign.Save());
+        At(Give(campaign, new MoveFleet(Ships, Home, Away)), 103);
+        Assert.Equal(Enumerable.Repeat(fuel, offer.Ships.Count), Fuel(campaign));
+        At(Give(other, new StayAt(Ships, Home, Away, 2)), 103);
+        Assert.Equal(stay, Fuel(other).Sum());
+        Assert.Equal(offer.Ships.Count, Fuel(other).Length);
+    }
+
+    /// <summary>The list for a post says what each officer would bring, and that is what she brings.</summary>
+    [Fact]
+    public void The_list_of_officers_says_what_each_would_change()
+    {
+        var campaign = At(Start(World(8)), 100);
+        var (chief, free) = (campaign.Candidates(Leader, Yard).Single(x => x.Officer == Chief), campaign.Candidates(Leader, Yard).Single(x => x.Officer == Free));
+        Assert.Equal((-400, 57L, 400, 62L), (chief.Change, chief.Loading, free.Change, free.Loading));
+        Assert.Equal((400, null), campaign.Candidates(Leader, Fleet).Single(x => x.Officer == Free) is var x ? (x.Change, x.Loading) : default);
+        Assert.Equal(57, Loading(campaign));
+        At(Give(campaign, new AppointOfficer(Free, Yard)), 102);
+        Assert.Equal(62, Loading(campaign));
+    }
+
+    [Fact]
+    public void K6_whoever_allows_more_lets_the_rest_leave_on_the_same_day()
+    {
+        var campaign = At(Start(World(10)), 100);
+        At(Give(campaign, Send(60, Away)), 101);
+        At(Give(campaign, new AppointOfficer(Free, Yard)), 720);
+        At(Give(campaign, Send(3, Third)), 721);
+        Assert.Equal(EconomyCodes.ShippingCapacity, Refusal(campaign));
+        At(Give(campaign, Send(2, Third)), 722);
+        Assert.Equal((2, 62L, 62L), (campaign.State.Stores.Cargo.Count, campaign.Read(Leader, Home)!.ShippingUsed, Loading(campaign)));
+        Assert.Equal(campaign.Save(), Campaign.Load(Scenario.From(World(10)), campaign.Save()).Save());
+    }
+
+    /// <summary>She takes the fleet, so the yard has nobody. More has left than the yard may load now.</summary>
+    [Fact]
+    public void K7_whoever_allows_less_stops_the_rest_of_the_day()
+    {
+        var file = World(12);
+        var campaign = At(Start(file), 100);
+        At(Give(campaign, Send(62, Away)), 101);
+        At(Give(campaign, new AppointOfficer(Chief, Fleet)), 720);
+        Assert.Null(campaign.State.Posts.Holders.GetValueOrDefault(Yard));
+        Assert.Equal((60L, 62L), (Loading(campaign), campaign.Read(Leader, Home)!.ShippingUsed));
+        At(Give(campaign, Send(1, Third)), 721);
+        Assert.Equal(EconomyCodes.ShippingCapacity, Refusal(campaign));
+        // Such a day has more on record than the yard may load, and the save is a good one.
+        campaign = Campaign.Load(Scenario.From(file), campaign.Save());
+        At(Give(At(campaign, Day), Send(60, Third)), Day + 1);
+        Assert.Contains(campaign.State.Stores.Cargo.Values, x => x.To == Third);
+    }
+
+    [Fact]
+    public void K8_a_shipment_is_held_back_when_she_goes()
+    {
+        var campaign = At(Start(World(12)), 100);
+        At(Give(campaign, new SetShipment(Home, Away, "supplies", 62)), Day);
+        Assert.Empty(campaign.State.Daybook.Unsent);
+        // The look-ahead counts with whoever commands now.
+        var plan = new CargoPlan(Home, Third, CargoTests.Of(("supplies", 1)), true);
+        Assert.Equal(EconomyCodes.ShippingCapacity, campaign.ForecastCargo(Leader, plan)![0].Fails!.Code);
+        At(Give(campaign, new AppointOfficer(Chief, Fleet)), 2 * Day);
+        Assert.Equal((62L, 60L, EconomyCodes.ShippingCapacity), campaign.State.Daybook.Unsent.Single() is var x ? (x.Amount!.Value, x.Sent!.Value, x.Code) : default);
+        Assert.Contains(campaign.Alerts(Leader, 30), x => x.Kind == AlertKind.SailedShort);
+    }
+
+    /// <summary>The leader sits in the other port, and news take six hours.</summary>
+    [Fact]
+    public void K9_an_offer_counts_with_the_commander_she_has_heard_of()
+    {
+        Campaign Play(bool changes)
+        {
+            var campaign = Start(World(8, 360, leaderAt: "st-a2"));
+            if (changes) Give(campaign, new AppointOfficer(Free, Yard));
+            return At(campaign, 300);
+        }
+        string Told(Campaign campaign) => string.Join("\n", campaign.Shipping(Leader, Home, CargoTests.Of(("supplies", 60)))!.Select(x => x.Refusal)
+            .Append($"{Loading(campaign)} {campaign.Preview(By(campaign, Send(60, Third)))}")
+            .Append(string.Join(",", campaign.ForecastCargo(Leader, new CargoPlan(Home, Away, CargoTests.Of(("supplies", 60)), true))!.Select(x => $"{x.Code} {x.Lands} {x.Fails}")))
+            .Append($"{campaign.HolderAsTold(Leader, Yard)} {string.Join(",", campaign.ShortDays(Leader, Home)!)}"));
+        var (one, other) = (Play(false), Play(true));
+        Assert.Equal(Free, other.State.Posts.Holders[Yard]);
+        Assert.Equal(Told(one), Told(other));
+        Assert.Contains(EconomyCodes.ShippingCapacity, Told(other), StringComparison.Ordinal);
+        // Her own office knows, and so does the order.
+        Assert.Equal((57L, 62L), (Loading(one, Yard), Loading(other, Yard)));
+        Assert.Equal((EconomyCodes.ShippingCapacity, null), (Refusal(At(Give(one, Send(60, Third)), 301)), Refusal(At(Give(other, Send(60, Third)), 301))));
+        Assert.Equal((57L, 62L), (Loading(At(one, 700)), Loading(At(other, 700))));
+    }
+
+    /// <summary>Over several midnights: what sails there is expected with the commander of that midnight, as far as she has heard.</summary>
+    [Fact]
+    public void Expected_shipments_count_with_the_commander_she_has_heard_of()
+    {
+        Campaign Play(bool changes, long until)
+        {
+            var campaign = Start(World(8, 1440, leaderAt: "st-a2"));
+            Give(campaign, new SetShipment(Home, Away, "supplies", 62));
+            At(campaign, 2 * Day - 200);
+            if (changes) Give(campaign, new AppointOfficer(Free, Yard));
+            return At(campaign, until);
+        }
+        string Told(Campaign campaign) => $"{campaign.Read(Leader, Home)!.Goods.Single(x => x.Good == "supplies").Stock} {string.Join(",", campaign.ShortDays(Leader, Home)!)} "
+            + $"{campaign.Shipping(Leader, Home, CargoTests.Of(("supplies", 1)))![0].Refusal} {campaign.State.Schedule.Now}";
+        long Known(Campaign campaign) => campaign.Shipping(Leader, Home, CargoTests.Of(("fuel", 1)))!.Single(x => x.To == Third).Way!.FuelLeft!.Value;
+        var (one, other) = (Play(false, 2 * Day + 600), Play(true, 2 * Day + 600));
+        Assert.Equal((57L, 62L), (one.State.Stores.Sent.Values.Single().Amount, other.State.Stores.Sent.Values.Single().Amount));
+        Assert.Equal((Told(one), Known(one)), (Told(other), Known(other)));
+        Assert.NotEqual(Told(Play(false, 4 * Day)), Told(Play(true, 4 * Day)));
+    }
+
+    [Fact]
+    public void K10_what_has_sailed_keeps_its_fuel()
+    {
+        var campaign = At(Start(World(8)), 100);
+        At(Give(campaign, new MoveFleet(Ships, Home, Away)), 101);
+        var first = Fuel(campaign);
+        Assert.All(first, x => Assert.Equal(32, x));
+        Give(campaign, new AppointOfficer(Free, Fleet));
+        At(campaign, 3 * Day);
+        Assert.Equal(first, Fuel(campaign));
+        Assert.Equal(Free, campaign.State.Posts.Holders[Fleet]);
+        var offer = campaign.Moves(Leader, Ships, Away)!;
+        Assert.Equal(offer.Ships.Count * 29, offer.Offers.Single(x => x.To == Home).Way!.Fuel);
+    }
+
+    // Without the block, and at the reference
+
+    /// <summary>Random orders and appointments. Everyone at the reference is as good as no rule at all.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void K11_at_the_reference_nothing_moves(int seed)
+    {
+        var points = new[] { "ch-a1", "ch-a2", "ch-a3", "ch-a4", "ch-b1", "ch-b2", "ch-b3", "ch-b4", "ch-c1", "ch-c2", "ch-c3", "ch-c4" }.Select(x => (x, 10)).ToArray();
+        var (with, without) = (Counting(World(10, 360), Usual, points), Counting(World(10, 360), null, points));
+        Assert.NotEqual(StateCodec.Fingerprint(Scenario.From(with)), StateCodec.Fingerprint(Scenario.From(without)));
+        Assert.Equal(Play(without), Play(with));
+
+        string Play(ScenarioV2 file)
+        {
+            var (random, campaign) = (new Random(seed), Start(file));
+            for (var step = 0; step < 60; step++)
+            {
+                Give(campaign, random.Next(4) switch
+                {
+                    0 => new AppointOfficer("ch-a" + random.Next(1, 5), new[] { Yard, "po-a2", "po-a3", Fleet }[random.Next(4)]),
+                    1 => new MoveFleet(Ships, random.Next(2) == 0 ? Home : Away, random.Next(2) == 0 ? Third : Home),
+                    2 => new SetShipment(Home, random.Next(2) == 0 ? Away : Third, "supplies", random.Next(0, 80)),
+                    _ => Send(random.Next(1, 70), random.Next(2) == 0 ? Away : Third)
+                });
+                At(campaign, campaign.Now.Minutes + random.Next(1, 900));
+            }
+            var save = JsonNode.Parse(campaign.Save())!;
+            Assert.Equal(save.ToJsonString(), JsonNode.Parse(Campaign.Load(Scenario.From(file), campaign.Save()).Save())!.ToJsonString());
+            var state = save["state"]!.AsObject();
+            Assert.True(state.Remove("scenario"));
+            return state.ToJsonString();
+        }
+    }
+
+    // Saves
+
+    /// <summary>What is asked before an order is what the order finds, while commanders come and go and the campaign is saved and loaded.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void What_is_offered_is_what_the_order_finds(int seed)
+    {
+        var random = new Random(seed);
+        var file = World(10);
+        file = Counting(file, new(100, 40, 40, 300, 30), [.. file.Characters.Where(x => x.Abilities is not null).Select(x => (x.Id, random.Next(1, 21)))]);
+        var (campaign, sent, refused, sailed) = (Start(file), 0, 0, 0);
+        for (var step = 0; step < 150; step++)
+        {
+            campaign = Campaign.Load(Scenario.From(file), campaign.Save());
+            At(campaign, campaign.Now.Minutes + random.Next(1, 500));
+            if (random.Next(4) == 0) At(Give(campaign, new AppointOfficer("ch-a" + random.Next(1, 5), new[] { Yard, "po-a2", "po-a3", Fleet }[random.Next(4)])), campaign.Now.Minutes + 1);
+            var before = campaign.View().Log.Count;
+            if (random.Next(3) > 0)
+            {
+                var goods = CargoTests.Of((random.Next(2) == 0 ? "supplies" : "steel", Math.Max(1, Loading(campaign) - campaign.Read(Leader, Home)!.ShippingUsed + random.Next(-1, 2))));
+                var to = random.Next(2) == 0 ? Away : Third;
+                var said = campaign.Shipping(Leader, Home, goods)!.Single(x => x.To == to).Refusal;
+                At(Give(campaign, new SendCargo(Home, to, goods)), campaign.Now.Minutes + 1);
+                Assert.Equal(said, campaign.View().Log.Skip(before).OfType<OrderRefused>().SingleOrDefault()?.Code);
+                if (said is null) sent++; else refused++;
+                continue;
+            }
+            foreach (var from in new[] { Home, Away, Third })
+            {
+                if (campaign.Moves(Leader, Ships, from) is not { Ships.Count: > 0 } moves) continue;
+                var next = from != Home ? Home : random.Next(2) == 0 ? Away : Third;
+                var offer = moves.Offers.Single(x => x.To == next);
+                At(Give(campaign, new MoveFleet(Ships, from, offer.To)), campaign.Now.Minutes + 1);
+                var log = campaign.View().Log.Skip(before).ToList();
+                Assert.Equal(offer.Refusal, log.OfType<OrderRefused>().SingleOrDefault()?.Code);
+                if (offer.Refusal is not null) break;
+                Assert.Equal(offer.Way!.Fuel, log.OfType<EscortDeparted>().Sum(x => x.Fuel));
+                sailed++;
+                break;
+            }
+        }
+        var taken = campaign.State.Events.All.Count(x => x.Kind == EventKind.TookPost);
+        Assert.True(sent > 5 && refused > 5 && sailed > 2 && taken > 5, $"{sent} {refused} {sailed} {taken}");
+    }
+
+    /// <summary>A sailing of 69 needs a band of 150. Its commander may have left since, so a save is held to the band and to no less.</summary>
+    [Theory]
+    [InlineData(150, true)]
+    [InlineData(149, false)]
+    public void A_day_above_the_band_is_refused(int most, bool loads)
+    {
+        var campaign = At(Start(World(20)), 100);
+        At(Give(campaign, Send(69, Away)), 101);
+        At(Give(campaign, new AppointOfficer(Chief, Fleet)), 102);
+        var world = Scenario.From(World(20, effect: Usual with { Most = most }));
+        var file = JsonNode.Parse(campaign.Save())!;
+        file["state"]!["scenario"] = StateCodec.Fingerprint(world);
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        var save = Encoding.UTF8.GetBytes(file.ToJsonString());
+        if (loads) Assert.Equal(60, Loading(Campaign.Load(world, save)));
+        else Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(world, save)).Message);
+    }
+
+    // The limits
+
+    [Theory]
+    [InlineData(1, 1, 150, 1)]
+    [InlineData(1, 20, 500, 1)]
+    [InlineData(0, 20, 500, 0)]
+    [InlineData(1_000_000, 20, 500, 1_500_000)]
+    [InlineData(1_000_000, 1, 500, 500_000)]
+    [InlineData(60, 20, 0, 60)]
+    public void The_loading_at_the_limits(long perDay, int points, int most, long loading) =>
+        Assert.Equal(loading, Loading(Start(World(points, perDay: perDay, effect: new(100, 1000, 1000, most)))));
+
+    [Fact]
+    public void The_block_is_read_from_a_file()
+    {
+        var file = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/supply.json")))!;
+        file["fitness"]!["effect"] = JsonNode.Parse("""{ "reference": 100, "station": 20, "fleet": 30, "most": 150, "vacant": 60 }""");
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(file.ToJsonString()));
+        Assert.Equal(new(100, 20, 30, 150, 60), new JsonScenarioSource(allowFixture: true).Load(stream).Details!.Fitness!.Effect);
+    }
+
+    [Theory]
+    [InlineData(9, 0, 0, 0, null)]
+    [InlineData(201, 0, 0, 0, null)]
+    [InlineData(100, -1, 0, 0, null)]
+    [InlineData(100, 0, -1, 0, null)]
+    [InlineData(100, 1001, 0, 0, null)]
+    [InlineData(100, 0, 1001, 0, null)]
+    [InlineData(100, 0, 0, -1, null)]
+    [InlineData(100, 0, 0, 501, null)]
+    [InlineData(100, 0, 0, 0, 9)]
+    [InlineData(100, 0, 0, 0, 201)]
+    public void A_bad_block_is_refused(int reference, int station, int fleet, int most, int? vacant) =>
+        Assert.Equal("FITNESS", Assert.Throws<InvalidDataException>(() => Start(World(10, effect: new(reference, station, fleet, most, vacant)))).Message);
+}

@@ -15,6 +15,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, trust values, and what a save says of projects and, without a news delay, of hulls. See ADR-0006.
 - A save that was changed by hand can still load and play on although its next save is refused: with another order number in the log, or a huge count of readers. A review found it with random damage. No save of the game is affected.
+- Loading a save does not compare the fuel that a warship took with the ship and the way. A save altered by hand can hold another figure there, and what is owed for fuel abroad follows it.
 - Speeds are whole knots, so close speeds can round apart.
 - **The screens do not show days that were cut yet.** Since 2026-12-29 the archive has them (part 3 of the [plan](plans/bounded-history.md)). Whoever builds saves into a mode has to set `Campaign.KeepsHistory` and to save through the archive, or those days are lost. Nothing deletes parts that no save needs any more. The last page of a run still looks only at the kept days. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.

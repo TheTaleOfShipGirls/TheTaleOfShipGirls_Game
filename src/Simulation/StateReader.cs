@@ -145,9 +145,10 @@ internal static partial class StateCodec
         var offices = new Offices(scenario.Details);
         var news = new NewsRules(scenario, offices);
         var people = new PeopleRules(scenario, offices, news);
-        var cargo = new CargoRules(map, offices, people);
+        var duty = new DutyRules(scenario, offices);
+        var cargo = new CargoRules(map, offices, people, duty);
         var supply = new SupplyRules(scenario, offices, people, news, cargo);
-        var rules = new OrderRules(map, offices, people, supply, cargo, new(scenario, people));
+        var rules = new OrderRules(map, offices, people, supply, cargo, new(scenario, people), duty);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
         // Each voyage has exactly one next step, and waiting orders are due in the next minute.

@@ -74,6 +74,7 @@ internal static class ScenarioV2Check
         Require(hasAbilities == (file.Fitness is not null), "FITNESS");
         Require(file.Fitness is not { } weights || AreTenths(weights.Fleet.Tactics, weights.Fleet.Logistics)
             && AreTenths(weights.Station.Logistics, weights.Station.Administration), "FITNESS");
+        Require(file.Fitness?.Effect is not { } effect || effect is { Reference: >= 10 and <= 200, Station: >= 0 and <= 1000, Fleet: >= 0 and <= 1000, Most: >= 0 and <= 500, Vacant: null or (>= 10 and <= 200) }, "FITNESS");
         // HistoryRules.Early counts on a day at most.
         Require(hasAbilities ? file.NewsDelay is >= 0 and <= 1440 : file.NewsDelay is null, "NEWS");
         Require(file.HistoryDays is null || hasAbilities && file.HistoryDays is >= 1 and <= 3650, "HISTORY");

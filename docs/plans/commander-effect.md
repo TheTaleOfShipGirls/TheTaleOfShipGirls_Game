@@ -1,6 +1,6 @@
 # What a commander changes
 
-Status: planned, 2026-12-30, nothing built yet. It follows the [forecast of cargo](cargo-forecast.md).
+Status: built, 2026-12-30, without a screen. The decision is [ADR-0016](../adr/0016-what-a-commander-changes.md). It follows the [forecast of cargo](cargo-forecast.md).
 
 **Goal.** Who commands a port or a fleet has a result that a player can see. Today the leader acts for a vacant post, abilities are only shown, and no rule reads them.
 
@@ -25,7 +25,7 @@ Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abi
 - **`vacant`, optional,** is the fitness that an empty post counts with, in tenths like the reference: 60 is 6.0. It goes through the same formula and the same limit. With a low one, almost any officer is better than none. That is a choice of the scenario and not of the rule.
 - **A port or a fleet for which the scenario has no post** counts as the reference always, because nobody can be put there.
 - **Rounded once, at the end, against the player:** loading down, fuel up, for each ship as today. A port that can load something can always load at least 1.
-- **It counts from the minute in which she takes the post** until she leaves it. What has sailed keeps its figures, because fuel is taken once, when a ship sails. A stay takes its whole fuel at that moment too, with the way home.
+- **It counts from the minute after the one in which she takes the post,** because posts change hands at the end of a minute. An officer who takes a post at midnight comes too late for the shipments of that midnight. What has sailed keeps its figures, because fuel is taken once, when a ship sails. A stay takes its whole fuel at that moment too, with the way home.
 - **If a port has loaded more today than a new commander allows,** nothing more leaves that day. Nothing comes back.
 - **Not moved:** the fuel and the speed of the merchant ships, the speed of warships, what a station makes.
 
@@ -38,7 +38,7 @@ Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abi
 
 ## Where it is built
 
-- `Duty` works out the change from a fitness. It stays the only place that reads abilities.
+- `Duty` works out a fitness and the change from it. `DutyRules` finds the commander of a station or a fleet, among those the asker has heard of.
 - The Economy is told the loading of each station for the moment that is asked. It does not learn who commands. One function in front of it gives that figure to orders, shipments, readings and the look-ahead, so two of them cannot differ.
 - `OrderRules.FuelFor` is the one place that asks the fuel of a warship. The change goes in there.
 
@@ -49,8 +49,8 @@ Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abi
 Loading checks what the record says. The commander of an earlier day may have left since, so the check cannot always tell what she allowed.
 
 - **Loading of a day:** at most what the best officer that is possible could allow, which is the band of the scenario. Accepted as a known limit: a save altered by hand within that band loads.
-- **Fuel of a departure:** between the least and the most that the band allows. The same limit.
-- **Without `effect`** both checks are as strict as today.
+- **Fuel of a departure** is not compared with the ship when a save is loaded, today or with this rule. The plan said it was, and that was wrong. Such a check is a change of its own.
+- **Without `effect`** the check of the loading is as strict as before.
 
 ## Worked examples
 
@@ -80,7 +80,7 @@ All figures are invented: reference 10.0, 20 thousandths for each point, at most
 - K11, and the neutral point: random campaigns with every officer at the reference are the same as without the block, except for the scenario's own checksum.
 - What is asked before an order is what the order finds, in random worlds without a delay. The forecast of cargo is compared the same way as in its own tests, now with commanders that differ.
 - With a delay: two campaigns that differ only in a change of post that she has not heard of give her the same answers.
-- Saves: a campaign with changes of post is saved and loaded at every step. A day above the band and a fuel outside it are refused.
+- Saves: a campaign with changes of post is saved and loaded at every step. A day above the band is refused.
 - The figures at the limits: abilities of 1 and 20, a loading of 1, the greatest amounts, `most` of 0 and of 500.
 - A file with a bad block is refused with `FITNESS`: a reference or a `vacant` outside 10 to 200, a figure below 0, `most` below 0 or above 500.
 
