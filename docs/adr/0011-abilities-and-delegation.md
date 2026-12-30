@@ -1,7 +1,7 @@
 # ADR-0011 — Abilities, and who answers for a fleet
 
 ## Status
-Proposed, 2026-12-25, with the third pull request of [step 2](../plans/step-two.md). Extends [ADR-0004](0004-scenario-v2.md) by a third version of the scenario, and the part on silence in [ADR-0006](0006-people-and-promises.md).
+Proposed, 2026-12-25, with the third pull request of [step 2](../plans/step-two.md). Since 2026-12-30 a scenario can let a rule read fitness, see [ADR-0016](0016-what-a-commander-changes.md). Extends [ADR-0004](0004-scenario-v2.md) by a third version of the scenario, and the part on silence in [ADR-0006](0006-people-and-promises.md).
 
 ## Context
 A leader who appoints officers needs something to choose by. A leader with several fleets cannot be asked before every convoy, and yet silence counts as the leader's choice.

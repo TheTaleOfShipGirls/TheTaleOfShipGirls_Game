@@ -23,6 +23,7 @@ public sealed class Campaign
     private readonly HistoryRules history;
     private readonly SupplyRules supply;
     private readonly CargoRules cargo;
+    private readonly DutyRules duty;
     private readonly LeaderRules leading;
     private readonly ForecastRules forecasts;
     private readonly StayRules stays;
@@ -40,10 +41,11 @@ public sealed class Campaign
         news = new(scenario, offices);
         history = new(scenario, offices);
         people = new(scenario, offices, news);
-        cargo = new(map, offices, people);
+        duty = new(scenario, offices);
+        cargo = new(map, offices, people, duty);
         supply = new(scenario, offices, people, news, cargo);
         stays = new(scenario, people);
-        rules = new(map, offices, people, supply, cargo, stays);
+        rules = new(map, offices, people, supply, cargo, stays, duty);
         written = new(scenario, offices, rules, supply);
         leading = new(scenario, offices, people, news, supply);
         forecasts = new(offices, rules, cargo, supply);
@@ -416,9 +418,13 @@ public sealed class Campaign
         scenario.Details is { Fitness: { } weights } file && offices.Find(office) is { Kind: OfficeKind.Leader } leader
             && file.Posts.FirstOrDefault(x => x.Id == post) is { } wanted && offices.Find(post)!.Government == leader.Government
             ? [.. file.Characters.Where(x => x.Abilities is not null && x.Government == leader.Government)
-                .Select(x => new Candidate(x.Id, x.Abilities!, Duty.Fit(weights, wanted.Kind, x.Abilities!)))
+                .Select(x => (Officer: x, Fit: Duty.Fit(weights, wanted.Kind, x.Abilities!)))
+                .Select(x => new Candidate(x.Officer.Id, x.Officer.Abilities!, x.Fit, duty.Change(wanted.Kind, x.Fit), LoadingWith(wanted, duty.Change(wanted.Kind, x.Fit))))
                 .OrderByDescending(x => x.Fit).ThenBy(x => x.Officer, StringComparer.Ordinal)]
             : [];
+
+    private long? LoadingWith(Post post, int change) => post.Kind == Post.StationKind && state.Stores.Rules.Shipping is not null
+        ? Duty.Loading(state.Stores.Rules.ShippingFrom(new(post.Of)), change) : null;
 
     /// <summary>
     /// How open commitments and convoy promises would end if this order were given now, with these others of the

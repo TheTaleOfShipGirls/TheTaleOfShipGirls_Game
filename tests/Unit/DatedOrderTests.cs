@@ -212,9 +212,10 @@ public class DatedOrderTests
         var news = new NewsRules(scenario, offices);
         var people = new PeopleRules(scenario, offices, news);
         var map = new WorldMap(scenario);
-        var cargo = new CargoRules(map, offices, people);
+        var duty = new DutyRules(scenario, offices);
+        var cargo = new CargoRules(map, offices, people, duty);
         var supply = new SupplyRules(scenario, offices, people, news, cargo);
-        return new(scenario, offices, new(map, offices, people, supply, cargo, new(scenario, people)), supply);
+        return new(scenario, offices, new(map, offices, people, supply, cargo, new(scenario, people), duty), supply);
     }
 
     [Fact]

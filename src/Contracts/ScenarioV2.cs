@@ -32,7 +32,16 @@ public sealed record ScenarioV2(
 }
 
 /// <summary>How much each ability counts in a post, in tenths. Those of one post add up to ten.</summary>
-public sealed record Fitness(FleetWeights Fleet, StationWeights Station);
+/// <param name="Effect">What the fitness of a commander changes. Without it nothing.</param>
+public sealed record Fitness(FleetWeights Fleet, StationWeights Station, FitnessEffect? Effect = null);
+
+/// <summary>A better commander of a station lets more cargo leave in a day, one of a fleet has its warships take less fuel. A worse one the opposite.</summary>
+/// <param name="Reference">The fitness in tenths at which nothing changes.</param>
+/// <param name="Station">Thousandths for each whole point away from it.</param>
+/// <param name="Fleet">The same for fuel.</param>
+/// <param name="Most">The greatest change up or down, in thousandths.</param>
+/// <param name="Vacant">The fitness that a vacant post counts with. Null for the reference.</param>
+public sealed record FitnessEffect(int Reference, int Station, int Fleet, int Most, int? Vacant = null);
 public sealed record FleetWeights(int Tactics, int Logistics);
 public sealed record StationWeights(int Logistics, int Administration);
 
