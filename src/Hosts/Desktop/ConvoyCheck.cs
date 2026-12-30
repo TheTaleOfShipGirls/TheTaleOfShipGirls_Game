@@ -59,8 +59,8 @@ internal sealed partial class ConvoyCheck
             scene.QuitInstead = () => check.quits++;
             await check.Frames(5);
             await (world ? check.LookAround() : check.PlayAll());
-            Expect(Cleaner.Unplanned is { }, "Godot loads the node that keeps .NET from clearing its memory while a frame runs");
-            GD.Print($"{check.measured} controls measured. {Cleaner.Unplanned} unplanned clearings of memory.");
+            Expect(Cleaner.Unplanned == 0, $"memory is never cleared while a frame runs ({Cleaner.Unplanned?.ToString() ?? "the node for it does not work"})");
+            GD.Print($"{check.measured} controls measured.");
         }
         catch (Exception error)
         {

@@ -12,38 +12,68 @@ public partial class Cleaner : Node
 {
     /// <summary>What a frame can allocate before .NET clears by itself after all. A frame of the checks took 72 MB at most.</summary>
     private const long Room = 128L << 20;
-    /// <summary>After this much a frame clears. Less of it makes each pause shorter, and the sum of them stays the same: 8 MB took 10 ms, 64 MB took 54 ms.</summary>
+    /// <summary>After this much a frame clears. Less of it makes each pause shorter and the sum of them longer: 8 MB took 10 ms, 64 MB took 54 ms.</summary>
     private const long Enough = 8L << 20;
-    private static long since;
+    /// <summary>With less room than this the node gives up, and .NET clears whenever it wants, as it does without the node.</summary>
+    private const long Least = 16L << 20;
+    private static long room = Room, since;
 
-    /// <summary>How often .NET cleared by itself while a frame ran. Null if Godot never loaded this node.</summary>
+    /// <summary>How often .NET cleared by itself while a frame ran. Null if Godot never loaded this node, or if .NET had no room for it.</summary>
     public static int? Unplanned { get; private set; }
 
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
         Unplanned = 0;
-        Clear();
+        Clear(isLast: false);
     }
 
     public override void _Process(double delta)
     {
+        if (Unplanned is null) return;
         var isUnplanned = GCSettings.LatencyMode != GCLatencyMode.NoGCRegion;
         if (isUnplanned) Unplanned++;
-        if (isUnplanned || GC.GetTotalAllocatedBytes() - since >= Enough) Clear();
+        if (isUnplanned || GC.GetTotalAllocatedBytes() - since >= Enough) Clear(isLast: false);
     }
 
     /// <summary>The engine reports an event that is not freed by now as an error.</summary>
-    public override void _ExitTree() => Clear();
+    public override void _ExitTree() => Clear(isLast: true);
 
-    private static void Clear()
+    /// <param name="isLast">Free old objects as well. Otherwise those that outlived a clearing wait until .NET clears everything.</param>
+    private static void Clear(bool isLast)
     {
         GC.WaitForPendingFinalizers();
-        if (GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
-        GC.Collect(1);
+        try
+        {
+            if (GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
+        }
+        catch (InvalidOperationException)
+        {
+            // .NET cleared by itself since the line before. That is what was to be ended.
+        }
+        GC.Collect(isLast ? 2 : 1);
         GC.WaitForPendingFinalizers();
-        // This clears everything once more, and finds little. Without the clearing before it the game took 3 to 5 GB.
-        GC.TryStartNoGCRegion(Room);
+        // Without the clearing before it the game took 3 to 5 GB. Each refusal has cost a long clearing, so it is not asked for again with the same room.
+        while (Unplanned is not null && !Holds(room))
+            if ((room /= 2) < Least)
+            {
+                Unplanned = null;
+                GD.PushWarning("There is too little memory to choose when it is cleared.");
+            }
+        // To find room .NET may have cleared once more.
+        GC.WaitForPendingFinalizers();
         since = GC.GetTotalAllocatedBytes();
+    }
+
+    private static bool Holds(long bytes)
+    {
+        try
+        {
+            return GC.TryStartNoGCRegion(bytes);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return false;
+        }
     }
 }
