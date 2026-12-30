@@ -31,7 +31,7 @@ public sealed record BarFigures(int Ships, int AtSea, StoreFigures? Stores = nul
 public sealed record StoreFigures(int Stations, int Short, int Due, int Sailed)
 {
     public string OfStations => $"Supplied {Stations - Short} of {Stations}{(Short > 0 ? $" · {Short} short" : "")}";
-    public string OfShipments => Due == 0 ? "No shipments due today" : $"Sailed today {Sailed} of {Due}";
+    public string OfShipments => Due == 0 ? "No shipments due today" : $"Shipments sent {Sailed} of {Due}";
 }
 
 /// <summary>The lists beside the map.</summary>
@@ -43,8 +43,20 @@ public sealed record ListAction(string Label, Link? Link, string? Why = null);
 
 /// <param name="Mark">A letter, so that no government is told apart by colour alone.</param>
 /// <param name="Commander">Null for a foreign station, like everything after it.</param>
-public sealed record StationMark(string Id, string Name, string Government, char Mark, bool IsYours, string? Commander, long? Fuel, int? ShipsInPort);
-public sealed record RouteMark(string From, string To, int Miles, bool HasConvoy);
+public sealed record StationMark(string Id, string Name, string Government, char Mark, bool IsYours, string? Commander, long? Fuel, int? ShipsInPort)
+{
+    /// <summary>One of hers that builds ships.</summary>
+    public bool HasYard { get; init; }
+    /// <summary>Where the leader is.</summary>
+    public bool IsHere { get; init; }
+    /// <summary>Another nation's, with a standing shipment to one of hers or from it, as far as she has heard.</summary>
+    public bool Trades { get; init; }
+}
+public sealed record RouteMark(string From, string To, int Miles, bool HasConvoy)
+{
+    /// <summary>A standing shipment to or from a port of hers takes it, as far as she has heard.</summary>
+    public bool HasShipments { get; init; }
+}
 
 /// <param name="Port">The station it lies at. Null at sea. The leader does not know its position: the sample's drawing has it at the middle of its route, and a world where the plan would have it.</param>
 /// <param name="Share">How much of the way lies behind it by the plan she was told, from 0 to 1. An estimate for the maps of a world.</param>

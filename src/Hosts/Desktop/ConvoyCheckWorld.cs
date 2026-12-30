@@ -22,8 +22,9 @@ internal sealed partial class ConvoyCheck
         var chart = Globe.Chart;
         Expect(Drawn.LandCorners == Globe.Colours.Land.GetFaces().Length && Drawn.LandCorners > 0 && Drawn.Zones.Count == chart.Zones.Count && Drawn.Routes.Count == chart.Routes.Count, "draws all land, zones and routes");
         ExpectColours();
+        ExpectContrast();
         await ExpectPixels();
-        Expect(Drawn.Stations.Count == chart.Stations.Count && chart.Stations.All(x => chart.Stations.All(y => x.Nation == y.Nation == (Drawn.Stations[x.Id] == Drawn.Stations[y.Id])) && Drawn.Stations[x.Id] == Globe.ColorOf(x.Nation)),
+        Expect(Drawn.Stations.Count == chart.Stations.Count && chart.Stations.All(x => chart.Stations.All(y => x.Nation == y.Nation == (Drawn.Stations[x.Id] == Drawn.Stations[y.Id])) && Drawn.Stations[x.Id] == WorldColours.ColorOf(x.Nation)),
             "draws every station in the colour that the legend has for its holder, and no two holders alike");
         Expect(Drawn.Names.Count(x => chart.Stations.Any(y => y.Name == x)) >= 5 && Drawn.Names.Any(x => chart.Zones.Any(y => y.Name == x)), "draws names of stations and zones");
         Expect(Drawn is { ChosenZones: 0, ChosenStation: null, Convoy: null, Ways: 0 }, "draws nothing as chosen, and no convoy");
@@ -51,15 +52,25 @@ internal sealed partial class ConvoyCheck
     /// <summary>The picture of the holders agrees with the file, and no two nations have the same colour.</summary>
     private void ExpectColours()
     {
-        var (chart, picture) = (Globe.Chart, Globe.Colours.Holders.GetImage());
+        var chart = Globe.Chart;
         foreach (var station in chart.Stations.Where(x => chart.Holders.LandAt(x.Point) is not null))
-        {
-            var at = new Vector2I((int)Mathf.PosMod(station.Point.X * 4, picture.GetWidth()), (int)(station.Point.Y * 4));
-            Expect(Near(picture.GetPixelv(at), WorldColours.OfLand(chart.Holders.CellAt(station.Point)!.Nation)), $"the land at {station.Name} has the colour of its holder");
-        }
+            Expect(Near(Globe.Colours.CellAt(station.Point), WorldColours.OfLand(chart.Holders.CellAt(station.Point)!.Nation)), $"the land at {station.Name} has the colour of its holder");
         var nations = Enumerable.Range(0, chart.Nations.Count).ToList();
         Expect(nations.Select(WorldColours.OfLand).Distinct().Count() == nations.Count && nations.Select(WorldColours.OfHomeWaters).Distinct().Count() == nations.Count, "each nation has colours of its own");
-        Expect(chart.Zones.Count(x => Globe.Colours.OfZone(x) != Desktop.Look.Water) == 3 && chart.Nations.All(Drawn.Names.Contains), "three seas are home waters, and each nation's name is drawn");
+        Expect(chart.Zones.Count(x => !Near(Globe.Colours.WaterAt(x.Anchor), Desktop.Look.Water)) == 3 && chart.Nations.All(Drawn.Names.Contains), "three seas are home waters, and each nation's name is drawn");
+    }
+
+    /// <summary>Names need 4.5 to 1, large ones 3 to 1, and signs 3 to 1, on every land and sea that this game can show.</summary>
+    private void ExpectContrast()
+    {
+        const int Many = 60;
+        Color[] lands = [WorldColours.Ground, .. Enumerable.Range(0, Many).Select(WorldColours.OfLand)];
+        Color[] all = [.. lands, .. Enumerable.Range(0, Many).Select(WorldColours.OfHomeWaters), Desktop.Look.Water, WorldColours.ShallowWater];
+        foreach (var ink in new[] { Desktop.Look.Ink, Desktop.Look.Faded, Desktop.Look.Mine }) Expect(Desktop.Look.Ratio(ink, Desktop.Look.Halo) >= 4.5, $"{ink} can be read within its pale edge");
+        foreach (var under in all) foreach (var sign in new[] { Desktop.Look.Mine, Desktop.Look.Coast })
+            Expect(Desktop.Look.Ratio(sign, under) >= 3, $"a sign in {sign} stands out from {under}");
+        foreach (var land in lands) foreach (var (size, least) in new[] { (11, 4.5), (26, 3.0) })
+            Expect(Desktop.Look.Ratio(land.Lerp(Desktop.Look.Ink, Sea.Faint(size)), land) >= least, $"a nation's name can be read on {land}");
     }
 
     /// <summary>What is seen: the land of three stations, home waters, the open sea and an inland one. Without a window nothing is drawn.</summary>
@@ -68,8 +79,8 @@ internal sealed partial class ConvoyCheck
         if (DisplayServer.GetName() == "headless") return;
         var water = Desktop.Look.Water;
         await Seen(
-            (45.5, 60.5, WorldColours.OfLand(0), "the west of the large land"), (52.5, 100.5, WorldColours.OfLand(1), "its east"), (40.0, -90.0, new("5b6b52"), "land of nobody"),
-            (-20.0, -90.0, water, "a sea with one station"), (45.5, 82.5, water, "the inland sea"), (12.0, -40.0, WorldColours.OfHomeWaters(0), "home waters"), (-12.0, -50.0, WorldColours.OfHomeWaters(2), "home waters of another"));
+            (45.5, 60.5, WorldColours.OfLand(0), "the west of the large land"), (52.5, 100.5, WorldColours.OfLand(1), "its east"), (40.0, -90.0, WorldColours.Ground, "land of nobody"),
+            (-20.0, -93.0, water, "a sea with one station"), (45.5, 82.5, water, "the inland sea"), (12.0, -40.0, Globe.Colours.WaterAt(Globe.Chart.PlaceOf(12, -40)), "home waters"), (-12.0, -50.0, Globe.Colours.WaterAt(Globe.Chart.PlaceOf(-12, -50)), "home waters of another"));
         Globe.GoTo(Globe.Chart.PlaceOf(-22.5, 180));
         scene.Refresh();
         await Seen((-22.5, 178.5, WorldColours.OfLand(1), "land before the date line"), (-22.5, 183.5, WorldColours.OfLand(1), "land beyond it"));

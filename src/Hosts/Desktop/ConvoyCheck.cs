@@ -885,7 +885,7 @@ internal sealed partial class ConvoyCheck
                 Expect(room.Encloses(area), $"{what} stays inside {Patch.KeyOf(parent) ?? parent.GetType().Name}, {area} in {room}");
             }
         }
-        var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>().Where(y => y is not MapLayer)).ToList();
+        var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>().Where(y => y is not (MapLayer or Ground))).ToList();
         foreach (var (one, other) in signs.SelectMany((x, i) => signs.Skip(i + 1).Select(y => (x, y))))
             Expect((IsBareSign(one) && IsBareSign(other)) || IsConvoyOn(one, other) || IsConvoyOn(other, one) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
         foreach (var drawn in All().OfType<Sea>())
@@ -941,10 +941,10 @@ internal sealed partial class ConvoyCheck
     {
         var around = Behind(control.GetParent());
         var own = control is Act act ? ((StyleBoxFlat)act.GetThemeStylebox("normal")).BgColor : around;
-        Expect(Ratio(control.GetThemeColor("font_color"), own) >= 4.5, $"{what} stands out from what is behind it");
+        Expect(Desktop.Look.Ratio(control.GetThemeColor("font_color"), own) >= 4.5, $"{what} stands out from what is behind it");
         if (control.FocusMode != Control.FocusModeEnum.All) return;
         var focus = (StyleBoxFlat)control.GetThemeStylebox("focus");
-        Expect(focus.BorderWidthTop >= 2 && focus.BorderColor.A == 1 && Ratio(focus.BorderColor, around) >= 3, $"{what} shows its focus");
+        Expect(focus.BorderWidthTop >= 2 && focus.BorderColor.A == 1 && Desktop.Look.Ratio(focus.BorderColor, around) >= 3, $"{what} shows its focus");
 
         static Color Behind(Node? parent) => parent switch
         {
@@ -953,12 +953,6 @@ internal sealed partial class ConvoyCheck
             Sea or null => Desktop.Look.Water,
             _ => Behind(parent.GetParent())
         };
-
-        static double Ratio(Color one, Color other)
-        {
-            var (a, b) = (one.SrgbToLinear().Luminance, other.SrgbToLinear().Luminance);
-            return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
-        }
     }
 
     private async Task Until(Func<bool> done)

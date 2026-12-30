@@ -28,7 +28,7 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         { Nation = story.NameOf(facts.Government), Port = lists.Port, Figures = lists.Ships };
     }
 
-    public MapScreen Map() => new StationPage(facts, story).Map();
+    public MapScreen Map() => new StationPage(facts, story).Map((from, to) => [from, to]);
 
     public string Introduction() => $"You lead the {story.NameOf(facts.Government)}. {story.NameOf(story.Plan.Fleet)} is to sail {story.Name}, "
         + $"and you promised to meet {story.NameOf(story.Officer)} at {story.NameOf(story.Meeting.Station!)}.";

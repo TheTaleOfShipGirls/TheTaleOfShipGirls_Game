@@ -8,7 +8,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
 - Simulation cost, memory and save growth are measured only with synthetic shuttle loads.
 - A campaign keeps up to 30,000 log entries and events, about 200 bytes each in a save. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window may take a whole frame, because its parts each read the reports again. See the [figures](figures.md).
-- Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names.
+- Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names. The same goes for the shader that paints the land: without a window its rule for borders is not run at all.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, trust values, and what a save says of projects and, without a news delay, of hulls. See ADR-0006.
@@ -19,6 +19,16 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. It refuses such a scenario with a sentence. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
+
+## 2026-12-29 · The map looks like a chart
+
+The second part of the window's frame, by its own [plan](plans/window-look.md).
+
+- **Signs and names have three steps,** counted from the scale of the whole world in this window. From afar only a few ports have names. `PortMap.Step` and `MapNames` hold the table.
+- **The land is painted by a shader.** It cuts the corners of the one-degree cells, so a border has no stairs. `WorldHolders.CellAt` answers a press by the same rule. The rule stands twice, and only the check in a window compares them.
+- **Magenta is the player's own.** No nation gets it, and a land that would hide it is made lighter.
+- **The nearest scale goes by the window** and is 13.5 times the whole world, no longer 200 pixels for a degree.
+- **The bar counts shipments, the reports count cargoes.** One cargo can carry several shipments, so both said "sailed" with different figures. The bar says "Shipments sent" now.
 
 ## 2026-12-29 · The map lies under everything
 

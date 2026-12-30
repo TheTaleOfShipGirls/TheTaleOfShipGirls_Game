@@ -26,7 +26,7 @@ internal sealed partial class ConvoyCheck
         // Two stations of one nation in each zone, so that each has a colour.
         var stations = "a1 a n1 30 110,a2 a n1 20 110,b1 b n2 30 -110,b2 b n2 20 -110,c1 c n3 32 28,c2 c n3 38 28,d1 d n1 32 52,d2 d n1 38 52".Split(',').Select(x => x.Split(' '))
             .Select(x => $$"""{"id":"{{x[0]}}","name":"{{x[0]}}","zone":"{{x[1]}}","nation":"{{x[2]}}","position":[{{x[3]}},{{x[4]}}]}""");
-        var holdings = Enumerable.Range(-20, 70).Select(row => $$"""{"lat":{{row}},"runs":[{{(row >= 20 ? "[20,40,\"a1\"],[40,60,\"b1\"]" : "[20,60,\"c1\"]")}}{{(row is >= -10 and < 10 ? ",[170,180,\"b1\"],[-180,-160,\"b1\"]" : "")}}]}""");
+        var holdings = Enumerable.Range(-20, 70).Select(row => $$"""{"lat":{{row}},"runs":[{{(row >= 20 ? $"[20,{row + 10},\"a1\"],[{row + 10},60,\"b1\"]" : "[20,60,\"c1\"]")}}{{(row is >= -10 and < 10 ? ",[170,180,\"b1\"],[-180,-160,\"b1\"]" : "")}}]}""");
         File.WriteAllText(file, HardWorld.Replace("STATIONS", string.Join(',', stations)).Replace("HOLDINGS", string.Join(',', holdings)));
         scene.LoadWorld(file);
         scene.GoToStart();
@@ -37,6 +37,13 @@ internal sealed partial class ConvoyCheck
             Globe.GoTo(Globe.Chart.PlaceOf(latitude, longitude), 14);
             scene.Refresh();
             await Compare($"{latitude} {longitude}");
+        }
+        // The steps of a border, and the corner of a land, so near that a corner that is not cut would be seen.
+        foreach (var (latitude, longitude) in new[] { (24, 34), (-9, 171) })
+        {
+            Globe.GoTo(Globe.Chart.PlaceOf(latitude, longitude), 120);
+            scene.Refresh();
+            await Compare($"near {latitude} {longitude}");
         }
         await Press(Key.Escape);
         Directory.Delete(folder, recursive: true);
@@ -50,19 +57,22 @@ internal sealed partial class ConvoyCheck
         var (chart, map, image) = (Globe.Chart, Convoy.Find<WorldMap>(scene, "world")!.GetGlobalRect(), scene.GetViewport().GetTexture().GetImage());
         var ratio = image.GetWidth() / scene.Size.X;
         var over = new[] { "world-info", "world-tools" }.Select(x => Convoy.Find<Control>(scene, x)!.GetGlobalRect()).ToList();
-        Color[] fills = [Desktop.Look.Water, WorldColours.Ground, .. Enumerable.Range(0, chart.Nations.Count).SelectMany(x => new[] { WorldColours.OfLand(x), WorldColours.OfHomeWaters(x) })];
+        Color[] lands = [WorldColours.Ground, .. Enumerable.Range(0, chart.Nations.Count).Select(WorldColours.OfLand)], seas = [Desktop.Look.Water, WorldColours.ShallowWater, .. Enumerable.Range(0, chart.Nations.Count).Select(WorldColours.OfHomeWaters)];
         var (right, all) = (0, 0);
         for (var y = 6f; y < map.Size.Y - 6; y += 7)
             for (var x = 6f; x < map.Size.X - 6; x += 7)
             {
                 var at = new Vector2(x, y);
-                // At a border a pixel can go either way, and a station's mark has an edge in a colour much like the sea.
+                // At a border a pixel can go either way, and a station's mark lies over it.
                 if (over.Any(area => area.HasPoint(map.Position + at)) || Globe.At(at).Y < 0 || Globe.At(at).Y > chart.Height || Told(at) is not { } told || chart.StationNear(Globe.At(at), 12 / Globe.Scale) is not null
-                    || new Vector2[] { new(-5, -5), new(5, -5), new(-5, 5), new(5, 5) }.Any(aside => Told(at + aside) != told)) continue;
+                    || new Vector2[] { new(-5, -5), new(5, -5), new(-5, 5), new(5, 5) }.Any(aside => Told(at + aside) is not { } beside || !Near(beside, told))) continue;
                 var pixel = image.GetPixelv((Vector2I)((map.Position + at) * ratio));
+                // The shallow band runs along every coast, and the scale of degrees below the upper edge.
+                var isSea = !chart.IsLand(Globe.At(at));
+                if (y < 12 || isSea && Near(pixel, WorldColours.ShallowWater)) continue;
                 all++;
                 if (Near(pixel, told)) right++;
-                else Expect(!fills.Any(fill => Near(pixel, fill)), $"{view}: {Globe.At(at)} is {told} and not {pixel}");
+                else Expect(!(isSea ? lands : [.. lands, .. seas]).Any(fill => Near(pixel, fill)), $"{view}: {Globe.At(at)} is {told} and not {pixel}");
             }
         Expect(all > 1000 && right > all * 0.9, $"{view}: {right} of {all} places have the colour of what a press says");
 
@@ -70,7 +80,7 @@ internal sealed partial class ConvoyCheck
         {
             var place = Globe.At(at);
             return chart.IsLand(place) ? chart.Holders.LandAt(place) is { } owner ? WorldColours.OfLand(owner.Nation) : WorldColours.Ground
-                : chart.ZoneAt(place) is { } zone ? Globe.Colours.OfZone(zone) : Desktop.Look.Water;
+                : Globe.Colours.WaterAt(place);
         }
     }
 }

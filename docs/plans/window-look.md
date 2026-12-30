@@ -19,7 +19,7 @@ A press still takes the nearest sign within 16 points, and every sign keeps its 
 
 **Colours.** Pale sea with a darker band along the coast, thin lines for the degrees, land in the colour of its nation at half strength. Magenta is hers and what is open. No nation gets it. The names have a pale edge, so they can be read on any land.
 
-**Borders** are cut through the middle of each step between the cells of the world file, so no stairs are seen. The rule stands once in `WorldHolders`, where a press asks for the holder, and is repeated in the shader that paints the land. A check in a window compares the two.
+**Borders** are one thin line, cut through the middle of each step between the cells of the world file, so no stairs are seen. The rule stands once in `WorldHolders`, where a press asks for the holder, and is repeated in the shader that paints the land. A check in a window compares the two.
 
 **Home waters** fade out, because nobody has drawn a line in the open sea. A press still says whose they are.
 
@@ -32,7 +32,14 @@ One paper, one thin edge, one soft shadow. The bar and the rail are one dark col
 ## Two things that a real scenario showed
 
 - The bar counts each good of a shipment, the reports count ships, so the same day read "34 sailed" and "23 cargoes sailed". The two get words that tell them apart.
-- At the fastest speed a picture takes 32 to 34 ms with 96 stations. The cause is looked for, and what is found is written down here.
+- At the fastest speed a picture took 32 to 34 ms with 96 stations. With this change it took 13 ms on the same computer. Which part of the change did it was not measured.
+
+## Found while building
+
+- A leader without a yard would read almost no names from afar, so she reads those of all her ports.
+- The colours of some lands were too dark for the magenta signs. They are made lighter until 3.1 to 1 is reached.
+- Her nation's name comes before those of her ports, except the port where she is and the one that is open. Else the ports fill the land.
+- The focus stays amber on the dark bar, because magenta does not stand out there.
 
 ## How it will be proven
 
