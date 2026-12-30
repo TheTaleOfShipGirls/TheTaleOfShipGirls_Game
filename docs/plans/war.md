@@ -28,12 +28,11 @@ All optional and only in version 3. What a war needs is checked at loading, in o
 
 | Field | Meaning |
 | --- | --- |
-| `wars[]`: `sides` (two governments), `day` | At the start of this day they are at war. There is no order for war or peace yet, and no end |
+| `wars[]`: `sides` (two governments), `day` | At the start of this day they are at war. There is no order for war or peace yet, and no end. A scenario with a war and a leader aboard a ship is refused with `LEADER_ABOARD` |
 | `zone` on a station | The sea zone of its waters. Needed for every station as soon as there is a war. The rules cannot read the map file, so the scenario says it, and the check of a world with a map compares the two |
 | `class` on a ship | A key of `battle.classes`. Needed for every ship of a scenario with a war |
 | `battle` in a hull class of the economy | The same key, for ships that a yard finishes |
 | `battle` | `rules` (the figures of the outcome), `classes`, `weapons`, `guns` (the station classes that have them, and their figures), `landingDays`, `latestEnd`. No figure is in the code |
-| `leadersAshore` | If true, a scenario with a leader aboard a ship is refused at loading |
 | `shipNames[]` of a government | The names for ships its yards finish, in this order. When they run out, a ship is named as today |
 
 A ship's speed and use of fuel stay her own. Everything else in a battle comes from her class.
@@ -186,7 +185,7 @@ All names and figures are invented. East and west are at war from day 2. News ta
 
 ## Tests
 
-- `leadersAshore` with a leader aboard and with one ashore, and a leader who is lost with her ship.
+- A war with a leader aboard is refused at loading, and one with every leader ashore is not. The convoy sample, which has a leader aboard and no war, still loads.
 - W1 to W14 in the PR that builds each, and every refusal in its order.
 - Random campaigns with a war: a reload at any minute changes nothing. Every ship is in exactly one place or sunk. Two enemies never lie in one zone after a battle. No zone has two holders. Goods are only made, used, lost or in one place.
 - **Secrecy:** two campaigns that differ only in what an office has not heard give it the same pages, checks and forecasts.
@@ -201,14 +200,13 @@ All names and figures are invented. East and west are at war from day 2. News ta
 | **At the start of a war agreements between the two end,** and warships in an enemy port leave as if the station had fallen | Let them be interned. That needs a rule for getting them back |
 | **Ships in port do not fight** | A fleet defends its port by staying in its waters, which is an order that exists |
 | **The winner gets all stocks of a station** | Part of them could be destroyed |
-| **A leader who is an officer can go down with her ship.** The game goes on, her offices give no orders, and the player reads that the campaign is over for her. Only a scenario that puts a leader aboard can meet this, as the convoy sample does. One whose leaders are people without a ship cannot | Another leader takes over. That needs a rule for who follows |
+| **In a war no leader is aboard a ship,** so no leader is ever lost. Such a scenario is refused at loading. Decided 2026-12-30. Before, she could go down with her ship, and the campaign was over for her | Another leader takes over. That needs a rule for who follows |
 | **No repair.** Each battle wears a fleet down for good | Repair is an order for a yard and comes later |
 
 ## Open
 
-1. **A leader aboard a ship in a scenario with a war.** Either she can go down with her ship, as written above, or such a scenario is refused at loading. The second needs no end of a campaign and no `leadersAshore`. To be decided before B.
-2. **Lost cargo costs no merchant ships.** A port has a capacity for each day and no single merchant ships, see the plan for [cargo](cargo.md). So a closed port costs goods and fuel only.
-3. **How many places D touches.** 77 lines in 12 files ask for the government or the office of a station or a fleet today, and forecasts, loading and orders by date added to them. Which of them mean a station that can change hands is the first thing D finds out.
+1. **Lost cargo costs no merchant ships.** A port has a capacity for each day and no single merchant ships, see the plan for [cargo](cargo.md). So a closed port costs goods and fuel only.
+2. **How many places D touches.** 77 lines in 12 files ask for the government or the office of a station or a fleet today, and forecasts, loading and orders by date added to them. Which of them mean a station that can change hands is the first thing D finds out.
 
 ## Not here
 
