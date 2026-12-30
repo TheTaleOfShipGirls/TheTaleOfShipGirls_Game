@@ -110,6 +110,8 @@ public sealed class ForecastTests
     // 290 last 29 days of 10, and 300 last the 30 that count.
     [InlineData(266, 0, null, null)]
     [InlineData(276, 0, 3, 33)]
+    // 3,700 last until day 372. That is played, but it is more than a year away.
+    [InlineData(3676, 0, 3, null)]
     [InlineData(1200, 0, 3, 125)]
     public void F6_to_F8_the_receiver_sends_again(int has, int makes, int? since, int? again)
     {
