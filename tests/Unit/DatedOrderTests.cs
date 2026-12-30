@@ -418,7 +418,8 @@ public class DatedOrderTests
         var file = MoveTests.World();
         Refuse(file with { Orders = [Written("or-1", Leader, 1, null, "Operations", "move-fleet", ("fleet", "fl-a"), ("from", "st-a1"), ("to", "st-a4"))] });
         file = file with { Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a1" ? x with { ShippingPerDay = 0 } : x)] } };
-        Refuse(file with { Orders = [Written("or-1", Leader, 1, null, "Economy", "send-cargo", ("from", "st-a1"), ("to", "st-a2"), ("good", "steel"), ("amount", "4"))] });
+        foreach (var command in new[] { "send-cargo", "set-shipment" })
+            Refuse(file with { Orders = [Written("or-1", Leader, 1, null, "Economy", command, ("from", "st-a1"), ("to", "st-a2"), ("good", "steel"), ("amount", "4"))] });
 
         // Nobody may give the orders of a government without a leader.
         file = World(Visit());
