@@ -384,6 +384,45 @@ public class MoveTests
             .SelectMany(x => x.Ships.Select(ship => ship.Value).Concat(x.Offers.Select(offer => $"{offer.To} {offer.Way?.Fuel} {offer.Way?.FuelLeft} {offer.Refusal}"))));
     }
 
+    /// <summary>
+    /// A campaign keeps where the ships will be in the next minute from one question to the next. One that was just loaded has kept
+    /// nothing, and must say the same: in the minutes around each landing, after an order, and for whoever has heard less.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    public void What_was_asked_before_changes_no_answer(int delay)
+    {
+        var (random, file, changes) = (new Random(delay + 1), World(delay), 0);
+        Func<Campaign, string>[] kinds =
+        [
+            x => string.Join(' ', from ship in Enumerable.Range(1, 5) from port in new[] { A, B, C } select x.Preview(new DispatchEscort(Ship($"sh-a{ship}"), port)) ?? "yes"),
+            x => string.Join(' ', new[] { A, B, C }.Select(port => x.Moves(FleetPost, Own, port)?.Ships.Count)),
+            x => string.Join(' ', new[] { A, B, C }.Select(port => x.Moves(Leader, Own, port)?.Ships.Count))
+        ];
+        var campaign = Start(file);
+        for (var step = 0; step < 40; step++)
+        {
+            // Before the fuel runs out.
+            if (step % 5 == 0) campaign = Start(file);
+            var port = new[] { A, B, C }[random.Next(3)];
+            Give(campaign, FleetPost, random.Next(2) == 0 ? Move(new[] { A, B, C }[random.Next(3)], port) : new DispatchEscort(Ship($"sh-a{random.Next(1, 6)}"), port));
+            At(campaign, campaign.Now.Minutes + 1);
+            var landing = campaign.State.Fleet.Escorts.Values.Where(x => x.Voyage is not null).Select(x => x.Voyage!.Arrives.Minutes).Order().FirstOrDefault(campaign.Now.Minutes + 10);
+            string? last = null;
+            foreach (var minute in new[] { campaign.Now.Minutes, landing - 2, landing - 1, landing }.Where(x => x >= campaign.Now.Minutes).Distinct())
+            {
+                At(campaign, minute);
+                // All of them in one campaign, and each kind in its own.
+                var answer = string.Join('|', kinds.Select(x => x(campaign)));
+                Assert.Equal(string.Join('|', kinds.Select(x => x(Campaign.Load(Scenario.From(file), campaign.Save())))), answer);
+                if (last is not null && answer != last) changes++;
+                last = answer;
+            }
+        }
+        Assert.True(changes > 10, $"{changes}");
+    }
+
     /// <summary>Whoever is aboard one ship sees the others of her fleet sail beside her.</summary>
     [Fact]
     public void Ships_of_one_move_see_each_other_sail()
