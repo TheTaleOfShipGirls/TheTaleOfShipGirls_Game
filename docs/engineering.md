@@ -6,6 +6,7 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
+- **Godot 4.8 can damage memory while .NET frees its objects.** `Cleaner` keeps the two apart since 2026-12-30. A frame that allocates more than 128 MB still runs the old risk. See the [plan](plans/window-crash.md).
 - Simulation cost, memory and save growth are measured only with synthetic shuttle loads.
 - A campaign keeps up to 30,000 log entries and events, about 200 bytes each in a save. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window may take a whole frame, because its parts each read the reports again. See the [figures](figures.md).
 - Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names.
