@@ -39,23 +39,27 @@ dotnet build Maritime.slnx
 if [[ -n ${GODOT:-} ]]; then
     # Starting the scene must replace an outdated build.
     : >src/Hosts/Desktop/.godot/mono/temp/bin/Debug/Desktop.dll
-    # The sample is named, so that a world the developer keeps beside the saves is not read.
-    started=$(MARITIME_WORLD="$PWD/samples/world.json" bash tools/play.sh --headless --quit-after 5 2>&1) || { echo "$started" >&2; exit 1; }
+    # Both are named, so that a world or a scenario the developer keeps beside the saves is not read.
+    started=$(MARITIME_WORLD="$PWD/samples/world.json" MARITIME_SCENARIO=samples/supply.json bash tools/play.sh --headless --quit-after 5 2>&1) || { echo "$started" >&2; exit 1; }
     grep -Fxq CONVOY_SCENE_OK <<<"$started" \
         || { echo "$started" >&2; echo 'play.sh did not start the current scene.' >&2; exit 1; }
-    # The variable names a world as the option does.
-    world=$(MARITIME_WORLD=samples/world.json bash tools/play.sh --headless --quit-after 5 2>&1)
+    # The variables name a world and a scenario as the options do.
+    world=$(MARITIME_WORLD=samples/world.json MARITIME_SCENARIO=samples/supply.json bash tools/play.sh --headless --quit-after 5 2>&1)
     grep -Fxq 'WORLD_REFUSED WORLD_PATH The path must be a full one.' <<<"$world" \
         || { echo "$world" >&2; echo 'MARITIME_WORLD was not read.' >&2; exit 1; }
-    # Without either, the player's own world is read, from the folder of the saves. A new home keeps this apart from the real one.
+    grep -Fxq 'SCENARIO_REFUSED PATH' <<<"$world" || { echo "$world" >&2; echo 'MARITIME_SCENARIO was not read.' >&2; exit 1; }
+    # Without either, the player's own world and scenario are read, from the folder of the saves. A new home keeps this apart from the real one.
     home=$(mktemp -d)
     case $(uname) in Darwin) kept="$home/Library/Application Support/Godot" ;; *) kept="$home/data/godot" ;; esac
     mkdir -p "$kept/app_userdata/Harbor Check"
     echo '{' >"$kept/app_userdata/Harbor Check/world.json"
-    own=$(env -u MARITIME_WORLD HOME="$home" XDG_DATA_HOME="$home/data" "$GODOT" --headless --path src/Hosts/Desktop --quit-after 5 2>&1) \
+    echo '{' >"$kept/app_userdata/Harbor Check/scenario.json"
+    own=$(env -u MARITIME_WORLD -u MARITIME_SCENARIO -u MARITIME_GOVERNMENT HOME="$home" XDG_DATA_HOME="$home/data" "$GODOT" --headless --path src/Hosts/Desktop --quit-after 5 2>&1) \
         || { echo "$own" >&2; exit 1; }
     [[ $own == *'WORLD_REFUSED WORLD_JSON '*'WORLD_OK '* ]] \
         || { echo "$own" >&2; echo "The player's own world was not read, or nothing took its place." >&2; exit 1; }
+    [[ $own == *$'SCENARIO_REFUSED INVALID_JSON\n'*CONVOY_SCENE_OK* && $own != *scenario.json* ]] \
+        || { echo "$own" >&2; echo "The player's own scenario was not read, the first page did not open, or the log names the file." >&2; exit 1; }
     # A scene that hangs must be ended from outside and must not pass, even if it did
     # everything else that is asked of it.
     hang=$(mktemp)

@@ -93,6 +93,8 @@ The window can open a [scenario file](../contracts/README.md) of yours, to look 
 bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 ```
 
+**To open it without Terminal,** put the file, named `scenario.json`, into the folder that holds the `saves` folder, beside a `world.json` of your own. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/scenario.json`. If the folder is not there yet, start the program once. Then start the program: the first page has **Your scenario** and says where the file is. You lead the first nation in the file that has a leader. A file named with `--scenario` comes first.
+
 - `4` or **Fastest** passes two days each second, so a year takes about three minutes. `P` stops it at once.
 - `C` or **Reports** lists the days on which merchant ships of yours, or for you, sailed or landed. Open a day for a line for each route, with the goods and when they are due. Only the days that are still on record are there, as a rule the last 30.
 - The first page has the button **Your scenario** above everything else. If the file cannot be used, the page says why there.
