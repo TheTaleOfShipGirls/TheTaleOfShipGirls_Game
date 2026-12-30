@@ -214,7 +214,8 @@ public sealed record FleetMoves(IReadOnlyList<EscortId> Ships, IReadOnlyList<Mov
 /// <summary>What it would take to send a fleet or a cargo to one station.</summary>
 /// <param name="Way">The way there, or null if no route leads there.</param>
 /// <param name="Refusal">The code that would refuse the order, or null.</param>
-public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal);
+/// <param name="IsReturnUnsure">The station belongs to another government, so nobody can say what fuel the ships would find there for their way home. Never set for cargo.</param>
+public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal, bool IsReturnUnsure = false);
 
 /// <param name="Past">The stations between, in their order. They are passed without a stop.</param>
 /// <param name="Fuel">For the whole way and all ships together, in whole tonnes. All of it is taken when they sail.</param>
