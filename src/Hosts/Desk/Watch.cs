@@ -71,7 +71,7 @@ public sealed class Watch : IRun
     public string Summary => $"Governments={facts.World.Governments.Length} Stations={facts.World.Stations.Length} Ships={facts.World.Escorts.Length}";
 
     public TopBar Top => new($"You lead the {story.NameOf(facts.Government)}", Lists.Here, story.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(Now), null, null, 0, 0, 0)
-        { Nation = story.NameOf(facts.Government), Port = Lists.Port, Figures = Figures };
+    { Nation = story.NameOf(facts.Government), Port = Lists.Port, Figures = Figures };
     /// <summary>Asked once after a midnight or news, because the game looks at every station for it.</summary>
     private BarFigures Figures => figures ??= Campaign.Overview(facts.LeadersOffice) is { } known
         ? new(known.Ships, known.AtSea, HasCargo ? new(known.Stations, known.InNeed, known.Shipments, known.Sailed) : null) : Lists.Ships;
