@@ -852,6 +852,10 @@ internal sealed partial class ConvoyCheck
 
     private static Vector2 On(Sea sea, Maritime.Desk.ChartPoint share) => new Vector2((float)share.X, (float)share.Y) * sea.Size;
 
+    private static readonly int[] TextSizes = [Desktop.Look.OnRail, Desktop.Look.Small, Desktop.Look.Body, Desktop.Look.HeadSize, Desktop.Look.TitleSize];
+    /// <summary>Every panel is a sheet. The others are the bars, the note and the line of news on the map, the page before a run and the frame of a picture.</summary>
+    private static readonly string[] Surfaces = ["Sheet", "Bar", "Rail", "Note", "News", "Page", "Frame"];
+
     /// <summary>Nothing may be cut off, too small, or lie over its neighbour.</summary>
     private async Task Look(string name)
     {
@@ -871,6 +875,9 @@ internal sealed partial class ConvoyCheck
             if (control is Label or Act) Expect(control.GetThemeFontSize("font_size") >= (control.ThemeTypeVariation == "RailButton" || control.ThemeTypeVariation == "RailChosen" ? Desktop.Look.OnRail : Desktop.Look.Small), $"{what} is large enough to read");
             if (control is Act) Expect(area.Size.X >= Desktop.Look.Target && area.Size.Y >= Desktop.Look.Target, $"{what} is large enough to click, not {area.Size}");
             if (control is Label or Act { Disabled: false }) Contrast(control, what);
+            // Initials in place of a picture are as large as it allows.
+            if (control is Label or Act && control.GetParent() is not PictureFrame && control.GetParent()?.GetParent() is not PictureFrame) Expect(TextSizes.Contains(control.GetThemeFontSize("font_size")), $"{what} has one of the sizes of text that the window uses, not {control.GetThemeFontSize("font_size")}");
+            if (control is PanelContainer) Expect(Surfaces.Contains((string)control.ThemeTypeVariation) && !control.HasThemeStyleboxOverride("panel"), $"{what} has one of the window's surfaces, not {control.ThemeTypeVariation}");
             if (Patch.KeyOf(control) is "window" or "inbox" or "list" or "yours" or "panel" or "rail")
                 Expect(Math.Abs(area.Size.X - (control.OffsetRight - control.OffsetLeft)) < 1, $"{what} keeps its width, not {area.Size.X}");
             // Up to the next scrolling part everything must fit. Beyond it, only the width must.
@@ -885,7 +892,7 @@ internal sealed partial class ConvoyCheck
                 Expect(room.Encloses(area), $"{what} stays inside {Patch.KeyOf(parent) ?? parent.GetType().Name}, {area} in {room}");
             }
         }
-        var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>().Where(y => y is not MapLayer)).ToList();
+        var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>().Where(y => y is not (MapLayer or Ground))).ToList();
         foreach (var (one, other) in signs.SelectMany((x, i) => signs.Skip(i + 1).Select(y => (x, y))))
             Expect((IsBareSign(one) && IsBareSign(other)) || IsConvoyOn(one, other) || IsConvoyOn(other, one) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
         foreach (var drawn in All().OfType<Sea>())
@@ -941,10 +948,10 @@ internal sealed partial class ConvoyCheck
     {
         var around = Behind(control.GetParent());
         var own = control is Act act ? ((StyleBoxFlat)act.GetThemeStylebox("normal")).BgColor : around;
-        Expect(Ratio(control.GetThemeColor("font_color"), own) >= 4.5, $"{what} stands out from what is behind it");
+        Expect(Desktop.Look.Ratio(control.GetThemeColor("font_color"), own) >= 4.5, $"{what} stands out from what is behind it");
         if (control.FocusMode != Control.FocusModeEnum.All) return;
         var focus = (StyleBoxFlat)control.GetThemeStylebox("focus");
-        Expect(focus.BorderWidthTop >= 2 && focus.BorderColor.A == 1 && Ratio(focus.BorderColor, around) >= 3, $"{what} shows its focus");
+        Expect(focus.BorderWidthTop >= 2 && focus.BorderColor.A == 1 && Desktop.Look.Ratio(focus.BorderColor, around) >= 3, $"{what} shows its focus");
 
         static Color Behind(Node? parent) => parent switch
         {
@@ -953,12 +960,6 @@ internal sealed partial class ConvoyCheck
             Sea or null => Desktop.Look.Water,
             _ => Behind(parent.GetParent())
         };
-
-        static double Ratio(Color one, Color other)
-        {
-            var (a, b) = (one.SrgbToLinear().Luminance, other.SrgbToLinear().Luminance);
-            return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
-        }
     }
 
     private async Task Until(Func<bool> done)

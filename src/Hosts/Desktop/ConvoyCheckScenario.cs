@@ -170,7 +170,7 @@ internal sealed partial class ConvoyCheck
         // A port near the edge of the world can have brought the map nearer.
         await Press(Key.M);
         Expect(!Has("world-info") && Map.Drawn.LandCorners > 0 && Map.View.Colours == scene.World.Colours, "the land is drawn under the ports");
-        Expect(Map.Names!.Nations.Any(x => x.Name == "Nation"), "the land has the name of its nation");
+        Expect(Map.Names!.Nations.Any(x => x.Name.Text == "NATION"), "the land has the name of its nation");
         await (byKeyboard ? Press(Key.V) : Use("map-colours"));
         Expect(Has("world-info") && !Has("world") && Says("Station, land and home waters by holder") && Map.Names!.Signs.Any(x => x.Id == "st-3"), "V opens the colours on the same map");
         await Look("scenario-8-colours");
@@ -214,12 +214,13 @@ internal sealed partial class ConvoyCheck
         Expect(Has("yours") && !Has("list"), "Esc brings back no list that T closed");
         // Nearer, the land goes with its ports.
         await Press(Key.M);
-        var far = Map.Ports.Radius;
-        await Use("map-in");
-        Expect(!Map.Ports.IsWhole && Map.Ports.Radius > far, "signs grow as the map comes nearer");
+        var (far, own) = (Map.Ports.Step, Map.Map.Stations.First(x => x.IsYours));
+        var small = Map.Ports.RadiusOf(own);
+        for (var press = 0; press < 3; press++) await Use("map-in");
+        Expect(!Map.Ports.IsWhole && Map.Ports.Step > far && Map.Ports.RadiusOf(own) > small, "signs grow as the map comes nearer");
         await Look("scenario-8-near");
         await Use("map-all");
-        Expect(Map.Ports.Radius == far && far < 7, "and are small on the whole world");
+        Expect(Map.Ports.Step == MapStep.World && Map.Ports.RadiusOf(own) == small && small < 5, "and are small on the whole world");
     }
 
     /// <summary>What sailed moves on with the clock, and the newest day can be read without a list.</summary>
