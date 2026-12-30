@@ -145,7 +145,9 @@ public sealed class PortMap
         {
             var highest = Math.Clamp(place.Y - Height / 2 / next, -under / next, Math.Max(-under / next, world!.Height - Height / next));
             var y = (place.Y - highest) * next;
-            if (y >= part.Y && y <= part.Y + part.Height || next >= Math.Max(whole, Closest)) return Around(share, next, part.X + part.Width / 2);
+            if (y >= part.Y && y <= part.Y + part.Height) return Around(share, next, part.X + part.Width / 2);
+            // On the very edge of the world no scale brings it there.
+            if (next >= Math.Max(whole, Closest)) return Around(share, scale, part.X + part.Width / 2);
         }
     }
 

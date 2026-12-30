@@ -104,6 +104,14 @@ public class PortMapTests
     }
 
     [Fact]
+    public void A_port_on_the_edge_of_the_world_does_not_bring_the_map_nearer_for_nothing()
+    {
+        var (run, world) = (Run(["a", "b"], "a"), World($"{Port("a", 0, 0)},{Port("b", 70, 150)}"));
+        var whole = new PortMap(run, world, Wide, High, null, null, 44);
+        Assert.Equal(0, whole.Into(whole.Ports["b"], new(312, 100, 612, 480))!.Scale);
+    }
+
+    [Fact]
     public void A_way_that_leaves_at_one_side_comes_back_at_the_other()
     {
         // Ports all around the world, looked at from every side.

@@ -97,11 +97,11 @@ public class MapNamesTests
     [Fact]
     public void Nothing_lies_on_anything_in_any_view()
     {
-        var (free, over, placed) = (false, false, 0);
+        var (free, over, placed, view) = (false, false, 0, 0);
         // At sea, and in each port.
         foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Concat(Run.Stations.Select(x => Screen(100, x.Id)).Select(x => (new PortMap(x, World, Wide, High), x))))
         {
-            Box[] covers = placed % 2 == 0 ? [Tools] : [Tools, new(0, Top, 352, 300), new(Wide - 340, Top, 340, 480)];
+            Box[] covers = view++ % 2 == 0 ? [Tools] : [Tools, new(0, Top, 352, 300), new(Wide - 340, Top, 340, 480)];
             var names = new MapNames(run, map, Top, Bottom, covers, x => $"{x.Name}\nNation", "Convoy", Button, Text, Lands);
             var signs = names.Ports.Select(x => (x.Station.Id, Box: Around(map, x.Station.Id, map.Radius + 1))).ToList();
             var texts = names.Ports.Where(x => x.Text != "").Select(x => (x.Station.Id, x.Box)).ToList();
