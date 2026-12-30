@@ -264,6 +264,39 @@ public class CargoSheetTests
     }
 
     [Fact]
+    public void A_port_that_can_send_on_again_is_said_to_and_does()
+    {
+        var run = Open(x =>
+        {
+            foreach (var kind in x["economy"]!["plan"]!["classes"]!.AsArray()) kind!["opening"]!["fuel"] = 9000;
+            x["economy"]!["plan"]!["classes"]!.AsArray().Single(y => (string?)y!["id"] == "yard")!["makes"]!["supplies"] = 60;
+            x["economy"]!["shipments"] = JsonNode.Parse("""[{"from":"st-a2","to":"st-b1","good":"supplies","amount":5}]""");
+        });
+        ToMinute(run, 20 * 1440);
+        var said = run.SheetOf(Supplies(20, true)).Results.Single(x => x.Contains("can send its", StringComparison.Ordinal));
+        var from = run.Campaign.ForecastCargo("leader:gov-a", new CargoPlan(new(Quay), new(Salt), new([new("supplies", 20)]), true))![0].ReceiverShipments.Single().With.From!.Value;
+        Assert.Equal($"From Day {from} Saltmere can send its Supplies 5 t a day to Birch Haven in full again, for about 270 days.", said);
+        run.Give(Supplies(20, true));
+        int Sent() => run.Campaign.Reports("ch-a0").Count(x => x.Kind == EventKind.CargoSailed && x.Facts.From == Salt && x.Facts.Goods!.Amounts["supplies"] == 5);
+        ToMinute(run, (from - 1) * 1440 + 1);
+        var before = Sent();
+        ToMinute(run, (from + 4) * 1440 + 1);
+        Assert.Equal(before + 5, Sent());
+    }
+
+    /// <summary>A second cargo a day after the first. The first can end the shortage before the second lands.</summary>
+    [Fact]
+    public void Cargo_that_is_on_its_way_can_end_the_shortage_sooner()
+    {
+        var run = Open();
+        ToMinute(run, 15 * 1440);
+        Assert.EndsWith("Until then it stays short.", run.SheetOf(Supplies(10)).Results[1], StringComparison.Ordinal);
+        run.Give(Supplies(60));
+        ToMinute(run, 16 * 1440);
+        Assert.EndsWith("Until then it can stay short.", run.SheetOf(Supplies(10)).Results[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_sheet_says_what_the_sender_loses_and_not_what_stays_the_same()
     {
         var run = Open();
