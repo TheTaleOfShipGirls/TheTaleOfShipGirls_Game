@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -221,7 +222,21 @@ class Repository(unittest.TestCase):
         (_, same, said, _), (_, right, summary, details), compared = self.played(script, lambda tree: (tree / "made").exists())
         self.assertTrue(compared)
         self.assertEqual((True, f"{self.git('rev-parse', 'HEAD').strip()} was checked, the head of the pull request"), (same, said))
-        self.assertEqual((True, "7 unit tests, 4 of 4 scenes", list(gate.OK_LINES)), (right, summary, details))
+        self.assertEqual((True, "7 unit tests, 4 of 4 scenes, passed on try 1 of 3", ["try 1 of 3: ended with 0", *gate.OK_LINES]), (right, summary, details))
+
+    def test_scenes_in_which_the_engine_crashed_are_played_again(self):
+        lines = "\n".join(f"echo {line}" for line in gate.OK_LINES)
+        crash = "echo ENGINE_CRASHED CONVOY_CHECK_OK\n"
+        check = f"echo '   Unit  Total: 7, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0'\n{crash}echo 'scenes took 9 seconds and ended with 1.'\nexit 1\n"
+        # It crashes until it was played as often as the number says.
+        for good, right, result in ((2, True, "passed on try 3 of 3"), (3, False, "the engine crashed on try 3 of 3")):
+            self.write("tools/scenes.sh", f"echo >>\"$TMPDIR_OF_TEST/{good}\"\n[[ $(wc -l <\"$TMPDIR_OF_TEST/{good}\") -ge {good} ]] || {{ {crash}exit 1; }}\n{lines}\n")
+            with self.subTest(good), mock.patch.dict(os.environ, TMPDIR_OF_TEST=str(self.repo.parent)):
+                rows = self.played(check, lambda tree: ("tests", True, "", []))
+                self.assertEqual((right, result), (rows[1][1], rows[1][2].rsplit(", ", 1)[-1]))
+                self.assertEqual(2, len((self.repo.parent / str(good)).read_text().splitlines()))
+                if not right:
+                    shutil.rmtree(Path(rows[1][3][-1].removeprefix("the whole output: ")).parent)
 
     def test_a_failed_check_keeps_its_output_and_nothing_else(self):
         [_, (_, right, _, details)] = self.played("echo broken\nexit 3\n", lambda tree: self.fail("a failed check has nothing to compare"))
@@ -285,6 +300,49 @@ class Parts(unittest.TestCase):
                                self.GOOD.replace("Failed: 0", "Failed: 1"): 0, self.GOOD.replace("Not Run: 0", "Not Run: 1"): 0, "\n".join(gate.OK_LINES): 0,
                                self.GOOD.replace("CONVOY_CHECK_OK", "no CONVOY_CHECK_OK"): 0}.items():
             self.assertFalse(gate.judge_check(output, status)[1], output)
+
+    def test_a_failed_part_is_named_with_its_last_lines(self):
+        output = "\n".join(["build", "old", "format took 9 seconds and ended with 0.", *(f"line {n}" for n in range(20)), "unit took 30 seconds and ended with 1.",
+                            "x" * 500, "turn took 4 seconds and ended with 2.", "Failed: unit turn"])
+        said = gate.failed_parts(output)
+        self.assertEqual(["the part 'unit' failed. Its last lines:", *(f"  line {n}" for n in range(12, 20)), "the part 'turn' failed. Its last lines:", "  " + "x" * 200], said)
+        self.assertEqual(["no part says that it failed. The last lines:", "  error CS1002: ; expected"], gate.failed_parts("error CS1002: ; expected\n"))
+        self.assertTrue(set(said) <= set(gate.judge_check(output, 1)[3]))
+
+    CRASH = "ENGINE_CRASHED CONVOY_CHECK_OK\nscenes took 300 seconds and ended with 1."
+
+    def test_only_a_crash_and_nothing_else_is_called_one(self):
+        self.assertEqual(["CONVOY_CHECK_OK"], gate.crashed(f"format took 3 seconds and ended with 0.\n{self.CRASH}"))
+        for other in (f"SCENE_FAILED WORLD_CHECK_OK\n{self.CRASH}", f"{self.CRASH}\nunit took 3 seconds and ended with 1.", "Disposable not registered\nscenes took 9 seconds and ended with 1.", self.GOOD):
+            self.assertEqual([], gate.crashed(other), other)
+
+    def test_only_the_last_try_counts_and_every_try_is_named(self):
+        # The first try got as far as every OK line, and still says nothing.
+        first = f"{self.GOOD}\n{self.CRASH}", 1
+        scenes = "\n".join(gate.OK_LINES)
+        _, right, summary, details = gate.judge_tries([first, (scenes, 0)])
+        self.assertEqual((True, "401 unit tests, 4 of 4 scenes, passed on try 2 of 3"), (right, summary))
+        self.assertEqual(["try 1 of 3: the engine crashed in CONVOY_CHECK_OK", "try 2 of 3: ended with 0"], details[:2])
+        for tries, result in (([first] * 3, "the engine crashed on try 3 of 3"), ([first, ("SCENE_FAILED UI_CHECK_OK\nscenes took 9 seconds and ended with 1.", 1)], "failed on try 2 of 3"),
+                              ([first, ("CONVOY_SCENE_OK", 0)], "failed on try 2 of 3"), ([("", 1)], "failed on try 1 of 3")):
+            _, right, summary, _ = gate.judge_tries(tries)
+            self.assertEqual((False, result), (right, summary.rsplit(", ", 1)[-1]))
+
+    @unittest.skipIf(sys.platform == "win32", "needs bash")
+    def test_a_scene_says_whether_the_engine_crashed(self):
+        crash = "Fatal error. Invalid Program: attempted to call a UnmanagedCallersOnly method from managed code."
+        for script, status, said in ((f"echo READY; echo '{crash}'; exit 134", 134, "ENGINE_CRASHED"), (f"echo '{crash}'; exit 134", 134, "ENGINE_CRASHED"),
+                                     ("echo 'ERROR: System.ArgumentException: Disposable not registered.'; exit 134", 134, "ENGINE_CRASHED"), ("kill -SEGV $$", 139, "ENGINE_CRASHED"),
+                                     (f"echo 'ERROR: Failed: the map is empty.'; echo '{crash}'; exit 134", 134, "SCENE_FAILED"), ("echo READY; exit 3", 3, "SCENE_FAILED"),
+                                     (f"for i in {{1..5000}}; do echo 'ERROR: Failed: the map is empty.'; done; echo '{crash}'; exit 134", 134, "SCENE_FAILED"),
+                                     ("echo 'Unhandled exception. System.Exception: no'; exit 139", 139, "SCENE_FAILED"), ("echo 'signal 110'; exit 1", 1, "SCENE_FAILED"),
+                                     ("printf 'no end of this line'; exit 1", 1, "SCENE_FAILED"), ("exit 0", 1, "SCENE_FAILED")):
+            with self.subTest(script), tempfile.TemporaryDirectory() as folder:
+                app = Path(folder) / "app"
+                app.write_text(f'#!/bin/bash\n: >"$HOME/used"\n{script}\n')
+                app.chmod(0o755)
+                ran = subprocess.run(["bash", ROOT / "tools/scene.sh", "READY"], env={**os.environ, "APP": str(app), "LIMIT": "20", "WINDOW": "0"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                self.assertEqual((status, f"{said} READY"), (ran.returncode, ran.stdout.splitlines()[-1]), ran.stdout[-500:])
 
     def test_fewer_tests_than_main_are_off_and_a_new_name_is_shown(self):
         main = [("A.One", "One"), ("A.Two", "Two(1)"), ("A.Two", "Two(2)")]
