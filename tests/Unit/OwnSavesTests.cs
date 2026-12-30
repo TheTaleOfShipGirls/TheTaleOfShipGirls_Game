@@ -40,6 +40,20 @@ public class OwnSavesTests
         Assert.Empty(again.CargoOrders.Daily);
     }
 
+    /// <summary>An order that waits is lost with the run, and one that is refused after a load is told.</summary>
+    [Fact]
+    public void An_order_counts_as_unsaved_and_its_refusal_is_told_after_a_load()
+    {
+        var run = Watch.Open(CargoSheetTests.Scenario(), "gov-a", Saves());
+        Assert.False(run.HasUnsaved);
+        Assert.True(run.Give(new("st-a1", "st-a2", "supplies", 5, false)).IsQueued);
+        Assert.True(run.HasUnsaved);
+        var order = run.Campaign.View().Pending.Single();
+        Assert.True(run.Campaign.Submit(order with { Number = order.Number + 1, Command = new SetFuelReserve(new("st-a1"), 420) }).IsQueued);
+        run.Save();
+        Assert.Contains(Watch.Resume(CargoSheetTests.Scenario(), "gov-a", Saves()).Advance(1), x => x.IsUrgent && x.Text.StartsWith("Order refused: ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void F9_another_file_or_nation_has_a_save_of_its_own()
     {

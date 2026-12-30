@@ -187,30 +187,36 @@ internal sealed class CargoDesk(LeaderFacts facts, Story story)
         // A port that could not send what it should is asked about first, because that is the need.
         var mended = would.ReceiverShipments.Where(x => x.Good == draft.Good && x.Without.From != today).ToList();
         foreach (var x in mended)
-            yield return x.With.From is not { } full ? $"Too little: {to} still cannot send all of its {Goods(x.Good, x.Amount)} a day to {story.NameOf(x.To.Value)} within a year."
+            yield return x.With.From is not { } full ? $"{to} still cannot send all of its {Goods(x.Good, x.Amount)} a day to {story.NameOf(x.To.Value)} for a whole month on end within a year."
                 : $"{(full == today ? "Now" : $"From Day {full}")} {to} can send its {Goods(x.Good, x.Amount)} a day to {story.NameOf(x.To.Value)} in full again{(x.With.FailsAgain is { } again ? $", for {Days(again - full)}" : "")}.";
-        if (mended.Count == 0 && would.Receiver.FirstOrDefault(x => x.Good == draft.Good) is { } store) yield return OfReceiver(to, good, store);
+        if (mended.All(x => x.With.From is null) && would.Receiver.FirstOrDefault(x => x.Good == draft.Good) is { } store && OfReceiver(to, good, store, today) is { } of) yield return of;
         if (draft.IsDaily)
             yield return would.Fails is not { } stop ? $"{from} can send this for a year or longer."
                 : stop.Day <= today ? $"{from} cannot send all of it from the first day on: {Why(stop.Code)}." : $"{from} can send all of it for {Days(stop.Day - today)}. Then {Why(stop.Code)}.";
-        foreach (var x in would.Sender.Where(x => x.With is { } with && (x.Without is null || with < x.Without)))
+        foreach (var x in would.Sender.Where(x => IsSooner(x.Without, x.With)))
             yield return x.With <= today ? $"{from} itself is then short of {Name(x.Good).Name.ToLowerInvariant()} at once." : $"{from} itself then has {Name(x.Good).Name.ToLowerInvariant()} for only {Days(x.With!.Value - today)}{(x.Without is { } before && before > today ? $" instead of {Days(before - today)}" : "")}.";
-        foreach (var x in would.SenderShipments.Where(x => x.With is { } with && (x.Without is null || with < x.Without)))
+        foreach (var x in would.SenderShipments.Where(x => IsSooner(x.Without, x.With)))
             yield return $"Its {Goods(x.Good, x.Amount)} a day to {story.NameOf(x.To.Value)} then {(x.With <= today ? "no longer sail in full" : $"sail in full for only {Days(x.With!.Value - today)}")}{(x.Without is { } before && before > today ? $" instead of {Days(before - today)}" : "")}.";
         if (!facts.IsOwnStation(draft.To)) yield return $"What {to} has is not known.";
         if (would.HasMoreUnknown || would.NotPlayed.Any(x => x.Value != draft.To)) yield return "Ports abroad that send to one of the two count as if they had plenty.";
-        if (facts.Orders.Any(x => x.Entry is null)) yield return "An order that still waits for the next minute is not counted.";
+        if (facts.Orders.Any(x => x.Entry is null && WayOf(x.Order.Command) != WayOf(Command(draft)))) yield return "An order that still waits for the next minute is not counted.";
         yield return $"{(draft.IsDaily ? "What there is to spare is looked at each day. " : "")}All this holds if nothing else changes.";
     }
 
-    private string OfReceiver(string to, string good, GoodForecast store)
+    /// <summary>Null where the order says nothing about it. A day is one with whose close it is short, so the landing itself can still be too little.</summary>
+    private static string? OfReceiver(string to, string good, GoodForecast store, long today)
     {
         if (store.Without is not { } without) return $"{to} is not short of {good} within a year anyway.";
-        var gap = store.Lands is { } lands && without < lands ? $" Until Day {lands} it {(without <= today ? "stays" : "can be")} short." : "";
-        var before = without <= today ? "It is short now" : $"instead of {Days(without - today)}";
-        var then = store.With is not { } with ? "for a year or longer" : with <= today ? null : $"for {Days(with - today)}";
-        return then is null ? $"{to} stays short of {good}. This is too little." : without <= today ? $"{to} then has {good} {then}. {before}.{gap}" : $"{to} then has {good} {then} {before}.{gap}";
+        if (store.Lands is not { } lands) return null;
+        if (without >= lands)
+            return store.With is not { } then ? $"{to} then has {good} for a year or longer instead of {Days(without - today)}."
+                : Days(then - today) == Days(without - today) ? $"{to} has {good} for {Days(without - today)}, with it or without." : $"{to} then has {good} for {Days(then - today)} instead of {Days(without - today)}.";
+        if (store.With <= lands) return $"{(without <= today ? $"{to} stays short of {good}" : $"{to} still runs short of {good} on Day {without}")}. This is too little.";
+        return $"From Day {lands} {to} has {good} for {(store.With is { } next ? Days(next - lands) : "a year or longer")}. Until then it {(without <= today ? "stays" : "can be")} short.";
     }
+
+    /// <summary>And by so much that the texts differ. A few days in many are no news.</summary>
+    private bool IsSooner(long? without, long? with) => with is { } then && (without is not { } before || (then < before && Days(then - today) != Days(before - today)));
 
     private static string Why(string code) => code switch
     {

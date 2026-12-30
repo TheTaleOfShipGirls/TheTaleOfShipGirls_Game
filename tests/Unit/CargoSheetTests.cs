@@ -220,6 +220,71 @@ public class CargoSheetTests
         Assert.Contains(run.Panel(Place.Station, Salt)!.Lines, x => x.Label == "Supplies" && x.Text.Contains($"! Short since Day {first}", StringComparison.Ordinal));
     }
 
+    /// <summary>The port has been short for three days. What the sheet then says is held against what comes.</summary>
+    [Theory]
+    [InlineData(6, true, "Saltmere stays short of supplies. This is too little.")]
+    [InlineData(3, false, "Saltmere stays short of supplies. This is too little.")]
+    [InlineData(7, false, "From Day 17 Saltmere has supplies for 1 day. Until then it stays short.")]
+    [InlineData(7, true, "From Day 18 Saltmere has supplies for ")]
+    public void A_port_that_is_short_already(long amount, bool isDaily, string says)
+    {
+        var run = Open();
+        ToMinute(run, 15 * 1440);
+        var would = run.Campaign.ForecastCargo("leader:gov-a", new CargoPlan(new(Quay), new(Salt), new([new("supplies", amount)]), isDaily))![0];
+        Assert.StartsWith(says, run.SheetOf(Supplies(amount, isDaily)).Results[1], StringComparison.Ordinal);
+        run.Give(Supplies(amount, isDaily));
+        var covered = 0;
+        for (var day = would.Lands!.Value; day < would.Lands + 5; day++)
+        {
+            ToMinute(run, day * 1440 + 1);
+            if (!run.Panel(Place.Station, Salt)!.Lines.Any(x => x.Label == "Supplies" && x.Text.Contains("! Short", StringComparison.Ordinal))) covered++;
+        }
+        Assert.Equal(says.Contains("too little", StringComparison.Ordinal) ? 0 : isDaily ? 5 : 1, covered);
+    }
+
+    /// <summary>It sends in full for some weeks, which is not a month, and not nothing.</summary>
+    [Fact]
+    public void A_port_that_should_send_on_is_said_to_or_not_for_a_month()
+    {
+        Watch Late(long fuel)
+        {
+            var run = Open(x =>
+            {
+                foreach (var kind in x["economy"]!["plan"]!["classes"]!.AsArray()) kind!["opening"]!["fuel"] = fuel;
+                x["economy"]!["shipments"] = JsonNode.Parse("""[{"from":"st-a2","to":"st-b1","good":"supplies","amount":5}]""");
+            });
+            ToMinute(run, 20 * 1440);
+            return run;
+        }
+        var results = Late(9000).SheetOf(Supplies(20, true)).Results;
+        Assert.Contains("Saltmere still cannot send all of its Supplies 5 t a day to Birch Haven for a whole month on end within a year.", results);
+        // What it has itself is said all the same.
+        Assert.Contains(results, x => x.StartsWith("From Day 23 Saltmere has supplies for ", StringComparison.Ordinal));
+        Assert.DoesNotContain(results, x => x.Contains("oo little", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_sheet_says_what_the_sender_loses_and_not_what_stays_the_same()
+    {
+        var run = Open();
+        var results = run.SheetOf(new(Quay, Salt, "fuel", 50, true)).Results;
+        Assert.Contains("Amber Quay itself then has fuel for only 18 days instead of about 80 days.", results);
+        // The ship of one cargo burns a little. In full tens that is nothing.
+        Assert.DoesNotContain(run.SheetOf(Supplies(60)).Results, x => x.StartsWith("Amber Quay itself", StringComparison.Ordinal));
+        run = Open(x => x["economy"]!["shipments"] = JsonNode.Parse("""[{"from":"st-a1","to":"st-b1","good":"supplies","amount":5}]"""));
+        Assert.Contains(run.SheetOf(Supplies(20, true)).Results, x => x.StartsWith("Its Supplies 5 t a day to Birch Haven then sail in full for only ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_sheet_is_asked_again_later_on_the_same_day()
+    {
+        var run = Open();
+        ToMinute(run, 1440);
+        Assert.Equal("It lands on Day 3.", run.SheetOf(Supplies(60)).Results[0]);
+        run.Advance(1100);
+        Assert.Equal("It lands on Day 4.", run.SheetOf(Supplies(60)).Results[0]);
+    }
+
     [Fact]
     public void Each_reason_that_can_refuse_cargo_has_a_text_of_its_own()
     {

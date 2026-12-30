@@ -10,7 +10,7 @@ public partial class Convoy
     private const string PickFrom = "from", PickTo = "to", PickGood = "good";
     private const int Step10 = 10;
 
-    /// <summary>What is chosen on the sheet, and which sheet that is. Going back to it finds it as it was.</summary>
+    /// <summary>What is chosen on the sheet, and which sheet that is. It is filled in anew each time the sheet opens, because the need changes.</summary>
     private (Link Of, CargoDraft? Chosen)? cargo;
     /// <summary>The field whose choices are listed.</summary>
     private string? picking;
@@ -18,6 +18,19 @@ public partial class Convoy
     private int? goesOnAt;
 
     private bool IsOrdering => screen == Screen.Run && view.Panel?.Place is Place.BringCargo or Place.SendCargo or Place.CargoOrder;
+
+    /// <summary>Of a shipment that stands. For another way or good she gives another order.</summary>
+    private bool IsChange => view.Panel?.Place == Place.CargoOrder;
+
+    /// <summary>Esc would go back from the sheet, and not first from a list that was opened over it.</summary>
+    private bool IsSheetOnTop => !earlier.TryPeek(out var before) || before.View.Panel != view.Panel;
+
+    /// <summary>To what was there before the sheet, also if a list was opened meanwhile.</summary>
+    private void LeaveCargo()
+    {
+        do Back();
+        while (IsOrdering);
+    }
 
     private CargoDraft? Draft
     {
@@ -40,7 +53,7 @@ public partial class Convoy
     {
         if (screen != Screen.Run) goesOnAt = null;
         else if (IsOrdering && goesOnAt is null) (goesOnAt, speed, Pacer.Rate) = (speed, 0, 0);
-        else if (!IsOrdering && goesOnAt is { } before) (goesOnAt, speed, Pacer.Rate) = (null, before, Speeds[before].Rate);
+        else if (!IsOrdering && goesOnAt is { } before) (goesOnAt, speed, Pacer.Rate, cargo) = (null, before, Speeds[before].Rate, null);
     }
 
     /// <summary>B and S on the page of a port.</summary>
@@ -55,6 +68,12 @@ public partial class Convoy
         if (!IsOrdering || link.Place != Place.Station || Draft is not { } draft)
         {
             Follow(link);
+            return;
+        }
+        if (IsChange)
+        {
+            Answer("Only the amount changes here.");
+            Refresh();
             return;
         }
         var sheet = Watch!.SheetOf(draft);
@@ -94,7 +113,7 @@ public partial class Convoy
         form.With(Say("Amount", "Quiet"),
             Row(Press("cargo-less", "−10", () => Change(-Step10), isOff: draft.Amount <= Step10), Press("cargo-less-one", "−1", () => Change(-1), isOff: draft.Amount <= 1),
                 Middle(Say(sheet.Amount, "Heading", wraps: false).Keyed("cargo-amount")), Press("cargo-more-one", "+1", () => Change(1)), Press("cargo-more", "+10", () => Change(Step10))),
-            Row(Kind("cargo-daily", "Every day", true), Kind("cargo-once", "Once", false)),
+            IsChange ? null : Row(Kind("cargo-daily", "Every day", true), Kind("cargo-once", "Once", false)),
             sheet.Standing is null ? null : Say(sheet.Standing, "Quiet"),
             Say("What it would do", "Heading"),
             new VBoxContainer().Keyed("cargo-results").Wide().With(sheet.Refusal is { } no ? [Say(no, "Warning")] : sheet.Results.Select(x => Say(x))));
@@ -108,6 +127,11 @@ public partial class Convoy
             var isOpen = picking == key;
             var chosen = options.FirstOrDefault(x => x.IsChosen);
             form.AddChild(Say(label, "Quiet"));
+            if (IsChange)
+            {
+                form.With(Say(chosen?.Name ?? ""), Say(chosen?.Text ?? "", "Quiet"));
+                return;
+            }
             form.AddChild(Item($"cargo-{key}", () =>
             {
                 picking = isOpen ? null : key;
@@ -138,7 +162,7 @@ public partial class Convoy
             Refresh();
             return;
         }
-        Back();
+        LeaveCargo();
         // Names can be long, and the window of the orders has them.
         Answer($"Ordered. {(speed == 0 ? "It is carried out as soon as the clock runs." : "It is carried out in the next minute.")}");
         Refresh();

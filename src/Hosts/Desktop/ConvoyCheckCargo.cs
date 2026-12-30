@@ -41,14 +41,22 @@ internal sealed partial class ConvoyCheck
         while (AmountOf() < 10) await Press(Key.Plus);
         Expect(IsOff("cargo-give") && Says("More than may still leave the port today."), "ten are too many for one day, and the button is off");
         await Look("cargo-3-refused");
+        // A list over the sheet, and back.
+        await Press(Key.N);
+        Expect(TextOf("close-panel") == "Back" && Has("list") && Has("cargo-give"), "Esc closes the list first, and the sheet does not promise it");
+        await Press(Key.Escape);
         await Use("cargo-less-one");
         Expect(AmountOf() == 9 && !IsOff("cargo-give") && Says("It lands on Day ") && Says(" then has supplies for "), "nine can be sent, and the sheet says what it would do");
         await Look("cargo-3-once");
+        await Press(Key.N);
         await Use("cargo-give");
-        Expect(!Has("cargo-give") && Says("Uses 7 a day") && NewsText().StartsWith("Ordered. ", StringComparison.Ordinal), $"the order is given and the page is back, not {NewsText()}");
+        Expect(!Has("list") && !Has("cargo-give") && Says("Uses 7 a day") && NewsText().StartsWith("Ordered. ", StringComparison.Ordinal), $"the order is given and the page is back, not {NewsText()}");
         scene.Step(1);
         await Frames(2);
         Expect(Says("One cargo from Harbour 13: Supplies 9 t."), "a minute later it is on its way");
+        await Press(Key.B);
+        Expect(AmountOf() == 10 && Has("cargo-daily") && TextOf("cargo-daily")[0] == '●', "the sheet is filled in anew the next time");
+        await Press(Key.Escape);
 
         // Every day.
         await (byKeyboard ? Press(Key.S) : Use("order-SendCargo"));
@@ -65,6 +73,7 @@ internal sealed partial class ConvoyCheck
         Expect(Has("window") && All().Any(x => Patch.KeyOf(x)?.StartsWith("daily-change-", StringComparison.Ordinal) == true) && Says("Done   Supplies 9 t from Harbour 13"), "O lists what goes every day and what was given");
         await Look("cargo-4-orders");
         await Use(DailyKey("change"));
+        Expect(!Has("cargo-from") && !Has("cargo-once"), "only the amount of a shipment changes, or there would be a second one");
         await Press(Key.Plus);
         Expect(Says(" go there every day now. This takes their place."), "a change says what it takes the place of");
         while (AmountOf() > 2) await Use("cargo-less-one");
@@ -99,7 +108,7 @@ internal sealed partial class ConvoyCheck
     {
         var store = (CheckStore)scene.Store;
         await Use("menu");
-        Expect(Says("Leave this run?") && Has("save-leave"), "leaving asks, because time has passed");
+        Expect(Says("Leave this run?") && Says("This run was never saved.") && Has("save-leave"), "leaving asks, because time has passed");
         await Look("cargo-5-leave");
         await Press(Key.Escape);
         store.IsBroken = true;

@@ -128,7 +128,7 @@ public partial class Convoy
     /// <summary>On the first page, above everything else.</summary>
     private Control?[] ScenarioPart() => scenarioNote is null ? [] :
     [
-        Row(Press("scenario-open", "Your scenario", BeginWatch, isOff: openScenario is null), Say(scenarioNote)),
+        Row(Press("scenario-open", "Your scenario", BeginWatch, isOff: openScenario is null), Say(hasSave ? $"{scenarioNote} This starts anew, and saving it takes the place of your save." : scenarioNote)),
         resumeScenario is null ? null : Row(Press("scenario-resume", isEarlierSave ? "Resume the save before it" : "Resume your scenario", ResumeWatch, isOff: !hasSave), Say(savedText ?? ""))
     ];
 }

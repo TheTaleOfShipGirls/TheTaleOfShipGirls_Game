@@ -43,7 +43,7 @@ public sealed class Watch : IRun
     private CargoDays? cargo;
     private BarFigures? figures;
     /// <summary>What was last asked of the sheet, because the game plays years for it.</summary>
-    private (CargoDraft Draft, MapScreen Map, CargoSheet Sheet)? sheet;
+    private (CargoDraft Draft, SimTime At, MapScreen Map, CargoSheet Sheet)? sheet;
     private CargoOrders? orders;
     /// <summary>Some order acts in the next minute.</summary>
     private bool hasWaiting;
@@ -108,9 +108,9 @@ public sealed class Watch : IRun
     /// <summary>What the order would do. Asked again when the choice, the day or the news change.</summary>
     public CargoSheet SheetOf(CargoDraft draft)
     {
-        if (sheet is { } known && known.Draft == draft && ReferenceEquals(known.Map, Map)) return known.Sheet;
+        if (sheet is { } known && known.Draft == draft && known.At == Now && ReferenceEquals(known.Map, Map)) return known.Sheet;
         var next = Cargoes.Sheet(draft);
-        sheet = (draft, Map, next);
+        sheet = (draft, Now, Map, next);
         return next;
     }
 

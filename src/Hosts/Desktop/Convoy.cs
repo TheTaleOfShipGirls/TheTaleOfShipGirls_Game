@@ -209,8 +209,8 @@ public partial class Convoy : Control
             case Key.G: OpenNews(); break;
             case Key.B: OrderCargo(Place.BringCargo); break;
             case Key.S: OrderCargo(Place.SendCargo); break;
-            case Key.Plus or Key.Equal or Key.KpAdd when IsOrdering: Change(Step10); break;
-            case Key.Minus or Key.KpSubtract when IsOrdering: Change(-Step10); break;
+            case Key.Plus or Key.Equal or Key.KpAdd when IsOrdering && view.Window is null: Change(Step10); break;
+            case Key.Minus or Key.KpSubtract when IsOrdering && view.Window is null: Change(-Step10); break;
         }
     }
 
@@ -383,7 +383,11 @@ public partial class Convoy : Control
         try
         {
             if (Desk is not null) Desk.Save();
-            else Watch!.Save();
+            else
+            {
+                Watch!.Save();
+                hasSave = true;
+            }
             isSaved = true;
             Answer("Saved.");
         }

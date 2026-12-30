@@ -50,8 +50,10 @@ Cargo                                     Back (Esc)
 - **It asks the core and works out no result.** `Campaign.ForecastCargo` plays a year for each sender and gives the landing and how long the stores last. `Campaign.Preview` gives the refusal, beside the orders that wait. Both are asked when a field changes and never for each picture.
 - **A press on the map** chooses the sender, or the receiver if the sheet was opened from the port that sends. `B` and `S` open the sheet on the page of a port, `+` and `-` change the amount.
 - **A refusal stands where the result would be,** and the button is off.
-- **A shipment that exists** is named: "7 t go there every day now. This takes their place."
-- **How long both stores then last** is an estimate and reads like one: over 20 days it says "about" and full tens, and it ends with "All this holds if nothing else changes." Where the receiver could not send its own shipments in full, the sheet says first from which day it can again, or that this is too little.
+- **What it replaces is named:** "7 t go there every day now. This takes their place." The same for an order that still waits. For the core, two cargoes for one port in one minute are one order, and the newer counts.
+- **Change** on a shipment that stands offers only the amount. Another port or good would be a second shipment.
+- **It is filled in anew each time it opens,** because the need changes.
+- **How long both stores then last** is an estimate and reads like one: over 20 days it says "about" and full tens, and it ends with "All this holds if nothing else changes." Where the receiver could not send its own shipments in full, the sheet says first from which day it can again, or that it cannot for a whole month on end. It does not say why not, because the core does not.
 
 **One good for each order.** The core takes several at once. The sheet does not offer it yet.
 
@@ -85,7 +87,8 @@ A button on the rail and a window at the left, two parts:
 
 - **Save** in the top bar and `Ctrl+S` or `Cmd+S`, as in the convoy. Leaving with something unsaved asks first.
 - **One save for each scenario and each nation led.** Its name in the folder is made from the checksum of the scenario file and the nation, so playing one never overwrites the other. The save before it is kept too.
-- **A file that was changed is another scenario.** Its old save stays in the folder and is not offered. The first page then says that there is no save of this scenario, not that one is damaged.
+- **A file that was changed is another scenario.** Its old save stays in the folder and is not offered. The first page then says that there is no save yet, not that one is damaged.
+- **Starting anew** is said to take the place of the save. The save before it goes only with the second new one.
 - **The first page** has **Resume** beside **Your scenario**, with the day it was saved on.
 - **Days that are cut** go to `history` beside the saves before the save itself. `KeepsHistory` is set after a start and after each load. If the archive cannot be written, nothing is saved, and the line says so.
 - **Beside the campaign's save** the file has the nation, and a checksum over all of it. Which first goals were shown can join it later as an optional field.
