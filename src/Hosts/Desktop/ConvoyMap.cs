@@ -165,7 +165,7 @@ public partial class Convoy
             if (free.End.X - width >= left) tools.Add((day, new(free.End.X - width, line, width, Target)));
             else day.Free();
         }
-        if (Missing(ports, free.Size.X) is { } note)
+        if (Missing(ports, free.Size.X - (showsColours ? InfoWidth + Gap : 0)) is { } note)
         {
             var (width, height) = Needs(note, Small);
             tools.Add((new PanelContainer { ThemeTypeVariation = "Note" }.Keyed("map-note").With(Say(note, "OnDark", wraps: false).Sized(Small)), new(free.Position.X, line - Gap - height, width, height)));

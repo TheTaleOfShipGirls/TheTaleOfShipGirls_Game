@@ -45,7 +45,7 @@ public class CargoDaysTests
     public void The_bar_has_the_figures_of_the_game_and_asks_once_a_day()
     {
         var run = Open();
-        Assert.Equal("Nothing sails daily", run.Top.Figures.Stores!.OfShipments);
+        Assert.Equal("You send nothing daily", run.Top.Figures.Stores!.OfShipments);
         run.Advance(3 * SimTime.MinutesPerDay);
         var known = run.Campaign.Overview("leader:gov-a")!;
         var bar = run.Top.Figures;

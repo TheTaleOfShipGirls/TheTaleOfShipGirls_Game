@@ -257,6 +257,9 @@ internal sealed partial class ConvoyCheck
         }
         await Press(Key.Q);
         Expect(!Has("yours") && scene.FocusKey() == "yours-button", "Q closes her own list");
+        await Press(Key.Q);
+        await Use("close-yours");
+        Expect(!Has("yours") && scene.FocusKey() == "yours-button", "and so does its button");
         await Look($"{name}-no-list");
         await Use("yours-button");
         Expect(Has("yours") && FocusIn("yours"), "its button opens it again");
@@ -920,6 +923,7 @@ internal sealed partial class ConvoyCheck
         var sheets = All().Where(x => Patch.KeyOf(x) is "rail" or "bar" or "yours" or "list" or "inbox" or "panel" or "world-info" or "news").ToList();
         foreach (var sheet in sheets.Where(x => Patch.KeyOf(x) is not ("world-info" or "news")))
             Expect(!sheet.GetGlobalRect().Intersects(free), $"{name}: {Patch.KeyOf(sheet)} leaves the free part alone");
+        if (Convoy.Find<Control>(scene, "map-note") is { } note) Expect(!sheets.Any(x => x.GetGlobalRect().Intersects(note.GetGlobalRect())), $"{name}: nothing covers the note");
         foreach (var port in sea.Names!.Ports)
         {
             var at = On(sea, sea.Ports.Ports[port.Station.Id]);

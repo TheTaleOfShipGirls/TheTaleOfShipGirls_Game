@@ -45,7 +45,7 @@ internal sealed partial class ConvoyCheck
             await Use("scenario-open");
             Expect(scene is { Desk: null, Watch: not null } && scene.Pacer.Rate == 0 && scene.FocusKey() == "speed-0", "opens the scenario, paused");
             Expect(TextOf("you") == "Third Nation of the Long Coast" && TextOf("here") == $"At {LongName}", "the bar says who is led and where");
-            Expect((TextOf("supplied"), TextOf("sailed"), TextOf("ships")) == ("Supplied 10 of 10", "Nothing sails daily", "Ships 11, 0 at sea"), $"and how she stands, not {TextOf("supplied")}, {TextOf("sailed")}, {TextOf("ships")}");
+            Expect((TextOf("supplied"), TextOf("sailed"), TextOf("ships")) == ("Supplied 10 of 10", "You send nothing daily", "Ships 11, 0 at sea"), $"and how she stands, not {TextOf("supplied")}, {TextOf("sailed")}, {TextOf("ships")}");
             Expect(!new[] { "inbox-button", "orders-button", "promises-button", "journal-button", "save", "convoy", "map-convoy" }.Any(Has), "has nothing of the convoy sample");
             await Look("scenario-2-map");
             foreach (var key in new[] { Key.I, Key.O, Key.R, Key.J }) await Press(key);
@@ -68,6 +68,7 @@ internal sealed partial class ConvoyCheck
             await Use("row-st-3");
             await Use("act-st-3-0");
             Expect(Has("panel") && Says("80 t, 10 kept back. Uses 7 a day. Short on Day 12") && Says("Now, you are here"), "the page has the stocks of the first day");
+            Expect(Convoy.Find<Scroll>(scene, "panel-scroll")!.ScrollVertical == 0, "and is read from its top");
             await Look("scenario-4-station");
             await Press(Key.T);
             // The clock runs, and the page goes with it.

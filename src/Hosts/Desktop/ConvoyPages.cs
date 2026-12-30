@@ -298,8 +298,8 @@ public partial class Convoy
 
     private Control Sheet(string key, string title, float height, float width, params Control[] content)
     {
-        // Esc goes back, which is not always the same.
-        var close = Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
+        // Esc goes back, which is not always the same. What is hers is no page that was opened, and has a key of its own.
+        var close = key == "yours" ? Press("close-yours", "Close (Q)", ToggleYours) : Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
         close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         // The name of a port can need several lines.
         var lines = GetThemeDefaultFont().GetMultilineStringSize(title, width: width - (float)Needs(close.Text).Width - 36, fontSize: TitleSize).Y;

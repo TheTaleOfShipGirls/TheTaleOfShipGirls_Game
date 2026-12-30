@@ -578,7 +578,8 @@ public partial class Convoy : Control
         var top = Find<Control>(this, sheet ?? (dialog != Dialog.None ? "dialog" : view.Window is not null ? "window" : view.HasInbox ? "inbox" : view.List is not null ? "list" : view.Panel is not null ? "panel" : "page")) ?? this;
         var all = All(top).Where(CanFocus).ToList();
         var first = all.Find(x => Patch.KeyOf(x)?.StartsWith("close", StringComparison.Ordinal) != true);
-        if (first is null || Decides(Patch.KeyOf(first))) first = all.FirstOrDefault();
+        // A page is read from its top, and its first button can lie far below.
+        if (first is null || Decides(Patch.KeyOf(first)) || Patch.KeyOf(top) == "panel") first = all.FirstOrDefault();
         first?.GrabFocus();
         unsettled = 2;
     }

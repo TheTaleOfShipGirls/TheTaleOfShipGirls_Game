@@ -31,7 +31,7 @@ public sealed record BarFigures(int Ships, int AtSea, StoreFigures? Stores = nul
 public sealed record StoreFigures(int Stations, int Short, int Due, int Sailed)
 {
     public string OfStations => $"Supplied {Stations - Short} of {Stations}{(Short > 0 ? $" · {Short} short" : "")}";
-    public string OfShipments => Due == 0 ? "Nothing sails daily" : $"Sailed today {Sailed} of {Due}";
+    public string OfShipments => Due == 0 ? "You send nothing daily" : $"Sailed today {Sailed} of {Due}";
 }
 
 /// <summary>The lists beside the map.</summary>
