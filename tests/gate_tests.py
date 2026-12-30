@@ -286,6 +286,34 @@ class Parts(unittest.TestCase):
                                self.GOOD.replace("CONVOY_CHECK_OK", "no CONVOY_CHECK_OK"): 0}.items():
             self.assertFalse(gate.judge_check(output, status)[1], output)
 
+    def test_a_failed_part_is_named_with_its_last_lines(self):
+        output = "\n".join(["build", "old", "format took 9 seconds and ended with 0.", *(f"line {n}" for n in range(20)), "unit took 30 seconds and ended with 1.",
+                            "x" * 500, "turn took 4 seconds and ended with 2.", "Failed: unit turn"])
+        said = gate.failed_parts(output)
+        self.assertEqual(["the part 'unit' failed. Its last lines:", *(f"  line {n}" for n in range(12, 20)), "the part 'turn' failed. Its last lines:", "  " + "x" * 200], said)
+        self.assertEqual(["no part says that it failed. The last lines:", "  error CS1002: ; expected"], gate.failed_parts("error CS1002: ; expected\n"))
+        self.assertTrue(set(said) <= set(gate.judge_check(output, 1)[3]))
+
+    def test_a_crash_while_closing_is_named_and_is_still_off(self):
+        crash, end = "ENGINE_CRASHED_CLOSING CONVOY_CHECK_OK", "scenes took 300 seconds and ended with 1."
+        self.assertIn("engine crashed while closing, after CONVOY_CHECK_OK", gate.failed_parts(f"{crash}\n{end}")[0])
+        self.assertFalse(gate.judge_check(f"{self.GOOD}\n{crash}\n{end}", 1)[1])
+        for other in (f"{crash}\nSCENE_FAILED WORLD_CHECK_OK\n{end}", f"{crash}\n{end}\nunit took 3 seconds and ended with 1.", f"Disposable not registered\n{end}"):
+            self.assertNotIn("engine crashed", " ".join(gate.failed_parts(other)), other)
+
+    @unittest.skipIf(sys.platform == "win32", "needs bash")
+    def test_a_scene_says_whether_the_engine_crashed_after_its_work(self):
+        crash = "Fatal error. Invalid Program: attempted to call a UnmanagedCallersOnly method from managed code."
+        for script, status, said in ((f"echo READY; echo '{crash}'; exit 134", 134, "ENGINE_CRASHED_CLOSING READY"), ("echo READY; echo 'Disposable not registered.'; exit 134", 134, "ENGINE_CRASHED_CLOSING READY"),
+                                     ("echo READY; kill -SEGV $$", 139, "ENGINE_CRASHED_CLOSING READY"), (f"echo '{crash}'; echo READY; exit 134", 134, "SCENE_FAILED READY"),
+                                     (f"echo '{crash}'; exit 134", 134, "SCENE_FAILED READY"), ("echo READY; exit 3", 3, "SCENE_FAILED READY"), ("kill -SEGV $$", 139, "SCENE_FAILED READY")):
+            with self.subTest(script), tempfile.TemporaryDirectory() as folder:
+                app = Path(folder) / "app"
+                app.write_text(f'#!/bin/bash\n: >"$HOME/used"\n{script}\n')
+                app.chmod(0o755)
+                ran = subprocess.run(["bash", ROOT / "tools/scene.sh", "READY"], env={**os.environ, "APP": str(app), "LIMIT": "20", "WINDOW": "0"}, capture_output=True, text=True)
+                self.assertEqual((status, said), (ran.returncode, ran.stderr.strip().splitlines()[-1]), ran)
+
     def test_fewer_tests_than_main_are_off_and_a_new_name_is_shown(self):
         main = [("A.One", "One"), ("A.Two", "Two(1)"), ("A.Two", "Two(2)")]
         for head, right, gone in [(main, True, []), ([*main, ("A.Three", "Three")], True, []), (main[:2], False, []),

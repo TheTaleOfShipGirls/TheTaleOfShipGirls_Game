@@ -21,7 +21,21 @@ esac
 log=$(mktemp)
 home=
 data=
-trap 'rm -rf "$log" ${home:+"$home"} ${data:+"$data"}' EXIT
+# Says of a scene that failed whether the engine crashed after the scene had done its work. It fails all the same.
+end() {
+    local status=$?
+    if ((status != 0)); then
+        # A crash that says nothing ends with 128 and 11, the number of the signal.
+        if awk -v ok="$expected" '$0 == ok { seen = 1; next } seen && /attempted to call a UnmanagedCallersOnly method|Disposable not registered|signal 11/ { found = 1 } END { exit !found }' "$log" \
+            || { ((status == 139)) && grep -Fxq "$expected" "$log"; }; then
+            echo "ENGINE_CRASHED_CLOSING $expected" >&2
+        else
+            echo "SCENE_FAILED $expected" >&2
+        fi
+    fi
+    rm -rf "$log" ${home:+"$home"} ${data:+"$data"}
+}
+trap end EXIT
 if [[ -n ${APP:-} ]]; then
     # Start from an empty environment, so the app cannot borrow an installed .NET,
     # and in a new home folder, so it leaves nothing in the user's profile.

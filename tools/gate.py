@@ -42,6 +42,9 @@ CHECKS = ("tools/", "tests/check.py", "tests/compare.py", "tests/gate_tests.py",
 MEDIA = (".png", ".jpg", ".jpeg", ".webp", ".ico", ".ogg", ".wav", ".mp3", ".ttf", ".otf", ".glb")
 OK_LINES = ("CONVOY_SCENE_OK", "UI_CHECK_OK", "CONVOY_CHECK_OK", "WORLD_CHECK_OK")
 
+# How much of a failed part is shown.
+LAST = 8
+
 ACCEPTABLE = ("workflows", "deletions", "tests", "halves", "fork")
 PUBLIC_MAIL = re.compile(r"[^@]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com|[^@]+@([\w-]+\.)*example(\.(com|org|net))?|[^@]+@[\w.-]+\.(invalid|test)", re.I)
 MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
@@ -197,6 +200,24 @@ def inspect(repo, base, head, private, texts=()):
     return rows
 
 
+def failed_parts(output):
+    """Which parts of tools/check.sh failed, and the last lines of each. A crash of the engine after its work is named, and is off all the same."""
+    said = []
+    lines = [line for line in output.splitlines() if line.strip()]
+    ends = {match[1]: (at, match[2]) for at, line in enumerate(lines) if (match := re.fullmatch(r"(\w+) took \d+ seconds and ended with (\d+)\.", line))}
+    failed = [name for name, (_, status) in ends.items() if status != "0"]
+    crashed = [line.split(" ", 1)[1] for line in lines if line.startswith("ENGINE_CRASHED_CLOSING ")]
+    if failed == ["scenes"] and crashed and not any(line.startswith("SCENE_FAILED ") for line in lines):
+        said.append(f"engine crashed while closing, after {', '.join(crashed)}: neither a pass nor a fault of this change. Run it again.")
+    # Before the parts start, whatever came last says what is wrong.
+    for name in failed or [None]:
+        end = ends[name][0] if name else len(lines)
+        begin = max([at + 1 for at, _ in ends.values() if at < end], default=0)
+        said.append(f"the part '{name}' failed. Its last lines:" if name else "no part says that it failed. The last lines:")
+        said += [f"  {line[:200]}" for line in lines[max(begin, end - LAST):end]]
+    return said
+
+
 def judge_check(output, status):
     """The row for a run of tools/check.sh. A part that said nothing did not pass."""
     output = re.sub(r"\x1b\[[0-9;]*m", "", output)
@@ -207,6 +228,7 @@ def judge_check(output, status):
     wrong = []
     if status:
         wrong.append(f"tools/check.sh ended with {status}")
+        wrong += failed_parts(output)
     if not tests or not tests[0]:
         wrong.append("no count of unit tests")
     elif any(tests[1:]):
@@ -315,10 +337,12 @@ def show(rows, accepted):
         print(f"{'ok  ' if right else 'look' if right is None else 'took' if taken else 'OFF '} {name:<10} {summary}")
         if right and name != "check":
             details = [line for line in details if line.startswith("not read")]
-        for line in details[:12]:
+        # What a failed check said last is its reason, so none of it is left out.
+        most = len(details) if name == "check" else 12
+        for line in details[:most]:
             print(f"       {line}")
-        if len(details) > 12:
-            print(f"       and {len(details) - 12} more")
+        if len(details) > most:
+            print(f"       and {len(details) - most} more")
     return off
 
 
