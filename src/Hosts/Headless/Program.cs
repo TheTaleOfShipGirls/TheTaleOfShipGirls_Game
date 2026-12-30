@@ -54,6 +54,7 @@ try
                        Headless bench <escorts> <days>
                        Headless world <world.json>
                        Headless figures <runs | save | idle | records | length | world | leader> <checkout>
+                       Headless figures leader <scenario.json>
                 Put --fixture first to allow scripted test data in the scenario.
                 """);
             return 2;

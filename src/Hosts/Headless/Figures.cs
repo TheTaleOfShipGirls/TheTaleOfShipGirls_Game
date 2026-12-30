@@ -19,6 +19,7 @@ internal static class Figures
             case "records": Records(root); break;
             case "length": Length(root); break;
             case "world": World(); break;
+            case "leader" when File.Exists(root): Leader(root); break;
             case "leader": Leader(); break;
             default: return false;
         }
@@ -213,8 +214,8 @@ internal static class Figures
     }
 
     /// <summary>
-    /// What a window asks once a day, in a world of 96 stations with 290 standing shipments: for each of seven nations, and for one that
-    /// holds all of it, which is the most that there can be.
+    /// What a window asks once after a midnight, in a world of 96 stations with 290 standing shipments: for each of seven nations, and for
+    /// one that holds all of it, which is the most that there can be.
     /// </summary>
     private static void Leader()
     {
@@ -230,16 +231,43 @@ internal static class Figures
             for (var station = 0; station < stations; station += 5)
                 if (campaign.Submit(new($"ps-{station:D2}", 1, new SetReserve(new($"st-{station:D2}"), "supplies", 1_000_000)) { InstructedBy = $"leader:n-{station % nations}" }) is { Rejection: { } code })
                     throw new InvalidOperationException(code);
-            Shuttle(campaign, stations, ships, 600, [])(31);
-            Line($"-- {nations} nations, {stations} stations, {scenario.Details!.Economy!.Shipments!.Length} shipments, {ships} ships, day 31");
-            for (var nation = 0; nation < nations; nation++)
+            AskEachLeader(scenario, campaign, Shuttle(campaign, stations, ships, 600, []));
+        }
+    }
+
+    /// <summary>The same for a scenario from a file, in which nobody gives an order.</summary>
+    private static void Leader(string path)
+    {
+        using var file = File.OpenRead(path);
+        var scenario = new JsonScenarioSource(allowFixture: false).Load(file);
+        var campaign = Campaign.Start(scenario, 7);
+        AskEachLeader(scenario, campaign, day => campaign.AdvanceTo(new((long)day * SimTime.MinutesPerDay)));
+    }
+
+    /// <summary>Each leader asks for her alerts and her overview, together and only once, in the minute of each midnight.</summary>
+    private static void AskEachLeader(Scenario scenario, Campaign campaign, Action<int> play)
+    {
+        const int warm = 5, days = 60;
+        string[] offices = [.. scenario.Details!.Governments.Where(x => x.Leader is not null).Select(x => $"leader:{x.Id}")];
+        var times = new List<(double Time, string Office, int Day)>();
+        var first = 0.0;
+        for (var day = 1; day <= days; day++)
+        {
+            play(day);
+            foreach (var office in offices)
             {
-                var office = $"leader:n-{nation}";
-                var seen = campaign.Overview(office)!;
-                Line($"{office}, {seen.Stations} stations: {campaign.Alerts(office, 15).Count} alerts {Several(() => campaign.Alerts(office, 15))}, the overview {Several(() => campaign.Overview(office))}, "
-                    + $"of these the days until a shortage {Several(() => campaign.ShortDays(office))}, {seen.Sailed} of {seen.Shipments} shipments sailed");
+                var time = Time(() => { campaign.Alerts(office, 15); campaign.Overview(office); }).TotalMilliseconds;
+                // The first days compile the code. A player meets that once.
+                if (day <= warm) first = Math.Max(first, time);
+                else times.Add((time, office, day));
             }
         }
+        times.Sort();
+        var worst = times[^1];
+        var seen = campaign.Overview(worst.Office)!;
+        Line($"-- {offices.Length} leaders, {scenario.Details.Stations.Length} stations, {scenario.Details.Economy?.Shipments?.Length ?? 0} shipments, {scenario.Details.Escorts.Length} ships, each leader once at each midnight of days {warm + 1} to {days}");
+        Line($"alerts and overview together: median {times[times.Count / 2].Time:F1} ms, 95 of 100 below {times[times.Count * 95 / 100].Time:F1} ms, longest {worst.Time:F1} ms "
+            + $"for a leader of {seen.Stations} stations on day {worst.Day}, with {campaign.Alerts(worst.Office, 15).Count} alerts at the end. Days 1 to {warm}, while the code is compiled: at most {first:F0} ms");
     }
 
     /// <summary>Each nation's stations form a chain, and each station has a fleet that shuttles to its neighbour.</summary>

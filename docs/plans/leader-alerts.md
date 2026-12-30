@@ -36,12 +36,12 @@ Null for anyone but a leader's office.
 
 - **In the port where she is, the leader reads the present,** as on its page. So two stations can count for different midnights.
 - **A shipment that sent a part has sailed.** One that was set after that midnight was not due yet. Cargo sent by an order is not counted. One that did not sail and has been ended since is not counted any more, as its alert is gone too.
-- **If a day writes so many records that the limit of 30,000 cuts the last midnight away,** the shipments that sailed then are not counted. The densest world measured so far writes 30,000 in about two weeks.
+- **If a day writes so many records that the limit of 30,000 cuts the last midnight away,** the shipments that sailed then are not counted, and the alert of a new ship can end early. The densest world measured so far writes 30,000 in about two weeks.
 - **A ship is at sea until the office hears that she arrived,** and in port until it hears that she sailed. If the leader is in a port, she sees who is there.
 
 ## When to ask
 
-After a midnight, after news, and after an order of hers. In between only the last hours of a finished ship run out. A window should keep the answer and not ask for each picture. `figures leader` of the command line measures both at 96 stations with 290 standing shipments, for each of seven governments and for one that holds everything. Both take milliseconds for one of seven and tens of them for the one, too much for each picture.
+After a midnight, after news, and after an order of hers. In between only the last hours of a finished ship run out. A window should keep the answer and not ask for each picture. `figures leader` of the command line lets each leader ask for both, together and once, at each midnight: at 96 stations with 290 standing shipments, for seven governments and for one that holds everything. With a scenario file in place of the checkout it does the same there, and nobody gives an order. Both take milliseconds for one of seven and tens of them for the one, too much for each picture.
 
 ## Worked examples
 
