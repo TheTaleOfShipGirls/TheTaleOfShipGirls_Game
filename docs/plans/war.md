@@ -174,13 +174,16 @@ B is two pull requests. The first has the battle and what comes out of it. The s
 | A promise by a lost officer is missed with an outside cause | Only leaders and offices promise, and no leader is aboard in a war. What was promised to her lapses |
 | Of two sides who hold out, the one that came last goes home | The same, and guns that still fire count as first. Otherwise a fleet would lie beside them and fight again in the same minute |
 | Guns are whole when no enemy warship stays | The same, so guns that hold out are whole at once: whoever came has gone home |
+| Home at the pace of the slowest of those who leave | Home takes as long as the way out did, as after a recall. So whoever sailed out with a slower ship that was sunk is no faster on the way back |
 
-Four things the plan did not say:
+Six things the plan did not say:
 
 - **A stay cannot end during a battle.** A ship whose days are over then leaves in the minute it ends. She is home later than she was to be, and nobody is blamed for what she misses.
 - **A new battle needs no news.** If a third side lies there too, or one comes in the minute of the end, the next battle begins in that same minute, with the hull points that are left.
 - **A leader without news counts on what was ordered.** For her, a ship in an unheard battle stays and sails home as planned, a sunk one is still there with her officer and her post, and one that docked early is still out. In the port where the leader is, she sees who lies there.
 - **A leader who has heard only of the start** cannot call the fleet back, and knows no end.
+- **A leader can hear of a recall before she hears of the battle.** An order is known at once. Then the ships are on their way home for her, on the dates of the recall, with all their hull points.
+- **What a lost officer waited for is kept in the record** until everyone has heard of the loss, however few days are kept.
 
 Left for the second: who holds a zone and who hears of it, `stay` by date (W11), enemy warships told to the stations of a zone, trust that a loss costs among friends (the scenario has no list of friends yet), the check before a stay with the guns that would fire, the list of an office's battles as one answer, "a battle was lost" among what needs the leader, the comparison of zones with a map, a pass with another implementation of the battle, and a year of a large world with a war.
 

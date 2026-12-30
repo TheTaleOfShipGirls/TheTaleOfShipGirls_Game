@@ -97,12 +97,13 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
         : Read(station)!.Goods.Single(x => x.IsShipFuel) is var fuel ? new(new(station), fuel.Stock, fuel.Reserve) : null;
 
     /// <summary>
-    /// The port her ship lies in, or null at sea, as she last heard of it. Where at sea, and until when, is not told. In the port
+    /// The port her ship lies in, or null at sea and for one that was lost, as she last heard of it. Where at sea, and until when, is not told. In the port
     /// where she is herself, she sees who is there and who is gone.
     /// </summary>
     public string? PortOf(Ship ship)
     {
-        if (!ShipsOfHers.Contains(ship)) throw new ArgumentException("Another government's ship.", nameof(ship));
+        if (!ShipsOfHers.Contains(ship))
+            return world.Escorts.Contains(ship) && IsOwnFleet(ship.Fleet) ? null : throw new ArgumentException("Another government's ship.", nameof(ship));
         var heard = PortHeard(ship);
         if (LeadersPort is not { } here) return heard;
         return campaign.View().Escorts.SingleOrDefault(x => x.Id.Value == ship.Id)?.Station?.Value == here ? here : heard == here ? null : heard;
@@ -192,6 +193,7 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     private Order Instruction(Command command) => new(FleetPost.Id, 1, command) { InstructedBy = LeadersOffice };
 
     public bool IsOwnStation(string station) => world.Stations.Single(x => x.Id == station).Government == Government;
-    private bool IsOwn(Post post) => post.Kind == Post.StationKind ? IsOwnStation(post.Of) : world.Fleets.Single(x => x.Id == post.Of).Government == Government;
+    private bool IsOwn(Post post) => post.Kind == Post.StationKind ? IsOwnStation(post.Of) : IsOwnFleet(post.Of);
+    private bool IsOwnFleet(string fleet) => world.Fleets.Single(x => x.Id == fleet).Government == Government;
     private bool IsHers(Order order) => order.DecidingOffice == LeadersOffice || order.Issuer == Leader;
 }

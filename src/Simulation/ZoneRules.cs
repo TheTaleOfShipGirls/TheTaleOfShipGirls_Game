@@ -219,13 +219,14 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
     public Engagements? Restore(CampaignState state, SimTime now, IReadOnlyList<SavedBattle> saved)
     {
         if (muster is null) return saved.Count == 0 ? null : throw new ArgumentException("There are no battles in this scenario.");
-        var there = Present(state with { Battles = null }, now);
         return Engagements.Restore(muster.Rules, saved.Select(x =>
         {
             ImmutableArray<EscortId> ships = [.. x.Ships.Select(ship => new EscortId(ship))];
             if (!state.Wars.AreEnemies(x.One, x.Other) || string.CompareOrdinal(x.One, x.Other) >= 0 || !ships.All(ship => state.Fleet.Escorts.GetValueOrDefault(ship)?.Voyage?.Stay is { } stay
                 && stay.There.Minutes <= x.Since && stay.Leaves.Minutes > x.Since && zones[stay.Waters] == x.Zone && (GovernmentOf(state, ship) == x.One || GovernmentOf(state, ship) == x.Other)))
                 throw new ArgumentException("A ship is in a battle where she is not.");
+            if (!new[] { x.One, x.Other }.All(side => ships.Any(ship => GovernmentOf(state, ship) == side) || Firing(state, x.Zone).Any(guns => offices.GovernmentOf(guns) == side)))
+                throw new ArgumentException("A battle has two sides.");
             return new Engagement(Request(state, x.Zone, new(x.Since), x.One, x.Other, ships), now, 0);
         }));
     }

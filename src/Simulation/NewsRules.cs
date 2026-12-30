@@ -291,8 +291,13 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         {
             if (state.Events.Find(blow.Cause!.Value) is not { Facts: { Planned: { } planned, Until: { } until, From: { } from, Waters: { } waters } } sailed) continue;
             var there = sailed.Time.Plus(planned.Minutes - until.Minutes);
-            state = Believe(state, ship, new(new(from), new(from), sailed.Time, planned, Stay: new(new(waters), there, until)), !begun.Contains(blow.Facts.Battle!));
-            if (blow is { Kind: EventKind.ShipSunk, Facts.Person: { } officer }) state = Revive(state, officer);
+            // Of an order that called her back after the battle she can have heard before.
+            var recall = Newest(state).TakeWhile(x => x.Id > blow.Id).FirstOrDefault(x => x.Kind == EventKind.Recalled && x.Cause == blow.Cause && x.Facts.Ship == ship.Value && HasHeard(state, person, x));
+            if (recall is not null) (planned, until) = (recall.Facts.Planned!.Value, recall.Facts.Until!.Value);
+            // The report that is still to come can be of an earlier battle than the one in which she was sunk.
+            var officer = state.Fleet.Sunk.Contains(ship) ? characters.Values.FirstOrDefault(x => x.Escort == ship.Value) : null;
+            state = Believe(state, ship, new(new(from), new(from), sailed.Time, planned, Stay: new(new(waters), there, until)), recall is null && !begun.Contains(blow.Facts.Battle!));
+            if (officer is not null) state = Revive(state, officer.Id);
         }
         return state;
 
@@ -318,10 +323,13 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var (society, commitments, letters) = state.Society.Unlose(officer, state.Schedule.Now);
         var schedule = commitments.Aggregate(state.Schedule, (all, x) => all.Add(x.Due, Phase.Deadline, x.Id, new CommitmentDue(x.Id)));
         state = state with { Society = society, Schedule = letters.Aggregate(schedule, (all, x) => all.Add(x.ReplyBy, Phase.Deadline, x.Id, new LetterDue(x.Id))) };
-        // The last thing that was said of her and a post tells whether she waited for one.
-        return state.Events.All.LastOrDefault(x => x.Kind is EventKind.Appointed or EventKind.TookPost or EventKind.Overtaken && x.Facts.Person == officer) is { Kind: EventKind.Appointed, Facts.Subject: { } post } waiting
+        return WaitedFor(state, officer) is { Facts.Subject: { } post } waiting
             && !state.Posts.Appointed.ContainsKey(post) ? state with { Posts = state.Posts with { Appointed = state.Posts.Appointed.Add(post, new(officer, waiting.Id)) } } : state;
     }
+
+    /// <summary>The appointment for which an officer waited when she was lost, or null. The last thing that was said of her and a post tells it.</summary>
+    public static EventRecord? WaitedFor(CampaignState state, string officer) =>
+        state.Events.All.LastOrDefault(x => x.Kind is EventKind.Appointed or EventKind.TookPost or EventKind.Overtaken && x.Facts.Person == officer) is { Kind: EventKind.Appointed } waited ? waited : null;
 
     /// <summary>These ships do not exist: they land nowhere, and a convoy has only its others, or did not sail.</summary>
     private static CampaignState Without(CampaignState state, HashSet<EscortId> ships)

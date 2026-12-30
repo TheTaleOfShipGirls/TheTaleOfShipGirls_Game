@@ -114,6 +114,12 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         numbers.UnionWith(state.Fleet.Escorts.Select(x => StayRules.RecallOf(state, x.Key)?.Id).OfType<long>().Where(x => x < first));
         numbers.UnionWith(state.Passages.Convoys.Values.SelectMany(x => x.Delays.Select(delay => delay.Event).Append(x.Departure)));
         numbers.UnionWith(state.Posts.Appointed.Values.Select(x => x.Event));
+        // The same for an officer who was lost, until everyone has heard of it.
+        foreach (var officer in state.Knowledge.OnTheWay.Keys.Select(x => state.Events.Find(x)).Where(x => x is { Kind: EventKind.ShipSunk, Facts.Person: not null }).Select(x => x!.Facts.Person!))
+        {
+            if (NewsRules.WaitedFor(state, officer) is { } waited) numbers.Add(waited.Id);
+            numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Lapsed && (x.By == officer || x.To == officer)).Select(x => x.Cause?.Departure).OfType<long>());
+        }
         numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open).Select(x => x.Cause?.Departure).OfType<long>());
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
         // Whoever has not heard of a battle counts on the voyage as it was ordered.

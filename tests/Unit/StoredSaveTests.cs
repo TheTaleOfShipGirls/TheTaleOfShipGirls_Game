@@ -229,7 +229,7 @@ public class StoredSaveTests
     [InlineData("save-stays", "c86f018fa63c56d73af7784c07dbe3538f55012765fc21b6da0f9886d82240fc")]
     [InlineData("save-dated", "8899d11128ff22a81443006110459eef6175d7296b04042d37c4039add3cf813")]
     [InlineData("save-war", "5caafe2c74d277b47f89d848f3cf4efb218ae126e10f2415dd1bf20566898d8d")]
-    [InlineData("save-battle", "e4607e14afc0ddd41b9a74823e2b8fcd0bf90c9cc9043aeef81b6fec58ddf0ed")]
+    [InlineData("save-battle", "f094e74712a0539f7bd02d6e1be9727f83a1009f555c8219249a87e0b73b398d")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {

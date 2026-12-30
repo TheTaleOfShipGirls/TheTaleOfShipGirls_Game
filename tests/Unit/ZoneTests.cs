@@ -13,11 +13,11 @@ namespace Maritime.Tests;
 /// </summary>
 public class ZoneTests
 {
-    private const string Leader = "leader:gov-a", Host = "leader:gov-b", East = "po-af", West = "po-bf", Port = "po-b1", Zone = "zone-b";
-    private const long Day = SimTime.MinutesPerDay, Met = 2700, Over = 2745;
-    private static readonly StationId A = new("st-a1"), P = new("st-b1"), Q = new("st-b2");
-    private static readonly FleetId Ours = new("fl-a"), Theirs = new("fl-b");
-    private static readonly EscortId Cruiser = new("sh-a1"), Escort = new("sh-a2"), Lone = new("sh-b1");
+    internal const string Leader = "leader:gov-a", Host = "leader:gov-b", East = "po-af", West = "po-bf", Port = "po-b1", Zone = "zone-b";
+    internal const long Day = SimTime.MinutesPerDay, Met = 2700, Over = 2745;
+    internal static readonly StationId A = new("st-a1"), P = new("st-b1"), Q = new("st-b2");
+    internal static readonly FleetId Ours = new("fl-a"), Theirs = new("fl-b");
+    internal static readonly EscortId Cruiser = new("sh-a1"), Escort = new("sh-a2"), Lone = new("sh-b1");
 
     /// <summary>The invented figures of <see cref="BattleFixture"/>, as a scenario says them.</summary>
     internal static BattleBlock Block(params string[] armed)
@@ -94,33 +94,33 @@ public class ZoneTests
         }
     }
 
-    private static Campaign Start(ScenarioV2 file, ulong seed = 7) => Campaign.Start(Scenario.From(file), seed);
+    internal static Campaign Start(ScenarioV2 file, ulong seed = 7) => Campaign.Start(Scenario.From(file), seed);
 
-    private static Campaign At(Campaign campaign, long minute)
+    internal static Campaign At(Campaign campaign, long minute)
     {
         campaign.AdvanceTo(new(minute));
         return campaign;
     }
 
-    private static Campaign Give(Campaign campaign, string office, Command command, string? instructed = null)
+    internal static Campaign Give(Campaign campaign, string office, Command command, string? instructed = null)
     {
         Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, DecidedBy = Decider.Player }).Rejection);
         return campaign;
     }
 
-    private static string? Refusal(Campaign campaign) => campaign.State.Log.OfType<OrderRefused>().LastOrDefault()?.Code;
-    private static string? Asked(Campaign campaign, Command command, string office, string? instructed = null) => campaign.Preview(new Order(office, campaign.NextNumber(office), command) { InstructedBy = instructed });
-    private static string Error(ScenarioV2 file) => Assert.Throws<InvalidDataException>(() => Start(file)).Message;
-    private static List<Report> Told(Campaign campaign, string reader, EventKind kind) => [.. campaign.Reports(reader).Where(x => x.Kind == kind)];
-    private static StayAt InPort(int days = 5) => new(Theirs, P, P, days);
+    internal static string? Refusal(Campaign campaign) => campaign.State.Log.OfType<OrderRefused>().LastOrDefault()?.Code;
+    internal static string? Asked(Campaign campaign, Command command, string office, string? instructed = null) => campaign.Preview(new Order(office, campaign.NextNumber(office), command) { InstructedBy = instructed });
+    internal static string Error(ScenarioV2 file) => Assert.Throws<InvalidDataException>(() => Start(file)).Message;
+    internal static List<Report> Told(Campaign campaign, string reader, EventKind kind) => [.. campaign.Reports(reader).Where(x => x.Kind == kind)];
+    internal static StayAt InPort(int days = 5) => new(Theirs, P, P, days);
 
     /// <summary>West's escort stays at home from minute 100, and east's two ships come in minute 2,700.</summary>
-    private static Campaign Meet(ScenarioV2 file, ulong seed = 7, int days = 5) => At(Give(At(Give(At(Start(file, seed), 99), West, InPort()), 299), East, new StayAt(Ours, A, P, days)), Met);
+    internal static Campaign Meet(ScenarioV2 file, ulong seed = 7, int days = 5) => At(Give(At(Give(At(Start(file, seed), 99), West, InPort()), 299), East, new StayAt(Ours, A, P, days)), Met);
 
-    private static void SaysTheSame(Campaign campaign, ScenarioV2 file) => Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(file), campaign.Save()).Checksum());
+    internal static void SaysTheSame(Campaign campaign, ScenarioV2 file) => Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(file), campaign.Save()).Checksum());
 
     /// <summary>Nothing depends on luck: each side has the middle of it, and a hit costs what it costs.</summary>
-    private static ScenarioV2 Even(ScenarioV2 file) => file with { Battle = file.Battle! with { Rules = file.Battle.Rules with { LuckLeast = 1000, LuckMost = 1000 } } };
+    internal static ScenarioV2 Even(ScenarioV2 file) => file with { Battle = file.Battle! with { Rules = file.Battle.Rules with { LuckLeast = 1000, LuckMost = 1000 } } };
 
     // The worked examples
 
@@ -177,7 +177,7 @@ public class ZoneTests
     }
 
     /// <summary>The first seed in which west's only ship is sunk.</summary>
-    private static ulong Fatal(ScenarioV2 file) => Enumerable.Range(1, 400).Select(x => (ulong)x).First(seed => At(Meet(file, seed), Over).State.Fleet.Sunk.Contains(Lone));
+    internal static ulong Fatal(ScenarioV2 file) => Enumerable.Range(1, 400).Select(x => (ulong)x).First(seed => At(Meet(file, seed), Over).State.Fleet.Sunk.Contains(Lone));
 
     [Fact]
     public void W5_an_officer_is_lost_with_her_ship()
@@ -208,16 +208,18 @@ public class ZoneTests
 
     /// <summary>Every answer that a player gets during a battle is the same, whatever its end will be.</summary>
     [Theory]
-    [InlineData(0)]
-    [InlineData(360)]
-    public void W6_no_answer_tells_how_a_battle_will_end(int delay)
+    [InlineData(0, 2720)]
+    [InlineData(360, 2720)]
+    [InlineData(0, 2744)]
+    [InlineData(360, 2744)]
+    public void W6_no_answer_tells_how_a_battle_will_end(int delay, long minute)
     {
         var file = World(delay);
         var ends = new HashSet<string>();
         string? first = null;
         for (var seed = 1ul; seed <= 12; seed++)
         {
-            var campaign = At(Meet(file, seed), 2720);
+            var campaign = At(Meet(file, seed), minute);
             var answers = Answers(campaign);
             Assert.Equal(first ??= answers, answers);
             At(campaign, Over);
@@ -236,7 +238,7 @@ public class ZoneTests
                     foreach (var to in new[] { A, P, Q })
                     {
                         text.AppendLine($"{campaign.Stay(asking, fleet, from, to, 3)} {string.Join(' ', campaign.Stay(asking, fleet, from, to, 3)?.Ships ?? [])}");
-                        Command[] commands = [new StayAt(fleet, from, to, 3), new RecallFleet(fleet, to), new MoveFleet(fleet, from, to)];
+                        Command[] commands = [new StayAt(fleet, from, to, 3), new RecallFleet(fleet, to), new MoveFleet(fleet, from, to), new DispatchEscort(fleet == Ours ? Cruiser : Lone, to)];
                         foreach (var command in commands)
                             text.AppendLine(Asked(campaign, command, office, asking == leader ? leader : null)).AppendLine(Asked(campaign, command, office));
                     }
@@ -291,9 +293,11 @@ public class ZoneTests
     public void Friends_and_neutrals_do_not_meet()
     {
         var file = World();
-        foreach (var world in new[] { file with { Wars = null }, file with { Battle = null } })
+        foreach (var world in new[] { file with { Wars = null }, file with { Battle = null }, file with { Wars = null, Stations = [.. file.Stations.Select(x => x with { Zone = null })] } })
         {
-            var campaign = At(Meet(world), 6 * Day);
+            var campaign = Meet(world);
+            SaysTheSame(campaign, world);
+            At(campaign, 6 * Day);
             Assert.DoesNotContain(campaign.State.Events.All, x => x.Kind == EventKind.BattleBegan);
             Assert.Equal((0, 0), (campaign.State.Fleet.Damaged.Count, campaign.State.Fleet.Sunk.Count));
             SaysTheSame(campaign, world);
@@ -499,8 +503,14 @@ public class ZoneTests
         var part = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Aggregate(save["state"]!, (node, step) => int.TryParse(step, out var index) ? node[index]! : node[step]!);
         if (value is null) part.AsObject().Remove(field);
         else part[field] = JsonNode.Parse(value);
-        var state = save["state"]!.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-        save["checksum"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(state)));
-        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), Encoding.UTF8.GetBytes(save.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })))).Message);
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), Signed(save))).Message);
+    }
+
+    /// <summary>A changed save with the checksum that belongs to it.</summary>
+    internal static byte[] Signed(JsonNode save)
+    {
+        System.Text.Json.JsonSerializerOptions plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        save["checksum"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(save["state"]!.ToJsonString(plain))));
+        return Encoding.UTF8.GetBytes(save.ToJsonString(plain));
     }
 }

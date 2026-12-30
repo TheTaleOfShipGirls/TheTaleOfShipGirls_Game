@@ -504,11 +504,12 @@ public sealed class Campaign
             case EscortDue { Escort: var escort }:
                 var docked = before.Fleet.Arrive(escort, now);
                 var station = docked.Escorts[escort].Station!.Value;
-                return rules.LeaveEnemies(people.Arrived(before with
+                // From the waters of her own port she comes in the minute in which she leaves them.
+                return sea.LookLater(rules.LeaveEnemies(people.Arrived(before with
                 {
                     Fleet = docked,
                     Log = before.Log.Add(new EscortArrived(now, escort, station))
-                }, now, [escort], station.Value, null), now, [escort]);
+                }, now, [escort], station.Value, null), now, [escort]), now, Phase.Contact);
             case ConvoyDue { Convoy: var convoy }:
                 var ended = before.Convoys.Voyages[convoy];
                 var (ships, port) = (ended.Escorts, before.Convoys.Plans[convoy].To);
