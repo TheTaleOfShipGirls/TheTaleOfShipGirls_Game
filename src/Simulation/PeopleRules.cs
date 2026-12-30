@@ -101,8 +101,7 @@ internal sealed class PeopleRules
 
         var due = Society.OfferDue(about, now);
         var isMeeting = letter.Offer == CommitmentKind.Meeting;
-        var offer = new Commitment(Society.OfferFor(about.Id), letter.Offer, letter.To, letter.From,
-            now, due, Outcome.Open, false, false, isMeeting ? about.Station : null, about.Id);
+        var offer = new Commitment(Society.OfferFor(about.Id), letter.Offer, letter.To, letter.From, now, due, Outcome.Open, false, false, isMeeting ? about.Station : null, about.Id);
         return AtEndOf(now, state with
         {
             Society = state.Society.With(offer).Remember(letter.From, letter.To, Deed.Promised),
@@ -113,8 +112,7 @@ internal sealed class PeopleRules
     private CampaignState Close(CampaignState state, SimTime now, Letter letter, LetterAnswer answer, Order? order)
     {
         var reason = order is null ? Reasons.Default : Reasons.Answered;
-        return Record(state with { Society = state.Society.With(letter with { Answer = answer }) }, now, EventKind.LetterClosed, order,
-            letter.Sending,
+        return Record(state with { Society = state.Society.With(letter with { Answer = answer }) }, now, EventKind.LetterClosed, order, letter.Sending,
             new() { Person = letter.From, Subject = letter.Id, Outcome = Code(answer) }, [.. Told(letter.From, reason), .. Told(letter.To, reason)]);
     }
 
@@ -130,13 +128,15 @@ internal sealed class PeopleRules
         var promise = plan is null ? null : promises.Values.Where(x => x.Convoy == plan.Id).OrderBy(x => x.Deadline).FirstOrDefault();
         var facts = new EventFacts
         {
-            From = voyage.From.Value, To = voyage.To.Value,
+            From = voyage.From.Value,
+            To = voyage.To.Value,
             Convoy = plan?.Id,
             Planned = voyage.Arrives,
             Deadline = promise is null ? null : new SimTime(promise.Deadline),
             Asked = promise?.Escorts,
             Supplied = plan is null ? null : ships.Length,
-            Waters = voyage.Stay?.Waters.Value, Until = voyage.Stay?.Leaves
+            Waters = voyage.Stay?.Waters.Value,
+            Until = voyage.Stay?.Leaves
         };
         if (plan is not null)
             foreach (var ship in plan.Escorts.Concat(ships.Select(x => x.Value)).Distinct().Order(StringComparer.Ordinal))

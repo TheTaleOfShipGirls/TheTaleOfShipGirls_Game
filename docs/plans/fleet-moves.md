@@ -1,6 +1,6 @@
 # Fleets go anywhere: moves, agreements, stays
 
-Status: part A is built, 2026-12-28, and part B, 2026-12-29. C is next. Step 4 of the plan for a thin and complete game.
+Status: part A is built, 2026-12-28, and parts B and C, 2026-12-29. Step 4 of the plan for a thin and complete game.
 
 **Goal.** A leader sends a fleet from any station to any other of her government, over as many routes as it takes. With an agreement it may use the stations of another government. It can also lie in a station's waters for some days and come home. Each order is carried out or refused with its reason, survives a reload, and is heard of like other news.
 
@@ -20,7 +20,7 @@ Two gaps of a larger world close with A: a ship reaches every station of her gov
 | --- | --- | --- |
 | `MoveFleet(Fleet, From, To)` | The fleet's office | In this order: `UNKNOWN_FLEET`, `UNKNOWN_STATION`, `ALREADY_THERE`, `NO_SHIPS` (none of the fleet lies in `From` when it acts), `NO_ROUTE`, `FOREIGN_DESTINATION`, `FUEL_RESERVE` |
 | `SetAccess(Guest, IsAllowed)`: whether the warships of another government may use all stations of the leader's | The leader's office | `UNKNOWN_GOVERNMENT`, `OWN_GOVERNMENT` |
-| `StayAt(Fleet, From, Waters, Days)`. `Waters` may be those of `From` | The fleet's office | As for `MoveFleet`, without `FOREIGN_DESTINATION` and `ALREADY_THERE`, and `ORDER_AMOUNT` for fewer than 1 or more than 365 days |
+| `StayAt(Fleet, From, Waters, Days)`. `Waters` may be those of `From` | The fleet's office | In this order: `UNKNOWN_FLEET`, `UNKNOWN_STATION`, `ORDER_AMOUNT` for fewer than 1 or more than 365 days, `NO_SHIPS`, `NO_ROUTE`, `FOREIGN_DESTINATION` if `From` belongs to a government that no longer admits her, `FUEL_RESERVE` |
 | `RecallFleet(Fleet, Waters)` | The fleet's office | `NOT_STAYING`: no ships of the fleet are on their way there or lie there |
 
 The leader can instruct a fleet as she does today. `DispatchEscort`, for one ship, stays as it is and gains the longer way.
@@ -77,10 +77,15 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 
 - **A stay is one voyage that ends where it began.** It has three times: when she is there, when she leaves, when she is home. So nothing new can be docked nowhere. The step of battles reads from it who lies in which waters.
 - **A day counts if she was there for the whole of it.** Her first is the one after she arrives.
-- **All fuel is taken when she sails:** the way out, the days ordered and one more, and the way home. Lying there costs as much as 8 knots. The scenario gives that speed as `stayKnots`.
+- **All fuel is taken when she sails:** the way out, the days ordered and one more, and the way home. Lying there costs as much as 8 knots. The scenario gives that speed as `stayKnots`, and it is 8 if it says nothing. Each of the three is rounded up for each ship.
 - **A fleet can stay in the waters of the port where it lies.** Otherwise it could not defend its own port, because battles are fought only by those who were ordered to stay. The way out and home are then 0 miles.
 - **Any station's waters will do,** also those of others and without an agreement, because she does not dock.
-- **Two news of it:** that she has arrived there and that she has left. Nothing else happens there before the step of battles.
+- **Two news of it:** that she has arrived there and that she has left. Nothing else happens there before the step of battles. In the waters of her own port there is neither: she sails and docks in sight of it.
+- **A recall is a third, and told at once** to the office of the fleet, its leader and whoever is aboard, whoever ordered it. It moves the minute she is home. If it were told later, a leader who asks about that minute would learn of it from the answer, or be told a wrong one. This was not in the plan.
+- **A recall is for the whole fleet in those waters.** A ship on her way out goes on and turns round there. One in the waters of her own port docks in the same minute.
+- **A recall and a new stay of one minute act in the sequence they were given.** A stay and a move from one port are the same subject, so only the newer acts.
+- **The offer** is `Campaign.Stay(office, fleet, from, waters, days)`: the ships, the minutes she is there, leaves and is home, the fuel, what it leaves in the port, and the code that would refuse it. For one place, not for all as with a move, because the days are part of the question.
+- **She comes back to where she began, also abroad.** So a stay from a foreign port is refused once its government no longer admits her. She can sail home instead.
 
 ## The save
 
