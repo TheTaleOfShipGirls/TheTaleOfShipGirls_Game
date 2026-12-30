@@ -58,8 +58,9 @@ internal sealed class StayRules(Scenario scenario, PeopleRules people)
     public static EventFacts FactsNow(CampaignState state, EscortId ship)
     {
         var sailed = state.Passages.Ships[ship.Value];
-        return sailed.Facts.Waters is null ? sailed.Facts : NewsRules.Newest(state).TakeWhile(x => x.Id > sailed.Departure)
-            .FirstOrDefault(x => x.Kind == EventKind.Recalled && x.Cause == sailed.Departure && x.Facts.Ship == ship.Value)?.Facts ?? sailed.Facts;
+        return sailed.Facts.Waters is not null && NewsRules.Newest(state).TakeWhile(x => x.Id > sailed.Departure)
+            .FirstOrDefault(x => x.Kind == EventKind.Recalled && x.Cause == sailed.Departure && x.Facts.Ship == ship.Value) is { Facts: var recall }
+                ? sailed.Facts with { Planned = recall.Planned, Until = recall.Until } : sailed.Facts;
     }
 
     /// <summary>Whether every loaded stay comes home when it was planned, or when the recall that the record names says.</summary>

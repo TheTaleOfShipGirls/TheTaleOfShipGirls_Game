@@ -144,7 +144,10 @@ public class StayTests
         Assert.Contains(later, x => x.Kind == EventKind.Arrived);
         // What was reported before the recall stays as it was.
         Assert.All(later, x => Assert.Equal((leaves, home), (x.Facts.Until!.Value.Minutes, x.Facts.Planned!.Value.Minutes)));
-        Assert.Equal(8400, campaign.Reports(FleetPost).Single(x => x.Kind == EventKind.Departed && x.Facts.Ship == Ship.Value).Facts.Planned!.Value.Minutes);
+        var sailed = campaign.Reports(FleetPost).Single(x => x.Kind == EventKind.Departed && x.Facts.Ship == Ship.Value);
+        Assert.Equal(8400, sailed.Facts.Planned!.Value.Minutes);
+        // They are still about the order to stay, and not about the recall.
+        Assert.All(later.Where(x => x.Kind != EventKind.Recalled), x => Assert.Equal((sailed.Facts.Office, sailed.Facts.Given), (x.Facts.Office, x.Facts.Given)));
         Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(Alone()), campaign.Save()).Checksum());
     }
 
