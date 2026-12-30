@@ -49,7 +49,7 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
         // Those of the order itself are answered apart.
         var others = ahead.Stores.ShipmentsFrom(from).Where(x => !(plan.IsDaily && x.To == to.Value && plan.Goods.Amounts.ContainsKey(x.Good)));
         return new(null, landings.Values.Min(),
-            knowsReceiver ? [.. plan.Goods.Amounts.Keys.Select(good => new GoodForecast(good, FirstShort(without, to, good), landings.GetValueOrDefault(good) is { } lands ? with.Shorts(to, good).Cast<long?>().FirstOrDefault(x => x >= lands && x <= last) : FirstShort(with, to, good)))] : [],
+            knowsReceiver ? [.. plan.Goods.Amounts.Keys.Select(good => new GoodForecast(good, FirstShort(without, to, good), FirstShortWith(good)))] : [],
             !plan.IsDaily ? null : plan.Goods.Amounts.Where(x => x.Value > 0).SelectMany(x => with.Stops(from, to, x.Key).Where(y => y.Day <= last).Take(1).Select(y => new ShipmentStop(y.Day, x.Key, y.Code)))
                 .OrderBy(x => x.Day).ThenBy(x => x.Good, StringComparer.Ordinal).FirstOrDefault(),
             [.. ahead.Stores.Rules.Goods.Select(good => new GoodForecast(good, FirstShort(without, from, good), FirstShort(with, from, good))).Where(x => x is not { Without: null, With: null })],
@@ -64,6 +64,11 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
 
         long? FirstShort(Run run, StationId station, string good) => ahead.Short.TryGetValue((station, good), out var since) ? since
             : run.Shorts(station, good).Cast<long?>().FirstOrDefault(x => x <= last);
+
+        // A shortage that ends with the landing is none of the order's. One that the order brings is, even before the landing: several
+        // goods share the loading, so one of them can hold back another that sailed every day.
+        long? FirstShortWith(string good) => landings.GetValueOrDefault(good) is not { } lands ? FirstShort(with, to, good)
+            : without.Shorts(to, good).ToHashSet() is var anyway ? with.Shorts(to, good).Cast<long?>().FirstOrDefault(x => x <= last && (x >= lands || !anyway.Contains(x!.Value))) : null;
 
         long? FirstStop(Run run, Shipment x) => run.Stops(new(x.From), new(x.To), x.Good).Select(y => (long?)y.Day).FirstOrDefault(day => day <= last);
 

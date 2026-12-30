@@ -154,7 +154,7 @@ public sealed record CargoForecast(string? Code, long? Lands, IReadOnlyList<Good
 
 /// <summary>The first day on which a station is short of a good.</summary>
 /// <param name="Without">It can be past, if the station is short already.</param>
-/// <param name="With">For a receiver from the day on which the first cargo of this good is there. Until then nothing changes. If none comes, as without a limit.</param>
+/// <param name="With">For a receiver, days before the first cargo of this good is there count only if it is not short on them without the order. If none comes, all days count.</param>
 public sealed record GoodForecast(string Good, long? Without, long? With);
 /// <param name="Code">As in an <see cref="UnsentReading"/>.</param>
 public sealed record ShipmentStop(long Day, string Good, string Code);

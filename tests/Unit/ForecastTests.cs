@@ -304,7 +304,7 @@ public sealed class ForecastTests
         var troubles = start.State.Daybook.Troubles.Where(x => x.Code == EconomyCodes.Short).ToDictionary(x => (x.Station, x.Good), x => x.Since);
         var standing = start.State.Stores.Shipments.Values.SelectMany(x => x).ToList();
         return Text(new(null, lands.Count == 0 ? null : lands.Values.Min(),
-            [.. plan.Goods.Amounts.Keys.Select(x => new GoodForecast(x, FirstShort(without.Short, to, x), lands.TryGetValue(x, out var there) ? Year(with.Short[(to, x)].Where(day => day >= there)) : FirstShort(with.Short, to, x)))],
+            [.. plan.Goods.Amounts.Keys.Select(x => new GoodForecast(x, FirstShort(without.Short, to, x), lands.TryGetValue(x, out var there) ? Year(with.Short[(to, x)].Where(day => day >= there || !without.Short[(to, x)].Contains(day))) : FirstShort(with.Short, to, x)))],
             !plan.IsDaily ? null : plan.Goods.Amounts.Where(x => x.Value > 0).SelectMany(x => with.Left[(from, to, x.Key)].Select(y => new ShipmentStop(y.Day, x.Key, y.Code))).Where(x => x.Day <= last).OrderBy(x => x.Day).ThenBy(x => x.Good, StringComparer.Ordinal).FirstOrDefault(),
             [.. new[] { "essence", "fuel", "iron", "steel", "supplies" }.Select(x => new GoodForecast(x, FirstShort(without.Short, from, x), FirstShort(with.Short, from, x))).Where(x => x.Without is not null || x.With is not null)],
             [.. standing.Where(x => x.From == from && !(plan.IsDaily && x.To == to && plan.Goods.Amounts.ContainsKey(x.Good)))
@@ -392,6 +392,19 @@ public sealed class ForecastTests
         Assert.Equal([new("supplies", 12, shortFrom)], answer.Receiver);
     }
 
+    /// <summary>
+    /// The port lives on 10 supplies a day. An order for 60 steel takes all the loading for 27 days, so none come and it is short from day
+    /// 12 on. The first of them land again on day 28, and the shortage may not be hidden behind that.
+    /// </summary>
+    [Fact]
+    public void A_shortage_that_the_order_itself_brings_is_named()
+    {
+        var campaign = Start(World(5000, 20, opening: [("steel", 1500)], perDay: 60, shipments: [Ship(Home, Away, 1, "steel"), Ship(Home, Away, 10)]));
+        var answer = Ask(campaign, new(Home, Away, CargoTests.Of(("steel", 60), ("supplies", 10)), true));
+        Assert.Equal(new("supplies", null, 12), answer.Receiver.Single(x => x.Good == "supplies"));
+        Assert.Equal((3L, new(1, "supplies", EconomyCodes.ShippingCapacity)), (answer.Lands, answer.Fails));
+    }
+
     /// <summary>The first sailing would be after day 370, and the steel lasts for 371 days of 12. Both are played, and both are more than a year away.</summary>
     [Fact]
     public void Nothing_beyond_the_year_is_named()
@@ -399,6 +412,9 @@ public sealed class ForecastTests
         var waits = Ask(At(Give(Start(World(0, 1)), Yard, new SetReserve(Home, "supplies", 400)), 1), Daily(Away, 5));
         Assert.Equal((null, 1L), (waits.Lands, waits.Fails!.Day));
         Assert.Null(Ask(Start(World(opening: [("steel", 4430)])), Daily(Away, 12, "steel")).Fails);
+        // 2,562 last the 366 days of 7, and 2,554 are short by one on day 365.
+        Assert.Null(Ask(Start(World(200, atPorts: 2562)), Once(Third, 1)).Receiver.Single().Without);
+        Assert.Equal(365, Ask(Start(World(200, atPorts: 2554)), Once(Third, 1)).Receiver.Single().Without);
         Assert.Equal(new(364, "steel", EconomyCodes.CargoReserve), Ask(Start(World(opening: [("steel", 4340)])), Daily(Away, 12, "steel")).Fails);
     }
 
