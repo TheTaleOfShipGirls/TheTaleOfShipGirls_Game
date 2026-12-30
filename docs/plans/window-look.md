@@ -38,7 +38,7 @@ One paper, one thin edge, one soft shadow. The bar and the rail are one dark col
 
 - A leader without a yard would read almost no names from afar, so she reads those of all her ports.
 - The colours of some lands were too dark for the magenta signs. They are made lighter until 3.1 to 1 is reached.
-- Her nation's name comes before those of her ports, except the port where she is and the one that is open. Else the ports fill the land.
+- Her nation's name comes before those of her ports, except the port where she is and the one that is open. Else the ports fill the land. If it finds no room in the middle of the land, it moves up to two lines away and then takes smaller letters. The names of other nations move one line and are left out then.
 - To paint the home waters, each degree of the sea is asked for its zone when a world is loaded. A review found that this doubled the time to load a large world, so a zone is skipped now when the place lies outside its box.
 - The focus stays amber on the dark bar, because magenta does not stand out there.
 

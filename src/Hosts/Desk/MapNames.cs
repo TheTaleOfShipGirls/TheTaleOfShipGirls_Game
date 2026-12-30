@@ -103,13 +103,19 @@ public sealed class MapNames
             // One line in the middle of the land, or a little above or below it.
             var text = new MapText(land.Name.ToUpperInvariant(), Smallest, true);
             text = text with { Size = (int)Math.Clamp(Smallest * OfLand * land.Width * ports.Scale / takes(text).Width, Smallest, Largest[step]) };
-            var ((x, y), (width, height)) = (ports.Pixel(land.At), takes(text));
-            foreach (var by in new[] { -0.5, 0.5, -1.5, 1.5, -2.5 })
+            var (x, y) = ports.Pixel(land.At);
+            // Her own is looked for longer: a line farther away, and then in smaller letters.
+            for (var size = text.Size; size >= Smallest; size--)
             {
-                var box = new Box(x - width / 2, y + by * height, width, height);
-                if (!room.Take(box)) continue;
-                nations.Add((text, box));
-                break;
+                var (width, height) = takes(text with { Size = size });
+                foreach (var by in land.IsHers ? new[] { -0.5, 0.5, -1.5, 1.5, -2.5 } : [-0.5, 0.5, -1.5])
+                {
+                    var box = new Box(x - width / 2, y + by * height, width, height);
+                    if (!room.Take(box)) continue;
+                    nations.Add((text with { Size = size }, box));
+                    return;
+                }
+                if (!land.IsHers) return;
             }
         }
 

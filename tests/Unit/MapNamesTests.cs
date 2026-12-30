@@ -160,6 +160,18 @@ public class MapNamesTests
         Assert.NotEqual("", land.Ports.Single(x => x.Station == home).Text);
         Assert.Equal("NATION", land.Nations[0].Name.Text);
 
+        // So it stands at the same place, however long the names of her other ports are.
+        var wordy = Run with { Stations = [.. Run.Stations.Select(x => x.IsYours && !x.IsHere ? x with { Name = $"{x.Name} with a much longer name" } : x)] };
+        List<Box> Stands(MapScreen run) => [.. World.Stations.SelectMany(x => new MapNames(run, Map(), Top, Bottom, [], y => y.Name, "Convoy", Button, Text, [new("Nation", x.Point, 60, true)]).Nations).Select(x => x.Box)];
+        Assert.Equal(Stands(Run), Stands(wordy));
+
+        // It looks longer for room than another nation's, and takes smaller letters.
+        List<MapText> Named(bool isHers) => [.. World.Stations.SelectMany(x => new MapNames(Run, Map(), Top, Bottom, [], y => y.Name, "Convoy", Button, Text, [new("Hard Pressed Nation", x.Point, 60, isHers)]).Nations).Select(x => x.Name)];
+        var (own, another) = (Named(true), Named(false));
+        Assert.True(own.Count > another.Count + 10, $"{own.Count} and {another.Count}");
+        Assert.Single(another.Select(x => x.Size).Distinct());
+        Assert.Contains(own, x => x.Size < another[0].Size);
+
         // Who builds no ships reads all of hers.
         var plain = Run with { Stations = [.. Run.Stations.Select(x => x with { HasYard = false })] };
         Assert.True(Names(Map(), plain).Ports.Count(x => x.Text != "" && x.Station.IsYours) > 5);
