@@ -89,7 +89,7 @@ public partial class Convoy
     private bool LiesOnWorld => liesOnWorld ??= ownChart is { } chart && Run!.Map.Stations.Any(x => chart.HasStation(x.Id));
 
     /// <summary>Only the convoy sample has a second map, because its ports lie in no world.</summary>
-    private Act WorldButton() => Press("world-button", "World (M)", ShowWhole, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null);
+    private Act WorldButton() => Press("world-button", "World (M)", ShowWhole, showsWorld ? "ToolChosen" : "Tool", isOff: globe is null);
 
     private void ToggleColours()
     {
@@ -147,11 +147,11 @@ public partial class Convoy
         if (pin is not null) map.OpenConvoy = () => Follow(new(Place.Convoy, Desk!.Map.Convoy!.Id, Desk.Map.Convoy.Name));
         var tools = Row(
             Run is null ? null : WorldButton(),
-            Press("world-in", "+", () => View(x => x.Zoom(1.5f, x.Size / 2)), "Dark"),
-            Press("world-out", "−", () => View(x => x.Zoom(1 / 1.5f, x.Size / 2)), "Dark"),
-            Press("world-all", "Whole world", () => View(x => x.ShowAll()), "Dark"),
-            Press("world-next", "Next station", () => View(x => x.Next()), "Dark"),
-            pin is null ? null : Press("world-convoy", "Show the convoy", () => View(x => x.GoTo(pin.At)), "Dark")).Keyed("world-tools").At(0, 1, 0, 1, 12, -12, 12, -12);
+            Press("world-in", "+", () => View(x => x.Zoom(1.5f, x.Size / 2)), "Tool"),
+            Press("world-out", "−", () => View(x => x.Zoom(1 / 1.5f, x.Size / 2)), "Tool"),
+            Press("world-all", "Whole world", () => View(x => x.ShowAll()), "Tool"),
+            Press("world-next", "Next station", () => View(x => x.Next()), "Tool"),
+            pin is null ? null : Press("world-convoy", "Show the convoy", () => View(x => x.GoTo(pin.At)), "Tool")).Keyed("world-tools").At(0, 1, 0, 1, 12, -12, 12, -12);
         tools.GrowVertical = GrowDirection.Begin;
         var box = InfoBox(globe!.Station, globe.Zone, globe.IsLand, globe.Owner, -2 * Gap - Target, pin is null ? "This world does not have the convoy's stations." : null);
         var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1).With(map, tools, box);

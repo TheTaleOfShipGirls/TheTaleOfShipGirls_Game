@@ -9,10 +9,12 @@ public sealed class PortMap
 {
     /// <summary>How much nearer than the whole world, at least, a place is shown that the player asks for.</summary>
     private const double Nearer = 4;
-    /// <summary>Half of a sign.</summary>
-    private const int Smallest = 5, Largest = 9;
-    /// <summary>Pixels for a degree at most, unless the whole world is already nearer.</summary>
-    private const double Closest = 200;
+    /// <summary>How many times nearer than the whole world the three steps begin, and where the map ends.</summary>
+    private const double Region = 1.6, Close = 4.5, Closest = 13.5;
+    /// <summary>Half of a sign on the sample's drawing, which has room for a letter.</summary>
+    private const double Lettered = 9;
+    /// <summary>Half of a sign at each step: hers, hers with a yard, another nation's.</summary>
+    private static readonly double[] Hers = [3.5, 5, 7], Yards = [4.5, 6, 8], Others = [2, 3, 5];
 
     private static readonly Dictionary<string, ChartPoint> Sample = new()
     {
@@ -47,7 +49,7 @@ public sealed class PortMap
                 nations[government.Key] = government.GroupBy(x => holders[x.Id]).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).First().Key;
             // No band without a world is left at any side, and nothing is there twice.
             whole = Math.Max((height - under) / own.Height, width / WorldChart.Turn);
-            scale = look is null ? whole : Math.Clamp(look.Scale, whole, Math.Max(whole, Closest));
+            scale = look is null ? whole : Math.Clamp(look.Scale, whole, whole * Closest);
             var middle = look?.Middle ?? Middle([.. map.Stations.Where(x => x.IsYours && raw.ContainsKey(x.Id)).Select(x => raw[x.Id])]);
             left = middle.X - (look is null ? start ?? width / 2 : width / 2) / scale;
             top = Math.Clamp(middle.Y - height / 2 / scale, -under / scale, Math.Max(-under / scale, own.Height - height / scale));
@@ -72,13 +74,16 @@ public sealed class PortMap
     public double Scale => scale;
 
     /// <summary>
-    /// Half the size of a port's sign, in pixels. On a whole world it is small, so that land and coasts are seen, and it
-    /// grows until the sign has room for a letter. The sample's drawing has room anyway.
+    /// How near the player looks, counted from the scale at which this window shows the whole world, so that a large window does
+    /// not begin with large signs. The sample's drawing has room for everything.
     /// </summary>
-    public int Radius => world is null ? Largest : (int)Math.Round(Math.Clamp(Smallest + 2 * Math.Log2(scale / whole), Smallest, Largest));
+    public MapStep Step => world is null || scale > whole * Close ? MapStep.Close : scale >= whole * Region ? MapStep.Region : MapStep.World;
+
+    /// <summary>Half the size of a port's sign, in pixels. From afar it is small, so that land and coasts are seen.</summary>
+    public double RadiusOf(StationMark station) => world is null ? Lettered : (!station.IsYours ? Others : station.HasYard ? Yards : Hers)[(int)Step];
 
     /// <summary>Near enough for all there is to say at a port, and for the miles of a route.</summary>
-    public bool IsNear => Radius == Largest;
+    public bool IsNear => Step == MapStep.Close;
 
     /// <summary>The place of the world at a pixel. Only on a world.</summary>
     public ChartPoint At(double x, double y) => new(left + x / scale, top + y / scale);
@@ -123,7 +128,9 @@ public sealed class PortMap
     /// <summary>Nearer, or farther with a factor below 1. The place at this pixel stays there.</summary>
     public MapLook? Zoomed(double factor, double x, double y)
     {
-        var next = Math.Clamp(scale * factor, whole, Math.Max(whole, Closest));
+        var next = Math.Clamp(scale * factor, whole, whole * Closest);
+        // At either end nothing moves, not even by what is lost in rounding.
+        if (next == scale) return Look;
         return IsOnWorld ? Seen(next, new(left + x / scale + (Width / 2 - x) / next, top + y / scale + (Height / 2 - y) / next)) : null;
     }
 
@@ -141,18 +148,18 @@ public sealed class PortMap
     {
         if (!IsOnWorld) return null;
         var place = new ChartPoint(left + share.X * Width / scale, top + share.Y * Height / scale);
-        for (var next = scale; ; next = Math.Min(next * 1.25, Math.Max(whole, Closest)))
+        for (var next = scale; ; next = Math.Min(next * 1.25, whole * Closest))
         {
             var highest = Math.Clamp(place.Y - Height / 2 / next, -under / next, Math.Max(-under / next, world!.Height - Height / next));
             var y = (place.Y - highest) * next;
             if (y >= part.Y && y <= part.Y + part.Height) return Around(share, next, part.X + part.Width / 2);
             // On the very edge of the world no scale brings it there.
-            if (next >= Math.Max(whole, Closest)) return Around(share, scale, part.X + part.Width / 2);
+            if (next >= whole * Closest) return Around(share, scale, part.X + part.Width / 2);
         }
     }
 
     /// <summary>This place comes to the middle between two pixels from the left, near enough to tell its surroundings apart.</summary>
-    public MapLook? Near(ChartPoint share, double from, double to) => IsOnWorld ? Around(share, Math.Min(Math.Max(whole, Closest), Math.Max(scale, whole * Nearer)), (from + to) / 2) : null;
+    public MapLook? Near(ChartPoint share, double from, double to) => IsOnWorld ? Around(share, Math.Max(scale, whole * Nearer), (from + to) / 2) : null;
 
     private MapLook Around(ChartPoint share, double next, double x) =>
         Seen(next, new(left + share.X * Width / scale + (Width / 2 - x) / next, top + share.Y * Height / scale));
@@ -217,6 +224,9 @@ public sealed class PortMap
         return new(start + (WorldChart.Turn - widest) / 2, (places.Min(x => x.Y) + places.Max(x => x.Y)) / 2);
     }
 }
+
+/// <summary>How near the player looks. Signs and names have one size in each.</summary>
+public enum MapStep { World, Region, Close }
 
 /// <summary>A part of the map that the player looks at.</summary>
 /// <param name="Scale">Pixels for a degree. 0 for the whole world, which has another scale in a window of another size.</param>

@@ -91,7 +91,7 @@ public partial class Convoy
         Short(here, bar.Here, second);
         return new PanelContainer { ThemeTypeVariation = "Bar" }.Keyed("bar").At(0, 0, 1, 0, toY: BarHeight).With(Row([you, here, .. figures, new Control().Wide(), .. right]));
 
-        float Width(Control control) => control is Act act ? Math.Max((float)Needs(act.Text, Small).Width, act.CustomMinimumSize.X)
+        float Width(Control control) => control is Act act ? Math.Max((float)Needs(act.Text, Body).Width, act.CustomMinimumSize.X)
             : control is HBoxContainer ? control.GetChildren().OfType<Control>().Sum(Width) : control.CustomMinimumSize.X;
     }
 
@@ -115,7 +115,7 @@ public partial class Convoy
             () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Run!.IsFinished), $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})")));
         strip.AddThemeConstantOverride("separation", 0);
         // So that nothing moves when the clock is stopped.
-        strip.GetChild<Act>(0).CustomMinimumSize = new((float)Needs("Paused", Small).Width, Target);
+        strip.GetChild<Act>(0).CustomMinimumSize = new((float)Needs("Paused", Body).Width, Target);
         return strip;
     }
 
@@ -232,7 +232,7 @@ internal static class RailSign
         if (Made.TryGetValue((lines, isChosen), out var known)) return known;
         var image = new Image();
         // Larger than shown, so that it is sharp on a dense display.
-        var color = (isChosen ? Look.Shore : Look.Light).ToHtml(false);
+        var color = (isChosen ? Look.Bar : Look.Light).ToHtml(false);
         var problem = image.LoadSvgFromString($"""<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="#{color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">{lines}</svg>""", 3);
         if (problem != Error.Ok) throw new InvalidOperationException($"A sign of the rail cannot be drawn: {problem}.");
         return Made[(lines, isChosen)] = ImageTexture.CreateFromImage(image);

@@ -12,7 +12,7 @@ public class MapNamesTests
     private static readonly (double Latitude, double Longitude)[] Places = [.. Invent()];
     private static readonly WorldChart World = Chart(Places);
     /// <summary>Some lie at a port, so that not all find room.</summary>
-    private static readonly (string, ChartPoint)[] Lands = [.. World.Stations.Where((_, index) => index % 7 == 0).Select(x => ($"Nation of {x.Id}", x.Point))];
+    private static readonly LandName[] Lands = [.. World.Stations.Where((_, index) => index % 7 == 0).Select((x, index) => new LandName($"Nation of {x.Id}", x.Point, 10 + 5 * index))];
     private static readonly MapScreen Run = Screen(Places.Length);
 
     private static IEnumerable<(double, double)> Invent()
@@ -33,9 +33,9 @@ public class MapNamesTests
     private static WorldChart Chart((double Latitude, double Longitude)[] places) => new(JsonWorldSource.Load(new MemoryStream(Encoding.UTF8.GetBytes(
         $$"""{"schemaVersion":1,"view":{"north":70,"south":-60,"west":0},"land":[],"zones":[{"id":"z","name":"Sea","anchor":[0,10],"outline":[[60,0],[60,90],[-50,90]]}],"nations":[{"id":"n","name":"Nation"}],"stations":[{{string.Join(',', places.Select((x, index) => FormattableString.Invariant($$"""{"id":"p{{index}}","name":"p{{index}}","position":[{{x.Latitude}},{{x.Longitude}}],"zone":"z","nation":"n"}""")))}}],"routes":[]}"""))));
 
-    /// <summary>Every tenth port is the leader's own. Each has a route to the next one.</summary>
+    /// <summary>Every tenth port is the leader's own, and two of those build ships. She trades with every fourth. Each has a route to the next one.</summary>
     private static MapScreen Screen(int count, string? at = null) =>
-        new([.. Enumerable.Range(0, count).Select(x => new StationMark($"p{x}", $"Invented Port {x}", "Nation", 'A', x % 10 == 0, null, null, null))],
+        new([.. Enumerable.Range(0, count).Select(x => new StationMark($"p{x}", $"Invented Port {x}", "Nation", 'A', x % 10 == 0, null, null, null) { HasYard = x is 10 or 50, IsHere = x == 20, Trades = x % 4 == 1 })],
             [.. Enumerable.Range(1, count - 1).Select(x => new RouteMark($"p{x - 1}", $"p{x}", 100 * x, false))],
             new("cv", "Convoy", "p0", $"p{count - 1}", "", 0, at, 0.4));
 
@@ -56,10 +56,10 @@ public class MapNamesTests
         return (Math.Max(32, lines.Max(x => x.Length) * 8.5 + 18), Math.Max(32, lines.Length * 25 + 8));
     }
 
-    private static (double, double) Text(string text)
+    private static (double, double) Text(MapText text)
     {
-        var lines = text.Split('\n');
-        return (lines.Max(x => x.Length) * 7 + 4, lines.Length * 19);
+        var lines = text.Text.Split('\n');
+        return (lines.Max(x => x.Length) * text.Size * (text.IsNation ? 0.8 : 0.55) + 4, lines.Length * text.Size * 1.4);
     }
 
     private static (double X, double Y) Pixel(PortMap map, string id) => (map.Ports[id].X * map.Width, map.Ports[id].Y * map.Height);
@@ -103,7 +103,7 @@ public class MapNamesTests
         {
             Box[] covers = view++ % 2 == 0 ? [Tools] : [Tools, new(0, Top, 352, 300), new(Wide - 340, Top, 340, 480)];
             var names = new MapNames(run, map, Top, Bottom, covers, x => $"{x.Name}\nNation", "Convoy", Button, Text, Lands);
-            var signs = names.Ports.Select(x => (x.Station.Id, Box: Around(map, x.Station.Id, map.Radius + 1))).ToList();
+            var signs = names.Ports.Select(x => (x.Station.Id, Box: Around(map, x.Station.Id, map.RadiusOf(x.Station) + 1))).ToList();
             var texts = names.Ports.Where(x => x.Text != "").Select(x => (x.Station.Id, x.Box)).ToList();
             Assert.Equal(100, names.Ports.Count + names.Outside);
             var miles = names.Miles.Select(x => new Box(x.X, x.Y - 14, x.Text.Length * 7, 20)).ToList();
@@ -118,7 +118,7 @@ public class MapNamesTests
                 (free, over) = (free || !isOver, over || isOver);
             }
             placed += names.Nations.Count;
-            texts.AddRange(names.Nations.Select(x => (x.Name, x.Box)));
+            texts.AddRange(names.Nations.Select(x => (x.Name.Text, x.Box)));
             for (var index = 0; index < texts.Count; index++)
             {
                 var (id, box) = texts[index];
@@ -133,16 +133,73 @@ public class MapNamesTests
     }
 
     [Fact]
+    public void Far_away_only_a_few_ports_have_names_and_no_letter_is_larger_than_its_step()
+    {
+        var seen = new HashSet<(MapStep, string)>();
+        foreach (var map in Views(200).Prepend(Map()).Concat(new[] { "p10", "p20", "p35" }.SelectMany(x => new[] { (x, 3), (x, 9) }).Select(at => at is var (x, nearer) ? Map(Map().Zoomed(nearer, Pixel(Map(), x).X, Pixel(Map(), x).Y)) : null!)))
+        {
+            var names = new MapNames(Run, map, Top, Bottom, [], x => $"{x.Name}\nNation", "Convoy", Button, Text, Lands, "p35");
+            var (hers, others, nation) = map.Step switch { MapStep.World => (11, 11, 18), MapStep.Region => (12, 11, 25), _ => (13, 12, 26) };
+            Assert.All(names.Nations, x => Assert.InRange(x.Name.Size, 11, nation));
+            foreach (var port in names.Ports.Where(x => x.Text != ""))
+            {
+                var kind = port.Station switch { { Id: "p35" } => "open", { IsHere: true } => "here", { HasYard: true } => "yard", { IsYours: true } => "hers", { Trades: true } => "partner", _ => "other" };
+                Assert.Equal(port.Station.IsYours ? hers : others, port.Size);
+                Assert.True(map.IsNear || !port.Text.Contains('\n', StringComparison.Ordinal));
+                seen.Add((map.Step, kind));
+            }
+        }
+        string[] Kinds(MapStep step) => [.. seen.Where(x => x.Item1 == step).Select(x => x.Item2).Order()];
+        Assert.Equal(["here", "open", "yard"], Kinds(MapStep.World));
+        Assert.Equal(["here", "hers", "open", "partner", "yard"], Kinds(MapStep.Region));
+        Assert.Equal(["here", "hers", "open", "other", "partner", "yard"], Kinds(MapStep.Close));
+
+        // Her nation's name keeps clear of the port where she is, and comes before her other ports.
+        var home = Run.Stations.Single(x => x.IsHere);
+        var land = new MapNames(Run, Map(), Top, Bottom, [], x => x.Name, "Convoy", Button, Text, [new("Nation", World.Stations.Single(x => x.Id == home.Id).Point, 60, true), new("Neighbour", World.Stations.Single(x => x.Id == home.Id).Point, 60)]);
+        Assert.NotEqual("", land.Ports.Single(x => x.Station == home).Text);
+        Assert.Equal("NATION", land.Nations[0].Name.Text);
+
+        // So it stands at the same place, however long the names of her other ports are.
+        var wordy = Run with { Stations = [.. Run.Stations.Select(x => x.IsYours && !x.IsHere ? x with { Name = $"{x.Name} with a much longer name" } : x)] };
+        List<Box> Stands(MapScreen run) => [.. World.Stations.SelectMany(x => new MapNames(run, Map(), Top, Bottom, [], y => y.Name, "Convoy", Button, Text, [new("Nation", x.Point, 60, true)]).Nations).Select(x => x.Box)];
+        Assert.Equal(Stands(Run), Stands(wordy));
+
+        // It looks longer for room than another nation's, and takes smaller letters.
+        List<MapText> Named(bool isHers) => [.. World.Stations.SelectMany(x => new MapNames(Run, Map(), Top, Bottom, [], y => y.Name, "Convoy", Button, Text, [new("Hard Pressed Nation", x.Point, 60, isHers)]).Nations).Select(x => x.Name)];
+        var (own, another) = (Named(true), Named(false));
+        Assert.True(own.Count > another.Count + 10, $"{own.Count} and {another.Count}");
+        Assert.Single(another.Select(x => x.Size).Distinct());
+        Assert.Contains(own, x => x.Size < another[0].Size);
+
+        // Who builds no ships reads all of hers.
+        var plain = Run with { Stations = [.. Run.Stations.Select(x => x with { HasYard = false })] };
+        Assert.True(Names(Map(), plain).Ports.Count(x => x.Text != "" && x.Station.IsYours) > 5);
+    }
+
+    [Fact]
+    public void A_nations_name_is_as_large_as_its_land_allows()
+    {
+        MapText Of(double width, PortMap map) => new MapNames(new([], [], null), map, Top, Bottom, [], x => x.Name, "Convoy", Button, Text, [new("Nation", new(map.At(600, 300).X, map.At(600, 300).Y), width)]).Nations.Single().Name;
+        var far = Map();
+        Assert.Equal((11, 18), (Of(5, far).Size, Of(120, far).Size));
+        Assert.InRange(Of(25, far).Size, 12, 17);
+        Assert.Equal("NATION", Of(25, far).Text);
+    }
+
+    [Fact]
     public void A_press_opens_the_sign_that_is_seen()
     {
         // Hers is first in the list and is drawn last. The three lie 10 pixels from each other.
         var run = Screen(3);
-        var names = new MapNames(run, Nearest(run, Chart([(0, 10), (0, 10.05), (0, 10.1)])), Top, Bottom, [], x => x.Name, "Convoy", Button, _ => (1, 1));
-        var at = Nearest(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]));
+        var apart = 10 / Nearest(run, World).Scale;
+        var chart = Chart([(0, 10), (0, Math.Round(10 + apart, 3)), (0, Math.Round(10 + 2 * apart, 3))]);
+        var names = new MapNames(run, Nearest(run, chart), Top, Bottom, [], x => x.Name, "Convoy", Button, _ => (1, 1));
+        var at = Nearest(run, chart);
         var (x, y) = Pixel(at, "p0");
 
         Assert.Equal(["p1", "p2", "p0"], names.Signs.Select(x => x.Id));
-        Assert.Equal("p0", names.PortAt(x + 8, y)!.Value.Station.Id);
+        Assert.Equal("p0", names.PortAt(x + 6, y)!.Value.Station.Id);
         Assert.Equal("p1", names.PortAt(x + 10, y)!.Value.Station.Id);
         Assert.Equal("p2", names.PortAt(x + 17, y)!.Value.Station.Id);
         // Beside the sign, because a small one would be hard to hit.
@@ -155,7 +212,8 @@ public class MapNamesTests
     public void Her_own_ports_are_named_first_and_then_the_nearest()
     {
         // Seven ports in a column, too near each other for all the names. The fourth is in the middle.
-        var places = Enumerable.Range(0, 7).Select(x => (Math.Round(3 - 0.15 * x, 2), 10.0)).ToArray();
+        var apart = 30 / Nearest(Run, World).Scale;
+        var places = Enumerable.Range(0, 7).Select(x => (Math.Round((3 - x) * apart, 3), 10.0)).ToArray();
         MapNames Column(int own) => Of(new MapScreen([.. Enumerable.Range(0, 7).Select(x => new StationMark($"p{x}", $"Port {x}", "Nation", 'A', x == own, null, null, null))], [], new("cv", "Convoy", "p0", "p6", "", 0, null, 0)));
         // As near as the map goes, it is 30 pixels from one to the next.
         MapNames Of(MapScreen run) => new(run, Nearest(run, Chart(places)), Top, Bottom, [], x => x.Name, "Convoy", _ => (400, 100), _ => (400, 100));

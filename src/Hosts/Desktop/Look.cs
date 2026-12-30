@@ -6,9 +6,22 @@ namespace Maritime.Desktop;
 /// <summary>Colours, sizes and the small builders every screen uses.</summary>
 internal static partial class Look
 {
-    public const int Body = 16, Small = 14, OnRail = 11, TitleSize = 20, Target = 32;
-    public static readonly Color Water = new("17384a"), Shore = new("0d222d"), Paper = new("f5f2ea"), Ink = new("1a2830"), Faded = new("4b5a63"),
-        Blue = new("0b5680"), Light = new("f3f6f7"), Haze = new("b4cbd6"), Amber = new("ffd166"), Warn = new("8a2f12"), Alarm = new("fbe3c8");
+    public const int Body = 14, Small = 12, OnRail = 11, HeadSize = 16, TitleSize = 20, Target = 32;
+    public static readonly Color Water = new("d5e2e6"), Coast = new("3d525c"), Degrees = new("3d525c21"), Bar = new("12303f"), Paper = new("fbf8ef"), Ink = new("14262f"), Faded = new("4a5c65"),
+        Blue = new("0b5680"), Light = new("f1efe6"), Haze = new("56717d"), Amber = new("ffd166"), Warn = new("8a2f12"), Alarm = new("fbe3c8");
+    /// <summary>The player's own, and what she has chosen. No nation has this colour.</summary>
+    public static readonly Color Mine = new("a3195b");
+    /// <summary>Around the letters of a name on the map, so that it can be read on any land.</summary>
+    public static readonly Color Halo = new("eeeee2");
+    /// <summary>How far two colours stand apart: 1 for the same, 21 for black and white.</summary>
+    public static double Ratio(Color one, Color other)
+    {
+        var (a, b) = (one.SrgbToLinear().Luminance, other.SrgbToLinear().Luminance);
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    /// <summary>The edge of every panel and field.</summary>
+    private static readonly Color Edge = new("7d8b92"), Rule = new("d8d2c0");
 
     public static Theme Theme()
     {
@@ -16,23 +29,26 @@ internal static partial class Look
         theme.SetColor("font_color", "Label", Ink);
         theme.SetConstant("line_spacing", "Label", 1);
         Text(theme, "Title", TitleSize, Ink);
-        Text(theme, "Heading", Body, Blue);
+        Text(theme, "Heading", HeadSize, Ink);
         Text(theme, "Quiet", Small, Faded);
         Text(theme, "Warning", Body, Warn);
-        Text(theme, "Clock", Body, Light);
+        Text(theme, "Clock", HeadSize, Light);
         Text(theme, "Initials", 40, Faded);
         Text(theme, "OnDark", Body, Light);
-        Text(theme, "Mono", 15, Ink);
+        Text(theme, "Mono", Body, Ink);
         theme.SetFont("font", "Mono", new SystemFont { FontNames = ["Menlo", "Consolas", "DejaVu Sans Mono", "Liberation Mono", "monospace"] });
 
         Button(theme, "Button", new("ffffff"), Blue, Blue, 1);
         Button(theme, "Chosen", new("d5e8f3"), Blue, Blue, 3);
-        Button(theme, "Row", new("fffdf8"), Ink, new("74828a"), 1);
-        Button(theme, "Dark", new("1d4255"), Light, Haze, 1, Amber);
-        Button(theme, "DarkChosen", new("eaf3f7"), Shore, new("5fa8c8"), 3, Amber);
-        Button(theme, "RailButton", Shore, Light, Shore, 0, Amber);
-        Button(theme, "RailChosen", new("eaf3f7"), Shore, new("5fa8c8"), 0, Amber);
-        foreach (var style in new[] { "Dark", "DarkChosen" }) theme.SetFontSize("font_size", style, Small);
+        Button(theme, "Row", new("fffdf8"), Ink, Rule, 1);
+        Button(theme, "Dark", new("1c3f50"), Light, Haze, 1, Amber);
+        Button(theme, "DarkChosen", Light, Bar, Light, 1, Amber);
+        Button(theme, "RailButton", Bar, Light, Bar, 0, Amber);
+        Button(theme, "RailChosen", Light, Bar, Light, 0, Amber);
+        // The same two where they lie on the pale map.
+        Button(theme, "Tool", Bar, Light, Bar, 1, Mine);
+        Button(theme, "ToolChosen", Light, Bar, Bar, 2, Mine);
+        foreach (var style in new[] { "Tool", "ToolChosen" }) ((StyleBoxFlat)theme.GetStylebox("focus", style)).SetExpandMarginAll(3);
         foreach (var style in new[] { "RailButton", "RailChosen" })
         {
             theme.SetFontSize("font_size", style, OnRail);
@@ -44,14 +60,14 @@ internal static partial class Look
                 (box.ContentMarginLeft, box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (0, 0, 5, 3);
             }
         }
-        Button(theme, "OnMap", Water, Light, Water, 1, Amber);
+        Button(theme, "OnMap", Water, Ink, Water, 1, Mine);
 
-        Box(theme, "Bar", Shore, Shore, 0, 8, 6, isRound: false);
-        Box(theme, "Rail", Shore, Shore, 0, 2, 4, isRound: false);
-        Box(theme, "Note", Shore, Shore, 0, 8, 6);
-        Box(theme, "Sheet", Paper, Shore, 2, 14, 10);
-        Box(theme, "Frame", new("e4e0d4"), new("74828a"), 2, 4, 4, isRound: false);
-        Box(theme, "News", Alarm, Warn, 1, 10, 2);
+        Box(theme, "Bar", Bar, Bar, 0, 8, 6, isRound: false);
+        Box(theme, "Rail", Bar, Bar, 0, 2, 4, isRound: false);
+        Box(theme, "Note", Bar, Bar, 0, 8, 6);
+        Box(theme, "Sheet", Paper, Edge, 1, 14, 10, hasShadow: true);
+        Box(theme, "Frame", new("efe9d9"), Edge, 1, 4, 4, isRound: false);
+        Box(theme, "News", Alarm, Warn, 1, 10, 2, hasShadow: true);
         Box(theme, "Page", Paper, Paper, 0, 24, 16, isRound: false);
         var outline = Flat(Colors.Transparent, new Color("c2410c"), 3, 0, 0);
         outline.SetExpandMarginAll(6);
@@ -150,11 +166,12 @@ internal static partial class Look
         theme.SetColor("font_color", style, color);
     }
 
-    private static void Box(Theme theme, string style, Color fill, Color edge, int border, int x, int y, bool isRound = true)
+    private static void Box(Theme theme, string style, Color fill, Color edge, int border, int x, int y, bool isRound = true, bool hasShadow = false)
     {
         theme.SetTypeVariation(style, "PanelContainer");
         var box = Flat(fill, edge, border, x, y);
         if (!isRound) box.SetCornerRadiusAll(0);
+        if (hasShadow) (box.ShadowColor, box.ShadowSize, box.ShadowOffset) = (new(Ink, 0.28f), 6, new(0, 2));
         theme.SetStylebox("panel", style, box);
     }
 
@@ -176,7 +193,7 @@ internal static partial class Look
     {
         var box = new StyleBoxFlat { BgColor = fill, BorderColor = edge, ContentMarginLeft = x, ContentMarginRight = x, ContentMarginTop = y, ContentMarginBottom = y };
         box.SetBorderWidthAll(border);
-        box.SetCornerRadiusAll(4);
+        box.SetCornerRadiusAll(3);
         return box;
     }
 }

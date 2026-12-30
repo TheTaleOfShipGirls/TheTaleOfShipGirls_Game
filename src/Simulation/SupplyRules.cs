@@ -201,10 +201,21 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     public IReadOnlyDictionary<StationId, IReadOnlyList<ShortDay>> ShortDays(CampaignState state, string reader)
     {
         if (offices.Find(reader) is not { Kind: OfficeKind.Leader or OfficeKind.Station } office) return new Dictionary<StationId, IReadOnlyList<ShortDay>>();
-        var isLeader = office.Kind == OfficeKind.Leader;
-        List<StationId> own = isLeader ? [.. StationsOf(office.Government)] : [new(office.Of)];
-        if (!closesDays) return own.ToDictionary(x => x, _ => (IReadOnlyList<ShortDay>)[]);
+        if (!closesDays) return OwnOf(office).ToDictionary(x => x, _ => (IReadOnlyList<ShortDay>)[]);
+        var (ahead, days) = (LookAhead(state, reader, office, []), new Dictionary<(StationId Station, string Good), long>());
+        ahead.Start(cargo, DaysAhead).Play(ahead.Laid, (day, at, good) => days.TryAdd((at, good), day));
+        return ahead.Own.ToDictionary(x => x, x => (IReadOnlyList<ShortDay>)[.. ahead.Short.Where(y => y.Key.Station == x).Concat(days.Where(y => y.Key.Station == x && !ahead.Short.ContainsKey(y.Key)))
+            .Select(y => new ShortDay(y.Key.Good, y.Value)).OrderBy(y => y.Day).ThenBy(y => y.Good, StringComparer.Ordinal)]);
+    }
 
+    private List<StationId> OwnOf(Office office) => office.Kind == OfficeKind.Leader ? [.. StationsOf(office.Government)] : [new(office.Of)];
+
+    /// <summary>What an office counts on when it looks ahead: the stocks and shipments it has heard of, and what is at sea. Only where days close.</summary>
+    /// <param name="besides">Stations that have to be there although nothing goes to them.</param>
+    public Ahead LookAhead(CampaignState state, string reader, Office office, IEnumerable<StationId> besides)
+    {
+        var isLeader = office.Kind == OfficeKind.Leader;
+        var own = OwnOf(office);
         string[] readers = [reader];
         var seen = own.Where(x => ReadsPresent(state, office, reader, x)).ToHashSet();
         var shipments = StationsOf(office.Government).Concat(SendersAbroad(state, office.Government, readers))
@@ -214,11 +225,11 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         List<StationId> unseen = [.. stations.Where(x => !seen.Contains(x))];
 
         // The other receivers of these senders take their share. What those send themselves is nothing that this office may know.
-        List<StationId> receivers = [.. stations.SelectMany(x => shipments[x]).Select(x => new StationId(x.To)).Except(stations)];
+        List<StationId> receivers = [.. stations.SelectMany(x => shipments[x]).Select(x => new StationId(x.To)).Concat(besides).Except(stations)];
         var present = receivers.Aggregate(state.Stores.WithoutCargo().Only(stations.Concat(receivers).ToHashSet()), (all, x) => all.WithShipments(x, []));
         var closing = unseen.Count == 0 ? null : LastHeard(state);
-        var days = own.ToDictionary(x => x, x => (seen.Contains(x) ? state.Daybook.Troubles : closing?.Troubles ?? [])
-            .Where(y => y.Station == x.Value && y.Code == EconomyCodes.Short).ToDictionary(y => y.Good, y => y.Since, StringComparer.Ordinal));
+        var days = own.SelectMany(x => (seen.Contains(x) ? state.Daybook.Troubles : closing?.Troubles ?? [])
+            .Where(y => y.Station == x.Value && y.Code == EconomyCodes.Short).Select(y => KeyValuePair.Create((x, y.Good), y.Since))).ToDictionary();
         var laid = new Dictionary<StationId, YardJob>();
         var stores = present;
         // Without a delay everything that has sailed is known, and nothing is expected of a day that has closed.
@@ -229,18 +240,30 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
                     if (LaidSince(state, x, closing, readers) is { } job) laid.Add(x, job);
             stores = Replay(state, present, closing, office.Government, readers, unseen, isLeader, laid, entries =>
             {
-                foreach (var entry in entries.Where(x => x.Code == EconomyCodes.Short)) if (!seen.Contains(new(entry.Of))) Note(entry.Day, new(entry.Of), entry.Good!);
+                foreach (var entry in entries.Where(x => x.Code == EconomyCodes.Short)) if (!seen.Contains(new(entry.Of)) && own.Contains(new(entry.Of))) days.TryAdd((new(entry.Of), entry.Good!), entry.Day);
             });
             stores = stations.Where(seen.Contains).Aggregate(stores, (all, x) => all.WithStation(x, present.Stations[x]));
         }
         // Of the others an office of a station counts only what comes to it, and so does a leader of those abroad.
         stores = stations.Aggregate(stores, (all, x) => (own.Contains(x) ? all : IsOf(office.Government, x) ? Plenty(all, x) : Plenty(all, x).WithUnbounded(x)).WithShipments(x, shipments[x]));
-        var outlook = new Outlook(stores, state.Stores.Day + DaysAhead, x => cargo.Ways(stores, x));
-        foreach (var x in AtSea(state, readers).Where(x => stations.Contains(x.To))) outlook.Expect(stores, x.To, x.Goods, x.Voyage!.Arrives);
-        outlook.Play([.. laid.Select(x => (x.Key, FirstWork(x.Value), x.Value))], Note);
-        return days.ToDictionary(x => x.Key, x => (IReadOnlyList<ShortDay>)[.. x.Value.OrderBy(y => y.Value).ThenBy(y => y.Key, StringComparer.Ordinal).Select(y => new ShortDay(y.Key, y.Value))]);
+        return new(own, stations, stores, days, [.. laid.Select(x => (x.Key, FirstWork(x.Value), x.Value))], [.. AtSea(state, readers).Where(x => stations.Contains(x.To))]);
+    }
 
-        void Note(long day, StationId at, string good) => days.GetValueOrDefault(at)?.TryAdd(good, day);
+    /// <param name="Own">Those whose stocks the office may read.</param>
+    /// <param name="Senders">These, and all whose shipments it knows of.</param>
+    /// <param name="Stores">With those that receive something as well.</param>
+    /// <param name="Short">What is short already, as far as the office knows or can count, and since when.</param>
+    /// <param name="Laid">Hulls of which work has not begun, with the first day of it.</param>
+    internal sealed record Ahead(List<StationId> Own, List<StationId> Senders, Stores Stores, IReadOnlyDictionary<(StationId Station, string Good), long> Short,
+        IReadOnlyList<(StationId Station, long Day, YardJob Job)> Laid, IReadOnlyList<Cargo> AtSea)
+    {
+        /// <summary>Ready to play so many days.</summary>
+        public Outlook Start(CargoRules cargo, int days)
+        {
+            var outlook = new Outlook(Stores, Stores.Day + days, x => cargo.Ways(Stores, x));
+            foreach (var x in AtSea) outlook.Expect(Stores, x.To, x.Goods, x.Voyage!.Arrives);
+            return outlook;
+        }
     }
 
     private IEnumerable<StationId> StationsOf(string government) => scenario.Details!.Stations.Where(x => x.Government == government).Select(x => new StationId(x.Id));
@@ -336,8 +359,8 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
                 .Concat(isPresent ? [] : Overdue(state, [reader], station).Select(x => new CargoReading(new(x.Facts.From!), x.Facts.Goods!, x.Time))).OrderBy(x => x.Due).ThenBy(x => x.From)],
             [.. shipments, .. StationsOf(office.Government).Concat(SendersAbroad(state, office.Government, [reader])).Where(x => x != station).Order()
                 .SelectMany(x => office.Kind == OfficeKind.Leader && ReadsPresent(state, office, reader, x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, office.Government, x, [reader])).Where(x => x.To == station.Value)],
-            // The reason why nothing sailed says what this station has, so it is never read at the other end.
-            [.. state.Daybook.Unsent.Where(x => x.From == station.Value && x.Day == day && shipments.Exists(y => (y.To, y.Good) == (x.To, x.Good))).Select(x => new UnsentReading(new(x.To), x.Good, x.Day, x.Code))]);
+            // The reason why less sailed says what this station has, so it is never read at the other end.
+            [.. state.Daybook.Unsent.Where(x => x.From == station.Value && x.Day == day && shipments.Exists(y => (y.To, y.Good) == (x.To, x.Good))).Select(x => new UnsentReading(new(x.To), x.Good, x.Day, x.Code, x.Amount, x.Sent ?? 0))]);
     }
 
     /// <summary>
