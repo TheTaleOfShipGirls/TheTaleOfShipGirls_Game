@@ -68,7 +68,7 @@ internal static class Words
     {
         OrderCodes.NotAuthorized => "This office may not give that order.",
         OrderCodes.Committed => "The ship is already under orders and cannot take a second one.",
-        OrderCodes.FuelReserve => "The station has too little fuel above its reserve.",
+        OrderCodes.FuelReserve => "The station has too little fuel to spare.",
         OrderCodes.UnderWay => "The ship is already at sea.",
         OrderCodes.AlreadyThere => "The ship is already there.",
         OrderCodes.Elsewhere => "A ship of the convoy is not at the port of departure.",

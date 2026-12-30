@@ -116,6 +116,8 @@ public class ArchitectureTests
     public void No_new_rules_gather_above_the_modules() => Assert.Equal(
         // A sailing of cargo takes from one module, measures its way in a second and asks a third who may know.
         ["Campaign.cs", "CampaignState.cs", "CargoRules.cs", "Comparison.cs", "Describe.cs",
+            // An order that somebody thinks of is checked by the rules for orders and played on the stocks that supply knows of.
+            "ForecastRules.cs",
             // Reads what the cut wrote, for screens. It puts events and those who heard of them together again.
             "HistoryPages.cs", "HistoryRules.cs",
             // What needs a leader is told by stocks, by reports and by ships together.

@@ -13,6 +13,7 @@ Status: built, 2026-12-29. Two questions that a window may ask the campaign. Not
 | `ShortNow` | A station lacks a good, as far as the office has heard | The longest shortage first |
 | `ShortSoon` | It will lack one within so many days | The nearest day first |
 | `NotSailed` | A standing shipment from there sent nothing at the last midnight, with the code of the reason | By station |
+| `SailedShort` | One sent less than it was set to: both amounts, and the reason for the rest. See [the forecast](cargo-forecast.md) | By station |
 | `ShipFinished` | A yard has finished a hull, and the office heard of it in the last 1,440 minutes | The newest first |
 
 - **Each has its station.** A good, a day, a receiver, a code, and the ship and her class follow where they fit.
