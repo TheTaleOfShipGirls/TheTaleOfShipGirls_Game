@@ -25,7 +25,7 @@ internal sealed partial class ConvoyCheck
         await Look("scenario-own");
         await Use("scenario-open");
         Expect(TextOf("you") == "Third Nation of the Long Coast", "with the government that was named");
-        await Leave();
+        await Use("menu");
 
         // One that was named comes first, also if it cannot be used.
         Load(named);

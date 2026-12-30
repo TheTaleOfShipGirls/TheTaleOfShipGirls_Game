@@ -70,8 +70,13 @@ public partial class Convoy
     }
 
     /// <summary>On the first page, above everything else.</summary>
-    private Control?[] ScenarioPart() => scenarioNote is null ? [] :
-    [
-        Row(Press("scenario-open", "Your scenario", BeginWatch, isOff: openScenario is null), Say(scenarioNote))
-    ];
+    private Control?[] ScenarioPart()
+    {
+        if (scenarioNote is null) return [];
+        // A new text is first laid out one letter wide. With a long path in it, the page could keep that height.
+        // So it has a width at once, and a key, without which the row of the world would be taken for this one.
+        var note = Say(scenarioNote);
+        note.CustomMinimumSize = new(600, 0);
+        return [Row(Press("scenario-open", "Your scenario", BeginWatch, isOff: openScenario is null), note).Keyed("scenario-row")];
+    }
 }

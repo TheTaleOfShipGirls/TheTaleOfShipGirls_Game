@@ -142,6 +142,7 @@ internal sealed partial class ConvoyCheck
             await Use("menu");
             Expect(Has("scenario-open") && scene.Run is null, "the menu ends the run without a question, because nothing can be lost");
         }
+        await OwnFile(folder);
         // The sample is as it was.
         await Use("calm");
         await Press(Key.Key4);
@@ -156,7 +157,6 @@ internal sealed partial class ConvoyCheck
         Expect(!Has("list") && !Has("list-Cargo"), "the sample has no list of cargo");
         Expect(scene is { Desk: not null, Watch: null } && Has("save") && Has("inbox-button"), "the convoy sample opens beside it");
         await Leave();
-        await OwnFile(folder);
         Directory.Delete(folder, recursive: true);
         scene.LoadScenario(null, null);
         scene.LoadWorld(null);
