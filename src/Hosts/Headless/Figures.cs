@@ -268,6 +268,20 @@ internal static class Figures
         Line($"-- {offices.Length} leaders, {scenario.Details.Stations.Length} stations, {scenario.Details.Economy?.Shipments?.Length ?? 0} shipments, {scenario.Details.Escorts.Length} ships, each leader once at each midnight of days {warm + 1} to {days}");
         Line($"alerts and overview together: median {times[times.Count / 2].Time:F1} ms, 95 of 100 below {times[times.Count * 95 / 100].Time:F1} ms, longest {worst.Time:F1} ms "
             + $"for a leader of {seen.Stations} stations on day {worst.Day}, with {campaign.Alerts(worst.Office, 15).Count} alerts at the end. Days 1 to {warm}, while the code is compiled: at most {first:F0} ms");
+        Forecasts(campaign, offices);
+    }
+
+    /// <summary>The leader with the most stations asks what each of several ports could send to one of them every day.</summary>
+    private static void Forecasts(Campaign campaign, string[] offices)
+    {
+        var (office, stations) = offices.Select(x => (Office: x, Stations: campaign.ShortDays(x).Keys.Order().ToList())).MaxBy(x => x.Stations.Count);
+        var plans = stations.Skip(1).Select(x => new CargoPlan(x, stations[0], new([KeyValuePair.Create("supplies", 1L)]), true)).ToList();
+        plans = [.. plans.Zip(campaign.ForecastCargo(office, plans) ?? []).Where(x => x.Second.Code is null).Select(x => x.First)];
+        foreach (var count in new[] { 1, 11 }.Where(x => x <= plans.Count))
+        {
+            CargoPlan[] asked = [.. plans.Take(count)];
+            Line($"what {count} daily order{(count == 1 ? "" : "s")} for cargo would do, for a leader of {stations.Count} stations: {Several(() => campaign.ForecastCargo(office, asked))}");
+        }
     }
 
     /// <summary>Each nation's stations form a chain, and each station has a fleet that shuttles to its neighbour.</summary>
