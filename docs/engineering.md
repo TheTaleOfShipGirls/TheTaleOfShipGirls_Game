@@ -20,6 +20,15 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
+## 2026-12-29 · What the cargo pages may ask
+
+B4 of the plan for [cargo](plans/cargo.md). Both answers were asked for by the author of the screens. No page uses them yet.
+
+- **What a sailing would take:** for each port the way, the time, the fuel and the code that would refuse it, as for a fleet. A test compares the code with the check of the same order in random plays.
+- **Why a standing shipment did not sail** at the last midnight. It is a field of the save and no event, because a large world would have many each day.
+- **The reason tells what the sender has.** So only the sender's office and its leader read it, she when the news have arrived. The receiving port sees the shipment and no reason.
+- **Older saves load** and have no reasons until the next midnight. One stored save ends with another checksum than before, because its shipments wait at the end. Without the new list the checksum is the old one.
+
 ## 2026-12-29 · Warships use the ports of other governments
 
 Part B of the plan for [moving fleets](plans/fleet-moves.md), see [ADR-0015](adr/0015-warships-in-foreign-ports.md).

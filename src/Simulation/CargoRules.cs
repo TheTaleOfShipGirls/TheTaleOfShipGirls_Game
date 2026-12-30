@@ -31,10 +31,15 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>Every station sends what its standing shipments can take.</summary>
     public CampaignState SendShipments(CampaignState state, SimTime now)
     {
+        var unsent = state.Daybook.Unsent.ToBuilder();
         foreach (var (from, shipments) in state.Stores.Shipments)
             foreach (var to in Turns(shipments))
-                if (state.Stores.Due(from, to, FuelFor(state.Stores, Miles(from, to))) is { } goods) state = Send(state, now, null, new(from, to, goods));
-        return state;
+            {
+                var (goods, left) = state.Stores.Due(from, to, FuelFor(state.Stores, Miles(from, to)));
+                unsent.AddRange(left.Select(x => new UnsentShipment(from.Value, to.Value, x.Good, state.Stores.Day, x.Code)));
+                if (goods is not null) state = Send(state, now, null, new(from, to, goods));
+            }
+        return state with { Daybook = state.Daybook with { Unsent = unsent.ToImmutable() } };
     }
 
     /// <summary>The same for whoever counts ahead: nothing is recorded, and what sails lies in the stores with its arrival.</summary>
@@ -43,7 +48,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         foreach (var to in Turns(stores.ShipmentsFrom(from)))
         {
             var fuel = FuelFor(stores, Miles(from, to));
-            if (stores.Due(from, to, fuel) is { } goods) stores = stores.Send(to, goods.Amounts, fuel, new(from, now, Arrival(stores, now, Miles(from, to)), Expected)).Next;
+            if (stores.Due(from, to, fuel).Goods is { } goods) stores = stores.Send(to, goods.Amounts, fuel, new(from, now, Arrival(stores, now, Miles(from, to)), Expected)).Next;
         }
         return stores;
     }
@@ -64,6 +69,42 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         var (from, to) = (new StationId(landing.Facts.From!), new StationId(landing.Facts.Station!));
         var goods = landing.Facts.Goods!.Amounts.Select(x => KeyValuePair.Create(x.Key, x.Value)).Append(KeyValuePair.Create(stores.ShipGood, FuelFor(stores, Miles(from, to))));
         return new(Departure(stores, from, to, landing.Time).Minutes, false, from, new(goods.GroupBy(x => x.Key).Select(x => KeyValuePair.Create(x.Key, -x.Sum(y => y.Value)))), false);
+    }
+
+    /// <summary>What it would take to send these goods from one station to each other one now, and what would refuse the order.</summary>
+    /// <param name="refusal">Of an order as a whole, with who may give it.</param>
+    public IReadOnlyList<MoveOffer> Offers(CampaignState state, StationId from, GoodAmounts? goods, Func<SendCargo, string?> refusal)
+    {
+        var stores = state.Stores;
+        return [.. stores.Stations.Keys.Where(to => to != from).Select(to => new MoveOffer(to, map.Way(from, to) is { } way && FuelFor(stores, way.Miles) is var fuel
+            ? new(way.Past, way.Miles, Fleet.TravelMinutes(way.Miles, stores.Rules.Shipping!.SpeedKnots), fuel,
+                stores.Stations[from].Stock[stores.ShipGood] - fuel - Math.Clamp(goods?.Amounts.GetValueOrDefault(stores.ShipGood) ?? 0, 0, Stores.MostOfOneGood)) : null, Refusal(to)))
+            .OrderBy(x => x.Way?.Miles ?? int.MaxValue).ThenBy(x => x.To)];
+
+        // Without goods it is what stops one unit of every good. All of them are stopped by the same, or by their reserves.
+        string? Refusal(StationId to) => goods is not null ? refusal(new(from, to, goods))
+            : stores.Rules.Goods.Select(good => refusal(new(from, to, new([KeyValuePair.Create(good, 1L)])))).Aggregate((one, other) => one is null || other is null ? null : one);
+    }
+
+    /// <summary>Whether shipments could have been left behind like this. The record says what sailed at the last close, and the one before may have been cut.</summary>
+    public bool AreUnsent(CampaignState state, IReadOnlyCollection<UnsentShipment> unsent)
+    {
+        if (unsent.Count == 0) return true;
+        // Looked up once for all of them: a large world has thousands of records and hundreds of shipments that wait.
+        // The records are checked later, and one without goods is refused there.
+        var midnight = state.Stores.Day * SimTime.MinutesPerDay;
+        var sailings = state.Events.All.Where(x => x is { Kind: EventKind.CargoSailed, Facts.Goods: not null } && x.Time.Minutes == midnight).ToLookup(x => (x.Facts.From, x.Facts.To));
+        return unsent.All(x => x is { From: not null, To: not null, Code: not null }
+            && AreShipments(state.Stores, new(x.From), [new(x.From, x.To, x.Good, 1)])
+            && (x.Day == state.Stores.Day ? sailings[(x.From, x.To)].FirstOrDefault() : null) is var sailed
+            && x.Code switch
+            {
+                EconomyCodes.ShippingBusy => x.Day < state.Stores.Day || sailed?.Order is not null,
+                EconomyCodes.ShippingCapacity => sailed is null || sailed.Order is not null || !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
+                EconomyCodes.CargoReserve => sailed is null || sailed.Order is null && !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
+                OrderCodes.FuelReserve => sailed is null,
+                _ => false
+            });
     }
 
     /// <param name="order">Null for a standing shipment.</param>

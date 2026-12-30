@@ -29,12 +29,14 @@ public class StoredSaveTests
     private static readonly Scenario Trading = Scenario.From(CargoTests.Shipping(SupplyTests.World(360)));
     /// <summary>With shipments that stand from the start.</summary>
     private static readonly Scenario Shipping = Scenario.From(ShipmentTests.World);
+    /// <summary>With shipments that cannot sail.</summary>
+    private static readonly Scenario Waiting = Scenario.From(ShipmentTests.Held);
     /// <summary>With hulls that become ships.</summary>
     private static readonly Scenario Launching = Scenario.From(NewShipTests.World());
     private static readonly Scenario Moving = Scenario.From(MoveTests.World());
     /// <summary>With an agreement from the start.</summary>
     private static readonly Scenario Visiting = Scenario.From(AccessTests.World(360, new Agreement("gov-b", "gov-a")));
-    private static Scenario WorldOf(string name) => name switch { "save-access" => Visiting, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    private static Scenario WorldOf(string name) => name switch { "save-unsent" => Waiting, "save-access" => Visiting, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -142,6 +144,9 @@ public class StoredSaveTests
         // Two shipments sail each day. One has ended and another was raised, of which nobody has heard, and an order for a third waits.
         yield return ("save-shipments", ShipmentTests.Busy());
 
+        // Some shipments sent nothing after either of the last two days, and the leader has not heard of the second.
+        yield return ("save-unsent", ShipmentTests.Waiting());
+
         // A fleet is under way over two routes, and the order for its other ships waits.
         yield return ("save-moves", MoveTests.Busy());
 
@@ -184,7 +189,8 @@ public class StoredSaveTests
     [InlineData("save-reserve", "5dde6dfa86dd05ad0f65aa55d7af81191086d8cf485572fea18f127e79094627")]
     [InlineData("save-yard", "203541a7ca5839a900b1b5247ad9c801c25f59836934db80c03a029dd5ca2770")]
     [InlineData("save-cargo", "8d958ac11d7ab54184477249cfc722dbbd7c5e0e6abe3f71b710303d60f5671c")]
-    [InlineData("save-shipments", "ddab3273c051c5bda9793460fc324e769a2ddb3b05144fef39e3bdf67bcad8f3")]
+    [InlineData("save-shipments", "aaefdcb23471b283943485895d27815d866f7888b40885a94708634529591323")]
+    [InlineData("save-unsent", "046dabd5d668db0e2dd8d3de3deee78541e11d18deda6f7c9c04f6f24cad8cba")]
     [InlineData("save-moves", "e1d0cd2a457149708537296360342b04e43db86e578fd393454d1be84d685922")]
     [InlineData("save-ships", "6ab7d4a30e0654ff3175e050a9868ad8939e92e178aa551d96b88f729f8ee8bc")]
     [InlineData("save-access", "e9714d0f8e4d9affa628bd8b56f0d2dd94c8c77f8296078b8b5f1ada6ca815a0")]

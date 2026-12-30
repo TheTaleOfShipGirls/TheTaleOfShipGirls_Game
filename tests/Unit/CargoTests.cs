@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Maritime.Tests;
 
-/// <summary>One sailing of cargo. The examples are C1 to C7 of docs/plans/cargo.md.</summary>
+/// <summary>One sailing of cargo. The examples are C1 to C7 and C16 to C18 of docs/plans/cargo.md.</summary>
 public class CargoTests
 {
     private const string Leader = "leader:gov-a", Yard = "po-a1", Harbor = "po-a2", Fleet = "po-af";
@@ -81,6 +81,118 @@ public class CargoTests
         Assert.DoesNotContain(campaign.State.Daybook.Troubles, x => x.Station == "st-a2");
         At(campaign, 21 * Day);
         Assert.Contains(campaign.State.Daybook.Troubles, x => x is { Station: "st-a2", Good: "supplies", Since: 21 });
+    }
+
+    private static string Offers(IReadOnlyList<MoveOffer>? offers) => string.Join("; ", offers!.Select(x => $"{x.To} {x.Way?.Miles} {x.Way?.Minutes} {x.Way?.Fuel} {x.Way?.FuelLeft} {x.Refusal}"));
+
+    /// <summary>One port cannot be reached at all.</summary>
+    [Fact]
+    public void C16_an_offer_says_what_a_sailing_would_take()
+    {
+        var file = Sample();
+        file = file with { Routes = [.. file.Routes.Where(x => !new[] { x.From, x.To }.Any(y => y.StartsWith("st-c", StringComparison.Ordinal)))] };
+        var campaign = At(Start(file), Day);
+        var offers = campaign.Shipping(Yard, Home)!;
+        Assert.StartsWith("st-a2 240 1800 10 405 ; st-b1 480 3600 20 395 ;", Offers(offers), StringComparison.Ordinal);
+        Assert.EndsWith("st-c1     NO_ROUTE; st-c2     NO_ROUTE", Offers(offers), StringComparison.Ordinal);
+        Assert.Equal(Offers(offers), Offers(campaign.Shipping(Leader, Home)));
+    }
+
+    [Fact]
+    public void C17_an_offer_for_chosen_goods_counts_them()
+    {
+        var campaign = At(Start(), Day);
+        Assert.All(campaign.Shipping(Yard, Home, Of(("supplies", 61)))!, x => Assert.Equal(EconomyCodes.ShippingCapacity, x.Refusal));
+        var offer = campaign.Shipping(Yard, Home, Of(("fuel", 60)))![0];
+        Assert.Equal((Away, 10L, 345L, null), (offer.To, offer.Way!.Fuel, offer.Way.FuelLeft, offer.Refusal));
+        At(Give(campaign, Yard, new SendCargo(Home, Away, Of(("fuel", 60)))), Day + 1);
+        Assert.Equal(345, Stock(campaign, Home, "fuel"));
+        // A page can ask for any number. The port has less than the way takes, and the answer must not turn round.
+        var file = Sample();
+        campaign = At(Start(file with { Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == Home.Value ? x with { Opening = Of(("fuel", 5)).Amounts } : x)] } }), Day);
+        Assert.Equal(0, Stock(campaign, Home, "fuel"));
+        Assert.True(campaign.Shipping(Yard, Home, Of(("fuel", long.MaxValue)))![0].Way!.FuelLeft < 0);
+        Assert.All(campaign.Shipping(Yard, Home, Of())!, x => Assert.Equal(OrderCodes.Amount, x.Refusal));
+    }
+
+    [Fact]
+    public void C18_only_the_sender_and_its_leader_may_ask()
+    {
+        var campaign = At(Start(), Day);
+        Assert.All(new[] { Harbor, Fleet, "leader:gov-b", "ch-a0", "nobody" }, x => Assert.Null(campaign.Shipping(x, Home)));
+        Assert.Null(campaign.Shipping(Yard, new("st-x")));
+        Assert.Null(Start(SupplyTests.World(360)).Shipping(Yard, Home));
+    }
+
+    /// <summary>Without goods the code says what stops every cargo: a good that may still go is enough for none.</summary>
+    [Fact]
+    public void An_offer_without_goods_says_what_stops_every_cargo()
+    {
+        var campaign = At(Start(), Day);
+        var goods = campaign.State.Stores.Rules.Goods;
+        string? Code() => campaign.Shipping(Yard, Home)![0].Refusal;
+        foreach (var good in goods.Where(x => x != "supplies")) Give(campaign, Yard, new SetReserve(Home, good, good == "fuel" ? 405 : 5000));
+        At(campaign, Day + 1);
+        Assert.Null(Code());
+        At(Give(campaign, Yard, new SetReserve(Home, "supplies", 5000)), Day + 2);
+        Assert.Equal(EconomyCodes.CargoReserve, Code());
+        At(Give(campaign, Yard, new SetReserve(Home, "fuel", 406)), Day + 3);
+        Assert.Equal(OrderCodes.FuelReserve, Code());
+    }
+
+    [Fact]
+    public void The_nearest_port_comes_first()
+    {
+        var file = Sample();
+        file = file with { Routes = [.. file.Routes.Select(x => (x.From, x.To) == ("st-a1", "st-a2") ? x with { DistanceNm = 700 } : x)] };
+        Assert.Equal(["st-b1", "st-a2"], Start(file).Shipping(Yard, Home)!.Select(x => x.To.Value).Where(x => x is "st-a2" or "st-b1"));
+    }
+
+    /// <summary>At a vacant post nobody has heard anything. The leader acts for it, and is offered what she may order.</summary>
+    [Fact]
+    public void The_leader_is_answered_for_a_vacant_post()
+    {
+        var file = Sample();
+        var campaign = Start(file with { Posts = [.. file.Posts.Select(x => x.Id == Yard ? x with { Holder = null } : x)] });
+        Assert.Null(campaign.Shipping(Yard, Home));
+        Assert.Null(campaign.Shipping(Leader, Home)![0].Refusal);
+    }
+
+    /// <summary>An order that is given in the last minute of a day acts on the next one, and an offer counts with that.</summary>
+    [Fact]
+    public void An_offer_is_for_the_minute_in_which_the_order_acts()
+    {
+        var campaign = At(Give(At(Start(), Day), Yard, Send(20)), 2 * Day - 2);
+        Assert.Equal(EconomyCodes.ShippingBusy, campaign.Shipping(Yard, Home)![0].Refusal);
+        Assert.Null(At(campaign, 2 * Day - 1).Shipping(Yard, Home)![0].Refusal);
+    }
+
+    /// <summary>At any moment an offer has the code of the check, for the station and for the leader wherever she is.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void An_offer_and_the_check_of_the_order_agree(int delay)
+    {
+        var random = new Random(delay);
+        var codes = new HashSet<string>();
+        for (var trial = 0; trial < 12; trial++)
+        {
+            var campaign = Start(Sample(delay, trial % 2 == 0 ? "st-a1" : "st-a2"));
+            for (var round = 0; round < 25; round++)
+            {
+                At(campaign, campaign.Now.Minutes + random.Next(1, 700));
+                foreach (var goods in new[] { Of(("supplies", random.Next(1, 70))), Of(("fuel", random.Next(1, 70))), Of(("tea", 1)) })
+                    foreach (var (office, leader) in new[] { (Yard, (string?)null), (Leader, Leader) })
+                        foreach (var offer in campaign.Shipping(office, Home, goods)!)
+                        {
+                            Assert.Equal(campaign.Preview(new Order(Yard, 99, new SendCargo(Home, offer.To, goods)) { InstructedBy = leader }), offer.Refusal);
+                            codes.Add(offer.Refusal ?? "");
+                        }
+                Give(campaign, Yard, random.Next(3) == 0 ? new SetReserve(Home, random.Next(2) == 0 ? "fuel" : "supplies", random.Next(450)) : Send(random.Next(1, 50)));
+            }
+        }
+        Assert.Superset(new HashSet<string> { "", EconomyCodes.ShippingCapacity, EconomyCodes.ShippingBusy, EconomyCodes.CargoReserve, OrderCodes.FuelReserve, EconomyCodes.UnknownGood }, codes);
     }
 
     [Fact]
@@ -383,6 +495,7 @@ public class CargoTests
                 var reading = campaign.Read(office, station)!;
                 text.Append(reading.ShippingUsed).AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', campaign.ShortDays(office, station)!);
             }
+            text.AppendJoin('|', (campaign.Shipping(Leader, Home) ?? []).Concat(campaign.Shipping(Leader, Home, Of(("supplies", 30)))!).Select(x => $"{x.To} {x.Way} {x.Refusal}"));
             foreach (var amount in new[] { 1, 30, 60 }) text.Append(campaign.Preview(new Order(Yard, 99, Send(amount)) { InstructedBy = Leader })).Append('|');
             foreach (var office in new[] { Leader, Harbor }) text.AppendJoin('|', campaign.Reports(office).Select(x => $"{x.Kind} {x.Told.Minutes} {x.Facts}"));
             return text.ToString();

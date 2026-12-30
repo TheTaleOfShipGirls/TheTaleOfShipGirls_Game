@@ -41,7 +41,7 @@ public class AbroadTests
     private static string Asked(Campaign campaign, string office, StationId station)
     {
         var reading = campaign.Read(office, station)!;
-        return string.Join('|', reading.Goods) + reading.ShippingUsed + string.Join('|', reading.Troubles) + string.Join('|', reading.Incoming) + string.Join('|', reading.Shipments)
+        return string.Join('|', reading.Goods) + reading.ShippingUsed + string.Join('|', reading.Troubles) + string.Join('|', reading.Incoming) + string.Join('|', reading.Shipments) + string.Join('|', reading.Unsent)
             + string.Join('|', campaign.ShortDays(office, station)!) + string.Join('|', campaign.Reports(office).Select(x => $"{x.Kind} {x.Number} {x.Told.Minutes} {x.Reason} {x.Facts}"));
     }
 
