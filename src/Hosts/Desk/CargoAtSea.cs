@@ -15,6 +15,6 @@ internal sealed class CargoAtSea(LeaderFacts facts)
             .Select(x => new CargoMark(x.Facts.Subject!, Way(x.Facts.From!, x.Facts.To!), x.Time, x.Facts.Planned!.Value))];
     }
 
-    private string[] Way(string from, string to) =>
+    public string[] Way(string from, string to) =>
         ways.TryGetValue((from, to), out var known) ? known : ways[(from, to)] = [from, .. facts.Way(from, to)?.Past.Select(x => x.Value) ?? [], to];
 }

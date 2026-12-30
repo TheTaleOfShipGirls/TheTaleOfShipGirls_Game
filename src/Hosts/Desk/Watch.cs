@@ -76,7 +76,7 @@ public sealed class Watch : IRun
     private BarFigures Figures => figures ??= Campaign.Overview(facts.LeadersOffice) is { } known
         ? new(known.Ships, known.AtSea, HasCargo ? new(known.Stations, known.InNeed, known.Shipments, known.Sailed) : null) : Lists.Ships;
     /// <summary>The same object until a day closes or news come. Nothing on it changes before that: where a cargo is by its plan, the map works out by the clock.</summary>
-    public MapScreen Map => map ??= new StationPage(facts, story).Map() with { Cargo = atSea.Of(story) };
+    public MapScreen Map => map ??= new StationPage(facts, story).Map(atSea.Way) with { Cargo = atSea.Of(story) };
     public bool HasCargo => facts.World.Economy is not null;
     public IReadOnlyList<ListRow> List(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Rows() ?? [] : Lists.Of(kind);
     public int CountOf(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Count ?? 0 : Lists.CountOf(kind);
