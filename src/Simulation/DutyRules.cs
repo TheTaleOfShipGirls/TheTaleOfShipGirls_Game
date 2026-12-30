@@ -23,7 +23,7 @@ internal sealed class DutyRules(Scenario scenario, Offices offices)
         : Duty.Loading(usual, Duty.Change(weights, Post.StationKind, HolderOf(posts, station.Value)));
 
     /// <summary>The most that anyone could allow. The commander of an earlier day may have left since, so a save is held to no less.</summary>
-    public long MostLoading(long usual) => weights is null ? usual : Duty.Loading(usual, 10 * weights.Effect!.Most);
+    public long MostLoading(long usual) => Duty.MostLoading(weights, usual);
 
     /// <summary>The fuel that a warship takes for a voyage.</summary>
     public long Fuel(Posts posts, FleetId fleet, long usual) => weights is null ? usual

@@ -26,7 +26,7 @@ internal sealed class StayRules(Scenario scenario, PeopleRules people)
     private CampaignState Tell(CampaignState state, SimTime now, EscortId ship, EventKind kind, string reason)
     {
         var sailed = state.Passages.Ships[ship.Value];
-        return people.Add(state, new(PeopleRules.Next(state), kind, now, sailed.DecidedBy, sailed.Facts, sailed.Order, sailed.Departure),
+        return people.Add(state, new(PeopleRules.Next(state), kind, now, sailed.DecidedBy, FactsNow(state, ship), sailed.Order, sailed.Departure),
             [.. PeopleRules.Told(people.PersonOf(ship.Value), reason), .. people.Movers(state, ship, reason)]);
     }
 
@@ -52,6 +52,15 @@ internal sealed class StayRules(Scenario scenario, PeopleRules people)
         foreach (var open in state.Society.Commitments.Values.Where(x => x is { Outcome: Outcome.Open, Cause: not null } && (home.Contains(x.By) || home.Contains(x.To))))
             if (people.IsOnPlan(state, open)) state = state with { Society = state.Society.With(open with { Cause = null }) };
         return state;
+    }
+
+    /// <summary>What was said when she sailed, with the dates of the recall if there was one since. Every later report of that voyage says this.</summary>
+    public static EventFacts FactsNow(CampaignState state, EscortId ship)
+    {
+        var sailed = state.Passages.Ships[ship.Value];
+        return sailed.Facts.Waters is not null && NewsRules.Newest(state).TakeWhile(x => x.Id > sailed.Departure)
+            .FirstOrDefault(x => x.Kind == EventKind.Recalled && x.Cause == sailed.Departure && x.Facts.Ship == ship.Value) is { Facts: var recall }
+                ? sailed.Facts with { Planned = recall.Planned, Until = recall.Until } : sailed.Facts;
     }
 
     /// <summary>Whether every loaded stay comes home when it was planned, or when the recall that the record names says.</summary>

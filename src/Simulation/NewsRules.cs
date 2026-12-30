@@ -297,7 +297,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// The events, the newest first. A full record can cut even yesterday, but news on their way are held, and the recall of a ship at sea.
     /// By index, because a copy of a long record takes milliseconds.
     /// </summary>
-    private static IEnumerable<EventRecord> Newest(CampaignState state)
+    public static IEnumerable<EventRecord> Newest(CampaignState state)
     {
         var kept = state.Events.Kept;
         for (var index = kept.Count - 1; index >= 0; index--) yield return kept[index];

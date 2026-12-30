@@ -231,6 +231,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         && order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
             : Refusal(state, now, order.Issuer, order.Command, order.InstructedBy is not null);
 
+    /// <summary>Carry out one order now if it is possible. If not, nothing is written of it, and the code says why.</summary>
+    public (CampaignState State, string? Refusal) TryOne(CampaignState state, SimTime now, Order order) =>
+        Refusal(state, now, order) is { } refusal ? (state, refusal) : (CarryOut(state, now, order), null);
+
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
         order = AsItCounts(state, order);

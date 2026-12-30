@@ -79,7 +79,8 @@ internal static partial class StateCodec
             List(state.Daybook.ShipmentChanges),
             List(state.Fleet.Built.Values),
             List(state.Agreements.All.Values),
-            List(state.Daybook.Unsent)), Options);
+            List(state.Daybook.Unsent),
+            List(state.Written)), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -196,7 +197,8 @@ internal static partial class StateCodec
             Sorted(script.Convoys.Select(x => x with { Escorts = Sorted(x.Escorts, id => id) }), x => x.Id),
             Sorted(script.Promises, x => x.Id),
             Sorted(script.Meetings, x => x.Id),
-            Sorted(script.Disruptions, x => x.Id))
+            Sorted(script.Disruptions, x => x.Id)),
+        Orders = file.Orders is not { Length: > 0 } orders ? null : Sorted(orders.Select(x => x with { Effect = x.Effect with { Values = x.Effect.Values.ToImmutableSortedDictionary(StringComparer.Ordinal) } }), x => x.Id)
     }, Options);
 
     private static ImmutableSortedDictionary<string, long> Sorted(IReadOnlyDictionary<string, long> amounts) => amounts.ToImmutableSortedDictionary(StringComparer.Ordinal);
@@ -279,7 +281,7 @@ internal sealed record SavedState(
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
     Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null,
     SavedProject[]? Projects = null, SavedCargo[]? Cargo = null, SavedSent[]? Sent = null,
-    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null, Access[]? Agreements = null, UnsentShipment[]? Unsent = null);
+    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null, Access[]? Agreements = null, UnsentShipment[]? Unsent = null, string[]? Written = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 /// <summary>A day that was cut. What it has none of is left out, and the oldest has none before it.</summary>
