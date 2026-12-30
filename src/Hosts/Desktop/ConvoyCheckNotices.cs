@@ -15,6 +15,8 @@ internal sealed partial class ConvoyCheck
             await Look("licences");
             var shown = Convoy.Find<TextEdit>(scene, "notices")!;
             Expect(!shown.Editable && shown.GetThemeColor("font_readonly_color") == Desktop.Look.Ink, "they are to be read, and nothing else");
+            var edge = ((StyleBoxFlat)scene.Theme.GetStylebox("panel", "Sheet")).BorderColor;
+            Expect(Convoy.Find<PanelContainer>(scene, "page")!.ThemeTypeVariation == "Page" && ((StyleBoxFlat)shown.GetThemeStylebox("read_only")).BorderColor == edge, "they have the paper and the edge of the other panels");
             await Press(Key.Pagedown);
             Expect(shown.GetCaretLine() > 0, "Page Down goes on");
             var place = shown.GetCaretLine();
