@@ -1,3 +1,4 @@
+using System.Text;
 using Maritime.Simulation;
 using Xunit;
 
@@ -144,7 +145,8 @@ public sealed class ArchiveTests : IDisposable
         var (campaign, archive) = (Week(), new MemoryArchive());
         var (third, all) = (campaign.Closed[2], archive);
         var save = campaign.Save(archive);
-        if (isDamaged) all.Parts[third.Name] = [.. third.Content[..^2], (byte)' ', third.Content[^1]];
+        // Still a day that can be read, with another port in it.
+        if (isDamaged) all.Parts[third.Name] = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(third.Content).Replace("st-a1", "st-b1"));
         else all.Parts.Remove(third.Name);
 
         campaign = Load(save);

@@ -1,6 +1,6 @@
 # Bounded history
 
-Status: parts 1 and 2 are built, 2026-12-26, in one pull request (43). Part 3 is planned below and not built yet. It builds [ADR-0010](../adr/0010-how-history-stays-bounded.md), which is accepted and gives the reasons. This page only says in which parts, and what each is tested by.
+Status: parts 1 and 2 are built, 2026-12-26, in one pull request (43), and part 3, 2026-12-29. The lines on screen for older entries are still open. It builds [ADR-0010](../adr/0010-how-history-stays-bounded.md), which is accepted and gives the reasons. This page only says in which parts, and what each is tested by.
 
 **Goal.** A campaign can run for years. The state and a save keep the present, what people remember, and the last days of the record. Older days go into closed parts, and nothing that a rule, a load or a screen needs is lost with them.
 
@@ -51,7 +51,7 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 | A3 A stop between the two writes | The parts are written, and the save is not | The old save loads, and its older reports are all there. It plays on, saves, and the parts have the same names |
 | A4 A write that fails | The second of three parts cannot be written | No save is given, all three go on waiting, and the next save writes them |
 | A5 A missing part | Days 1 to 5 were cut, and the part of day 3 is gone | Days 5 and 4 are shown, and "before Day 4" nothing can be |
-| A6 A damaged part | One byte differs | As A5. If the day is still waiting in a campaign, the next save repairs the file |
+| A6 A damaged part | Something in it was changed | As A5. If the day is still waiting in a campaign, the next save repairs the file |
 | A7 Two lines from one save | A save, two ways on, both saved | Each save leads to its own past |
 | A8 No archive at all | The folder is empty | The campaign loads and ends as before |
 
@@ -83,6 +83,8 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 - An order refused to one office took the place of the leader's own in what is kept for each convoy. Each office has its own now.
 
 ## Not here
+
+**Measured** in a large world without orders, a year of which 30 days are kept: more than 300 parts with about 44 MB. The first save of the whole year took 1.4 s, later ones 25 ms, and 34 ms with one day to write. A page of 100 reports of a leader who had more than 30,000 took 4 ms, the longest 30 ms.
 
 The last page of a run looks back at everything, also at single ships that were sent away. It is right only if nothing of the run was cut, so it needs the archive. The run of the sample ends before any cut.
 
