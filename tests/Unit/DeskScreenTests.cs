@@ -146,12 +146,14 @@ public class DeskScreenTests
             new SetReserve(new("st-a1"), "steel", 5), new LayDownHull(new("st-a1"), "escort", new("fl-a")), new BeginProject(new("st-a1")),
             new SendCargo(new("st-a1"), new("st-a2"), new([KeyValuePair.Create("steel", 5L)])),
             new SetShipment(new("st-a1"), new("st-a2"), "steel", 5), new SetShipment(new("st-a1"), new("st-a2"), "steel", 0),
-            new MoveFleet(new("fl-a"), new("st-a1"), new("st-a2")), new SetAccess("gov-b", true), new SetAccess("gov-b", false)
+            new MoveFleet(new("fl-a"), new("st-a1"), new("st-a2")), new SetAccess("gov-b", true), new SetAccess("gov-b", false),
+            new StayAt(new("fl-a"), new("st-a1"), new("st-a2"), 3), new RecallFleet(new("fl-a"), new("st-a2"))
         ];
         foreach (var command in commands) Assert.True(desk.Campaign.Submit(new("leader:gov-a", desk.Campaign.NextNumber("leader:gov-a"), command)).IsQueued, command.ToString());
         Assert.Equal(["Appoint Fulmar to command Amber Quay", "Keep 50 t of fuel back at Amber Quay", "Give First Flotilla priority 2 for fuel", "Let First Flotilla decide on its convoys alone",
                 "Keep 5 of steel back at Amber Quay", "Lay down a hull (escort) at Amber Quay for First Flotilla", "Begin the project for Amber Quay", "Send 5 steel from Amber Quay to Saltmere",
-                "Send 5 steel from Amber Quay to Saltmere every day", "End the daily shipments of steel from Amber Quay to Saltmere", "Send First Flotilla from Amber Quay to Saltmere", "Let the warships of Birch Compact use our stations", "No longer let the warships of Birch Compact use our stations"],
+                "Send 5 steel from Amber Quay to Saltmere every day", "End the daily shipments of steel from Amber Quay to Saltmere", "Send First Flotilla from Amber Quay to Saltmere", "Let the warships of Birch Compact use our stations", "No longer let the warships of Birch Compact use our stations",
+                "Send First Flotilla from Amber Quay to stay in the waters of Saltmere for 3 days", "Call First Flotilla back from the waters of Saltmere"],
             desk.Orders.Reverse().Select(x => x.What));
         Assert.All(desk.Orders, x => Assert.Equal("Your office", x.Through));
         desk.Advance(1);

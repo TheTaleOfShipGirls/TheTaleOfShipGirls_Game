@@ -119,6 +119,8 @@ public class ArchitectureTests
             // What needs a leader is told by stocks, by reports and by ships together.
             "LeaderRules.cs", "NewsRules.cs", "Observed.cs", "OrderRules.cs", "PeopleCheck.cs", "PeopleRules.cs",
             "Replay.cs", "ScenarioCheck.cs", "ScenarioV2Check.cs", "StateCodec.cs", "StateReader.cs",
+            // Coming to some waters or being called back moves ships, writes events and can save a meeting.
+            "StayRules.cs",
             // The close of a day changes stocks, writes events and asks who holds an office.
             "SupplyRules.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));

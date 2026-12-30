@@ -56,12 +56,15 @@ public sealed class Offices
     public static string Reference(Order order) => $"{order.Issuer}/{order.Number}";
     public static string IssuerOf(string reference) => reference[..reference.LastIndexOf('/')];
 
-    /// <summary>What an order is about. Two orders of one office about the same subject exclude each other, unless they keep back different goods, send cargo to different stations, set different shipments or move a fleet from different stations.</summary>
+    /// <summary>What an order is about. Two orders of one office about the same subject exclude each other, unless they keep back different goods, send cargo to different stations, set different shipments send a fleet from different stations or call it back from different waters.</summary>
     public static (string Kind, string Id) Subject(Command command) => command switch
     {
         SailConvoy sail => ("convoy", sail.Convoy.Value),
         DispatchEscort dispatch => ("escort", dispatch.Escort.Value),
+        // Both take all ships of the fleet in one port.
         MoveFleet move => ("move", move.Fleet.Value),
+        StayAt stay => ("move", stay.Fleet.Value),
+        RecallFleet recall => ("recall", recall.Fleet.Value),
         SetFuelReserve reserve => ("station", reserve.Station.Value),
         SetReserve reserve => ("station", reserve.Station.Value),
         LayDownHull lay => ("yard", lay.Station.Value),
@@ -85,7 +88,7 @@ public sealed class Offices
         {
             SailConvoy => office.Kind == OfficeKind.Fleet && office.Of == convoys[subject],
             DispatchEscort dispatch => office.Kind == OfficeKind.Fleet && office.Of == fleetOf(dispatch.Escort).Value,
-            MoveFleet => office.Kind == OfficeKind.Fleet && office.Of == subject,
+            MoveFleet or StayAt or RecallFleet => office.Kind == OfficeKind.Fleet && office.Of == subject,
             SetFuelReserve or SetReserve or LayDownHull or SendCargo or SetShipment => office.Kind == OfficeKind.Station && office.Of == subject,
             SetFleetPriority or SetFleetDelegation or BeginProject => office.Kind == OfficeKind.Leader && office.Of == governments[subject],
             AppointOfficer appoint => office.Kind == OfficeKind.Leader && office.Government == Find(appoint.Post)!.Government,

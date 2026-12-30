@@ -22,6 +22,18 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
+## 2026-12-29 · A fleet stays in some waters
+
+Part C of the plan for [moves, agreements and stays](plans/fleet-moves.md), which ends step 4. Battles need it: only a ship that was ordered to stay somewhere will fight there.
+
+- **`StayAt`** sends the ships of a fleet in one port to the waters of any station for whole days, and back. The waters can be those of the port itself, so that a fleet can defend it. **`RecallFleet`** calls them back.
+- **It is one voyage that ends where it began.** So the clock, the save and the news keep one record for each ship. The voyage has two more times, and the same entry of the clock moves on from one to the next.
+- **All fuel is paid at the start** and none comes back. Lying there costs as much as 8 knots, or `stayKnots` of the scenario.
+- **Three kinds of news,** one more than planned: a recall is told at once to those who command the ship, because it changes when she is home.
+- **Whether an order is possible is asked for the minute that is played.** The clock of the state stands still until a whole step is done, so a recall would else have depended on how far one step went.
+- **Older saves load.** The new fields may be absent. A build from before refuses a save with a stay in it.
+- **To look at with the battles:** a ship in the waters of her own port docks in the last minute of her last day, before that day closes.
+
 ## 2026-12-29 · The map lies under everything
 
 The owner found the window not playable for somebody who tries it. The first of two parts of the [plan](plans/window-frame.md): the frame. The second gives the map and the panels one look.

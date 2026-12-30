@@ -77,6 +77,7 @@ internal static class ScenarioV2Check
         // HistoryRules.Early counts on a day at most.
         Require(hasAbilities ? file.NewsDelay is >= 0 and <= 1440 : file.NewsDelay is null, "NEWS");
         Require(file.HistoryDays is null || hasAbilities && file.HistoryDays is >= 1 and <= 3650, "HISTORY");
+        Require(file.StayKnots is null || hasAbilities && file.StayKnots is >= 1 and <= 100, "STAY");
         // Whoever has no ship can hold no post.
         Require(file.Characters.All(x => (x.Abilities is not null) == (hasAbilities && x.Escort is not null)
             && (x.Abilities is not { } can || new[] { can.Tactics, can.Logistics, can.Administration }.All(value => value is >= 1 and <= 20))), "ABILITY");

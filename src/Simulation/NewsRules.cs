@@ -71,7 +71,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     private bool HearsAtOnce(CampaignState state, EventRecord item, Observer reader, Order? own)
     {
         if (own is not null && (reader.Id == own.Issuer || reader.Id == own.DecidingOffice)) return true;
-        if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced) return true;
+        if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced or EventKind.Recalled) return true;
         // A meeting is judged by the clock, and both know the hour. That someone kept her word by sailing has to be told.
         if (item.Kind == EventKind.CommitmentJudged && reader.Reason != Reasons.SailedInConvoy) return true;
         // Both see the deadline of a letter pass. An answer has to travel.
@@ -98,8 +98,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
                 EventKind.CommitmentJudged => sailing!.Convoy?.Value,
                 _ => null
             })
-            // Whoever sails in a move of her fleet sees the others sail.
-            || item.Kind == EventKind.Departed && own?.Command is MoveFleet && ShipOf(state, person)?.Voyage is { } hers && state.Fleet.Escorts[new(facts.Ship!)].Voyage is { } theirs
+            // Whoever sails in a move of her fleet sees the others sail, and what happens to all of them on a stay.
+            || (item.Kind == EventKind.Departed && own?.Command is MoveFleet or StayAt || item.Kind is EventKind.StayBegan or EventKind.StayEnded) && ShipOf(state, person)?.Voyage is { } hers && state.Fleet.Escorts[new(facts.Ship!)].Voyage is { } theirs
                 && hers with { Pace = null } == theirs with { Pace = null } && state.Fleet.FleetOf(new(characters[person].Escort!)) == state.Fleet.FleetOf(new(facts.Ship!)));
     }
 
@@ -147,12 +147,10 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var (here, ships) = (StationOf(state, person), open.SelectMany(x => x.Ships).ToHashSet());
         // The newest move of each ship that she knows of, and the convoys of which she knows that a ship sailed.
         var (known, sailed) = (new Dictionary<EscortId, long>(), new HashSet<string>(StringComparer.Ordinal));
-        // By index, because a copy of a long record takes milliseconds. The ships of a convoy sail in the same minute.
-        var kept = state.Events.Kept;
-        for (var index = kept.Count - 1; index >= 0 && kept[index].Time >= open[0].Sailed.Time; index--)
+        // The ships of a convoy sail in the same minute.
+        foreach (var move in Newest(state).TakeWhile(x => x.Time >= open[0].Sailed.Time))
         {
-            var move = kept[index];
-            if (move.Kind is not (EventKind.Departed or EventKind.Arrived)) continue;
+            if (move.Kind is not (EventKind.Departed or EventKind.Arrived or EventKind.Recalled)) continue;
             // Whoever knows that a convoy sailed knows of each of its ships that she lay in that port and has left it.
             var moved = move.Kind == EventKind.Departed ? ShipsOf(state, move) : [new(move.Facts.Ship!)];
             if (!moved.Any(ships.Contains) || !HasHeard(state, person, move)) continue;
@@ -274,9 +272,10 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var person = state.Posts.HolderOf(offices, office);
         // The newest move that the office knows of, or the oldest that it does not.
         var (known, unknown) = (new Dictionary<EscortId, EventRecord>(), new Dictionary<EscortId, EventRecord>());
-        foreach (var move in Delay == 0 ? [] : Newest().TakeWhile(x => x.Time.Minutes + Delay > state.Schedule.Now.Minutes))
+        foreach (var move in Delay == 0 ? [] : Newest(state).TakeWhile(x => x.Time.Minutes + Delay > state.Schedule.Now.Minutes))
         {
-            if (move.Kind is not (EventKind.Departed or EventKind.Arrived)) continue;
+            // Whoever hears of a recall knows that she sailed.
+            if (move.Kind is not (EventKind.Departed or EventKind.Arrived or EventKind.Recalled)) continue;
             // Each ship of a convoy has a record of her own.
             var ship = new EscortId(move.Facts.Ship!);
             if (known.ContainsKey(ship)) continue;
@@ -292,15 +291,17 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
                 : present;
             return here is not null && (present == here || port == here) ? present != here : port is null;
         });
+    }
 
-        // By index, because a copy of a long record takes milliseconds. Of what is older than the delay everyone has heard. A full
-        // record can cut even yesterday, but news on their way are held.
-        IEnumerable<EventRecord> Newest()
-        {
-            var kept = state.Events.Kept;
-            for (var index = kept.Count - 1; index >= 0; index--) yield return kept[index];
-            foreach (var held in state.Events.Held.Values.Reverse()) yield return held;
-        }
+    /// <summary>
+    /// The events, the newest first. A full record can cut even yesterday, but news on their way are held, and the recall of a ship at sea.
+    /// By index, because a copy of a long record takes milliseconds.
+    /// </summary>
+    private static IEnumerable<EventRecord> Newest(CampaignState state)
+    {
+        var kept = state.Events.Kept;
+        for (var index = kept.Count - 1; index >= 0; index--) yield return kept[index];
+        foreach (var held in state.Events.Held.Values.Reverse()) yield return held;
     }
 
     /// <summary>
