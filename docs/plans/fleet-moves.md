@@ -98,8 +98,8 @@ Two gaps that B left. A guest who sails a minute before the fleets of the port c
 
 | Example | Given | Expected |
 | --- | --- | --- |
-| M16 A minute earlier | X has 124 t and keeps 100 for its own fleets. A guest wants 25 t, and in the next minute a fleet of X wants 60 | The guest is refused with `FUEL_RESERVE`, the fleet of X sails |
-| M17 Enough above the mark | The same with 125 t | The guest sails, and 100 t are left. The next guest is refused |
+| M16 A minute earlier | X has 123 t and keeps 100 for its own fleets. A guest wants 24 t, and in the next minute a fleet of X wants 60 | The guest is refused with `FUEL_RESERVE`, the fleet of X sails |
+| M17 Enough above the mark | The same with 124 t | The guest sails, and 100 t are left. The next guest is refused |
 | M18 The way home | Offers from A | X says `IsReturnUnsure`, B does not |
 
 ## The save

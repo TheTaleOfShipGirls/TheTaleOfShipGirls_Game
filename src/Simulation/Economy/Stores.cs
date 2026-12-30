@@ -317,6 +317,10 @@ public sealed record Stores
 
     public bool CanRelease(StationId station, long amount) => ReleaseRefusal(station, amount) is null;
 
+    /// <summary>Whether a warship of another government may take this much. She leaves the higher of the reserve and what the port keeps for its own fleets.</summary>
+    public bool CanReleaseToGuest(StationId station, long amount) =>
+        CanRelease(station, amount) && (amount == 0 || Stations[station].Stock[ShipGood] - amount >= Rules.Stations[station].FuelForOwnFleets);
+
     /// <summary>What ships burn.</summary>
     public string ShipGood => Rules.ShipGood;
 

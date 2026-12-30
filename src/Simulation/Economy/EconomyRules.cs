@@ -5,7 +5,7 @@ namespace Maritime.Simulation.Economy;
 /// <summary>What one station does in a day. Uses and Makes hold only amounts above 0, the others every good.</summary>
 internal sealed record StationFigures(ImmutableSortedDictionary<string, long> Makes, ImmutableSortedDictionary<string, long> Uses,
     ImmutableSortedDictionary<string, long> Opening, ImmutableSortedDictionary<string, long> Reserve, ImmutableSortedDictionary<string, long> Full,
-    bool HasYard, long WorksPerDay, long ShippingPerDay);
+    bool HasYard, long WorksPerDay, long ShippingPerDay, long FuelForOwnFleets);
 
 /// <summary>
 /// A plan that has been checked, sorted for use. It never changes during a campaign. Each message of a refusal starts with
@@ -23,7 +23,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         const string fuel = "fuel";
         var none = ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal);
         return new([fuel], fuel, fuel, stations.ToImmutableSortedDictionary(x => new StationId(x.Id), x => new StationFigures(none, none,
-            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null, null)
+            none.Add(fuel, x.Fuel ?? 0), none.Add(fuel, x.FuelReserve ?? 0), none, false, 0, 0, 0)), null, ImmutableSortedDictionary.Create<string, HullClass>(StringComparer.Ordinal), null, null, null)
         { ClosesDays = false };
     }
 
@@ -69,6 +69,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
             }
             WorksOf(id, kind.WorksPerDay);
             ShippingOf(id, kind.ShippingPerDay);
+            FuelOf(id, kind.FuelForOwnFleets);
         }
 
         var works = plan.Works;
@@ -130,6 +131,7 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
             var worksPerDay = station.WorksPerDay ?? kind.WorksPerDay;
             WorksOf(station.Id, worksPerDay);
             ShippingOf(station.Id, station.ShippingPerDay);
+            FuelOf(station.Id, station.FuelForOwnFleets);
             var makes = Every(kind.Makes).SetItems(station.Makes ?? new Dictionary<string, long>()).Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal);
             var full = Every(kind.Full);
             // Such a station would make nothing for ever, and nobody would be told.
@@ -138,7 +140,8 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
                 if (full[good] == 0) throw Fault("AMOUNT", $"Station '{station.Id}' makes '{good}' but has no full mark for it.");
             if (worksPerDay > 0 && Math.Min(worksPerDay, full[works!.Output]) < works.OutputAmount)
                 throw Fault("AMOUNT", $"The works of '{station.Id}' can never put out a whole batch of {works.OutputAmount}.");
-            return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening).SetItems(station.Opening ?? new Dictionary<string, long>()), Every(kind.Reserve), full, kind.HasYard, worksPerDay, station.ShippingPerDay ?? kind.ShippingPerDay ?? 0);
+            return new(makes, kind.Uses.Where(x => x.Value > 0).ToImmutableSortedDictionary(StringComparer.Ordinal), Every(kind.Opening).SetItems(station.Opening ?? new Dictionary<string, long>()), Every(kind.Reserve), full, kind.HasYard, worksPerDay, station.ShippingPerDay ?? kind.ShippingPerDay ?? 0,
+                station.FuelForOwnFleets ?? kind.FuelForOwnFleets ?? 0);
         }
 
         ImmutableSortedDictionary<string, long> Every(IReadOnlyDictionary<string, long> amounts) =>
@@ -148,6 +151,11 @@ internal sealed record EconomyRules(ImmutableSortedSet<string> Goods, string Shi
         {
             if (perDay is < 0 or > Most) throw Fault("AMOUNT", $"From '{id}' {perDay} of cargo leave a day. An amount lies between 0 and {Most}.");
             if (perDay > 0 && plan.Shipping is null) throw Fault("SHIPPING", $"Cargo leaves '{id}', but the plan has no shipping.");
+        }
+
+        void FuelOf(string id, long? kept)
+        {
+            if (kept is < 0 or > Most) throw Fault("AMOUNT", $"'{id}' keeps {kept} of its fuel for its own fleets. An amount lies between 0 and {Most}.");
         }
 
         void Known(string good, string what)

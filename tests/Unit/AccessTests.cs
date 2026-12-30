@@ -277,6 +277,114 @@ public class AccessTests
         }
     }
 
+    private static ScenarioV2 Keeping(long? ofClass, long? own = null) => Keeping(World(0, Ours, Theirs), ofClass, own);
+
+    private static ScenarioV2 Keeping(ScenarioV2 file, long? ofClass, long? own) => file with
+    {
+        Economy = file.Economy! with
+        {
+            Plan = file.Economy.Plan with { Classes = [.. file.Economy.Plan.Classes.Select(x => x with { FuelForOwnFleets = ofClass })] },
+            Stations = [.. file.Economy.Stations.Select(x => x.Id == X.Value ? x with { FuelForOwnFleets = own } : x)]
+        }
+    };
+
+    /// <summary>A ship of ours and one of a third government lie in the port abroad. Its reserve is 0.</summary>
+    private static Campaign Visit(ScenarioV2 file, ulong seed = 7)
+    {
+        var campaign = Start(file, seed);
+        Give(Give(campaign, FleetPost, Send(X)), "po-cf", Send(X, "sh-c1"));
+        return At(Give(campaign, HostYard, new SetReserve(X, "fuel", 0)), 2500);
+    }
+
+    [Theory]
+    [InlineData(23, false)]
+    [InlineData(24, true)]
+    public void M16_and_M17_a_guest_takes_only_what_lies_above_the_mark(long above, bool sails)
+    {
+        // Stocks do not depend on the mark, so a first play says what the port will have.
+        var stock = Fuel(Visit(Keeping(null)), X);
+        foreach (var file in new[] { Keeping(stock - above), Keeping(0, stock - above), Keeping(stock, stock - above) })
+        {
+            var campaign = Visit(file);
+            Assert.Null(Asked(campaign, Send(A)));
+            Give(campaign, FleetPost, Send(A));
+            At(campaign, 2501);
+            Assert.Equal((sails ? null : OrderCodes.FuelReserve, sails), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Voyage is not null));
+
+            // The next guest finds nothing above the mark, and the port's own fleet still sails.
+            At(Give(Give(campaign, "po-cf", Send(C, "sh-c1")), HostFleet, Send(Y, "sh-b1")), 2502);
+            Assert.Equal(OrderCodes.FuelReserve, Refusal(campaign));
+            Assert.Null(campaign.State.Fleet.Escorts[new("sh-c1")].Voyage);
+            Assert.NotNull(campaign.State.Fleet.Escorts[new("sh-b1")].Voyage);
+        }
+    }
+
+    [Fact]
+    public void The_higher_of_reserve_and_mark_holds_for_a_guest()
+    {
+        var stock = Fuel(Visit(Keeping(null)), X);
+        foreach (var (mark, reserve, code) in new (long, long, string?)[]
+            { (stock - 24, stock - 24, null), (stock - 24, stock - 23, OrderCodes.FuelReserve), (stock - 23, stock - 24, OrderCodes.FuelReserve), (stock + 500, 0, OrderCodes.FuelReserve) })
+        {
+            var campaign = At(Give(Visit(Keeping(mark)), HostYard, new SetReserve(X, "fuel", reserve)), 2501);
+            At(Give(campaign, FleetPost, Send(A)), 2502);
+            Assert.Equal(code, Refusal(campaign));
+        }
+    }
+
+    /// <summary>There is plenty above the reserve, but only one of the two guests fits above the mark. Where both fit nobody draws.</summary>
+    [Theory]
+    [InlineData(24, true)]
+    [InlineData(48, false)]
+    public void Guests_draw_for_what_lies_above_the_mark(long above, bool draws)
+    {
+        var stock = Fuel(Visit(Keeping(null)), X);
+        var winners = new HashSet<string>();
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var campaign = Visit(Keeping(stock - above), seed);
+            At(Give(Give(campaign, FleetPost, Send(A)), "po-cf", Send(C, "sh-c1")), 2501);
+            Assert.Equal(draws ? 1 : 0, campaign.State.Log.OfType<LotsDrawn>().Count());
+            Assert.Equal(draws ? 24 : 48, campaign.State.Agreements.All.Values.Sum(x => x.Owed));
+            if (draws) winners.Add(campaign.State.Fleet.Escorts[Ship].Voyage is null ? "po-cf" : "po-af");
+        }
+        Assert.Equal(draws ? ["po-af", "po-cf"] : [], winners.Order());
+    }
+
+    /// <summary>The mark binds no fleet at home, and a guest who is refused learns no more than without it: the offers and the check are the same.</summary>
+    [Fact]
+    public void The_mark_is_seen_by_nobody()
+    {
+        var stock = Fuel(Visit(Keeping(null)), X);
+        var (free, kept) = (Visit(Keeping(null)), Visit(Keeping(stock)));
+        Assert.Equal(Offers(free, FleetPost, Own, X), Offers(kept, FleetPost, Own, X));
+        Assert.Equal(Offers(free, HostFleet, new("fl-b"), X), Offers(kept, HostFleet, new("fl-b"), X));
+        Assert.Equal(free.Stay(FleetPost, Own, X, X, 2)!.Refusal, kept.Stay(FleetPost, Own, X, X, 2)!.Refusal);
+        At(Give(kept, FleetPost, new StayAt(Own, X, X, 2)), 2501);
+        Assert.Equal(OrderCodes.FuelReserve, Refusal(kept));
+
+        static string[] Offers(Campaign campaign, string office, FleetId fleet, StationId from) =>
+            [.. campaign.Moves(office, fleet, from)!.Offers.Select(x => $"{x.To} {x.Way?.Fuel} {x.Way?.FuelLeft} {x.Refusal} {x.IsReturnUnsure}")];
+    }
+
+    [Fact]
+    public void M18_an_offer_says_where_the_way_home_is_unsure()
+    {
+        // Whether she would be admitted makes no difference, nor where she is now.
+        foreach (var (campaign, from) in new[] { (Start(World()), A), (Visit(Keeping(null)), X) })
+            Assert.All(campaign.Moves(FleetPost, Own, from)!.Offers, x => Assert.Equal(!x.To.Value.StartsWith("st-a"), x.IsReturnUnsure));
+        Assert.All(Start(World()).Shipping("po-a1", A, null)!, x => Assert.False(x.IsReturnUnsure));
+    }
+
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(1_000_001L)]
+    public void A_mark_out_of_range_is_refused(long mark)
+    {
+        foreach (var file in new[] { Keeping(mark), Keeping(null, mark) })
+            Assert.StartsWith("AMOUNT", Assert.ThrowsAny<Exception>(() => Start(file)).Message);
+    }
+
     /// <summary>
     /// Two guests draw for the same fuel again and again. The same one wins each time when the play is repeated, saved and loaded every few
     /// hours, stepped otherwise, cut after a day, or when the two orders are given the other way round.
@@ -421,7 +529,8 @@ public class AccessTests
         for (var seed = 0; seed < 12; seed++)
         {
             var random = new Random(seed);
-            var scenario = Scenario.From(World(delay, Ours) with { HistoryDays = days });
+            // Half of them with a mark that some guests meet.
+            var scenario = Scenario.From(Keeping(World(delay, Ours), seed % 2 == 0 ? null : 100, null) with { HistoryDays = days });
             var (one, other) = (Campaign.Start(scenario, 7), Campaign.Start(scenario, 7));
             for (var minute = 0L; minute < 12 * Day;)
             {

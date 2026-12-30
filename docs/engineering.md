@@ -20,6 +20,14 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
+## 2026-12-29 · A port keeps fuel for its own fleets
+
+Two gaps of the use of foreign ports, found when it was checked for merging. The [plan](plans/fleet-moves.md) has the examples.
+
+- **A guest who sailed one minute earlier could take all the spare fuel of a port,** and several guests could empty it. A scenario can now give a class of station, or one station, `fuelForOwnFleets`. Guests take only what lies above it. Without the figure nothing changes, and no order changes it during a campaign.
+- **The offer for a move says `IsReturnUnsure`** for a station of another government, because nobody knows what fuel the ships will find there. No page shows it yet.
+- Nothing is added to a save. A save still belongs to a scenario with the same figures.
+
 ## 2026-12-29 · A fleet stays in some waters
 
 Part C of the plan for [moves, agreements and stays](plans/fleet-moves.md), which ends step 4. Battles need it: only a ship that was ordered to stay somewhere will fight there.
