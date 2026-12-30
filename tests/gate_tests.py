@@ -333,13 +333,16 @@ class Parts(unittest.TestCase):
         crash = "Fatal error. Invalid Program: attempted to call a UnmanagedCallersOnly method from managed code."
         for script, status, said in ((f"echo READY; echo '{crash}'; exit 134", 134, "ENGINE_CRASHED"), (f"echo '{crash}'; exit 134", 134, "ENGINE_CRASHED"),
                                      ("echo 'ERROR: System.ArgumentException: Disposable not registered.'; exit 134", 134, "ENGINE_CRASHED"), ("kill -SEGV $$", 139, "ENGINE_CRASHED"),
-                                     (f"echo 'ERROR: Failed: the map is empty.'; echo '{crash}'; exit 134", 134, "SCENE_FAILED"), ("echo READY; exit 3", 3, "SCENE_FAILED"), ("exit 0", 1, "SCENE_FAILED")):
+                                     (f"echo 'ERROR: Failed: the map is empty.'; echo '{crash}'; exit 134", 134, "SCENE_FAILED"), ("echo READY; exit 3", 3, "SCENE_FAILED"),
+                                     (f"for i in {{1..5000}}; do echo 'ERROR: Failed: the map is empty.'; done; echo '{crash}'; exit 134", 134, "SCENE_FAILED"),
+                                     ("echo 'Unhandled exception. System.Exception: no'; exit 139", 139, "SCENE_FAILED"), ("echo 'signal 110'; exit 1", 1, "SCENE_FAILED"),
+                                     ("printf 'no end of this line'; exit 1", 1, "SCENE_FAILED"), ("exit 0", 1, "SCENE_FAILED")):
             with self.subTest(script), tempfile.TemporaryDirectory() as folder:
                 app = Path(folder) / "app"
                 app.write_text(f'#!/bin/bash\n: >"$HOME/used"\n{script}\n')
                 app.chmod(0o755)
-                ran = subprocess.run(["bash", ROOT / "tools/scene.sh", "READY"], env={**os.environ, "APP": str(app), "LIMIT": "20", "WINDOW": "0"}, capture_output=True, text=True)
-                self.assertEqual((status, f"{said} READY"), (ran.returncode, ran.stderr.strip().splitlines()[-1]), ran)
+                ran = subprocess.run(["bash", ROOT / "tools/scene.sh", "READY"], env={**os.environ, "APP": str(app), "LIMIT": "20", "WINDOW": "0"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                self.assertEqual((status, f"{said} READY"), (ran.returncode, ran.stdout.splitlines()[-1]), ran.stdout[-500:])
 
     def test_fewer_tests_than_main_are_off_and_a_new_name_is_shown(self):
         main = [("A.One", "One"), ("A.Two", "Two(1)"), ("A.Two", "Two(2)")]
