@@ -133,6 +133,16 @@ public static class Reasons
 /// <param name="Told">When this observer heard of it. Reports are in this order.</param>
 public sealed record Report(long Number, EventKind Kind, SimTime Time, SimTime Told, string Reason, EventFacts Facts, long? OrderNumber);
 
+/// <summary>One page of reports that a campaign no longer keeps, oldest first.</summary>
+/// <param name="Next">Where the page before this one begins. Null if there is none. A page can have few reports or none although there is a next one.</param>
+/// <param name="LostBefore">What happened before this day, as the clock shows it, cannot be shown: a part of the archive is missing or damaged. Null if none was missing.</param>
+public sealed record EarlierReports(IReadOnlyList<Report> Reports, ReportPlace? Next, long? LostBefore);
+
+/// <summary>A place between two pages. Hand it back as it is.</summary>
+/// <param name="Below">Only reports with a smaller number follow.</param>
+/// <param name="Before">The part is of a day before this one, as the clock shows it.</param>
+public sealed record ReportPlace(string Part, long Below, long Before);
+
 /// <summary>The facts of an event that every observer may read, except where noted.</summary>
 public sealed record EventFacts
 {
