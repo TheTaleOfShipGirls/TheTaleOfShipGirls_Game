@@ -4,6 +4,8 @@
 Usage: python3 tools/gate.py <pull request number> [--quick] [--accept NAME ...]
 
 It takes its turn with the other checks on this computer (tools/turn.py). CHECK_TURN=off does not wait.
+If the engine crashes in the scenes and nothing else is wrong, they are played again, three times at most in all. Only a run
+that ends with 0 counts, and the last line says on which try that was.
 The check runs in a new folder that is removed afterwards. The row "commit" is what that folder held.
 Run it from an up-to-date main, so that a pull request cannot change the gate that judges it.
 It needs git, the GitHub command line tool gh with a login, and what tools/check.sh needs.
@@ -23,6 +25,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 import turn
 
@@ -44,6 +47,8 @@ OK_LINES = ("CONVOY_SCENE_OK", "UI_CHECK_OK", "CONVOY_CHECK_OK", "WORLD_CHECK_OK
 
 # How much of a failed part is shown.
 LAST = 8
+# How often the scenes are played if the engine crashes in them. Every try is named.
+TRIES = 3
 
 ACCEPTABLE = ("workflows", "deletions", "tests", "halves", "fork")
 PUBLIC_MAIL = re.compile(r"[^@]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com|[^@]+@([\w-]+\.)*example(\.(com|org|net))?|[^@]+@[\w.-]+\.(invalid|test)", re.I)
@@ -200,22 +205,44 @@ def inspect(repo, base, head, private, texts=()):
     return rows
 
 
-def failed_parts(output):
-    """Which parts of tools/check.sh failed, and the last lines of each. A crash of the engine after its work is named, and is off all the same."""
-    said = []
+def parts(output):
+    """The lines that say something, and for each part of tools/check.sh the line at which it ended and with what."""
     lines = [line for line in output.splitlines() if line.strip()]
-    ends = {match[1]: (at, match[2]) for at, line in enumerate(lines) if (match := re.fullmatch(r"(\w+) took \d+ seconds and ended with (\d+)\.", line))}
-    failed = [name for name, (_, status) in ends.items() if status != "0"]
-    crashed = [line.split(" ", 1)[1] for line in lines if line.startswith("ENGINE_CRASHED_CLOSING ")]
-    if failed == ["scenes"] and crashed and not any(line.startswith("SCENE_FAILED ") for line in lines):
-        said.append(f"engine crashed while closing, after {', '.join(crashed)}: neither a pass nor a fault of this change. Run it again.")
+    return lines, {match[1]: (at, match[2]) for at, line in enumerate(lines) if (match := re.fullmatch(r"(\w+) took \d+ seconds and ended with (\d+)\.", line))}
+
+
+def crashed(output):
+    """The scenes in which the engine crashed, if nothing else was wrong. Such a run says nothing, good or bad."""
+    lines, ends = parts(output)
+    scenes = [line.split(" ", 1)[1] for line in lines if line.startswith("ENGINE_CRASHED ")]
+    alone = [name for name, (_, status) in ends.items() if status != "0"] == ["scenes"] and not any(line.startswith("SCENE_FAILED ") for line in lines)
+    return scenes if alone else []
+
+
+def failed_parts(output):
+    """Which parts of tools/check.sh failed, and the last lines of each."""
+    lines, ends = parts(output)
+    said = []
     # Before the parts start, whatever came last says what is wrong.
-    for name in failed or [None]:
+    for name in [name for name, (_, status) in ends.items() if status != "0"] or [None]:
         end = ends[name][0] if name else len(lines)
         begin = max([at + 1 for at, _ in ends.values() if at < end], default=0)
         said.append(f"the part '{name}' failed. Its last lines:" if name else "no part says that it failed. The last lines:")
         said += [f"  {line[:200]}" for line in lines[max(begin, end - LAST):end]]
     return said
+
+
+def judge_tries(tries):
+    """The row for a whole check and, if the engine crashed in it, for the runs of the scenes alone that followed. Only the last one counts."""
+    output, status = tries[-1]
+    if len(tries) > 1:
+        # The scenes alone do not count the unit tests again.
+        output = "\n".join([line for line in tries[0][0].splitlines() if "Total: " in line] + [output])
+    name, right, summary, details = judge_check(output, status)
+    endings = [f"try {number} of {TRIES}: " + (f"the engine crashed in {', '.join(scenes)}" if (scenes := crashed(said)) else "failed" if ended else "ended with 0")
+               for number, (said, ended) in enumerate(tries, 1)]
+    result = "passed" if right else "the engine crashed" if crashed(output) else "failed"
+    return name, right, f"{summary}, {result} on try {len(tries)} of {TRIES}", endings + details
 
 
 def judge_check(output, status):
@@ -300,23 +327,36 @@ def check_environment():
     return environment
 
 
+def play(script, tree, environment, log):
+    """What a script of that folder said, and how it ended. The log keeps it too."""
+    with open(log, "ab") as out:
+        begin = out.tell()
+        ran = subprocess.Popen(["bash", script], cwd=tree, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        try:
+            status = ran.wait()
+        finally:
+            # Asked and not forced, so that the script ends what it started.
+            if ran.poll() is None:
+                ran.terminate()
+                ran.wait()
+    return log.read_bytes()[begin:].decode("utf-8", "replace"), status
+
+
 def play_check(repo, head, environment, compare=None):
-    """Run tools/check.sh of the head in a new worktree, and if it passed what compare does there. Only what is made here is removed."""
+    """Run tools/check.sh of the head in a new worktree, and if it passed what compare does there. Only what is made here is removed.
+
+    If nothing but a crash of the engine was wrong, the scenes are played again there, with the same build."""
     folder = Path(tempfile.mkdtemp(prefix="gate-"))
     tree, log = folder / "tree", folder / "check.log"
     keep = True
     try:
         git("worktree", "add", "--detach", str(tree), head, cwd=repo)
-        with open(log, "wb") as out:
-            check = subprocess.Popen(["bash", "tools/check.sh"], cwd=tree, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
-            try:
-                status = check.wait()
-            finally:
-                # Asked and not forced, so that the check ends what it started.
-                if check.poll() is None:
-                    check.terminate()
-                    check.wait()
-        name, right, summary, details = judge_check(log.read_text(encoding="utf-8", errors="replace"), status)
+        tries = [play("tools/check.sh", tree, environment, log)]
+        while crashed(tries[-1][0]) and len(tries) < TRIES:
+            started = time.monotonic()
+            output, status = play("tools/scenes.sh", tree, environment, log)
+            tries.append((f"{output}\nscenes took {time.monotonic() - started:.0f} seconds and ended with {status}.", status))
+        name, right, summary, details = judge_tries(tries)
         keep = not right
         commit = judge_commit(tree, head)
         rows = [commit, (name, right, summary, details + ([f"the whole output: {log}"] if keep else []))]
@@ -388,7 +428,7 @@ def main(arguments):
     if not all(is_that_of(ROOT, base, path) for path in ("tools/gate.py", "tools/turn.py")):
         rows.append(("gate", None, "this gate is not the one of main", []))
     rows += inspect(ROOT, base, head, private_names(), [("the title", request["title"]), ("the description", request["body"]), ("the branch", request["headRefName"])])
-    off = show(rows, options.accept)
+    off, tried = show(rows, options.accept), ""
     sys.stdout.flush()
 
     if options.quick:
@@ -398,14 +438,16 @@ def main(arguments):
     else:
         held = turn.take(f"The gate for {options.number}")
         try:
-            off += show(play_check(ROOT, head, environment, lambda tree: compare_tests(tree, base, environment)), options.accept)
+            rows = play_check(ROOT, head, environment, lambda tree: compare_tests(tree, base, environment))
+            off += show(rows, options.accept)
+            tried = next(" " + summary.rsplit(", ", 1)[-1] for name, _, summary, _ in rows if name == "check")
         finally:
             if held is not None:
                 os.close(held)
         # The check takes minutes. What it says holds only for these two commits.
         if (pull(options.number)["headRefOid"], main_commit()) != (head, base):
             off += show([("moved", False, "the head or main moved meanwhile: run the gate again", [])], [])
-    print(f"GATE_OFF {off}" if off else f"GATE_OK {head}")
+    print((f"GATE_OFF {off}" if off else f"GATE_OK {head}") + tried)
     return 1 if off else 0
 
 

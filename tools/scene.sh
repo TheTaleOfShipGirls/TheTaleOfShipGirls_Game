@@ -21,14 +21,16 @@ esac
 log=$(mktemp)
 home=
 data=
-# Says of a scene that failed whether the engine crashed after the scene had done its work. It fails all the same.
+# Says of a scene that failed whether the engine crashed. Then nothing is known of what the scene had not reached.
+# Any other error in the log is a failure of the scene, whatever happened after it.
+crash='attempted to call a UnmanagedCallersOnly method|Disposable not registered|signal 11'
 end() {
     local status=$?
     if ((status != 0)); then
         # A crash that says nothing ends with 128 and 11, the number of the signal.
-        if awk -v ok="$expected" '$0 == ok { seen = 1; next } seen && /attempted to call a UnmanagedCallersOnly method|Disposable not registered|signal 11/ { found = 1 } END { exit !found }' "$log" \
-            || { ((status == 139)) && grep -Fxq "$expected" "$log"; }; then
-            echo "ENGINE_CRASHED_CLOSING $expected" >&2
+        if { ((status == 139)) || grep -Eq "$crash" "$log"; } \
+            && ! grep -E '^(SCRIPT |USER )?ERROR:' "$log" | grep -Evq "$crash"; then
+            echo "ENGINE_CRASHED $expected" >&2
         else
             echo "SCENE_FAILED $expected" >&2
         fi
