@@ -382,7 +382,7 @@ public class AccessTests
     public void A_mark_out_of_range_is_refused(long mark)
     {
         foreach (var file in new[] { Keeping(mark), Keeping(null, mark) })
-            Assert.StartsWith("AMOUNT", Assert.ThrowsAny<Exception>(() => Start(file)).Message);
+            Assert.StartsWith("ECONOMY_AMOUNT", Assert.ThrowsAny<Exception>(() => Start(file)).Message);
     }
 
     /// <summary>
