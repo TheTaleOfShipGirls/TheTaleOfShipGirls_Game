@@ -337,7 +337,8 @@ public sealed class ForecastTests
     [Fact]
     public void The_days_without_an_order_are_those_that_the_page_of_a_station_shows()
     {
-        var campaign = At(Start(World(60, 2, delay: 700, shipments: [Ship(Home, Away, 5), Ship(Away, Third, 2), Ship(Home, Third, 3)])), 3 * Day + 100);
+        var world = World(60, 2, delay: 700, shipments: [Ship(Home, Away, 5), Ship(Away, Third, 2), Ship(Home, Third, 3)]);
+        var campaign = At(Start(world), 3 * Day + 100);
         Give(campaign, Harbor, new SetReserve(Away, "supplies", 30));
         var compared = 0;
         foreach (var minute in new[] { 3 * Day + 200, 4 * Day - 1, 4 * Day, 4 * Day + 800, 20 * Day + 5 })
@@ -389,6 +390,36 @@ public sealed class ForecastTests
         var answer = Ask(campaign, Daily(Away, 5));
         Assert.Equal((lands, new(1, "supplies", EconomyCodes.CargoReserve)), (answer.Lands, answer.Fails));
         Assert.Equal([new("supplies", 12, shortFrom)], answer.Receiver);
+    }
+
+    /// <summary>The first sailing would be after day 370, and the steel lasts for 371 days of 12. Both are played, and both are more than a year away.</summary>
+    [Fact]
+    public void Nothing_beyond_the_year_is_named()
+    {
+        var waits = Ask(At(Give(Start(World(0, 1)), Yard, new SetReserve(Home, "supplies", 400)), 1), Daily(Away, 5));
+        Assert.Equal((null, 1L), (waits.Lands, waits.Fails!.Day));
+        Assert.Null(Ask(Start(World(opening: [("steel", 4430)])), Daily(Away, 12, "steel")).Fails);
+        Assert.Equal(new(364, "steel", EconomyCodes.CargoReserve), Ask(Start(World(opening: [("steel", 4340)])), Daily(Away, 12, "steel")).Fails);
+    }
+
+    /// <summary>60 are there and 60 may leave. The loading is named, as in the record of a midnight.</summary>
+    [Fact]
+    public void If_both_hold_a_shipment_back_alike_the_loading_is_named() =>
+        Assert.Equal(new(1, "supplies", EconomyCodes.ShippingCapacity), Ask(Start(World(60, perDay: 60)), Daily(Away, 70)).Fails);
+
+    /// <summary>The leader is not at the yard. She has heard that a hull was laid down, and not yet of a day of work on it. It takes the steel that a shipment needs.</summary>
+    [Fact]
+    public void A_hull_of_which_work_has_not_begun_takes_its_steel()
+    {
+        long? Fails(int delay, bool builds)
+        {
+            var world = World(200, 4, delay: delay, shipments: Ship(Home, Third, 1, "steel"));
+            var campaign = At(Start(world with { Fixture = null, Characters = [.. world.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = Third.Value } : x)] }), 3 * Day + 100);
+            if (builds) Give(campaign, Yard, new LayDownHull(Home, "escort", new("fl-a")));
+            return Ask(At(campaign, 3 * Day + 900), Once(Away, 1)).SenderShipments.SingleOrDefault()?.Without;
+        }
+        Assert.Equal(Fails(0, true), Fails(700, true));
+        Assert.True(Fails(700, true) < Fails(700, false), $"{Fails(700, true)} {Fails(700, false)}");
     }
 
     /// <summary>50 land in the minute in which the order acts, and it sends them on.</summary>
