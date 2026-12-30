@@ -41,7 +41,7 @@ internal sealed class LeaderRules(Scenario scenario, Offices offices, PeopleRule
 
     private List<StationReading> Readings(CampaignState state, string office) => offices.Find(office) switch
     {
-        { Kind: OfficeKind.Leader, Government: var own } => [.. scenario.Details!.Stations.Where(x => x.Government == own).Select(x => supply.Read(state, office, new(x.Id))!)],
+        { Kind: OfficeKind.Leader, Government: var own } when supply.PostsFor(state, office) is var posts => [.. scenario.Details!.Stations.Where(x => x.Government == own).Select(x => supply.Read(state, office, new(x.Id), posts)!)],
         { Kind: OfficeKind.Station, Of: var station } => [supply.Read(state, office, new(station))!],
         _ => []
     };

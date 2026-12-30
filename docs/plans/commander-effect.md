@@ -23,7 +23,6 @@ Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abi
 - **A world in which every commander is at the reference is the same world as without the rule.** No loading and no fuel figure moves.
 - **A vacant post counts as the reference** unless the scenario says otherwise. The leader acts for it, as today. So a poor commander is worse than none, and a good one better.
 - **`vacant`, optional,** is the fitness that an empty post counts with, in tenths like the reference: 60 is 6.0. It goes through the same formula and the same limit. With a low one, almost any officer is better than none. That is a choice of the scenario and not of the rule.
-- **A port or a fleet for which the scenario has no post** counts as the reference always, because nobody can be put there.
 - **Rounded once, at the end, against the player:** loading down, fuel up, for each ship as today. A port that can load something can always load at least 1.
 - **It counts from the minute after the one in which she takes the post,** because posts change hands at the end of a minute. An officer who takes a post at midnight comes too late for the shipments of that midnight. What has sailed keeps its figures, because fuel is taken once, when a ship sails. A stay takes its whole fuel at that moment too, with the way home.
 - **If a port has loaded more today than a new commander allows,** nothing more leaves that day. Nothing comes back.
@@ -32,6 +31,8 @@ Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abi
 ## Who knows it
 
 - **Whoever is asked before an order answers with the commander he has heard of.** A leader far away counts with the one of whom she was told. The order itself then finds the one who is there. This holds for offers, stays, previews, the days until a shortage and the forecast of cargo.
+- **After the news delay everyone of that government has heard who commands,** also the office of another port, which gets no letter about it. The same holds already for what a station keeps back and what it sends each day. So its forecast is as right as without a delay, only later.
+- **The check of a single command,** `Preview(command, office)`, reads the true state and so the real commander, as before this change. The leader's page checks a whole order, which answers with what she has heard.
 - **The list of officers for a post** gains the change that each would bring. So the page can say "60 a day, and 2 more with her".
 - **The page of a station** shows its loading for the day with the commander that the reader has heard of.
 - **Of another government** nobody is told the abilities, so what is said of its ports stays the figure of the scenario. No offer shows a loading of theirs.
@@ -79,6 +80,7 @@ All figures are invented: reference 10.0, 20 thousandths for each point, at most
 - K1 to K10 and K12 one by one, through the public answers and not through the function alone.
 - K11, and the neutral point: random campaigns with every officer at the reference are the same as without the block, except for the scenario's own checksum.
 - What is asked before an order is what the order finds, in random worlds without a delay. The forecast of cargo is compared the same way as in its own tests, now with commanders that differ.
+- With a delay: the office of another port forecasts as without one, once the news are there.
 - With a delay: two campaigns that differ only in a change of post that she has not heard of give her the same answers.
 - Saves: a campaign with changes of post is saved and loaded at every step. A day above the band is refused.
 - The figures at the limits: abilities of 1 and 20, a loading of 1, the greatest amounts, `most` of 0 and of 500.

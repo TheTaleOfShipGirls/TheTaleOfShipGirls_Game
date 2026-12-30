@@ -77,14 +77,14 @@ public class CommanderTests
     // The worked examples
 
     [Theory]
-    [InlineData(0, null, 60, 30)]
-    [InlineData(10, null, 60, 30)]
-    [InlineData(12, null, 62, 29)]
-    [InlineData(8, null, 57, 32)]
-    [InlineData(20, null, 69, 26)]
-    [InlineData(1, null, 51, 35)]
-    [InlineData(0, 60, 55, 33)]
-    public void K1_to_K5_and_K12_the_commander_moves_the_loading_and_the_fuel(int points, int? vacant, long loading, long fuel)
+    [InlineData(0, null, 60, 30, 132)]
+    [InlineData(10, null, 60, 30, 132)]
+    [InlineData(12, null, 62, 29, 127)]
+    [InlineData(8, null, 57, 32, 138)]
+    [InlineData(20, null, 69, 26, 113)]
+    [InlineData(1, null, 51, 35, 152)]
+    [InlineData(0, 60, 55, 33, 143)]
+    public void K1_to_K5_and_K12_the_commander_moves_the_loading_and_the_fuel(int points, int? vacant, long loading, long fuel, long stayFuel)
     {
         var file = World(points, effect: Usual with { Vacant = vacant });
         var campaign = At(Start(file), 100);
@@ -102,6 +102,7 @@ public class CommanderTests
         var offer = campaign.Moves(Leader, Ships, Home)!;
         Assert.Equal(offer.Ships.Count * fuel, offer.Offers.Single(x => x.To == Away).Way!.Fuel);
         var stay = campaign.Stay(Leader, Ships, Home, Away, 2)!.Plan!.Fuel;
+        Assert.Equal(offer.Ships.Count * stayFuel, stay);
         var other = Campaign.Load(Scenario.From(file), campaign.Save());
         At(Give(campaign, new MoveFleet(Ships, Home, Away)), 103);
         Assert.Equal(Enumerable.Repeat(fuel, offer.Ships.Count), Fuel(campaign));
@@ -237,6 +238,48 @@ public class CommanderTests
             new("po-ad", campaign.NextNumber("po-ad"), new MoveFleet(new("fl-d"), from, to)) { InstructedBy = Leader, DecidedBy = Decider.Player }).Rejection);
     }
 
+    /// <summary>
+    /// She takes the yard in the minute of midnight, after its shipments, is moved to the fleet and sails. The word of that sailing
+    /// has not reached her, so she expects it, and with the commander of before.
+    /// </summary>
+    [Fact]
+    public void Whoever_takes_the_post_at_midnight_comes_too_late_for_that_midnight()
+    {
+        var file = World(8, 1440);
+        var campaign = At(Give(Start(file), new SetShipment(Home, Away, "supplies", 62)), 3 * Day - 1);
+        At(Give(campaign, new AppointOfficer(Free, Yard)), 3 * Day);
+        Assert.Equal((Free, 3 * Day), (campaign.State.Posts.Holders[Yard], campaign.State.Events.All.Last(x => x.Kind == EventKind.TookPost).Time.Minutes));
+        At(Give(campaign, new AppointOfficer(Free, Fleet)), 3 * Day + 5);
+        At(Give(campaign, new DispatchEscort(new("sh-a1"), Away)), 3 * Day + 10);
+        Assert.Equal(57, campaign.State.Stores.Sent.Values.Single().Amount);
+        Assert.Equal(Stock(campaign), SupplyTests.Known(campaign, file, Free, "supplies"));
+    }
+
+    /// <summary>The office of the next port is not told who took the yard. After the news delay it has heard all the same, as without a delay.</summary>
+    [Fact]
+    public void The_office_of_another_port_hears_of_a_new_commander_after_the_delay()
+    {
+        long? Fails(int delay, bool changes, long minute)
+        {
+            // The yard sends 80 a day, and with the new commander only half of its 60 may leave.
+            var file = Counting(World(20, delay, new(100, 50, 0, 500)), new(100, 50, 0, 500), (Free, 1));
+            file = file with
+            {
+                Economy = file.Economy! with
+                {
+                    Stations = [.. file.Economy.Stations.Select(x => x.Id == Away.Value ? x with { Opening = new Dictionary<string, long>(x.Opening!) { ["supplies"] = 3000 } } : x)]
+                }
+            };
+            var campaign = At(Give(Start(file), new SetShipment(Home, Away, "supplies", 80)), 10);
+            if (changes) Give(campaign, new AppointOfficer(Free, Yard));
+            return At(campaign, minute).ForecastCargo("po-a2", new CargoPlan(Away, Third, CargoTests.Of(("supplies", 60)), true))!.Single().Fails?.Day;
+        }
+        Assert.Equal(Fails(360, false, 300), Fails(360, true, 300));
+        Assert.NotEqual(Fails(360, false, Day + 60), Fails(360, true, Day + 60));
+        foreach (var day in new[] { 2, 10, 30 }) Assert.Equal(Fails(0, true, day * Day + 700), Fails(360, true, day * Day + 700));
+        Assert.NotNull(Fails(0, true, 30 * Day + 700));
+    }
+
     private static long Stock(Campaign campaign) => campaign.State.Stores.Stations[Home].Stock["supplies"];
 
     /// <summary>The two figures are not mixed up.</summary>
@@ -264,6 +307,19 @@ public class CommanderTests
     }
 
     // Without the block, and at the reference
+
+    /// <summary>Without the block no rule reads the weights, so they can still be tuned under a saved campaign.</summary>
+    [Fact]
+    public void The_weights_belong_to_the_scenario_only_with_the_block()
+    {
+        string Print(FitnessEffect? effect, int logistics)
+        {
+            var file = World(10);
+            return StateCodec.Fingerprint(Scenario.From(file with { Fitness = file.Fitness! with { Effect = effect, Station = file.Fitness.Station with { Logistics = logistics } } }));
+        }
+        Assert.Equal(Print(null, 5), Print(null, 6));
+        Assert.NotEqual(Print(Usual, 5), Print(Usual, 6));
+    }
 
     /// <summary>Random orders and appointments. Everyone at the reference is as good as no rule at all.</summary>
     [Theory]
@@ -375,6 +431,16 @@ public class CommanderTests
     [InlineData(60, 20, 0, 60)]
     public void The_loading_at_the_limits(long perDay, int points, int most, long loading) =>
         Assert.Equal(loading, Loading(Start(World(points, perDay: perDay, effect: new(100, 1000, 1000, most)))));
+
+    [Theory]
+    [InlineData(20, 500, 15)]
+    [InlineData(1, 500, 45)]
+    [InlineData(20, 0, 30)]
+    public void The_fuel_at_the_limits(int points, int most, long fuel)
+    {
+        var offer = Start(World(points, effect: new(100, 1000, 1000, most))).Moves(Leader, Ships, Home)!;
+        Assert.Equal(offer.Ships.Count * fuel, offer.Offers.Single(x => x.To == Away).Way!.Fuel);
+    }
 
     [Fact]
     public void The_block_is_read_from_a_file()

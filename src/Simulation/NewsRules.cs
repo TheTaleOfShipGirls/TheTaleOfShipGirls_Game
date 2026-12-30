@@ -332,12 +332,15 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         return new() { Holders = holders, Appointed = appointed };
     }
 
-    /// <summary>Who holds the posts, for all that this office was told. Whoever takes a post leaves her old one.</summary>
-    public Posts PostsAsTold(CampaignState state, string office) => Delay == 0 ? state.Posts : Posts(state, x => Knows(state, office, x.Id, x.Time));
+    /// <summary>
+    /// Who holds the posts, for all that this office was told. Whoever takes a post leaves her old one. Only those concerned are told at
+    /// once or by letter, but after the news delay everyone has heard who commands, as of what a station keeps back or sends.
+    /// </summary>
+    public Posts PostsAsTold(CampaignState state, string office) => Delay == 0 ? state.Posts : PostsAsTold(state, [office], long.MaxValue);
 
-    /// <summary>The same for several readers together, as it was when an earlier minute began. Whoever takes a post does so at the end of a minute.</summary>
+    /// <summary>The same for several readers together, as it was when an earlier minute began. Whoever takes a post does so at the end of a minute. It walks the whole record.</summary>
     public Posts PostsAsTold(CampaignState state, IReadOnlyCollection<string> readers, long minute) =>
-        Posts(state, x => x.Time.Minutes < minute && readers.Any(reader => Knows(state, reader, x.Id, x.Time)));
+        Posts(state, x => x.Time.Minutes < minute && (x.Time.Plus(Delay) <= state.Schedule.Now || readers.Any(reader => Knows(state, reader, x.Id, x.Time))));
 
     private Posts Posts(CampaignState state, Func<EventRecord, bool> counts) => state.Events.All.Where(x => x.Kind == EventKind.TookPost && counts(x))
         .Aggregate(Government.Posts.From(scenario), (posts, x) => posts.Take(x.Facts.Person!, x.Facts.Subject!));
