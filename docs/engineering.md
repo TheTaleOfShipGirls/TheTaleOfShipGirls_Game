@@ -22,16 +22,6 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
-## 2026-12-29 · The map looks like a chart
-
-The second part of the window's frame, by its own [plan](plans/window-look.md).
-
-- **Signs and names have three steps,** counted from the scale of the whole world in this window. From afar only a few ports have names. `PortMap.Step` and `MapNames` hold the table.
-- **The land is painted by a shader.** It cuts the corners of the one-degree cells, so a border has no stairs. `WorldHolders.CellAt` answers a press by the same rule. The rule stands twice, and only the check in a window compares them.
-- **Magenta is the player's own.** No nation gets it, and a land that would hide it is made lighter.
-- **The nearest scale goes by the window** and is 13.5 times the whole world, no longer 200 pixels for a degree.
-- **The bar counts shipments, the reports count cargoes.** One cargo can carry several shipments, so both said "sailed" with different figures. The bar says "Shipments sent" now.
-
 ## 2026-12-29 · A port keeps fuel for its own fleets
 
 Two gaps of the use of foreign ports, found when it was checked for merging. The [plan](plans/fleet-moves.md) has the examples.
