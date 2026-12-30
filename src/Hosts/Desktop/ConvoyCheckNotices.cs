@@ -37,6 +37,8 @@ internal sealed partial class ConvoyCheck
         foreach (var words in isPackaged ? engine.Concat(runtime) : engine) Expect(text.Contains(words, StringComparison.Ordinal), $"the licences name {words}");
         Expect(isPackaged != text.Contains("installed on this computer", StringComparison.Ordinal), "and say whose .NET this is");
         foreach (var (name, _) in Engine.GetLicenseInfo()) Expect(text.Contains($"LICENCE: {name}", StringComparison.Ordinal), $"the licences hold {name}");
+        // Beside the program, so that they can be read without starting it.
+        if (isPackaged) Expect(File.ReadAllText(Path.Combine(OS.GetExecutablePath().GetBaseDir(), "../Resources/Licences.txt")) == text, "the file in the app says the same as the page");
         GD.Print($"NOTICES_OK {(isPackaged ? "Godot and .NET" : "Godot")}, {text.Length} characters");
     }
 }

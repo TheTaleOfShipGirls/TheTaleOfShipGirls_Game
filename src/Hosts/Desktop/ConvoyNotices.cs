@@ -21,7 +21,24 @@ public partial class Convoy
             © 2013-2022, Randolph Voorhies, Shane Grant
             Licence: BSD-3-clause
         """;
+    /// <summary>Writes the same texts to a new file and ends. The package script puts it into the app, for a person who does not start it.</summary>
+    private const string NoticesOption = "--notices";
     private string? notices;
+
+    private void WriteNotices(string file)
+    {
+        try
+        {
+            using var writer = new StreamWriter(new FileStream(file, FileMode.CreateNew));
+            writer.Write(Notices());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            ConvoyCheck.Fail(this, "The notices could not be written.");
+            return;
+        }
+        GetTree().Quit();
+    }
 
     private void ShowNotices()
     {
