@@ -212,7 +212,40 @@ public sealed class ArchiveTests : IDisposable
         Assert.Equal(5, campaign.Earlier(new MemoryArchive(), Leader).LostBefore);
     }
 
+    /// <summary>Only somebody who wrote both the save and the part can get here.</summary>
+    [Theory]
+    [InlineData("""{"day":1,"events":[null]}""")]
+    [InlineData("""{"day":1,"learned":[null]}""")]
+    [InlineData("""{"day":1,"learned":[{"id":"leader:gov-a","events":[1]}]}""")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    public void A_part_with_gaps_is_a_damaged_one(string content) => Assert.Null(StateCodec.ReadDay(Encoding.UTF8.GetBytes(content)));
+
     // On disk
+
+    [Fact]
+    public async Task Campaigns_that_save_the_same_days_at_once_do_not_disturb_each_other()
+    {
+        var archive = new FileHistoryArchive(Path.Combine(folder, "history"));
+        for (var round = 0; round < 10; round++)
+        {
+            var campaigns = Enumerable.Range(0, 4).Select(_ => Week()).ToList();
+            foreach (var file in Directory.Exists(Path.Combine(folder, "history")) ? Directory.GetFiles(Path.Combine(folder, "history")) : []) File.Delete(file);
+            var saves = await Task.WhenAll(campaigns.Select(x => Task.Run(() => x.Save(archive))));
+            Assert.Null(Load(saves[0]).Earlier(archive, Leader).LostBefore);
+            Assert.Equal(5, Directory.GetFiles(Path.Combine(folder, "history")).Length);
+        }
+    }
+
+    [Fact]
+    public void A_write_that_fails_leaves_no_file_behind()
+    {
+        var (campaign, history) = (Week(), Path.Combine(folder, "history"));
+        // Something else is in the way of the third part.
+        Directory.CreateDirectory(Path.Combine(history, campaign.Closed[2].Name + ".json"));
+        Assert.ThrowsAny<SystemException>(() => campaign.Save(new FileHistoryArchive(history)));
+        Assert.Equal((5, 2), (campaign.Closed.Count, Directory.GetFiles(history).Length));
+    }
 
     [Fact]
     public void A_folder_keeps_each_part_once_and_repairs_a_damaged_one()

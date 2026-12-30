@@ -92,8 +92,9 @@ internal static partial class StateCodec
     {
         try
         {
-            return JsonSerializer.Deserialize<SavedDay>(part, Options) is { } day && Array.TrueForAll(day.Learned ?? [],
-                x => x.Numbers?.Length == x.Events.Length && x.Reasons.Length == x.Events.Length && x.As.Length == x.Events.Length) ? day : null;
+            return JsonSerializer.Deserialize<SavedDay>(part, Options) is { } day && Array.TrueForAll(day.Events ?? [], x => x is not null) && Array.TrueForAll(day.Learned ?? [],
+                x => x is { Events: { } events, Reasons: { } reasons, As: { } flags, Numbers: { } numbers }
+                    && numbers.Length == events.Length && reasons.Length == events.Length && flags.Length == events.Length) ? day : null;
         }
         catch (JsonException)
         {

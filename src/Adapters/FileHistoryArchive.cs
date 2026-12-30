@@ -11,10 +11,19 @@ public sealed partial class FileHistoryArchive(string folder) : IHistoryArchive
         // Two saves can lead to the same days. A damaged file is replaced.
         if (Read(name) is { } there && there.AsSpan().SequenceEqual(part)) return;
         Directory.CreateDirectory(folder);
-        var fresh = target + ".tmp";
-        FileCampaignStore.WriteToDisk(fresh, part);
-        if (!File.ReadAllBytes(fresh).AsSpan().SequenceEqual(part)) throw new IOException("The part was not written correctly.");
-        File.Move(fresh, target, overwrite: true);
+        // Two programs can save the same days at the same moment.
+        var fresh = $"{target}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            FileCampaignStore.WriteToDisk(fresh, part);
+            if (!File.ReadAllBytes(fresh).AsSpan().SequenceEqual(part)) throw new IOException("The part was not written correctly.");
+            File.Move(fresh, target, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(fresh); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     public byte[]? Read(string name)

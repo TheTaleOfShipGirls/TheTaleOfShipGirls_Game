@@ -304,7 +304,8 @@ public sealed class Campaign
 
     /// <summary>
     /// Those that <see cref="Reports"/> no longer has, from the archive: the newest page first. It reads files, so ask when somebody wants to
-    /// see them and not for each picture.
+    /// see them and not for each picture. The pages belong to the reports as they were before the first page. Once a midnight has passed, read
+    /// <see cref="Reports"/> again and begin with null: days may have been cut, and a report would be there twice or not at all.
     /// </summary>
     /// <param name="from">The Next of the page before, or null for the newest.</param>
     public EarlierReports Earlier(IHistoryArchive archive, string observer, ReportPlace? from = null) =>

@@ -14,7 +14,7 @@ Each leaves a game that runs. Parts 1 and 2 became one pull request: what the pr
 | --- | --- | --- |
 | 1 | The record is read by number and not by its place in a list. The present holds what loading and the desk still look back for: the last word a leader has of each ship and convoy, the last order for a convoy, how many orders of an office were refused, how many reports a reader has had, and a copy of each event whose news are on the way | Nothing is cut yet. All results, reports and forecasts are as before. Only the form of a save changes |
 | 2 | The cut at midnight, with its two limits. Whole days leave the state as closed parts, each with its two names. Loading checks the days that are kept | The tests below. The convoy sample cuts nothing, and its 32 comparison runs give the same |
-| 3 | The archive on disk beside the saves, and the lines on screen for what is older: "The newest 100 of 412" | A stop between the two writes loses nothing. A missing or damaged part is named with its day, and the campaign goes on |
+| 3 | The archive on disk beside the saves. The lines on screen for what is older, "The newest 100 of 412", come in a later pull request | A stop between the two writes loses nothing. A missing or damaged part is named with its day, and the campaign goes on |
 
 After part 2 the days that were cut are gone. The state keeps only the name of the newest part. **That is a loss of the journal and never of the game,** and the journal says so. The economy is wired in before part 3. **Part 3 must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
 
@@ -84,9 +84,13 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 
 ## Not here
 
-**Measured** in a large world without orders, a year of which 30 days are kept: more than 300 parts with about 44 MB. The first save of the whole year took 1.4 s, later ones 25 ms, and 34 ms with one day to write. A page of 100 reports of a leader who had more than 30,000 took 4 ms, the longest 30 ms.
+**A known limit:** a leader who also holds a post hears of an event at once there, and of the fuel accounts with the news to her office. If the day is cut in between, which takes more than 30,000 records in a day or two, the archived report lacks those figures. She reads less, never more.
+
+**The harbor sample** saves without the archive. Nobody reads reports there, and its log of cut days is lost as before, which its screen says.
+
+**Measured** once, by a test that is not kept, in a large world without orders, a year of which 30 days are kept: more than 300 parts with about 44 MB. The first save of the whole year took 1.4 s, later ones 25 ms, and 34 ms with one day to write. A page of 100 reports of a leader who had more than 30,000 took 4 ms, the longest 30 ms.
 
 The last page of a run looks back at everything, also at single ships that were sent away. It is right only if nothing of the run was cut, so it needs the archive. The run of the sample ends before any cut.
 
-The line "The newest 100 of 412" comes with part 3. That older days are not kept is said by the journal, the command line and the printed state. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
+The line "The newest 100 of 412" comes after part 3, with the screens. That older days are not kept is said by the journal, the command line and the printed state. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
 Daily and monthly sums of goods come with the economy. When a part may be deleted is for the time when a player can delete saves.

@@ -35,7 +35,7 @@ internal sealed class HistoryPages(CampaignState state, ImmutableList<ClosedDay>
                     var number = learned.Numbers![i];
                     if (number >= place.Below || present.Contains(number)) continue;
                     // News take a day at most. If the day before is lost, so is what happened on it.
-                    if ((part.Find(learned.Events[i]) ?? before?.Find(learned.Events[i]) ?? state.Events.Find(learned.Events[i])) is not { } item) continue;
+                    if ((part.Find(learned.Events[i]) ?? before?.Find(learned.Events[i])) is not { } item) continue;
                     if (newestFirst.Count == most) return new(Oldest(), place, null);
                     newestFirst.Add(show(Known.From(number, item.Id, item.Time, learned.Reasons[i], learned.As[i], delay), item));
                     place = place with { Below = number };
