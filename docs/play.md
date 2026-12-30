@@ -22,6 +22,8 @@ open "build/Harbor Check.app"
 
 The app still has the name of an older sample. It opens the convoy. It has no signature for distribution, so macOS blocks it on other computers.
 
+**Licences**, at the end of the first page, shows the notices of the Godot Engine and .NET. They go with every copy of the app.
+
 ## Play it
 
 1. Choose **Calm passage**. The clock is paused, one minute before the convoy is to sail. The top bar says which nation you lead, where you are, and the time.
@@ -90,6 +92,8 @@ The window can open a [scenario file](../contracts/README.md) of yours, to look 
 ```bash
 bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 ```
+
+**To open it without Terminal,** put the file, named `scenario.json`, into the folder that holds the `saves` folder, beside a `world.json` of your own. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/scenario.json`. If the folder is not there yet, start the program once. Then start the program: the first page has **Your scenario** and says where the file is. You lead the first nation in the file that has a leader. A file named with `--scenario` comes first.
 
 - `4` or **Fastest** passes two days each second, so a year takes about three minutes. `P` stops it at once.
 - `C` or **Reports** lists the days on which merchant ships of yours, or for you, sailed or landed. Open a day for a line for each route, with the goods and when they are due. Only the days that are still on record are there, as a rule the last 30.
