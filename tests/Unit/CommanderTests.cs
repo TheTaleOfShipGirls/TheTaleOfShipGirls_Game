@@ -163,6 +163,7 @@ public class CommanderTests
         // The look-ahead counts with whoever commands now.
         var plan = new CargoPlan(Home, Third, CargoTests.Of(("supplies", 1)), true);
         Assert.Equal(EconomyCodes.ShippingCapacity, campaign.ForecastCargo(Leader, plan)![0].Fails!.Code);
+        Assert.Null(campaign.ForecastCargo(Leader, new CargoPlan(Home, Away, CargoTests.Of(("supplies", 62)), true))![0].Fails);
         At(Give(campaign, new AppointOfficer(Chief, Fleet)), 2 * Day);
         Assert.Equal((62L, 60L, EconomyCodes.ShippingCapacity), campaign.State.Daybook.Unsent.Single() is var x ? (x.Amount!.Value, x.Sent!.Value, x.Code) : default);
         Assert.Contains(campaign.Alerts(Leader, 30), x => x.Kind == AlertKind.SailedShort);
