@@ -1,0 +1,49 @@
+# The look of the window
+
+Part B of [the window's frame](window-frame.md). Part A put the map under everything. This part changes how it looks: a light sea chart, small signs, few names, and one style for every panel. No fact is added that the leader was not told, and no rule changes.
+
+## The map
+
+**Three steps,** counted from the scale at which the whole world fills the window: World below 1.6 times that, Region to 4.5 times, Close above. The nearest is 13.5 times. So a large window does not begin with large signs.
+
+| Points | World | Region | Close |
+| --- | --- | --- | --- |
+| Her station · one with a yard, filled | 7 · 9 | 10 · 12 | 14 · 16 |
+| Another nation's station | 4 | 6 | 10 |
+| Her names | 11: yards, where she is, what is open | 12: all with room | 13 |
+| Other names | None | 11: who trades with her | 12 |
+| A nation's name, by the width of its land | 11 to 18 | to 25 | to 26 |
+| Cargo at sea | A dot, 3 | A hull, 9 by 4 | 13 by 5.5 |
+
+A press still takes the nearest sign within 16 points, and every sign keeps its button for the keys, with its whole name.
+
+**Colours.** Pale sea with a darker band along the coast, thin lines for the degrees, land in the colour of its nation at half strength. Magenta is hers and what is open. No nation gets it. The names have a pale edge, so they can be read on any land.
+
+**Borders** are cut through the middle of each step between the cells of the world file, so no stairs are seen. The rule stands once in `WorldHolders`, where a press asks for the holder, and is repeated in the shader that paints the land. A check in a window compares the two.
+
+**Home waters** fade out, because nobody has drawn a line in the open sea. A press still says whose they are.
+
+**Routes.** From afar only those that her cargo sails now, nearer all of them. The routes of the open station are magenta.
+
+## Panels
+
+One paper, one thin edge, one soft shadow. The bar and the rail are one dark colour. Text is 14, second lines 12, headings and the clock 16, a panel's title 20, the rail 11. Rows and buttons stay 32 high.
+
+## Two things that a real scenario showed
+
+- The bar counts each good of a shipment, the reports count ships, so the same day read "34 sailed" and "23 cargoes sailed". The two get words that tell them apart.
+- At the fastest speed a picture takes 32 to 34 ms with 96 stations. The cause is looked for, and what is found is written down here.
+
+## How it will be proven
+
+| | Criterion | Check |
+| --- | --- | --- |
+| B1 | No sign or name on the map exceeds the table | Unit test over many views, in all three steps |
+| B2 | Text stands out by 4.5 to 1, signs by 3 to 1 | Computed from the colours in the window check |
+| B3 | Neighbours share one border line, and it has no stairs | Unit test of the rule. Pixels compared with it in a window |
+| B4 | One style for every panel | Window check |
+| B5 | The signs of her stations are told from others without colour | A thick ring or a filled disc against a thin one. Looked at |
+
+## Not here
+
+Signs of trouble, alerts, the maps of supply and sea zones, fleets as hulls, ships in port as a number on the map, a scale in the menu.
