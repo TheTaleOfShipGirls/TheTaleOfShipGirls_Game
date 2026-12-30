@@ -244,6 +244,32 @@ public class DatedOrderTests
         Assert.Equal(4, At(campaign, 4 * Day).State.Stores.Sent.Values.Single().Amount);
     }
 
+    /// <summary>One shipment stands already and two more are written, so three are due at that midnight, each once.</summary>
+    [Fact]
+    public void Shipments_that_are_written_sail_with_those_that_stand()
+    {
+        DatedOrder Ship(string id, string good) => Written(id, Leader, 3, null, "Economy", "set-shipment", ("from", "st-a1"), ("to", "st-a2"), ("good", good), ("amount", "4"));
+        var file = World(Ship("or-1", "steel"), Ship("or-2", "iron"));
+        file = file with { Economy = file.Economy! with { Shipments = [new("st-a1", "st-a2", "supplies", 4)] } };
+        var campaign = At(Start(file), 3 * Day);
+        Assert.Equal(12, campaign.State.Stores.Sent.Values.Single().Amount);
+        Assert.Empty(campaign.State.Daybook.Unsent);
+        Assert.Equal(1, campaign.State.Events.All.Count(x => x.Kind == EventKind.CargoSailed && x.Time.Minutes == 3 * Day));
+    }
+
+    /// <summary>Both want the same ships on the same day. The name decides, and not the place in the file.</summary>
+    [Fact]
+    public void Of_two_for_the_same_ships_the_first_name_goes_first()
+    {
+        var home = Visit() with { Id = "or-home", Effect = Visit().Effect with { Values = new Dictionary<string, string>(Visit().Effect.Values) { ["to"] = "st-b2" } } };
+        foreach (var file in new[] { World(home, Visit()), World(Visit(), home) })
+        {
+            var campaign = At(Admit(Start(file)), 10 * Day);
+            Assert.Equal(["or-home"], campaign.State.Written);
+            Assert.Empty(Visits(campaign));
+        }
+    }
+
     [Fact]
     public void Cargo_a_hull_and_an_agreement()
     {
@@ -364,6 +390,18 @@ public class DatedOrderTests
     {
         Assert.Contains(was, order, StringComparison.Ordinal);
         Assert.Equal("ORDERS", Assert.Throws<InvalidDataException>(() => FromFile(order.Replace(was, becomes, StringComparison.Ordinal))).Message);
+    }
+
+    /// <summary>No route leads to the fourth station, and nothing may leave the first one.</summary>
+    [Fact]
+    public void One_without_a_way_or_without_loading_is_refused()
+    {
+        var file = MoveTests.World();
+        Refuse(file with { Orders = [Written("or-1", Leader, 1, null, "Operations", "move-fleet", ("fleet", "fl-a"), ("from", "st-a1"), ("to", "st-a4"))] });
+        file = file with { Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a1" ? x with { ShippingPerDay = 0 } : x)] } };
+        Refuse(file with { Orders = [Written("or-1", Leader, 1, null, "Economy", "send-cargo", ("from", "st-a1"), ("to", "st-a2"), ("good", "steel"), ("amount", "4"))] });
+
+        static void Refuse(ScenarioV2 file) => Assert.Equal("ORDERS", Assert.Throws<InvalidDataException>(() => Start(file)).Message);
     }
 
     [Fact]
