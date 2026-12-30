@@ -1,6 +1,6 @@
 # An order by date
 
-Status: planned, 2026-12-30, nothing built yet. It follows [what a commander changes](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/91).
+Status: built, 2026-12-30. The decision is [ADR-0017](../adr/0017-orders-that-are-written.md). It follows [what a commander changes](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/91).
 
 **Goal.** Until governments plan for themselves, a scenario can let one of them do one thing on its own: from a day on, as soon as it is allowed. The player opens a port to a friend, and the friend's fleet comes.
 
@@ -19,6 +19,10 @@ Status: planned, 2026-12-30, nothing built yet. It follows [what a commander cha
 - **`untilDay`, optional,** is the last day on whose close it is tried. After that it has lapsed, and nothing says so. Without it there is no end. A visit meant for the first weeks should not sail in the second year, when a war has begun or the port was opened for another reason.
 - **A day on which it is not possible leaves no trace.** No refusal is written, or a year of waiting would fill the record. Nobody is told that it waits.
 - **It is carried out in the minute of the close,** after the ships of that minute have landed and before any other order of that minute. From then on it is an order like any other: with a number of its office, in the record, and with news that take their time.
+- **Several on one day** are tried in the order of their identifiers, each on what the one before it left. The place in the file means nothing.
+- **The rules are asked, and not what the leader has heard.** If a port is opened less than a news delay before midnight, her fleet sails before the word of it can have reached her. That is accepted: a player's order finds the present in the same way.
+- **An order that could never be carried out is refused with the file:** no way, no yard, nothing may leave the station, or a fleet of someone else.
+- **All values are texts,** amounts too, as in a written event.
 - **Without `orders`** nothing changes. A scenario in which no days close cannot have any.
 
 | `module` | `command` | Values |
@@ -66,7 +70,7 @@ The order is the one above. News take six hours, and the way takes 30 hours.
 | D8 | An order of `gov-a` is previewed in the last minute of day 10 | The answer is the same as without the written order |
 | D9 | Saved and loaded in any minute around the close of day 10 | The same campaign to the end |
 | D10 | Two effects of which the second is refused | Neither is carried out, and the code is that of the second |
-| D11 | A player gives an order for the same fleet in the same minute | The written one goes first, and the player's is refused as `NO_SHIPS` |
+| D11 | A player gives an order for the same fleet in the same minute | The written one goes first, and the player's is refused as `SHIP_COMMITTED`, as for any two orders of one minute |
 
 ## Tests
 

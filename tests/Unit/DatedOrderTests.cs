@@ -24,6 +24,9 @@ public class DatedOrderTests
 
     internal static ScenarioV2 World(params DatedOrder[] orders) => AccessTests.World() with { Orders = orders.Length == 0 ? null : orders };
 
+    /// <summary>For the stored save: an agreement that is made, and a visit that waits.</summary>
+    internal static ScenarioV2 Saved() => World(Written("or-open", Friend, 2, null, "Government", "admit", ("guest", "gov-a")), Visit(40));
+
     private static Campaign Start(ScenarioV2 file) => Campaign.Start(Scenario.From(file), 7);
 
     private static Campaign At(Campaign campaign, long minute)
