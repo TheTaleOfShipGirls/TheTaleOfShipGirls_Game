@@ -13,7 +13,7 @@ public sealed record CargoOption(string Id, string Name, string Text, bool IsCho
 /// <param name="Standing">What goes that way every day already, or null.</param>
 /// <param name="Results">What the game says that it would do. Empty if it would be refused.</param>
 /// <param name="Refusal">Why it cannot be given, or null.</param>
-public sealed record CargoSheet(CargoDraft Draft, string Title, IReadOnlyList<CargoOption> From, IReadOnlyList<CargoOption> To, IReadOnlyList<CargoOption> Goods,
+public sealed record CargoSheet(CargoDraft Draft, IReadOnlyList<CargoOption> From, IReadOnlyList<CargoOption> To, IReadOnlyList<CargoOption> Goods,
     string Amount, string? Standing, IReadOnlyList<string> Results, string? Refusal);
 
 /// <param name="State">Waiting, Done, Refused or Replaced.</param>
@@ -36,7 +36,8 @@ internal sealed class CargoDesk(LeaderFacts facts, Story story)
     private const int LongEnough = 60;
     /// <summary>A figure in days beyond this is an estimate, and reads like one.</summary>
     private const int Exact = 20;
-    private const int NewestOrders = 30;
+    /// <summary>So many are listed, because what sails every day stands below them.</summary>
+    private const int NewestOrders = 8;
     private readonly long today = CargoDays.DayOf(story.AsOf);
 
     public static bool HasShips(LeaderFacts facts) => facts.World.Economy?.Plan.Shipping is not null;
@@ -68,7 +69,7 @@ internal sealed class CargoDesk(LeaderFacts facts, Story story)
         var would = facts.ForecastCargo([Plan(draft)])?[0];
         var refusal = facts.RefusalOfCargo(Command(draft)) ?? would?.Code;
         var now = Standing(draft);
-        return new(draft, $"Cargo for {story.NameOf(to)}",
+        return new(draft,
             [.. senders.Select(x => new CargoOption(x.Id, story.NameOf(x.Id), $"{x.Miles} nmi. {Spare(x.Id, good)}{(facts.RefusalOfCargo(Command(draft with { From = x.Id })) is { } code ? $" {Refusal(code)}" : "")}", x.Id == draft.From, draft with { From = x.Id }))],
             [.. Receivers(draft.From).Select(x => new CargoOption(x.Id, story.NameOf(x.Id), $"{x.Miles} nmi. {(facts.IsOwnStation(x.Id) ? "Yours" : story.NameOf(facts.World.Stations.Single(y => y.Id == x.Id).Government))}.", x.Id == to, draft with { To = x.Id }))],
             [.. from.Goods.Where(x => x.Stock > 0 || x.Good == good).OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => new CargoOption(x.Good, x.Name, Spare(draft.From, x.Good), x.Good == good, draft with { Good = x.Good }))],

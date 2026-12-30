@@ -28,7 +28,7 @@ It opens from a station's page, at the right, in the place of the page. The figu
 | Another nation's | **Send cargo here** | This port receives |
 
 ```
-Cargo for Saltmere                        Back (Esc)
+Cargo                                     Back (Esc)
   From    > Amber Quay   240 nmi. 90 t to spare.
   To      > Saltmere     240 nmi. Yours.
   Goods   > Supplies     90 t to spare.
@@ -78,8 +78,8 @@ The core's codes in words, with what can be done.
 
 A button on the rail and a window at the left, two parts:
 
-1. **Every day.** What stands, by sender, each with **Change**, which opens the sheet, and **End**. After it: "What is at sea still lands."
-2. **Given.** What waits for the next minute, and what was refused since, with the reason. An order that was refused is also a line of news that stays until it is dismissed.
+1. **Given.** What waits for the next minute, and what was refused since, with the reason. An order that was refused is also a line of news that stays until it is dismissed. The newest eight are listed.
+2. **Every day.** What stands, by sender, each with **Change**, which opens the sheet, and **End**. After it: "What is at sea still lands."
 
 ## Saving
 

@@ -14,7 +14,7 @@ internal sealed partial class ConvoyCheck
         // The clock runs when the sheet opens, and goes on when it closes.
         await Press(Key.Key1);
         await (byKeyboard ? Press(Key.B) : Use("order-BringCargo"));
-        Expect(Says($"Cargo for {LongName}") && Has("cargo-give") && scene.Pacer.Rate == 0, "the sheet for cargo opens in the place of the page, and the clock stands");
+        Expect(TextsOf("cargo-to").Contains(LongName, StringComparison.Ordinal) && !IsOff("cargo-give") && scene.Pacer.Rate == 0, "the sheet for cargo opens in the place of the page, and the clock stands");
         Expect(!Says("Uses 7 a day"), "the page of the port is not under it");
         await Look("cargo-1-sheet");
         await Press(Key.Escape);
@@ -45,14 +45,14 @@ internal sealed partial class ConvoyCheck
         Expect(AmountOf() == 9 && !IsOff("cargo-give") && Says("It lands on Day ") && Says(" then has supplies for "), "nine can be sent, and the sheet says what it would do");
         await Look("cargo-3-once");
         await Use("cargo-give");
-        Expect(!Has("cargo-give") && Says("Uses 7 a day") && NewsText().StartsWith("Ordered: Supplies 9 t from Harbour 13 to ", StringComparison.Ordinal), $"the order is given and the page is back, not {NewsText()}");
+        Expect(!Has("cargo-give") && Says("Uses 7 a day") && NewsText().StartsWith("Ordered. ", StringComparison.Ordinal), $"the order is given and the page is back, not {NewsText()}");
         scene.Step(1);
         await Frames(2);
         Expect(Says("One cargo from Harbour 13: Supplies 9 t."), "a minute later it is on its way");
 
         // Every day.
         await (byKeyboard ? Press(Key.S) : Use("order-SendCargo"));
-        Expect(Has("cargo-give") && !Says($"Cargo for {LongName}"), "S sends from here");
+        Expect(Has("cargo-give") && TextsOf("cargo-from").Contains(LongName, StringComparison.Ordinal), "S sends from here");
         // Its neighbour on the way there.
         await Use("cargo-to");
         await Use("cargo-to-st-4");

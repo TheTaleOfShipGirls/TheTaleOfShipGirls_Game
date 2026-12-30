@@ -97,9 +97,11 @@ public partial class Convoy
             Row(Kind("cargo-daily", "Every day", true), Kind("cargo-once", "Once", false)),
             sheet.Standing is null ? null : Say(sheet.Standing, "Quiet"),
             Say("What it would do", "Heading"),
-            new VBoxContainer().Keyed("cargo-results").Wide().With(sheet.Refusal is { } no ? [Say(no, "Warning")] : sheet.Results.Select(x => Say(x))),
-            Press("cargo-give", draft.IsDaily ? "Send this every day" : "Send this once", () => GiveCargo(draft), isOff: sheet.Refusal is not null));
-        return Beside(Sheet("panel", sheet.Title, height, PanelWidth, form));
+            new VBoxContainer().Keyed("cargo-results").Wide().With(sheet.Refusal is { } no ? [Say(no, "Warning")] : sheet.Results.Select(x => Say(x))));
+        // Below the part that scrolls, so that it is always in sight.
+        var view = Sheet("panel", "Cargo", height - Target - Gap, PanelWidth, form);
+        view.GetChild(0).AddChild(Press("cargo-give", draft.IsDaily ? "Send this every day" : "Send this once", () => GiveCargo(draft), isOff: sheet.Refusal is not null));
+        return Beside(view);
 
         void Field(string key, string label, IReadOnlyList<CargoOption> options)
         {
@@ -136,9 +138,9 @@ public partial class Convoy
             Refresh();
             return;
         }
-        var ordered = Watch.CargoOrders.Given[0].What;
         Back();
-        Answer($"Ordered: {ordered}. {(speed == 0 ? "It is carried out in the first minute after the pause." : "It is carried out in the next minute.")}");
+        // Names can be long, and the window of the orders has them.
+        Answer($"Ordered. {(speed == 0 ? "It is carried out as soon as the clock runs." : "It is carried out in the next minute.")}");
         Refresh();
     }
 
@@ -146,7 +148,14 @@ public partial class Convoy
     private List<Control> CargoOrdersView()
     {
         var orders = Watch!.CargoOrders;
-        List<Control> content = [Say("Every day", "Heading")];
+        List<Control> content = [Say("Given", "Heading")];
+        if (orders.Given.Count == 0) content.Add(Say("You have given no order yet. The page of a station has buttons for cargo.", "Quiet"));
+        foreach (var x in orders.Given)
+        {
+            content.Add(Say($"{x.State}   {x.What}").Keyed($"given-{x.Key}"));
+            content.Add(x.Why is null ? Say(x.Given, "Quiet") : Say($"{x.Given}. {x.Why}", "Warning"));
+        }
+        content.Add(Say("Every day", "Heading"));
         if (orders.Daily.Count == 0) content.Add(Say("Nothing is sent every day.", "Quiet"));
         foreach (var from in orders.Daily.GroupBy(x => x.From))
         {
@@ -156,13 +165,6 @@ public partial class Convoy
                 content.Add(Row(Say(x.What).Wide(), Press($"daily-change-{x.Key}", "Change", () => Follow(new(Place.CargoOrder, x.Key, ""))), Press($"daily-end-{x.Key}", "End", () => EndCargo(x), isOff: x.Waits is not null)));
                 if (x.Waits is not null) content.Add(Say(x.Waits, "Quiet"));
             }
-        }
-        content.Add(Say("Given", "Heading"));
-        if (orders.Given.Count == 0) content.Add(Say("You have given no order yet. The page of a station has buttons for cargo.", "Quiet"));
-        foreach (var x in orders.Given)
-        {
-            content.Add(Say($"{x.State}   {x.What}").Keyed($"given-{x.Key}"));
-            content.Add(x.Why is null ? Say(x.Given, "Quiet") : Say($"{x.Given}. {x.Why}", "Warning"));
         }
         return content;
     }

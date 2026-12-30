@@ -125,7 +125,7 @@ public class CargoSheetTests
             });
             ToMinute(run, 2 * 1440);
             return [.. new[] { run.CargoTo(Haven)!, run.CargoTo(Salt)!, run.CargoFrom(Quay)!, new(Quay, Haven, "supplies", 20, false) }.Select(run.SheetOf)
-                .SelectMany(x => new[] { x.Draft.ToString(), x.Title, x.Refusal ?? "" }.Concat(x.Results).Concat(x.From.Concat(x.To).Concat(x.Goods).Select(y => y.Text)))];
+                .SelectMany(x => new[] { x.Draft.ToString(), x.Refusal ?? "" }.Concat(x.Results).Concat(x.From.Concat(x.To).Concat(x.Goods).Select(y => y.Text)))];
         }
         Assert.Equal(Words(200), Words(0));
     }
