@@ -29,6 +29,7 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
 
     private string? Refusal(CampaignState found, SimTime next, Office asking, CargoPlan plan)
     {
+        if (plan is not { Goods: not null }) return OrderCodes.Amount;
         if (!found.Stores.Stations.ContainsKey(plan.From) || !found.Stores.Stations.ContainsKey(plan.To)) return OrderCodes.UnknownStation;
         var isLeader = asking.Kind == OfficeKind.Leader;
         if (isLeader ? asking.Government != offices.GovernmentOf(plan.From) : asking.Id != offices.PostOf(plan.From.Value)) return OrderCodes.NotAuthorized;
@@ -42,16 +43,13 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
         var with = Play(ahead, plan, next);
         var (from, to, last) = (plan.From, plan.To, ahead.Stores.Day + Days);
         var way = cargo.WayTo(ahead.Stores, from, to);
-        // A daily shipment sails for the first time after the close of the day that is open.
-        var lands = (plan.IsDaily ? (ahead.Stores.Day + 1) * SimTime.MinutesPerDay : next.Minutes) + way.Minutes;
-        var firstDay = (lands + SimTime.MinutesPerDay - 1) / SimTime.MinutesPerDay;
-        var isEnd = plan.Goods.Amounts.Values.All(x => x == 0);
+        var landings = plan.Goods.Amounts.Where(x => x.Value > 0).ToDictionary(x => x.Key, x => Landing(x.Key), StringComparer.Ordinal);
         // Only a leader knows what the receiver has.
         var knowsReceiver = asking.Kind == OfficeKind.Leader && ahead.Own.Contains(to);
         // Those of the order itself are answered apart.
         var others = ahead.Stores.ShipmentsFrom(from).Where(x => !(plan.IsDaily && x.To == to.Value && plan.Goods.Amounts.ContainsKey(x.Good)));
-        return new(null, isEnd ? null : firstDay,
-            knowsReceiver ? [.. plan.Goods.Amounts.Keys.Select(good => new GoodForecast(good, FirstShort(without, to, good), with.Shorts(to, good).Cast<long?>().FirstOrDefault(x => (isEnd || x >= firstDay) && x <= last)))] : [],
+        return new(null, landings.Values.Min(),
+            knowsReceiver ? [.. plan.Goods.Amounts.Keys.Select(good => new GoodForecast(good, FirstShort(without, to, good), landings.GetValueOrDefault(good) is { } lands ? with.Shorts(to, good).Cast<long?>().FirstOrDefault(x => x >= lands && x <= last) : FirstShort(with, to, good)))] : [],
             !plan.IsDaily ? null : plan.Goods.Amounts.Where(x => x.Value > 0).SelectMany(x => with.Stops(from, to, x.Key).Where(y => y.Day <= last).Take(1).Select(y => new ShipmentStop(y.Day, x.Key, y.Code)))
                 .OrderBy(x => x.Day).ThenBy(x => x.Good, StringComparer.Ordinal).FirstOrDefault(),
             [.. ahead.Stores.Rules.Goods.Select(good => new GoodForecast(good, FirstShort(without, from, good), FirstShort(with, from, good))).Where(x => x is not { Without: null, With: null })],
@@ -59,6 +57,10 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
             knowsReceiver ? [.. ahead.Stores.ShipmentsFrom(to).Where(x => FirstStop(without, x) is not null || FirstStop(with, x) is not null)
                 .Select(x => new ShipmentRecovery(new(x.To), x.Good, x.Amount, InFull(without, x), InFull(with, x)))] : [],
             [.. Unknown()], HasMoreUnknown());
+
+        // A daily shipment may wait for its first sailing until the sender has something to spare.
+        long? Landing(string good) => (plan.IsDaily ? with.FirstSailing(from, to, good) * SimTime.MinutesPerDay : next.Minutes) is { } sails
+            && (sails + way.Minutes + SimTime.MinutesPerDay - 1) / SimTime.MinutesPerDay is var day && day <= last ? day : null;
 
         long? FirstShort(Run run, StationId station, string good) => ahead.Short.TryGetValue((station, good), out var since) ? since
             : run.Shorts(station, good).Cast<long?>().FirstOrDefault(x => x <= last);
@@ -98,7 +100,7 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
             };
         var (outlook, run) = (ahead.Start(cargo, Days + Stretch), new Run());
         if (plan is { IsDaily: false }) outlook.Send(ahead.Stores, plan.From, cargo.WayTo(ahead.Stores, plan.From, plan.To), plan.Goods, next);
-        outlook.Play(ahead.Laid, run.Short, run.Stop);
+        outlook.Play(ahead.Laid, run.Short, run.Stop, run.Sail);
         return run;
     }
 
@@ -108,9 +110,15 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
         private readonly Dictionary<(StationId, string), List<long>> shorts = [];
         private readonly Dictionary<(StationId, StationId, string), List<(long Day, string Code)>> stops = [];
 
+        private readonly Dictionary<(StationId, StationId, string), long> sailings = [];
+
         public void Short(long day, StationId station, string good) => Of(shorts, (station, good)).Add(day);
         public void Stop(long day, StationId from, StationId to, string good, string code) => Of(stops, (from, to, good)).Add((day, code));
 
+        public void Sail(long day, StationId from, StationId to, string good) => sailings.TryAdd((from, to, good), day);
+
+        /// <summary>The first day after whose close some of it sailed.</summary>
+        public long? FirstSailing(StationId from, StationId to, string good) => sailings.TryGetValue((from, to, good), out var day) ? day : null;
         public IReadOnlyList<long> Shorts(StationId station, string good) => shorts.GetValueOrDefault((station, good)) ?? [];
         /// <summary>The days after whose close the shipment did not sail in full.</summary>
         public IReadOnlyList<(long Day, string Code)> Stops(StationId from, StationId to, string good) => stops.GetValueOrDefault((from, to, good)) ?? [];

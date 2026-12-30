@@ -141,7 +141,7 @@ public sealed record CargoPlan(StationId From, StationId To, GoodAmounts Goods, 
 /// something happens, and null means not within the year. "Without" is without the order.
 /// </summary>
 /// <param name="Code">Why the order would be refused. Then nothing else is said. A daily one is refused only for its way and its amounts, because its stock is asked at each midnight.</param>
-/// <param name="Lands">The day with whose close the first cargo is there. Null for an order that only ends shipments.</param>
+/// <param name="Lands">The day with whose close the first cargo is there. A daily one may first wait until the sender has something to spare. Null if none lands within the year, as for an order that only ends shipments.</param>
 /// <param name="Receiver">For each good of the order. Empty if the office may not know what the receiver has.</param>
 /// <param name="Fails">When a daily shipment first does not sail in full. Null for a single cargo.</param>
 /// <param name="Sender">For each good that the sender lacks within the year, without the order or with it.</param>
@@ -154,7 +154,7 @@ public sealed record CargoForecast(string? Code, long? Lands, IReadOnlyList<Good
 
 /// <summary>The first day on which a station is short of a good.</summary>
 /// <param name="Without">It can be past, if the station is short already.</param>
-/// <param name="With">For a receiver from the day on which the first cargo is there. Until then nothing changes.</param>
+/// <param name="With">For a receiver from the day on which the first cargo of this good is there. Until then nothing changes. If none comes, as without a limit.</param>
 public sealed record GoodForecast(string Good, long? Without, long? With);
 /// <param name="Code">As in an <see cref="UnsentReading"/>.</param>
 public sealed record ShipmentStop(long Day, string Good, string Code);

@@ -190,7 +190,7 @@ public sealed class ForecastTests
         (CargoPlan, string)[] refused =
         [
             (Once(Away, 21), EconomyCodes.CargoReserve), (Once(Away, 61), EconomyCodes.ShippingCapacity), (Once(Home, 1), OrderCodes.AlreadyThere), (Once(new("st-x"), 1), OrderCodes.UnknownStation),
-            (Daily(Home, 1), OrderCodes.AlreadyThere), (Daily(Away, -1), OrderCodes.Amount), (new(Home, Away, new([]), true), OrderCodes.Amount), (new(Home, Away, new([]), false), OrderCodes.Amount), (Daily(Away, 1, "tea"), EconomyCodes.UnknownGood)
+            (Daily(Home, 1), OrderCodes.AlreadyThere), (Daily(Away, -1), OrderCodes.Amount), (new(Home, Away, new([]), true), OrderCodes.Amount), (new(Home, Away, new([]), false), OrderCodes.Amount), (new(Home, Away, null!, true), OrderCodes.Amount), (null!, OrderCodes.Amount), (Daily(Away, 1, "tea"), EconomyCodes.UnknownGood)
         ];
         Assert.All(refused, x => Assert.Equal(Text(ForecastRules.Refused(x.Item2)), Text(Ask(campaign, x.Item1))));
         // One bad order says nothing about the others, and too little for one day refuses no daily one.
@@ -262,7 +262,7 @@ public sealed class ForecastTests
                 if (answer.Code is not null) continue;
                 asked++;
                 if ((campaign.Now.Minutes + 1) % Day == 0) midnight++;
-                var expected = Expected(plan, campaign.Now.Minutes, Real(Campaign.Load(world, save), null), Real(Campaign.Load(world, save), plan), Campaign.Load(world, save));
+                var expected = Expected(plan, Real(Campaign.Load(world, save), null), Real(Campaign.Load(world, save), plan), Campaign.Load(world, save));
                 Assert.Equal(expected, Text(answer));
                 shorts += answer.Receiver.Count(x => x.With is not null);
                 stops += answer.SenderShipments.Count(x => x.With is not null) + (answer.Fails is null ? 0 : 1);
@@ -274,35 +274,37 @@ public sealed class ForecastTests
     }
 
     /// <summary>Every day on which something is short, and every shipment that left something behind.</summary>
-    private static (ILookup<(string, string), long> Short, ILookup<(string, string, string), (long Day, string Code)> Left, long First) Real(Campaign campaign, CargoPlan? plan)
+    private static (ILookup<(string, string), long> Short, ILookup<(string, string, string), (long Day, string Code)> Left, long First, Dictionary<string, long> Lands) Real(Campaign campaign, CargoPlan? plan)
     {
         var first = campaign.Now.Minutes / Day + 1;
         if (plan is not null)
             foreach (var command in plan.IsDaily ? plan.Goods.Amounts.Select(x => (Command)new SetShipment(plan.From, plan.To, x.Key, x.Value)) : [new SendCargo(plan.From, plan.To, plan.Goods)])
                 Give(campaign, "po-a" + plan.From.Value[^1], command);
+        var (asked, lands) = (campaign.Now, new Dictionary<string, long>());
         var (shorts, left) = (new List<(string, string, long)>(), new List<(string, string, string, long, string)>());
         for (var day = first; day < first + 395; day++)
         {
             At(campaign, day * Day);
             shorts.AddRange(campaign.State.Daybook.Troubles.Where(x => x.Code == EconomyCodes.Short).Select(x => (x.Station, x.Good, day)));
+            // The order acts before any shipment, so its own cargo is the first.
+            if (plan is not null)
+                foreach (var sailed in campaign.State.Events.All.Where(x => x.Kind == EventKind.CargoSailed && x.Time > asked && (x.Facts.From, x.Facts.To) == (plan.From.Value, plan.To.Value)))
+                    foreach (var good in sailed.Facts.Goods!.Amounts.Keys) lands.TryAdd(good, (long)Math.Ceiling(sailed.Facts.Planned!.Value.Minutes / (decimal)Day));
             left.AddRange(campaign.State.Daybook.Unsent.Where(x => x.Day == day).Select(x => (x.From, x.To, x.Good, day, x.Code)));
         }
-        return (shorts.ToLookup(x => (x.Item1, x.Item2), x => x.Item3), left.ToLookup(x => (x.Item1, x.Item2, x.Item3), x => (x.Item4, x.Item5)), first);
+        return (shorts.ToLookup(x => (x.Item1, x.Item2), x => x.Item3), left.ToLookup(x => (x.Item1, x.Item2, x.Item3), x => (x.Item4, x.Item5)), first, lands);
     }
 
     /// <summary>The answer worked out again, from what happened.</summary>
-    private static string Expected(CargoPlan plan, long now, (ILookup<(string, string), long> Short, ILookup<(string, string, string), (long Day, string Code)> Left, long First) without,
-        (ILookup<(string, string), long> Short, ILookup<(string, string, string), (long Day, string Code)> Left, long First) with, Campaign start)
+    private static string Expected(CargoPlan plan, (ILookup<(string, string), long> Short, ILookup<(string, string, string), (long Day, string Code)> Left, long First, Dictionary<string, long>) without,
+        (ILookup<(string, string), long> Short, ILookup<(string, string, string), (long Day, string Code)> Left, long First, Dictionary<string, long> Lands) with, Campaign start)
     {
         var (from, to, first, last) = (plan.From.Value, plan.To.Value, without.First, without.First + 364);
-        var miles = from == Home.Value || to == Home.Value ? 240 : 480;
-        var landing = (plan.IsDaily ? first * Day : now + 1) + miles * 60 / 8;
-        var lands = (long)Math.Ceiling(landing / (decimal)Day);
-        var ends = plan.Goods.Amounts.Values.All(x => x == 0);
+        var lands = plan.Goods.Amounts.Where(x => x.Value > 0 && with.Lands.TryGetValue(x.Key, out var day) && day <= last).ToDictionary(x => x.Key, x => with.Lands[x.Key]);
         var troubles = start.State.Daybook.Troubles.Where(x => x.Code == EconomyCodes.Short).ToDictionary(x => (x.Station, x.Good), x => x.Since);
         var standing = start.State.Stores.Shipments.Values.SelectMany(x => x).ToList();
-        return Text(new(null, ends ? null : lands,
-            [.. plan.Goods.Amounts.Keys.Select(x => new GoodForecast(x, FirstShort(without.Short, to, x), Year(with.Short[(to, x)].Where(day => ends || day >= lands))))],
+        return Text(new(null, lands.Count == 0 ? null : lands.Values.Min(),
+            [.. plan.Goods.Amounts.Keys.Select(x => new GoodForecast(x, FirstShort(without.Short, to, x), lands.TryGetValue(x, out var there) ? Year(with.Short[(to, x)].Where(day => day >= there)) : FirstShort(with.Short, to, x)))],
             !plan.IsDaily ? null : plan.Goods.Amounts.Where(x => x.Value > 0).SelectMany(x => with.Left[(from, to, x.Key)].Select(y => new ShipmentStop(y.Day, x.Key, y.Code))).Where(x => x.Day <= last).OrderBy(x => x.Day).ThenBy(x => x.Good, StringComparer.Ordinal).FirstOrDefault(),
             [.. new[] { "essence", "fuel", "iron", "steel", "supplies" }.Select(x => new GoodForecast(x, FirstShort(without.Short, from, x), FirstShort(with.Short, from, x))).Where(x => x.Without is not null || x.With is not null)],
             [.. standing.Where(x => x.From == from && !(plan.IsDaily && x.To == to && plan.Goods.Amounts.ContainsKey(x.Good)))
@@ -375,6 +377,56 @@ public sealed class ForecastTests
         Assert.Null(Ask(campaign, plan).Code);
         Assert.Equal(EconomyCodes.CargoReserve, Ask(campaign, plan, Harbor).Code);
         Assert.Equal(EconomyCodes.CargoReserve, Ask(At(campaign, 900), plan).Code);
+    }
+
+    /// <summary>The yard gains 5 a day and has to have 80 before it may send. It opens with 30. The first 5 are not enough for a day of 7.</summary>
+    [Theory]
+    [InlineData(80, 13, 13)]
+    [InlineData(1_000_000, null, 12)]
+    public void A_daily_shipment_lands_only_after_it_could_sail(long reserve, int? lands, int shortFrom)
+    {
+        var campaign = At(Give(Start(World(0, 5)), Yard, new SetReserve(Home, "supplies", reserve)), 1);
+        var answer = Ask(campaign, Daily(Away, 5));
+        Assert.Equal((lands, new(1, "supplies", EconomyCodes.CargoReserve)), (answer.Lands, answer.Fails));
+        Assert.Equal([new("supplies", 12, shortFrom)], answer.Receiver);
+    }
+
+    /// <summary>50 land in the minute in which the order acts, and it sends them on.</summary>
+    [Fact]
+    public void What_lands_in_the_minute_of_the_order_can_be_sent_on()
+    {
+        var campaign = Start(World(100, shipments: Ship(Away, Third, 2)));
+        Give(campaign, Yard, Send(Home, Away, 50));
+        var lands = campaign.Now.Minutes + 1 + 1800;
+        At(campaign, lands - 1);
+        var world = Scenario.From(World(100, shipments: Ship(Away, Third, 2)));
+        var plan = Once(Home, 100) with { From = Away };
+        var before = Ask(campaign, plan);
+        Assert.Null(before.Code);
+        Assert.Equal(Expected(plan, Real(Campaign.Load(world, campaign.Save()), null), Real(Campaign.Load(world, campaign.Save()), plan), campaign), Text(before));
+    }
+
+    private static SendCargo Send(StationId from, StationId to, long supplies) => new(from, to, CargoTests.Of(("supplies", supplies)));
+
+    /// <summary>The port gives all its supplies away and is short with the next close. The leader hears of both a day later.</summary>
+    [Fact]
+    public void A_shortage_that_was_not_heard_shows_nowhere()
+    {
+        Campaign Play(bool changes)
+        {
+            var campaign = At(Start(World(300, 4, delay: 1440)), Day - 100);
+            if (changes)
+            {
+                At(Give(campaign, Harbor, new SetReserve(Away, "supplies", 0)), Day - 99);
+                Give(campaign, Harbor, Send(Away, Third, 80));
+            }
+            return At(campaign, Day + 100);
+        }
+        string Told(Campaign campaign) => string.Join("\n", campaign.ForecastCargo(Leader, Daily(Away, 5), new(Away, Third, CargoTests.Of(("fuel", 5)), true))!.Select(Text).Append(string.Join(", ", campaign.ShortDays(Leader, Away)!)));
+        var (one, other) = (Play(false), Play(true));
+        Assert.Contains(other.State.Daybook.Troubles, x => x.Station == Away.Value && x.Code == EconomyCodes.Short);
+        Assert.Equal(Told(one), Told(other));
+        Assert.NotEqual(Told(At(one, 3 * Day)), Told(At(other, 3 * Day)));
     }
 
     /// <summary>What the leader has not heard changes no answer, and what she has heard does.</summary>

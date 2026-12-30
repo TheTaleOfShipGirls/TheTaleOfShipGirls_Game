@@ -42,7 +42,7 @@ public sealed record Daybook
     public ImmutableList<ShipmentChange> ShipmentChanges { get; init; } = [];
 
     /// <summary>
-    /// Shipments that sent nothing after the last close, by station and then in the order of their turns. Where news take time, those of
+    /// Shipments that sent less than they were set to after the last close, by station and then in the order of their turns. Where news take time, those of
     /// the close before come first. No event says it, because a large world would have many each day.
     /// </summary>
     public ImmutableList<UnsentShipment> Unsent { get; init; } = [];

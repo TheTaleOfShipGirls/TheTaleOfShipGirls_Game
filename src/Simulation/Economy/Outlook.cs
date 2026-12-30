@@ -68,15 +68,21 @@ internal sealed class Outlook
         else Take(places[NumberOf(from)], sent, now.Minutes);
     }
 
+    /// <summary>It can take what lands later on the same day. See <see cref="Settle"/>.</summary>
     private void Take(Place from, Turn sent, long minute)
     {
-        from.Stock[shipGood] = Math.Max(0, from.Stock[shipGood] - sent.Fuel);
+        from.Stock[shipGood] -= sent.Fuel;
         foreach (var (good, amount) in sent.Goods)
         {
-            // Whoever has not heard everything can count on less than there is.
-            from.Stock[good] = Math.Max(0, from.Stock[good] - amount);
+            from.Stock[good] -= amount;
             Land(minute + sent.Minutes, sent.To, good, amount);
         }
+    }
+
+    /// <summary>Whoever has not heard everything can count on less than an order takes. Then there is nothing left, and not less.</summary>
+    private static void Settle(Place place)
+    {
+        for (var good = 0; good < place.Stock.Length; good++) place.Stock[good] = Math.Max(0, place.Stock[good]);
     }
 
     /// <summary>What lands in the minute of a close comes before it.</summary>
@@ -89,13 +95,16 @@ internal sealed class Outlook
     /// <param name="laid">Hulls, and the day whose close is the first to work on each.</param>
     /// <param name="onShort">The day, the station and the good that it lacks.</param>
     /// <param name="onStop">The day after whose close a shipment did not sail in full, from where, where to, the good, and why. The codes are those of <see cref="Stores.Due"/>.</param>
-    public void Play(IReadOnlyCollection<(StationId Station, long Day, YardJob Job)> laid, Action<long, StationId, string> onShort, Action<long, StationId, StationId, string, string>? onStop = null)
+    /// <param name="onSail">The day after whose close some of a shipment sails, from where, where to, and the good.</param>
+    public void Play(IReadOnlyCollection<(StationId Station, long Day, YardJob Job)> laid, Action<long, StationId, string> onShort, Action<long, StationId, StationId, string, string>? onStop = null,
+        Action<long, StationId, StationId, string>? onSail = null)
     {
         var notes = new List<DayNote>();
         for (var index = 0; index < landings.Length; index++)
         {
             var day = first + index;
             foreach (var (place, good, amount) in landings[index]) places[place].Stock[good] += amount;
+            if (index == 0) foreach (var place in places) Settle(place);
             foreach (var (station, _, job) in laid.Where(x => x.Day == day)) places[NumberOf(station)].Job = job;
             for (var place = 0; place < places.Length; place++)
             {
@@ -103,12 +112,16 @@ internal sealed class Outlook
                 places[place].Work.Do(places[place].Stock, ref places[place].Job, notes);
                 foreach (var note in notes) if (note.Code == EconomyCodes.Short) onShort(day, ids[place], note.Good!);
             }
-            if (index == 0 && ordered is { } order) Take(order.From, order.Sent, day * SimTime.MinutesPerDay);
-            for (var place = 0; place < places.Length; place++) Send(place, day, onStop);
+            if (index == 0 && ordered is { } order)
+            {
+                Take(order.From, order.Sent, day * SimTime.MinutesPerDay);
+                Settle(order.From);
+            }
+            for (var place = 0; place < places.Length; place++) Send(place, day, onStop, onSail);
         }
     }
 
-    private void Send(int number, long day, Action<long, StationId, StationId, string, string>? onStop)
+    private void Send(int number, long day, Action<long, StationId, StationId, string, string>? onStop, Action<long, StationId, StationId, string>? onSail)
     {
         var (from, midnight) = (places[number], day * SimTime.MinutesPerDay);
         var served = day == first && ordered is { } order && order.From == from ? order.Sent : null;
@@ -127,6 +140,7 @@ internal sealed class Outlook
                 var amount = Math.Min(Math.Min(wanted, room), free);
                 if (amount < wanted && onStop is not null) onStop(day, ids[number], ids[turn.To], goods[good], room <= 0 || room <= free ? EconomyCodes.ShippingCapacity : EconomyCodes.CargoReserve);
                 if (amount <= 0) continue;
+                onSail?.Invoke(day, ids[number], ids[turn.To], goods[good]);
                 from.Stock[good] -= amount;
                 room -= amount;
                 Land(midnight + turn.Minutes, turn.To, good, amount);
