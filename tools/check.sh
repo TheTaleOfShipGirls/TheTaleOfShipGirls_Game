@@ -3,6 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # One whole check at a time on one computer, whoever started it. CHECK_TURN=off does not wait.
 [[ -n ${CHECK_TURN:-}${CI:-} ]] || exec python3 -B tools/turn.py 'The check of the game' bash tools/check.sh
+# Which commit this is, because a folder that is used again may hold an old one.
+commit() { git rev-parse HEAD 2>/dev/null || echo 'no commit'; }
+changed() { git status --porcelain 2>/dev/null | wc -l | tr -d ' ' || true; }
+checked=$(commit)
+echo "Checking $checked with $(changed) changed files."
 # The parts below use one build and write only to temporary folders, so they run at the same time. ONE_BY_ONE=1 runs them
 # one after another, for a machine that is short of cores. Each keeps its output and shows it whole when all are done.
 names=() jobs=() out=$(mktemp -d) home= hang=
@@ -88,3 +93,5 @@ for i in "${!jobs[@]}"; do
 done
 jobs=()
 ((${#failed[@]} == 0)) || { echo "Failed: ${failed[*]}" >&2; exit 1; }
+[[ $(commit) == "$checked" ]] || { echo "The folder went from $checked to $(commit) during the check." >&2; exit 1; }
+echo "Checked $checked with $(changed) changed files."
