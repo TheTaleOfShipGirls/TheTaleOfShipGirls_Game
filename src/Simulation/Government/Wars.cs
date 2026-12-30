@@ -26,7 +26,10 @@ internal sealed record Wars
     /// <summary>The same at an earlier time.</summary>
     public bool AreEnemies(string one, string other, SimTime then) => !Since.IsEmpty && Since.TryGetValue(KeyOf(one, other), out var since) && since <= then.Minutes;
 
-    public long SinceDay(string one, string other) => Since[KeyOf(one, other)] / SimTime.MinutesPerDay + 1;
+    /// <summary>Its first minute. They are enemies.</summary>
+    public SimTime Began(string one, string other) => new(Since[KeyOf(one, other)]);
+
+    public long SinceDay(string one, string other) => Began(one, other).Minutes / SimTime.MinutesPerDay + 1;
 
     /// <summary>Day 1 begins in minute 0.</summary>
     private static long StartOf(int day) => (day - 1L) * SimTime.MinutesPerDay;

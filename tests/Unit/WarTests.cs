@@ -304,6 +304,53 @@ public class WarTests
         Assert.Empty(At(gone, 3 * Day).Moves(Leader, Own, X)!.Ships);
     }
 
+    /// <summary>The war has begun when she docks, so her way home begins then.</summary>
+    [Fact]
+    public void A_leader_without_news_knows_when_she_is_home()
+    {
+        // 200 minutes home.
+        var file = World(2, 1440, Ours);
+        file = file with { Routes = [.. file.Routes.Where(x => (x.From, x.To) != ("st-b1", "st-a1")), new("st-b1", "st-a1", 40)] };
+        var campaign = Give(Start(file), FleetPost, Send(X));
+        // She docks at 2,401 and at 2,601. An order that is given in the minute before finds her there.
+        foreach (var (minute, isHome) in new[] { (2401, false), (2599, false), (2600, true), (2601, true), (3000, true) })
+        {
+            Assert.Equal(isHome, At(campaign, minute).Moves(Leader, Own, A)!.Ships.Contains(Ship));
+            Assert.Equal(isHome ? null : OrderCodes.UnderWay, Asked(campaign, Send(B), FleetPost, Leader));
+        }
+    }
+
+    /// <summary>
+    /// She was in that port when the leader last heard, and her fleet's office sent her off without a word reaching the leader. Whatever
+    /// she did, every answer is the one for a ship that stayed until the war began.
+    /// </summary>
+    [Fact]
+    public void A_leader_without_news_does_not_learn_where_she_went_instead()
+    {
+        var file = World(4, 1440, Ours, new("gov-c", "gov-a"));
+        file = file with { Routes = [.. file.Routes.Where(x => (x.From, x.To) != ("st-b1", "st-c1")), new("st-b1", "st-c1", 40), new("st-b1", "st-a2", 40)] };
+        (long, Command)[][] moves = [[(400, Send(C))], [(400, new StayAt(Own, X, Y, 5))], [(400, Send(B)), (100, Send(A))]];
+        var minutes = new[] { 0L, 100, 198, 199, 200, 201, 900, 1039 };
+        var stayed = Answers([]);
+        // Home is 200 minutes away, and she is counted there from the minute before on, as every ship that lands.
+        Assert.Equal([0, 0, 0, 1, 1, 1, 1, 1], stayed.Select(x => x.Ships));
+        foreach (var orders in moves) Assert.Equal(stayed, Answers(orders));
+
+        (int Ships, string Codes)[] Answers((long Before, Command Command)[] orders)
+        {
+            var campaign = Give(Start(file), FleetPost, Send(X));
+            foreach (var (before, command) in orders) Give(At(campaign, 3 * Day - before), FleetPost, command);
+            return [.. minutes.Select(minute =>
+            {
+                At(campaign, 3 * Day + minute);
+                Command[] asked = [Send(A), Send(B), Send(C), new RecallFleet(Own, Y), new MoveFleet(Own, X, A), new MoveFleet(Own, C, B)];
+                int Ships(StationId port) => campaign.Moves(Leader, Own, port)!.Ships.Count(x => x == Ship);
+                Assert.Equal(0, Ships(X) + Ships(A) + Ships(C) + Ships(Y));
+                return (Ships(B), string.Join(' ', asked.Select(x => Asked(campaign, x, FleetPost, Leader) ?? "yes")) + campaign.Forecast(new(FleetPost, campaign.NextNumber(FleetPost), Send(A)) { InstructedBy = Leader }).Count);
+            })];
+        }
+    }
+
     /// <summary>The leader answers for a post that nobody holds.</summary>
     [Fact]
     public void A_fleet_without_a_commander_leaves_too()
@@ -575,6 +622,13 @@ public class WarTests
                     };
                     var order = new Order(office, one.NextNumber(office), command);
                     var said = one.Preview(order);
+                    // Her leader may know less, and has an answer too.
+                    if (office.EndsWith('f'))
+                    {
+                        var asked = order with { InstructedBy = $"leader:gov-{letter}" };
+                        Assert.Equal(one.Preview(asked), other.Preview(asked));
+                        Assert.Equal(one.Forecast(asked), other.Forecast(asked));
+                    }
                     // The check of an order for the minute of the war cannot know of it.
                     if (count == 1 && delay == 0 && one.State.Waiting.IsEmpty && one.Now.Minutes + 1 != begins)
                     {

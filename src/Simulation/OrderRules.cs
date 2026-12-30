@@ -342,6 +342,16 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>Whether a ship that docks there is gone again in the same minute.</summary>
     public bool LeavesAtOnce(CampaignState state, EscortId ship, StationId port) => HomeFrom(state, ship, port) is not null;
 
+    /// <summary>How she leaves an enemy's port: when the war begins, or later when she docks there. Null if she may lie there, or has to.</summary>
+    /// <param name="then">When she sailed from there or, if that was before the war, any time before it.</param>
+    public Operations.Voyage? WayHome(CampaignState state, EscortId ship, StationId port, SimTime then)
+    {
+        if (HomeFrom(state, ship, port) is not { } home) return null;
+        var began = state.Wars.Began(offices.GovernmentOf(port), offices.GovernmentOf(state.Fleet.FleetOf(ship)));
+        var leaves = then < began ? began : then;
+        return new(port, home, leaves, leaves.Plus(Operations.Fleet.TravelMinutes(map.Distance(port, home)!.Value, state.Fleet.Speed(ship))));
+    }
+
     /// <summary>The nearest station of her government, if she lies in an enemy's port and a way leads there.</summary>
     private StationId? HomeFrom(CampaignState state, EscortId ship, StationId port) =>
         !state.Wars.Since.IsEmpty && offices.GovernmentOf(state.Fleet.FleetOf(ship)) is var own && state.Wars.AreEnemies(offices.GovernmentOf(port), own)

@@ -172,10 +172,11 @@ Each comes with the PR that makes it true, as a question an office asks and is a
 | The check of a world with a map compares the zones | Comes with B, the first PR that reads a zone |
 | Everyone hears of a war | Every office of a station, a fleet and a leader, with whoever holds it. An officer without a post has no such report |
 
-Three things the plan did not say:
+Four things the plan did not say:
 
 - **A war to come is no secret of the rules, but no answer tells of it.** Forecasts and checks count a port as open until the war begins, also in the minute before.
 - **A ship that leaves an enemy's port has an order,** of her fleet's own office and marked as decided by the computer. If the post is vacant it is the leader's instruction. So every rule about a voyage holds for her, and her fleet's office counts on with the next number.
+- **A leader without news counts on what everyone knows.** A ship that lay in the enemy's port when she last heard is on her way home from the start of the war, and there once that time has passed. If the ship did anything else, the leader learns it by news only.
 - **A name can tell of another ship before the news do.** Names go by the day on which a hull is finished. If two yards finish one on the same day, a leader who sees only the second reads the second name. That is accepted: a name that waited for news would have to change afterwards.
 
 ## Worked examples
