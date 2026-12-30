@@ -87,10 +87,12 @@ internal sealed partial class ConvoyCheck
             await Frames(5);
         }
         await Look("officer-5-long");
-        var focused = scene.GetViewport().GuiGetFocusOwner();
-        Control seen = focused;
-        while (seen is not Scroll) seen = seen.GetParent<Control>();
-        Expect(FocusIn("panel") && seen.GetGlobalRect().Encloses(focused.GetGlobalRect()), "what has the focus on a long page is seen");
+        var page = Convoy.Find<Scroll>(scene, "panel-scroll")!;
+        Expect(FocusIn("panel") && page.ScrollVertical == 0, "a long page is read from its top");
+        var last = Convoy.All(page).OfType<Act>().Last();
+        last.GrabFocus();
+        await Frames(2);
+        Expect(page.GetGlobalRect().Encloses(last.GetGlobalRect()), "what has the focus on a long page is seen");
         while (Has("panel")) await CloseTop();
         await Leave();
     }

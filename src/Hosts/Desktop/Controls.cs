@@ -108,7 +108,7 @@ internal static class Patch
         for (var index = 0; index < wanted.Count; index++)
         {
             var next = wanted[index];
-            var same = shown.GetChildren().Skip(index).OfType<Control>().FirstOrDefault(x => x.GetType() == next.GetType() && KeyOf(x) == KeyOf(next));
+            var same = shown.GetChildren().Skip(index).OfType<Control>().FirstOrDefault(x => (next is Kept || x.GetType() == next.GetType()) && KeyOf(x) == KeyOf(next));
             if (same is null)
             {
                 next.GetParent()?.RemoveChild(next);
@@ -117,6 +117,11 @@ internal static class Patch
                 continue;
             }
             if (same.GetIndex() != index) shown.MoveChild(same, index);
+            if (next is Kept)
+            {
+                next.Free();
+                continue;
+            }
             if (next is Sea { OnlyTime: { } now })
             {
                 ((Sea)same).Sail(now);
@@ -165,6 +170,7 @@ internal static class Patch
             case (Act old, Act act):
                 (old.Text, old.Disabled, old.Do, old.AccessibilityName, old.Flat, old.MouseFilter) = (act.Text, act.Disabled, act.Do, act.AccessibilityName, act.Flat, act.MouseFilter);
                 (old.ClipText, old.TextOverrunBehavior, old.TooltipText) = (act.ClipText, act.TextOverrunBehavior, act.TooltipText);
+                if (old.Icon != act.Icon) old.Icon = act.Icon;
                 break;
             case (Label old, Label label):
                 (old.Text, old.AutowrapMode, old.VerticalAlignment) = (label.Text, label.AutowrapMode, label.VerticalAlignment);

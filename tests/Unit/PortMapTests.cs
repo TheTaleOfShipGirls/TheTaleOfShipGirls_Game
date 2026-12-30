@@ -38,38 +38,93 @@ public class PortMapTests
         var scales = (from a in map.Ports.Keys from b in map.Ports.Keys where string.CompareOrdinal(a, b) < 0 select Far(map, a, b) / WorldChart.Distance(On(world, a), On(world, b))).ToList();
         Assert.All(scales, x => Assert.Equal(scales[0], x, 6));
         Assert.True(map.Ports["station.002"].Y < map.Ports["station.001"].Y && map.Ports["station.001"].X < map.Ports["station.003"].X, "north is up and east is right");
-        Assert.All(map.Ports.Values.Select(Pixels), x => Assert.True(x.X is >= 47 and <= Wide - 47 && x.Y is >= 95 and <= High - 103, $"{x} keeps clear of the edges"));
+        Assert.All(map.Ports.Values.Select(Pixels), x => Assert.True(x.X is >= 0 and <= Wide && x.Y is >= 0 and <= High, $"{x} is in sight"));
 
         static double Far(PortMap map, string a, string b) => Math.Sqrt(Math.Pow(Pixels(map.Ports[a]).X - Pixels(map.Ports[b]).X, 2) + Math.Pow(Pixels(map.Ports[a]).Y - Pixels(map.Ports[b]).Y, 2));
         static ChartPoint On(WorldChart world, string id) => world.Stations.Single(x => x.Id == id).Point;
     }
 
     [Fact]
-    public void The_map_is_cut_where_no_port_is()
+    public void The_first_view_has_her_own_ports_in_its_middle()
     {
-        var map = Of(Run(["a", "b", "c"], "a", 0, ("a", "b")), World($"{Port("a", 0, 175)},{Port("b", 5, -175)},{Port("c", 0, 160)}"));
+        // Over the date line, and a foreign port far away.
+        var run = Run(["a", "b", "c"], "a", 0, ("a", "b"));
+        run = run with { Stations = [.. run.Stations.Select(x => x with { IsYours = x.Id != "c" })] };
+        var world = World($"{Port("a", 0, 170)},{Port("b", 5, -170)},{Port("c", 0, 20)}");
+        var map = Of(run, world);
+        Assert.Equal((Wide, true), (Math.Round(Pixels(map.Ports["a"]).X + Pixels(map.Ports["b"]).X, 6), map.Ports["a"].X < map.Ports["b"].X));
+        // Beside a list, the middle is that of what stays free.
+        var beside = new PortMap(run, world, Wide, High, null, 700);
+        Assert.Equal(1400, Pixels(beside.Ports["a"]).X + Pixels(beside.Ports["b"]).X, 6);
+        // A way goes the short way round, and is not torn.
+        var way = map.Way("a", "b").Single(x => x.All(y => y.X is >= 0 and <= 1));
+        Assert.Equal((map.Ports["a"].X, map.Ports["b"].X), (way[0].X, way[^1].X));
+    }
 
-        Assert.True(map.Ports["c"].X < map.Ports["a"].X && map.Ports["a"].X < map.Ports["b"].X);
-        var way = Assert.Single(map.Way("a", "b"));
-        Assert.Equal((map.Ports["a"], map.Ports["b"]), (Near(way[0]), Near(way[^1])));
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 720)]
+    [InlineData(700, 1300)]
+    public void The_whole_world_fills_a_window_of_any_shape_once(double width, double height)
+    {
+        var world = World($"{Port("a", 60, 10)},{Port("b", -50, -100)}");
+        var map = new PortMap(Run(["a", "b"], "a"), world, width, height);
+        foreach (var each in new[] { map, new(Run(["a", "b"], "a"), world, width, height, map.Moved(300, 300)), new(Run(["a", "b"], "a"), world, width, height, map.Zoomed(0.1, 0, 0)) })
+        {
+            var (upper, lower) = (each.At(0, 0), each.At(width, height));
+            Assert.True(upper.Y >= -1e-9 && lower.Y <= world.Height + 1e-9, $"no band above {upper} or below {lower}");
+            Assert.True(lower.X - upper.X <= WorldChart.Turn + 1e-9, "nothing is there twice");
+            Assert.True(each.IsWhole);
+        }
+        // A whole world stays whole in a window of another size, and what is near stays as near.
+        Assert.True(new PortMap(Run(["a", "b"], "a"), world, width + 200, height + 200, map.Look).IsWhole);
+        var near = new PortMap(Run(["a", "b"], "a"), world, width, height, map.Zoomed(3, 0, 0));
+        Assert.Equal(near.Scale, new PortMap(Run(["a", "b"], "a"), world, width + 200, height + 200, near.Look).Scale);
+        Assert.Equal((0, near.Look!.Middle.X), (near.Whole!.Scale, near.Whole.Middle.X));
+    }
 
-        ChartPoint Near(ChartPoint at) => map.Ports.Values.Single(x => Math.Abs(x.X - at.X) + Math.Abs(x.Y - at.Y) < 1e-6);
+    [Theory]
+    [InlineData(64)]
+    [InlineData(5)]
+    [InlineData(-54)]
+    public void A_port_at_any_latitude_comes_into_the_free_part(double latitude)
+    {
+        // The bar covers the upper edge and tools the lower one.
+        const double bar = 44;
+        var (run, world) = (Run(["a", "b"], "a"), World($"{Port("a", 0, 0)},{Port("b", latitude, 150)}"));
+        Box free = new(312, 100, 612, 480);
+        var whole = new PortMap(run, world, Wide, High, null, null, bar);
+        Assert.Equal((0, world.Height), (Math.Round(whole.At(0, bar).Y, 6), whole.At(0, High).Y));
+        var map = new PortMap(run, world, Wide, High, whole.Into(whole.Ports["b"], free), null, bar);
+        var (x, y) = Pixels(map.Ports["b"]);
+        Assert.Equal(free.X + free.Width / 2, x, 6);
+        Assert.InRange(y, free.Y, free.Y + free.Height);
+        // No nearer than it has to be.
+        Assert.Equal(latitude == 5, map.IsWhole);
     }
 
     [Fact]
-    public void A_way_over_the_edge_comes_back_at_the_other()
+    public void A_port_on_the_edge_of_the_world_does_not_bring_the_map_nearer_for_nothing()
     {
-        // Ports all around the world. Somewhere it has to be cut, here between a and d.
+        var (run, world) = (Run(["a", "b"], "a"), World($"{Port("a", 0, 0)},{Port("b", 70, 150)}"));
+        var whole = new PortMap(run, world, Wide, High, null, null, 44);
+        Assert.Equal(0, whole.Into(whole.Ports["b"], new(312, 100, 612, 480))!.Scale);
+    }
+
+    [Fact]
+    public void A_way_that_leaves_at_one_side_comes_back_at_the_other()
+    {
+        // Ports all around the world, looked at from every side.
         var world = World($"{Port("a", 0, 0)},{Port("b", 0, 90)},{Port("c", 0, 180)},{Port("d", 0, -91)}");
-        foreach (var share in Enumerable.Range(0, 101).Select(x => x / 100.0))
+        var start = Of(Run(["a", "b", "c", "d"], null, 0.4, ("a", "d")), world);
+        foreach (var turn in Enumerable.Range(0, 37))
         {
-            var map = Of(Run(["a", "b", "c", "d"], null, share, ("a", "d")), world);
+            var map = new PortMap(Run(["a", "b", "c", "d"], null, turn / 36.0, ("a", "d")), world, Wide, High, start.Moved(turn * 10 * start.Scale, 0));
             var ways = map.Way("a", "d");
-            Assert.Equal(2, ways.Count);
-            Assert.All(ways, way => Assert.True(Math.Abs(way[0].X - way[^1].X) < 0.5, "neither piece crosses the map"));
-            var (x, y) = Pixels(map.Convoy!.Value);
-            Assert.True(x is >= 47 and <= Wide - 47 && y is >= 95 and <= High - 103, $"at {share} the convoy keeps clear of the edges, not {x}, {y}");
-            Assert.True(ways.Any(way => way.Zip(way.Skip(1)).Any(leg => IsBetween(map.Convoy.Value, leg.First, leg.Second))), $"at {share} it is on the way");
+            Assert.InRange(ways.Count, 0, 2);
+            Assert.All(ways, way => Assert.True(Math.Abs(way[0].X - way[^1].X) < 0.6, "none crosses the map"));
+            foreach (var end in new[] { "a", "d" }.Select(x => map.Ports[x]).Where(x => x.X is > 0 and < 1)) Assert.Contains(ways, way => way.Any(x => Math.Abs(x.X - end.X) < 1e-6));
+            if (map.Convoy is { X: > 0 and < 1 } convoy) Assert.True(ways.Any(way => way.Zip(way.Skip(1)).Any(leg => IsBetween(convoy, leg.First, leg.Second))), $"after {turn} steps the convoy is on the way");
         }
 
         static bool IsBetween(ChartPoint at, ChartPoint a, ChartPoint b)
@@ -91,7 +146,7 @@ public class PortMapTests
     }
 
     [Fact]
-    public void Ports_anywhere_keep_the_convoy_and_every_port_on_the_drawing()
+    public void Every_place_is_shown_in_the_turn_nearest_to_the_middle()
     {
         var random = new Random(5);
         for (var run = 0; run < 2000; run++)
@@ -99,9 +154,10 @@ public class PortMapTests
             var ids = Enumerable.Range(0, random.Next(1, 7)).Select(x => $"p{x}").ToArray();
             var world = World(string.Join(',', ids.Select(x => Port(x, random.Next(-50000, 60000) / 1000.0, random.Next(-180000, 180000) / 1000.0))),
                 ids.Length < 2 || random.Next(2) == 0 ? "" : FormattableString.Invariant($$"""{"from":"{{ids[0]}}","to":"{{ids[^1]}}","waypoints":[[{{random.Next(-59, 69)}},{{random.Next(-180, 180)}}]]}"""));
-            var map = Of(Run(ids, null, random.NextDouble(), (ids[0], ids[^1])), world);
-            foreach (var (x, y) in map.Ports.Values.Append(map.Convoy!.Value).Select(Pixels))
-                Assert.True(x is >= 47 and <= Wide - 47 && y is >= 95 and <= High - 103, $"run {run}: {x}, {y} is on the drawing");
+            var first = Of(Run(ids, null, random.NextDouble(), (ids[0], ids[^1])), world);
+            var map = new PortMap(Run(ids, null, random.NextDouble(), (ids[0], ids[^1])), world, Wide, High, first.Moved(random.Next(-5000, 5000), 0));
+            var half = WorldChart.Turn / 2 * map.Scale;
+            Assert.All(map.Ports.Values.Append(map.Convoy!.Value).Select(Pixels), x => Assert.InRange(x.X, Wide / 2 - half - 0.001, Wide / 2 + half + 0.001));
         }
     }
 

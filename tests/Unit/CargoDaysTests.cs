@@ -40,6 +40,27 @@ public class CargoDaysTests
             "Landed: Amber Quay, from Birch Haven: Supplies 2 t", "Landed: Birch Haven, from Amber Quay: Steel 3 t", "Landed: Saltmere, from Amber Quay: Steel 5 t, Supplies 2 t"], Page(run, "5"));
     }
 
+    /// <summary>The game looks at every station for the figures of the bar, so they are kept until a midnight.</summary>
+    [Fact]
+    public void The_bar_has_the_figures_of_the_game_and_asks_once_a_day()
+    {
+        var run = Open();
+        // Before the first midnight none was due, though four sail each day.
+        Assert.Equal("No shipments due today", run.Top.Figures.Stores!.OfShipments);
+        run.Advance(3 * SimTime.MinutesPerDay);
+        var known = run.Campaign.Overview("leader:gov-a")!;
+        var bar = run.Top.Figures;
+        Assert.Equal((known.Ships, known.AtSea, known.Stations, known.InNeed, known.Shipments, known.Sailed), (bar.Ships, bar.AtSea, bar.Stores!.Stations, bar.Stores.Short, bar.Stores.Due, bar.Stores.Sailed));
+        Assert.Equal($"Sailed today {known.Sailed} of {known.Shipments}", bar.Stores.OfShipments);
+        Assert.Equal(("The Amber League", "At Amber Quay"), ($"The {run.Top.Nation}", run.Top.Port));
+        run.Advance(60);
+        Assert.Same(bar, run.Top.Figures);
+        run.Advance(SimTime.MinutesPerDay);
+        Assert.NotSame(bar, run.Top.Figures);
+        Assert.Equal("Supplied 9 of 12 · 3 short", new StoreFigures(12, 3, 0, 0).OfStations);
+        Assert.Equal("Supplied 12 of 12", new StoreFigures(12, 0, 0, 0).OfStations);
+    }
+
     /// <summary>What an office sends besides is somebody's decision. The leader of the port abroad hears that it sailed, and not that it was ordered.</summary>
     [Fact]
     public void A_cargo_sent_by_order_has_a_line_of_its_own()

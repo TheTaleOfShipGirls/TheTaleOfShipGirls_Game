@@ -40,6 +40,7 @@ public sealed class Watch : IRun
     private Story story;
     private MapScreen? map;
     private CargoDays? cargo;
+    private BarFigures? figures;
 
     private Watch(Campaign campaign, LeaderFacts facts) => (Campaign, this.facts, atSea, story) = (campaign, facts, new(facts), new(facts, campaign.Now));
 
@@ -69,7 +70,11 @@ public sealed class Watch : IRun
     /// <summary>For a log: without the names of a player's own file.</summary>
     public string Summary => $"Governments={facts.World.Governments.Length} Stations={facts.World.Stations.Length} Ships={facts.World.Escorts.Length}";
 
-    public TopBar Top => new($"You lead the {story.NameOf(facts.Government)}", Lists.Here, story.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(Now), null, null, 0, 0, 0);
+    public TopBar Top => new($"You lead the {story.NameOf(facts.Government)}", Lists.Here, story.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(Now), null, null, 0, 0, 0)
+    { Nation = story.NameOf(facts.Government), Port = Lists.Port, Figures = Figures };
+    /// <summary>Asked once after a midnight or news, because the game looks at every station for it.</summary>
+    private BarFigures Figures => figures ??= Campaign.Overview(facts.LeadersOffice) is { } known
+        ? new(known.Ships, known.AtSea, HasCargo ? new(known.Stations, known.InNeed, known.Shipments, known.Sailed) : null) : Lists.Ships;
     /// <summary>The same object until a day closes or news come. Nothing on it changes before that: where a cargo is by its plan, the map works out by the clock.</summary>
     public MapScreen Map => map ??= new StationPage(facts, story).Map() with { Cargo = atSea.Of(story) };
     public bool HasCargo => facts.World.Economy is not null;
@@ -100,6 +105,7 @@ public sealed class Watch : IRun
         {
             map = null;
             cargo = null;
+            figures = null;
             shorts.Clear();
         }
         return [.. story.Told.Where(x => x.Told > before && x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).Select(x => new Notice(Shortage(x), false, new(Place.Station, x.Facts.Station!, "")))];

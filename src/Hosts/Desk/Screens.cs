@@ -11,7 +11,28 @@ public sealed record Section(string Title, IReadOnlyList<Line> Lines);
 /// <param name="Next">The nearest deadline, or null.</param>
 /// <param name="You">Which nation the player leads.</param>
 /// <param name="Here">Where the leader is, and the link to that station. No link at sea.</param>
-public sealed record TopBar(string You, string Here, Link? HereLink, string Clock, string? Next, Link? NextLink, int NewItems, int Orders, int OpenPromises);
+public sealed record TopBar(string You, string Here, Link? HereLink, string Clock, string? Next, Link? NextLink, int NewItems, int Orders, int OpenPromises)
+{
+    /// <summary>The same two in the few words that a bar has room for.</summary>
+    public required string Nation { get; init; }
+    public required string Port { get; init; }
+    public required BarFigures Figures { get; init; }
+}
+
+/// <summary>How her nation stands, in figures, for all that she has heard. The window adds nothing up itself.</summary>
+/// <param name="Stores">Null in a scenario without an economy.</param>
+public sealed record BarFigures(int Ships, int AtSea, StoreFigures? Stores = null)
+{
+    public string OfShips => $"Ships {Ships}, {AtSea} at sea";
+}
+
+/// <param name="Short">Stations that are short of something.</param>
+/// <param name="Due">Standing shipments that were due at the last midnight, and those of them that sent something.</param>
+public sealed record StoreFigures(int Stations, int Short, int Due, int Sailed)
+{
+    public string OfStations => $"Supplied {Stations - Short} of {Stations}{(Short > 0 ? $" · {Short} short" : "")}";
+    public string OfShipments => Due == 0 ? "No shipments due today" : $"Sailed today {Sailed} of {Due}";
+}
 
 /// <summary>The lists beside the map.</summary>
 public enum ListKind { Nation, Fleets, Ships, Stations, Cargo }

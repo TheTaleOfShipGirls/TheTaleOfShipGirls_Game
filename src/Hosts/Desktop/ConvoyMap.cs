@@ -7,10 +7,11 @@ namespace Maritime.Desktop;
 /// <summary>The map of a run: its ports, routes and the convoy. Where they lie, <see cref="PortMap"/> decides.</summary>
 public partial class Convoy
 {
-    /// <summary>What is opened comes at least so far into the map. The tools end above it.</summary>
-    private const int ToEdge = 100;
-    /// <summary>What the player looks at on a world. Null for the whole map.</summary>
+    /// <summary>What is opened comes at least so far into the free part of the map.</summary>
+    private const int ToEdge = 48;
+    /// <summary>What the player looks at on a world. Null until it was drawn once, and on the sample.</summary>
     private MapLook? look;
+    private PortMap? shownPorts;
     /// <summary>A port or the convoy whose panel was opened just now.</summary>
     private Link? opened;
 
@@ -20,65 +21,76 @@ public partial class Convoy
     internal Func<MapScreen, MapScreen>? MoreOnMap { get; set; }
 
     /// <summary>From what the shown map was made.</summary>
-    private (MapScreen Map, Vector2 Size, MapLook? Look, WorldChart? Chart, bool IsBehind, ChartZone? Zone)? drawn;
+    private (MapScreen Map, Rect2 FreePart, Vector2 Size, MapLook? Look, WorldChart? Chart, bool IsBehind, bool HasColours, ChartZone? Zone, Box[] Covers)? drawn;
 
     /// <summary>
     /// The names on the world stay until one of these changes. A cargo changes a stock every few minutes, and from afar
     /// no stock is written on the map.
     /// </summary>
-    private (string Marks, IReadOnlyList<RouteMark> Routes, Vector2 Size, MapLook? Look, WorldChart? Chart, PortMap Ports, MapNames Names)? named;
+    private (string Marks, IReadOnlyList<RouteMark> Routes, Vector2 Size, MapLook? Look, WorldChart? Chart, Box[] Covers, PortMap Ports, MapNames Names)? named;
 
     private Control MapView()
     {
         var map = MoreOnMap?.Invoke(Run!.Map) ?? Run!.Map;
-        var size = new Vector2(Math.Max(1, Size.X - RailWidth - (view.Panel is null ? 0 : PanelWidth)), Math.Max(1, Size.Y - BarHeight));
-        var isBehind = view.Window is not null || view.HasSide;
+        var size = LiesOnWorld ? Size : Region.Size;
+        var isBehind = view.Window is not null;
         var zone = chosen is { } pressed ? ownChart?.ZoneAt(pressed) : null;
         // Names look for room anew each time, and with many ports that would take most of a picture.
-        if (opened is null && drawn == (map, size, look, ownChart, isBehind, zone) && Find<Sea>(this, "sea") is not null) return new Sea { OnlyTime = Run.Now }.Keyed("sea");
-        var ports = WithOpened(new(map, ownChart, size.X, size.Y, look), map, size);
-        look = ports.Look;
-        drawn = (map, size, look, ownChart, isBehind, zone);
-        var sea = new Sea().Keyed("sea").At(0, 0, 1, 1, RailWidth, toX: view.Panel is null ? 0 : -PanelWidth);
-        // What lies under a window or the inbox cannot be reached with Tab.
+        if (opened is null && drawn == (map, FreePart, size, look, ownChart, isBehind, showsColours, zone, covers) && Find<Sea>(this, "sea") is not null) return new Sea { OnlyTime = Run.Now }.Keyed("sea");
+        var ports = WithOpened(new(map, ownChart, size.X, size.Y, look, FreePart.GetCenter().X, BarHeight), map, size);
+        (look, shownPorts) = (ports.Look, ports);
+        drawn = (map, FreePart, size, look, ownChart, isBehind, showsColours, zone, covers);
+        var sea = new Sea().Keyed("sea").At(0, 0, 1, 1);
+        // What lies under a window cannot be reached with Tab.
         if (isBehind) sea.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        var names = ports.IsOnWorld ? NameOnWorld(sea, map, ports, size, zone) : null;
-        if (names is null) NameOnSample(sea, map, ports);
-        // The newest day stands here, so nobody has to open the list to see that something happens.
-        var day = Run.HasCargo && Run.List(ListKind.Cargo) is [var newest, ..] ? Press("map-day", $"{newest.Title}: {newest.Text} {map.Cargo.Count} at sea.", () => Follow(newest.Actions[0].Link!), "Dark").Sized(Small) : null;
-        var taken = day is null ? 12 : 12 + (float)Needs(day.Text, Small).Width + 12;
-        if (day is not null) sea.AddChild(day.At(0, 1, 0, 1, 12, 6 - Sea.NotesHeight, taken - 12, 38 - Sea.NotesHeight));
-        if (Notes(ports, names, size.X - 12 - taken) is { Count: > 0 } notes)
+        if (ports.IsOnWorld)
         {
-            var note = Say(string.Join("\n", notes), "OnDark").Sized(Small).Keyed("map-note").At(0, 1, 1, 1, taken, -34, -12, -34);
-            note.GrowVertical = GrowDirection.Begin;
-            sea.AddChild(note);
+            ShowOnWorld(sea, map, ports, size, zone);
+            return sea;
         }
-        var nations = map.Stations.GroupBy(x => x.Government).Select(x => x.First()).ToList();
-        string About(StationMark x) => $"{x.Government}{(x.IsYours ? ", yours" : "")}   ";
-        // As many as fit into a line, or else only the leader's own.
-        var isShort = nations.Count > 4 || nations.Sum(x => Needs(About(x)).Width + 30) + (map.Convoy is null ? 0 : 220) > size.X - 24;
-        var key = nations.Where(x => !isShort || x.IsYours).SelectMany(x => new Control[] { new PortSign().Of(x, ports.NationOf(x.Government)), Say(About(x), "OnDark", wraps: false) })
-            .Concat(isShort ? [Say($"{nations.Count} nations, {(ports.IsOnWorld ? "see Colours (M)" : "press a port for its own")}   ", "OnDark", wraps: false)] : []);
-        sea.AddChild(Row([.. key, map.Convoy is null ? null : new RouteSign(), map.Convoy is null ? null : Say("route with your convoy", "OnDark", wraps: false)])
-            .Keyed("legend").At(0, 1, 0, 1, 12, -30, 12, -6));
+        sea.At(0, 0, 0, 0, Region.Position.X, Region.Position.Y, Region.End.X, Region.End.Y);
+        NameOnSample(sea, map, ports);
+        if (Missing(ports, size.X - 2 * Gap) is { } note)
+        {
+            var label = Say(note, "OnDark").Sized(Small).Keyed("map-note").At(0, 1, 1, 1, Gap, -2 * Gap - Target, -Gap, -2 * Gap - Target);
+            label.GrowVertical = GrowDirection.Begin;
+            sea.AddChild(label);
+        }
+        sea.AddChild(Legend(map, size.X - 2 * Gap).Keyed("legend").At(0, 1, 0, 1, Gap, -Gap - Target, Gap, -Gap));
         return sea;
     }
 
-    /// <summary>What the map does not show. At most two lines, because there is room for no more below the ports.</summary>
-    private List<string> Notes(PortMap ports, MapNames? names, float width)
+    /// <summary>The signs on the sample's drawing, as many as fit into a line.</summary>
+    private HBoxContainer Legend(MapScreen map, float room)
     {
-        var notes = new List<string>();
-        var (missing, outside) = (ports.Missing, names?.Outside ?? 0);
-        if (missing.Count > 0)
+        var world = WorldButton();
+        List<Control> shown = [world];
+        room -= (float)Needs(world.Text, Small).Width;
+        var nations = map.Stations.GroupBy(x => x.Government).Select(x => x.First()).OrderBy(x => !x.IsYours).ToList();
+        Add(nations[0].IsYours ? $"{nations[0].Government}, yours" : nations[0].Government, () => new PortSign().Of(nations[0], null), 22);
+        if (map.Convoy is not null) Add("route with your convoy", () => new RouteSign(), 28);
+        // Either all of the others or none, because a part of them would look like all.
+        if (nations.Skip(1).Sum(x => Room(x.Government, 22)) <= room) foreach (var nation in nations.Skip(1)) Add(nation.Government, () => new PortSign().Of(nation, null), 22);
+        return Row(shown);
+
+        float Room(string text, int sign) => (float)Needs(text, Small).Width + sign + 2 * Gap;
+
+        void Add(string text, Func<Control> sign, int width)
         {
-            var full = $"Not on this map, because no loaded world names {(missing.Count == 1 ? "it" : "them")}: {string.Join(", ", missing.Take(3))}{(missing.Count > 3 ? $" and {missing.Count - 3} more" : "")}. Stations (T) has all ports.";
-            // Beside a panel the names may not fit.
-            notes.Add(GetThemeDefaultFont().GetStringSize(full, fontSize: Small).X <= width || names is null ? full
-                : $"{missing.Count} {(missing.Count == 1 ? "port is" : "ports are")} not on this map. See Stations (T).");
+            if (Room(text, width) > room) return;
+            room -= Room(text, width);
+            shown.Add(sign());
+            shown.Add(Say(text, "OnDark", wraps: false).Sized(Small));
         }
-        if (outside > 0) notes.Add($"{outside} {(outside == 1 ? "port lies" : "ports lie")} outside this view.");
-        return notes;
+    }
+
+    /// <summary>The ports that the map does not show. In few words if there is no room for the names.</summary>
+    private string? Missing(PortMap ports, float width)
+    {
+        var missing = ports.Missing;
+        if (missing.Count == 0) return null;
+        var full = $"Not on this map, because no loaded world names {(missing.Count == 1 ? "it" : "them")}: {string.Join(", ", missing.Take(3))}{(missing.Count > 3 ? $" and {missing.Count - 3} more" : "")}.";
+        return Needs(full, Small).Width <= width ? full : $"{missing.Count} {(missing.Count == 1 ? "port is" : "ports are")} not on this map. The lists name all.";
     }
 
     private Act PortButton(StationMark station, string text) => Press($"station-{station.Id}", text, () => Follow(new(Place.Station, station.Id, station.Name)), "OnMap").Sized(Small);
@@ -93,6 +105,8 @@ public partial class Convoy
     private void NameOnSample(Sea sea, MapScreen map, PortMap ports)
     {
         sea.Show(new(map, ports, Run!.Now));
+        // Between the name of a port and its sign there is room for the miles of a route.
+        const int above = 32;
         foreach (var station in map.Stations)
         {
             if (!ports.Ports.TryGetValue(station.Id, out var place)) continue;
@@ -100,7 +114,7 @@ public partial class Convoy
             // Beside or above the sign, where no route runs.
             if (station.Id == "st-b1") (button.GrowHorizontal, button.GrowVertical, button.OffsetLeft, button.OffsetRight) = (GrowDirection.Begin, GrowDirection.Both, -14, -14);
             else if (station.Id.StartsWith("st-c", StringComparison.Ordinal)) (button.GrowHorizontal, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, 14, 14);
-            else (button.GrowHorizontal, button.GrowVertical, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, GrowDirection.Begin, -14, -14);
+            else (button.GrowHorizontal, button.GrowVertical, button.OffsetTop, button.OffsetBottom) = (GrowDirection.Both, GrowDirection.Begin, -above, -above);
             sea.AddChild(button);
         }
         if (map.Convoy is not { } convoy) return;
@@ -123,33 +137,49 @@ public partial class Convoy
         }
     }
 
-    /// <summary>On a world <see cref="MapNames"/> finds the room for each name.</summary>
-    private MapNames NameOnWorld(Sea sea, MapScreen map, PortMap ports, Vector2 size, ChartZone? zone)
+    /// <summary>On a world <see cref="MapNames"/> finds the room for each name. The tools stand at the lower left of the free part.</summary>
+    private void ShowOnWorld(Sea sea, MapScreen map, PortMap ports, Vector2 size, ChartZone? zone)
     {
-        var tools = new List<(Act Button, Box Box)>();
-        var right = size.X - 12;
+        var free = FreePart;
+        var line = free.End.Y - Target;
+        List<(Control Tool, Box Box)> tools = [];
+        var left = free.Position.X;
         foreach (var button in new[]
             {
-                ports.Convoy is { } convoy ? Press("map-convoy", "Show the convoy", () => LookAt(ports.Near(convoy)), "Dark") : null,
-                Press("map-all", "Whole map", () => LookAt(null), "Dark"),
-                Press("map-out", "−", () => LookAt(ports.Zoomed(1 / 1.5, size.X / 2, size.Y / 2)), "Dark"),
-                Press("map-in", "+", () => LookAt(ports.Zoomed(1.5, size.X / 2, size.Y / 2)), "Dark")
+                Hint(Press("map-colours", "Colours (V)", ToggleColours, showsColours ? "DarkChosen" : "Dark"), "Whose land and home waters these are"),
+                Hint(Press("map-out", "−", () => LookAt(ports.Zoomed(1 / 1.5, free.GetCenter().X, free.GetCenter().Y)), "Dark"), "Farther (-)"),
+                Hint(Press("map-in", "+", () => LookAt(ports.Zoomed(1.5, free.GetCenter().X, free.GetCenter().Y)), "Dark"), "Nearer (+)"),
+                Press("map-all", "World (M)", ShowWhole, "Dark"),
+                ports.Convoy is { } convoy ? Press("map-convoy", "Show the convoy", () => LookAt(ports.Near(convoy, FreePart.Position.X, FreePart.End.X)), "Dark") : null
             }.OfType<Act>())
         {
-            var (width, height) = Needs(button.Text);
-            right -= (float)width;
-            tools.Insert(0, (button, new(right, NewsHeight + 6, width, height)));
-            right -= 8;
+            var width = (float)Needs(button.Text, Small).Width;
+            tools.Add((button, new(left, line, width, Target)));
+            left += width + Gap;
         }
+        // The newest day stands here, so nobody has to open a list to see that something happens. A page says more.
+        if (view.Panel is null && Run!.HasCargo && Run.List(ListKind.Cargo) is [var newest, ..])
+        {
+            var day = Press("map-day", $"{newest.Title}: {newest.Text} {map.Cargo.Count} at sea.", () => Follow(newest.Actions[0].Link!), "Dark");
+            var width = (float)Needs(day.Text, Small).Width;
+            if (free.End.X - width >= left) tools.Add((day, new(free.End.X - width, line, width, Target)));
+            else day.Free();
+        }
+        if (Missing(ports, free.Size.X - (showsColours ? InfoWidth + Gap : 0)) is { } note)
+        {
+            var (width, height) = Needs(note, Small);
+            tools.Add((new PanelContainer { ThemeTypeVariation = "Note" }.Keyed("map-note").With(Say(note, "OnDark", wraps: false).Sized(Small)), new(free.Position.X, line - Gap - height, width, height)));
+        }
+        Box[] covered = [new(0, 0, RailWidth, size.Y), .. covers, .. tools.Select(x => x.Box)];
         var marker = map.Convoy is null ? null : ConvoyButton(map.Convoy);
         var marks = string.Join('\n', map.Stations.Select(x => $"{x.Id} {(ports.IsNear ? AboutPort(x) : x.Name)} {x.Government} {x.IsYours}").Append($"{map.Convoy}"));
         MapNames names;
-        if (named is { } kept && kept.Marks == marks && kept.Size == size && kept.Look == ports.Look && kept.Chart == ownChart && kept.Routes.SequenceEqual(map.Routes)) (ports, names) = (kept.Ports, kept.Names);
-        else names = new(map, ports, NewsHeight + 6, size.Y - Sea.NotesHeight, [.. tools.Select(x => x.Box)], AboutPort, marker?.Text ?? "", x => Needs(x, Small), x => Sea.Takes(GetThemeDefaultFont(), x),
+        if (named is { } kept && kept.Marks == marks && kept.Size == size && kept.Look == ports.Look && kept.Chart == ownChart && kept.Covers.SequenceEqual(covered) && kept.Routes.SequenceEqual(map.Routes)) (ports, names) = (kept.Ports, kept.Names);
+        else names = new(map, ports, BarHeight, size.Y, covered, AboutPort, marker?.Text ?? "", x => Needs(x, Small), x => Sea.Takes(GetThemeDefaultFont(), x),
             ownChart!.Holders.Names.Select(x => (ownChart.Nations[x.Nation], x.At)));
-        named = (marks, map.Routes, size, ports.Look, ownChart, ports, names);
-        sea.Show(new(map, ports, Run!.Now, names, globe!.Colours, zone) { Turn = LookAt, Open = Follow, Press = Choose });
-        foreach (var (button, box) in tools) sea.AddChild(Put(button, box));
+        named = (marks, map.Routes, size, ports.Look, ownChart, covered, ports, names);
+        sea.Show(new(map, ports, Run!.Now, names, globe!.Colours, zone) { Turn = LookAt, Open = Follow, Press = Choose, Free = free });
+        foreach (var (tool, box) in tools) sea.AddChild(Put(tool, box));
         var now = map.Stations.ToDictionary(x => x.Id);
         foreach (var port in names.Ports)
         {
@@ -159,13 +189,12 @@ public partial class Convoy
             sea.AddChild(Put(button, new(at.X * size.X - MapNames.Reach, at.Y * size.Y - MapNames.Reach, 2 * MapNames.Reach, 2 * MapNames.Reach)));
         }
         // Without a place it stands in a corner.
-        if (marker is null) return names;
+        if (marker is null) return;
         if (names.Convoy is { } found) sea.AddChild(Put(marker, found));
-        else if (ports.Convoy is null) sea.AddChild(marker.At(0, 0, 0, 0, 12, 48, 12, 48));
+        else if (ports.Convoy is null) sea.AddChild(marker.At(0, 0, 0, 0, free.Position.X, free.Position.Y + NewsHeight + Gap, free.Position.X, free.Position.Y + NewsHeight + Gap));
         else marker.Free();
-        return names;
 
-        static Act Put(Act button, Box box) => button.At(0, 0, 0, 0, (float)box.X, (float)box.Y, (float)(box.X + box.Width), (float)(box.Y + box.Height));
+        static Control Put(Control tool, Box box) => tool.At(0, 0, 0, 0, (float)box.X, (float)box.Y, (float)(box.X + box.Width), (float)(box.Y + box.Height));
     }
 
     /// <summary>The room of a button with this text.</summary>
@@ -192,10 +221,10 @@ public partial class Convoy
         if (link is null || link != view.Panel) return ports;
         var place = link.Place == Place.Convoy ? ports.Convoy : link.Place == Place.Station && ports.Ports.TryGetValue(link.Id, out var at) ? at : null;
         if (ports.Look is null || place is not { } wanted) return ports;
-        var left = view.HasSide ? InboxWidth : 0;
-        // As far from the edges as from the tools above.
-        var (x, y) = (wanted.X * size.X, wanted.Y * size.Y);
-        if (x >= left + ToEdge && x <= size.X - ToEdge && y >= ToEdge && y <= size.Y - Sea.NotesHeight - ToEdge) return ports;
-        return new(map, ownChart, size.X, size.Y, ports.To(wanted, left, size.X));
+        var (x, y, free) = (wanted.X * size.X, wanted.Y * size.Y, FreePart);
+        // The tools stand at the lower edge.
+        if (x >= free.Position.X + ToEdge && x <= free.End.X - ToEdge && y >= free.Position.Y + ToEdge && y <= free.End.Y - Target - ToEdge) return ports;
+        Box inside = new(free.Position.X, free.Position.Y + ToEdge, free.Size.X, free.Size.Y - Target - 2 * ToEdge);
+        return new(map, ownChart, size.X, size.Y, ports.Into(wanted, inside), null, BarHeight);
     }
 }

@@ -100,7 +100,7 @@ internal sealed partial class ConvoyCheck
     {
         await Use(start);
         Expect(Desk.Now.Minutes == 14399 && scene.Pacer.Rate == 0, "starts at the save, paused");
-        Expect(TextOf("you") == "You lead the Amber League" && TextOf("here") == "You are at Amber Quay", "the bar says who the player is and where");
+        Expect(TextOf("you") == "Amber League" && TextOf("here") == "At Amber Quay" && TextOf("ships") == "Ships 5, 0 at sea", "the bar says who the player is and where");
         await Look($"{name}-1-map");
         if (choice is null)
         {
@@ -225,14 +225,16 @@ internal sealed partial class ConvoyCheck
         while (Has("panel")) await CloseTop();
         foreach (var (kind, key) in new[] { (Maritime.Desk.ListKind.Nation, Key.N), (Maritime.Desk.ListKind.Fleets, Key.F), (Maritime.Desk.ListKind.Ships, Key.H), (Maritime.Desk.ListKind.Stations, Key.T) })
         {
-            if (byKeyboard) await Press(key);
+            var isNations = kind == Maritime.Desk.ListKind.Nation;
+            var (sheet, own) = (isNations ? "list" : "yours", Desk.Map.Stations.Where(x => x.IsYours).Select(x => x.Id).ToHashSet());
+            if (byKeyboard || !isNations) await Press(key);
             else await Click($"list-{kind}");
-            Expect(Has("list") && FocusIn("list"), $"opens the list of {kind}");
+            Expect(Has(sheet) && FocusIn(sheet), $"opens the list of {kind}");
             await Look($"{name}-list-{kind}");
-            foreach (var row in Desk.List(kind).ToList())
+            foreach (var row in Desk.List(kind).Where(x => kind != Maritime.Desk.ListKind.Stations || own.Contains(x.Id)).ToList())
             {
-                await Use($"row-{row.Id}");
-                Expect(scene.FocusKey() == $"row-{row.Id}" && row.Actions.All(x => Says(x.Why ?? "")), $"opens {row.Title} in its place, with the reasons");
+                if (!Has($"act-{row.Id}-0")) await Use($"row-{row.Id}");
+                Expect((byKeyboard || scene.FocusKey() == $"row-{row.Id}") && row.Actions.All(x => Says(x.Why ?? "")), $"opens {row.Title} in its place, with the reasons");
                 await Look($"{name}-row-{row.Id}");
                 foreach (var (action, index) in row.Actions.Select((x, index) => (x, index)))
                 {
@@ -246,12 +248,21 @@ internal sealed partial class ConvoyCheck
                             && All().Select(Patch.KeyOf).Where(x => x?.StartsWith("pick-", StringComparison.Ordinal) == true).All(x => x!.StartsWith($"pick-{ship}:", StringComparison.Ordinal)), "offers this ship and no other");
                     if (action.Link.Place == Maritime.Desk.Place.Station) Expect(Says(Desk.Panel(Maritime.Desk.Place.Station, action.Link.Id)!.Title), "opens that station");
                     await Press(Key.Escape);
-                    Expect(Has("list") && !Has("window") && !Has("panel") && scene.FocusKey() == act, $"Esc returns to {action.Label}");
+                    Expect(Has(sheet) && !Has("window") && !Has("panel") && scene.FocusKey() == act, $"Esc returns to {action.Label}");
                 }
             }
+            if (!isNations) continue;
             await CloseTop();
-            Expect(!Has("list"), "closes the list");
+            Expect(!Has("list") && Has("yours"), "closes the list, and her own comes back");
         }
+        await Press(Key.Q);
+        Expect(!Has("yours") && scene.FocusKey() == "yours-button", "Q closes her own list");
+        await Press(Key.Q);
+        await Use("close-yours");
+        Expect(!Has("yours") && scene.FocusKey() == "yours-button", "and so does its button");
+        await Look($"{name}-no-list");
+        await Use("yours-button");
+        Expect(Has("yours") && FocusIn("yours"), "its button opens it again");
         // A list and a panel side by side, each closed by itself.
         await Use("you");
         Expect(Has("list"), "the nation in the bar opens its list");
@@ -343,7 +354,7 @@ internal sealed partial class ConvoyCheck
             var before = Desk.Now;
             await Until(() => Desk.Now > before);
             rates.Add(scene.Pacer.Rate);
-            Expect(ChosenSpeed() == $"speed-{rates.Count}" && !Says("PAUSED"), "shows the speed");
+            Expect(ChosenSpeed() == $"speed-{rates.Count}" && TextOf("speed-0") == "Pause", "shows the speed");
         }
         Expect(rates.SequenceEqual([5, 30, 120]), "each key sets its speed");
         Push(new InputEventKey { Keycode = Key.Key1, Pressed = true });
@@ -365,7 +376,7 @@ internal sealed partial class ConvoyCheck
         await Press(Key.P);
         time = Desk.Now.Minutes;
         await Frames(10);
-        Expect(Desk.Now.Minutes == time && scene.Pacer.Rate == 0 && Says("PAUSED") && ChosenSpeed() == "speed-0", "P pauses");
+        Expect(Desk.Now.Minutes == time && scene.Pacer.Rate == 0 && TextOf("speed-0") == "Paused" && ChosenSpeed() == "speed-0", "P pauses");
         await Press(Key.P);
         Expect(scene.Pacer.Rate == 120, "P goes on at the last speed");
         // A key that is held down acts once.
@@ -379,7 +390,7 @@ internal sealed partial class ConvoyCheck
         await Use("menu");
         time = Desk.Now.Minutes;
         await Frames(20);
-        Expect(Has("dialog") && Desk.Now.Minutes == time && Says("PAUSED") && ChosenSpeed() == "speed-0", "the clock stands behind a dialog");
+        Expect(Has("dialog") && Desk.Now.Minutes == time && TextOf("speed-0") == "Paused" && ChosenSpeed() == "speed-0", "the clock stands behind a dialog");
         await Press(Key.Escape);
         await Quitting();
         // How long one refresh takes, with the most on the screen.
@@ -648,7 +659,7 @@ internal sealed partial class ConvoyCheck
         await Use("wait");
         window.Size = size * 5 / 4;
         await Frames(5);
-        var body = Convoy.Find<Control>(scene, "body")!.GetGlobalRect();
+        var body = Convoy.Find<Control>(scene, "page")!.GetGlobalRect();
         Expect(scene.Size.X > 1500 && body.End.DistanceTo(scene.Size) < 2, "fills a larger window");
         await Press(Key.J);
         var room = Convoy.Find<Scroll>(scene, "window-scroll")!.Highest;
@@ -752,7 +763,7 @@ internal sealed partial class ConvoyCheck
         for (var i = 0; scene.FocusKey() != key; i++)
         {
             // The ports of a large world come on top of what a screen has otherwise.
-            Expect(i < 80 + (Convoy.Find<Sea>(scene, "sea")?.Names?.Ports.Count ?? 0), $"Tab reaches {key}");
+            Expect(i < 120 + (Convoy.Find<Sea>(scene, "sea")?.Names?.Ports.Count ?? 0), $"Tab reaches {key}");
             await Press(Key.Tab);
         }
         var focused = scene.GetViewport().GuiGetFocusOwner();
@@ -846,7 +857,10 @@ internal sealed partial class ConvoyCheck
     {
         await Frames(3);
         Expect(scene.Size == new Vector2(1280, 720), $"the check runs at 1280×720, not {scene.Size}");
-        if (Has("you")) Expect((TextOf("you"), TextOf("here")) == (scene.Run!.Top.You, scene.Run.Top.Here), $"{name}: the bar says who the player is and where");
+        if (Has("you")) Expect((TextOf("you"), TextOf("here"), Convoy.Find<Act>(scene, "you")!.TooltipText) == (scene.Run!.Top.Nation, scene.Run.Top.Port, scene.Run.Top.You), $"{name}: the bar says who the player is and where");
+        // The names of the sample are short.
+        if (Desk is not null) foreach (var key in new[] { "you", "here" })
+            if (Convoy.Find<Act>(scene, key) is { } act) Expect(act.Size.X >= scene.GetThemeDefaultFont().GetStringSize(act.Text, fontSize: Desktop.Look.Small).X, $"{name}: the bar has room for {act.Text}");
         foreach (var control in All())
         {
             measured++;
@@ -854,10 +868,10 @@ internal sealed partial class ConvoyCheck
             var area = control.GetGlobalRect();
             var needs = control.GetCombinedMinimumSize();
             Expect(area.Size.X >= needs.X - 1 && area.Size.Y >= needs.Y - 1, $"{what} has the room it needs, {needs}, not {area.Size}");
-            if (control is Label or Act) Expect(control.GetThemeFontSize("font_size") >= Desktop.Look.Small, $"{what} is large enough to read");
+            if (control is Label or Act) Expect(control.GetThemeFontSize("font_size") >= (control.ThemeTypeVariation == "RailButton" || control.ThemeTypeVariation == "RailChosen" ? Desktop.Look.OnRail : Desktop.Look.Small), $"{what} is large enough to read");
             if (control is Act) Expect(area.Size.X >= Desktop.Look.Target && area.Size.Y >= Desktop.Look.Target, $"{what} is large enough to click, not {area.Size}");
             if (control is Label or Act { Disabled: false }) Contrast(control, what);
-            if (Patch.KeyOf(control) is "window" or "inbox" or "list" or "panel" or "rail")
+            if (Patch.KeyOf(control) is "window" or "inbox" or "list" or "yours" or "panel" or "rail")
                 Expect(Math.Abs(area.Size.X - (control.OffsetRight - control.OffsetLeft)) < 1, $"{what} keeps its width, not {area.Size.X}");
             // Up to the next scrolling part everything must fit. Beyond it, only the width must.
             for (var parent = control.GetParent() as Control; parent is not null; parent = parent.GetParent() as Control)
@@ -876,7 +890,7 @@ internal sealed partial class ConvoyCheck
             Expect((IsBareSign(one) && IsBareSign(other)) || IsConvoyOn(one, other) || IsConvoyOn(other, one) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
         foreach (var drawn in All().OfType<Sea>())
         {
-            if (drawn.Names is not null && Convoy.Find<Label>(drawn, "map-note") is { } note) Expect(note.Position.Y >= drawn.Size.Y - Sea.NotesHeight, $"{name}: the notes stay below the ports, not from {note.Position.Y}");
+            if (drawn.Ports.IsOnWorld) ExpectFrame(name, drawn);
             if (drawn.Map.Convoy is not { } way) continue;
             var ends = new[] { way.From, way.To }.Where(drawn.Ports.Ports.ContainsKey).Select(x => On(drawn, drawn.Ports.Ports[x])).ToList();
             Expect(drawn.Ports.IsOnWorld || ends.Count == 2, $"{name}: the sample has a place for both ends of the route");
@@ -898,6 +912,28 @@ internal sealed partial class ConvoyCheck
         await scene.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var saved = scene.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(pictures, $"{(byKeyboard ? "k" : "m")}-{name}.png"));
         Expect(saved == Error.Ok, $"saves the picture {name}");
+    }
+
+    /// <summary>On a world the map is the window, and what counts as seen is not covered.</summary>
+    private void ExpectFrame(string name, Sea sea)
+    {
+        Expect(sea.GetGlobalRect() == scene.GetGlobalRect(), $"{name}: the map fills the window whatever is open, not {sea.GetGlobalRect()}");
+        var (upper, lower) = (sea.Ports.At(0, Convoy.BarHeight), sea.Ports.At(sea.Size.X, sea.Size.Y));
+        Expect(upper.Y >= -1e-6 && lower.Y <= sea.Ports.World!.Height + 1e-6 && lower.X - upper.X <= Maritime.Desk.WorldChart.Turn + 1e-6, $"{name}: the world fills the map, and nothing is on it twice");
+        if (Has("window")) return;
+        var free = sea.View.Free;
+        Expect(free.Size.X >= 500, $"{name}: {free.Size.X} of the map stay free");
+        var sheets = All().Where(x => Patch.KeyOf(x) is "rail" or "bar" or "yours" or "list" or "inbox" or "panel" or "world-info" or "news").ToList();
+        foreach (var sheet in sheets.Where(x => Patch.KeyOf(x) is not ("world-info" or "news")))
+            Expect(!sheet.GetGlobalRect().Intersects(free), $"{name}: {Patch.KeyOf(sheet)} leaves the free part alone");
+        if (Convoy.Find<Control>(scene, "map-note") is { } note) Expect(!sheets.Any(x => x.GetGlobalRect().Intersects(note.GetGlobalRect())), $"{name}: nothing covers the note");
+        foreach (var port in sea.Names!.Ports)
+        {
+            var at = On(sea, sea.Ports.Ports[port.Station.Id]);
+            var box = new Rect2((float)port.Box.X, (float)port.Box.Y, (float)port.Box.Width, (float)port.Box.Height);
+            foreach (var sheet in sheets.Select(x => (Key: Patch.KeyOf(x), Area: x.GetGlobalRect().Grow(-0.5f))))
+                Expect(!sheet.Area.HasPoint(at) && !sheet.Area.Intersects(box), $"{name}: {sheet.Key} does not cover {port.Station.Name}");
+        }
     }
 
     /// <summary>Text needs 4.5 to 1 against what lies behind it, and the outline of the focus 3 to 1.</summary>

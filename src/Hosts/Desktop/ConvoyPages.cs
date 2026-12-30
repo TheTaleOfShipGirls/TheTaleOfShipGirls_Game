@@ -23,105 +23,37 @@ public partial class Convoy
         Row(Press("compare", "Compare finished runs", ShowComparison, isOff: finished.Count == 0), Say(finished.Count == 0 ? "None yet. Play a run to its end." : $"{finished.Count} of at most 3 are kept.")),
         message is null ? null : Say(message, "Warning")));
 
-    private Control RunPage()
-    {
-        var body = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true }.Keyed("body");
-        var hasNews = urgent.Count > 0 || news is not null;
-        var top = hasNews ? NewsHeight + 4 : 0;
-        var height = Size.Y - BarHeight - top;
-        body.With(showsWorld ? WorldView() : MapView(), showsColours ? ColoursBox() : null, Rail(top), PanelView(top, height), view.HasInbox ? InboxView(top, height) : null, view.List is { } kind ? ListView(kind, top, height) : null, view.Window is { } window ? WindowView(window, top, height) : null, hasNews ? NewsLine() : null);
-        var page = new VBoxContainer().Keyed("page").At(0, 0, 1, 1).With(Desk is null ? WatchBar() : Bar(), body);
-        page.AddThemeConstantOverride("separation", 0);
-        if (dialog != Dialog.None) page.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        return page;
-    }
-
     /// <summary>Another target is another button, so that a held click cannot open what it was not meant for.</summary>
     internal static string NextKey(Link link) => $"next-{link.Place}-{link.Id}";
 
-    private Control Bar()
-    {
-        var bar = Desk!.Top;
-        return new PanelContainer { ThemeTypeVariation = "Bar", CustomMinimumSize = new(0, BarHeight) }.Keyed("bar").With(new VBoxContainer().With(
-            Row([.. ClockPart(bar), new Control().Wide(),
-                Press("save", OS.GetName() == "macOS" ? "Save (Cmd+S)" : "Save (Ctrl+S)", Save, "Dark")]),
-            Row(Press("inbox-button", $"Inbox (I) · {bar.NewItems} new", ToggleInbox, view.HasInbox ? "DarkChosen" : "Dark"),
-                Press("orders-button", $"Orders (O) · {bar.Orders}", () => Toggle(Window.Orders), Chosen(Window.Orders)),
-                Press("promises-button", $"Promises (R) · {bar.OpenPromises}", () => Toggle(Window.Promises), Chosen(Window.Promises)),
-                Press("journal-button", "Journal (J)", () => Toggle(Window.Journal), Chosen(Window.Journal)),
-                WorldButton(),
-                Desk.IsFinished ? Press("compare-now", "The run is finished. Compare runs", ShowComparison, "Dark")
-                    : bar.Next is null ? null : Press(NextKey(bar.NextLink!), bar.Next, () => Follow(bar.NextLink!), "Dark"),
-                new Control().Wide(),
-                Press("menu", "Menu", LeaveRun, "Dark"))));
-
-        string Chosen(Window window) => view.Window == window ? "DarkChosen" : "Dark";
-    }
-
-    /// <summary>Who and where the player is, the time and its speeds.</summary>
-    private IEnumerable<Control> ClockPart(TopBar bar) =>
-    [
-        Short(Press("you", bar.You, () => ToggleList(ListKind.Nation), "Dark")),
-        Short(Press("here", bar.Here, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null)),
-        Fixed(Say(bar.Clock, "Clock", wraps: false), 170), Fixed(Say(speed == 0 ? "❚❚ PAUSED" : $"▶ {Speeds[speed].Name}", "OnDark", wraps: false), 100),
-        .. Enumerable.Range(0, SpeedCount).Select(index => Press($"speed-{index}", $"{Speeds[index].Name} ({(index == 0 ? "P" : $"{index}")})",
-            () => SetSpeed(index), index == speed ? "DarkChosen" : "Dark", isOff: index > 0 && Run!.IsFinished))
-    ];
-
-    /// <summary>The names of a player's own scenario can be longer than the bar has room for. The pointer and a screen reader still get all of it.</summary>
-    private Act Short(Act button)
-    {
-        const int most = 240;
-        if (Needs(button.Text).Width <= most) return button;
-        (button.ClipText, button.TextOverrunBehavior, button.TooltipText, button.AccessibilityName) = (true, TextServer.OverrunBehavior.TrimEllipsis, button.Text, button.Text);
-        button.CustomMinimumSize = new(most, button.CustomMinimumSize.Y);
-        return button;
-    }
-
-    /// <summary>The lists. Always there, so that a list is one press away whatever else is open.</summary>
-    private Control Rail(float top)
-    {
-        var rail = new VBoxContainer().With(new[] { (ListKind.Nation, "N"), (ListKind.Fleets, "F"), (ListKind.Ships, "H"), (ListKind.Stations, "T"), (ListKind.Cargo, "C") }.Where(x => x.Item1 != ListKind.Cargo || Run!.HasCargo).Select(x =>
-            Press($"list-{x.Item1}", $"{x.Item1} ({x.Item2})\n{Run!.CountOf(x.Item1)}", () => ToggleList(x.Item1), view.List == x.Item1 ? "DarkChosen" : "Dark").Sized(Look.Small)));
-        return new PanelContainer { ThemeTypeVariation = "Rail" }.Keyed("rail").At(0, 0, 0, 1, 0, top, RailWidth, 0).With(rail);
-    }
-
-    private Control ListView(ListKind kind, float top, float height)
+    private Control ListView(ListKind kind, float height)
     {
         var list = new VBoxContainer().Wide();
         var rows = Run!.List(kind);
         if (rows.Count == 0) list.AddChild(Say(kind == ListKind.Cargo ? "No cargo is on record." : "None.", "Quiet"));
-        foreach (var row in rows)
-        {
-            var isOpen = openRow == row.Id;
-            list.AddChild(Item($"row-{row.Id}", () =>
-            {
-                openRow = isOpen ? null : row.Id;
-                Refresh();
-            }, $"{(isOpen ? "▾" : "▸")} {row.Title}", row.Text));
-            if (!isOpen) continue;
-            list.AddChild(new HFlowContainer().Keyed($"acts-{row.Id}").With(row.Actions.Select((x, index) =>
-                Press($"act-{row.Id}-{index}", x.Label, () => Follow(x.Link!), isOff: x.Link is null))));
-            foreach (var action in row.Actions.Where(x => x.Why is not null)) list.AddChild(Say(action.Why!, "Quiet"));
-        }
-        var sheet = Sheet("list", kind == ListKind.Nation ? "Nations" : kind.ToString(), height, list).At(0, 0, 0, 0, RailWidth, top, RailWidth + InboxWidth, top);
-        // The instruction window lies over it.
-        if (view.Window == Window.Decision) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        return sheet;
+        AddRows(list, rows);
+        return InLeftColumn(Sheet("list", kind == ListKind.Nation ? "Nations" : "Reports of cargo", height, ListWidth, list));
     }
 
-    private Control? PanelView(float top, float height)
+    private Control InLeftColumn(Control sheet)
+    {
+        // The instruction window lies over it.
+        if (view.Window == Window.Decision) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        return sheet.At(0, 0, 0, 0, ColumnLeft, ColumnTop, ColumnLeft + ListWidth, ColumnTop);
+    }
+
+    private Control? PanelView(float height)
     {
         if (view.Panel is not { } link || Run!.Panel(link.Place, link.Id) is not { } panel) return null;
         var actions = new HFlowContainer().With(panel.Links.Select(x => Press($"panel-link-{x.Place}-{x.Id}", x.Text, () => Follow(x))));
         if (panel.CanInstruct) actions.AddChild(Press("instruct", "Instruct this office", OpenDecision));
-        var sheet = Sheet("panel", panel.Title, height, panel.Portrait is { } portrait ? OfficerView(panel, portrait) : Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth, top, 0, top);
+        var sheet = Sheet("panel", panel.Title, height, PanelWidth, panel.Portrait is { } portrait ? OfficerView(panel, portrait) : Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth - Gap, ColumnTop, -Gap, ColumnTop);
         // Reachable only where no window lies over it.
         if (view.Window is Window.Decision || (view.Window is not null && view.HasSide)) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return sheet;
     }
 
-    private Control InboxView(float top, float height)
+    private Control InboxView(float height)
     {
         var list = new VBoxContainer().Wide();
         foreach (var group in Desk!.Inbox)
@@ -133,14 +65,12 @@ public partial class Convoy
                 list.AddChild(Item($"item-{item.Key}", () => Follow(item.Target), $"{mark}   {item.Subject}", $"From {item.From}", item.Times, item.Default));
             }
         }
-        var sheet = Sheet("inbox", "Inbox", height, list).At(0, 0, 0, 0, RailWidth, top, RailWidth + InboxWidth, top);
-        // The instruction window lies over it.
-        if (view.Window == Window.Decision) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        return sheet;
+        return InLeftColumn(Sheet("inbox", "Inbox", height, ListWidth, list));
     }
 
-    private Control WindowView(Window window, float top, float height)
+    private Control WindowView(Window window, float top)
     {
+        var height = Size.Y - top - Gap;
         var (title, width, content) = window switch
         {
             Window.Decision => (Desk!.Decision.Title, 1000, DecisionView(height)),
@@ -150,9 +80,9 @@ public partial class Convoy
             Window.Order => ("Order", 760, OrderView()),
             _ => ("Promises", 760, PromisesView())
         };
-        // Beside the inbox or a list if one is open, else beside the side panel.
-        var left = window == Window.Decision ? 140 : view.HasSide ? RailWidth + InboxWidth + 2 : RailWidth + 4;
-        return Sheet("window", title, height - 8, [.. content]).At(0, 0, 0, 0, left, top + 4, left + width, top + 4);
+        // Beside the inbox or a list if one is open, else in its place and beside the page at the right.
+        var left = window == Window.Decision ? 140 : view.HasSide ? ColumnLeft + ListWidth + Gap : ColumnLeft;
+        return Sheet("window", title, height, width, [.. content]).At(0, 0, 0, 0, left, top, left + width, top);
     }
 
     private (string, int, List<Control>) ReadingView(Reading? reading)
@@ -272,7 +202,7 @@ public partial class Convoy
         var text = shown.Notice.Text + (shown.Others > 0 ? $". And {shown.Others} more{(Desk is null ? "" : " in the inbox")}." : waiting > 0 ? $" ({waiting} more)" : "");
         var line = Say(text, wraps: false);
         line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        return new PanelContainer { ThemeTypeVariation = "News" }.Keyed("news").At(0, 0, 1, 0, toY: NewsHeight).With(Row(line,
+        return new PanelContainer { ThemeTypeVariation = "News" }.Keyed("news").At(0, 0, 0, 0, FreePart.Position.X, ColumnTop, FreePart.End.X, ColumnTop + NewsHeight).With(Row(line,
             shown.Notice.Link is null ? null : Press($"news-open-{shown.Number}", "Open (G)", OpenNews),
             Press($"news-dismiss-{shown.Number}", "Dismiss", () =>
             {
@@ -366,13 +296,13 @@ public partial class Convoy
 
     // Parts
 
-    private Control Sheet(string key, string title, float height, params Control[] content)
+    private Control Sheet(string key, string title, float height, float width, params Control[] content)
     {
-        // Esc goes back, which is not always the same.
-        var close = Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
+        // Esc goes back, which is not always the same. What is hers is no page that was opened, and has a key of its own.
+        var close = key == "yours" ? Press("close-yours", "Close (Q)", ToggleYours) : Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
         close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        // The name of a port can need several lines here. The other sheets have short titles of their own.
-        var lines = key == "panel" ? GetThemeDefaultFont().GetMultilineStringSize(title, width: PanelWidth - (float)Needs(close.Text).Width - 36, fontSize: TitleSize).Y : 0;
+        // The name of a port can need several lines.
+        var lines = GetThemeDefaultFont().GetMultilineStringSize(title, width: width - (float)Needs(close.Text).Width - 36, fontSize: TitleSize).Y;
         var scroll = Scrolled($"{key}-scroll", height - 38 - Math.Max(Target, lines), new VBoxContainer().Wide().With(content));
         // A scrolling part inside it follows the focus itself.
         scroll.FollowFocus = !All(scroll).OfType<Scroll>().Any();

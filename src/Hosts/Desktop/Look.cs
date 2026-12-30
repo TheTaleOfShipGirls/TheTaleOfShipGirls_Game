@@ -6,7 +6,7 @@ namespace Maritime.Desktop;
 /// <summary>Colours, sizes and the small builders every screen uses.</summary>
 internal static partial class Look
 {
-    public const int Body = 16, Small = 14, TitleSize = 20, Target = 32;
+    public const int Body = 16, Small = 14, OnRail = 11, TitleSize = 20, Target = 32;
     public static readonly Color Water = new("17384a"), Shore = new("0d222d"), Paper = new("f5f2ea"), Ink = new("1a2830"), Faded = new("4b5a63"),
         Blue = new("0b5680"), Light = new("f3f6f7"), Haze = new("b4cbd6"), Amber = new("ffd166"), Warn = new("8a2f12"), Alarm = new("fbe3c8");
 
@@ -19,7 +19,7 @@ internal static partial class Look
         Text(theme, "Heading", Body, Blue);
         Text(theme, "Quiet", Small, Faded);
         Text(theme, "Warning", Body, Warn);
-        Text(theme, "Clock", 22, Light);
+        Text(theme, "Clock", Body, Light);
         Text(theme, "Initials", 40, Faded);
         Text(theme, "OnDark", Body, Light);
         Text(theme, "Mono", 15, Ink);
@@ -30,10 +30,25 @@ internal static partial class Look
         Button(theme, "Row", new("fffdf8"), Ink, new("74828a"), 1);
         Button(theme, "Dark", new("1d4255"), Light, Haze, 1, Amber);
         Button(theme, "DarkChosen", new("eaf3f7"), Shore, new("5fa8c8"), 3, Amber);
+        Button(theme, "RailButton", Shore, Light, Shore, 0, Amber);
+        Button(theme, "RailChosen", new("eaf3f7"), Shore, new("5fa8c8"), 0, Amber);
+        foreach (var style in new[] { "Dark", "DarkChosen" }) theme.SetFontSize("font_size", style, Small);
+        foreach (var style in new[] { "RailButton", "RailChosen" })
+        {
+            theme.SetFontSize("font_size", style, OnRail);
+            theme.SetConstant("icon_max_width", style, 22);
+            theme.SetConstant("h_separation", style, 0);
+            foreach (var state in new[] { "normal", "hover", "pressed", "disabled" })
+            {
+                var box = theme.GetStylebox(state, style);
+                (box.ContentMarginLeft, box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (0, 0, 5, 3);
+            }
+        }
         Button(theme, "OnMap", Water, Light, Water, 1, Amber);
 
-        Box(theme, "Bar", Shore, Shore, 0, 8, 2, isRound: false);
-        Box(theme, "Rail", Shore, Shore, 0, 3, 4, isRound: false);
+        Box(theme, "Bar", Shore, Shore, 0, 8, 6, isRound: false);
+        Box(theme, "Rail", Shore, Shore, 0, 2, 4, isRound: false);
+        Box(theme, "Note", Shore, Shore, 0, 8, 6);
         Box(theme, "Sheet", Paper, Shore, 2, 14, 10);
         Box(theme, "Frame", new("e4e0d4"), new("74828a"), 2, 4, 4, isRound: false);
         Box(theme, "News", Alarm, Warn, 1, 10, 2);

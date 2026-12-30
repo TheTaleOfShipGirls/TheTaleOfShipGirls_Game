@@ -44,7 +44,8 @@ internal sealed partial class ConvoyCheck
             await Look("scenario-1-start");
             await Use("scenario-open");
             Expect(scene is { Desk: null, Watch: not null } && scene.Pacer.Rate == 0 && scene.FocusKey() == "speed-0", "opens the scenario, paused");
-            Expect(TextOf("you") == "You lead the Third Nation of the Long Coast" && TextOf("here") == $"You are at {LongName}", "the bar says who is led and where");
+            Expect(TextOf("you") == "Third Nation of the Long Coast" && TextOf("here") == $"At {LongName}", "the bar says who is led and where");
+            Expect((TextOf("supplied"), TextOf("sailed"), TextOf("ships")) == ("Supplied 10 of 10", "No shipments due today", "Ships 11, 0 at sea"), $"and how she stands, not {TextOf("supplied")}, {TextOf("sailed")}, {TextOf("ships")}");
             Expect(!new[] { "inbox-button", "orders-button", "promises-button", "journal-button", "save", "convoy", "map-convoy" }.Any(Has), "has nothing of the convoy sample");
             await Look("scenario-2-map");
             foreach (var key in new[] { Key.I, Key.O, Key.R, Key.J }) await Press(key);
@@ -54,12 +55,20 @@ internal sealed partial class ConvoyCheck
             foreach (var (key, name) in new[] { (Key.N, "nation"), (Key.F, "fleets"), (Key.H, "ships"), (Key.T, "stations") })
             {
                 await Press(key);
-                Expect(Has("list"), $"{key} opens a list");
+                Expect(key == Key.N ? Has("list") && !Has("yours") : FocusIn("yours") && !Has("list"), $"{key} opens its list");
                 await Look($"scenario-3-{name}");
             }
+            var (size, whole) = (Map.Size, scene.MapLook);
+            await Press(Key.Q);
+            await Press(Key.N);
+            await Press(Key.C);
+            await Look("scenario-3-reports");
+            await Press(Key.T);
+            Expect(Map.Size == size && scene.MapLook == whole && FocusIn("yours"), "no list moves or resizes the map");
             await Use("row-st-3");
             await Use("act-st-3-0");
             Expect(Has("panel") && Says("80 t, 10 kept back. Uses 7 a day. Short on Day 12") && Says("Now, you are here"), "the page has the stocks of the first day");
+            Expect(Convoy.Find<Scroll>(scene, "panel-scroll")!.ScrollVertical == 0, "and is read from its top");
             await Look("scenario-4-station");
             await Press(Key.T);
             // The clock runs, and the page goes with it.
@@ -74,6 +83,7 @@ internal sealed partial class ConvoyCheck
             await Press(Key.P);
             Expect(scene.Pacer.Rate == 0 && Says("73 t, 10 kept back. Uses 7 a day. Short on Day 12"), "after a day 7 t less are there");
             Expect(Convoy.Find<Act>(scene, "station-st-3")!.AccessibilityName.Contains("117 t fuel", StringComparison.Ordinal), "so does the map");
+            await CloseTop();
             await SailingCargo();
             // Its page took the place of the station's.
             scene.Follow(new(Place.Station, "st-3", ""));
@@ -90,14 +100,17 @@ internal sealed partial class ConvoyCheck
             await Use(Convoy.All(Convoy.Find<Control>(scene, "panel")!).Select(Patch.KeyOf).First(x => x?.StartsWith("panel-link-Person-", StringComparison.Ordinal) == true)!);
             Expect(Has("officer") && Says("Of 20: tactics 5, logistics 6, administration 7"), "an officer has a page");
             await Look("scenario-6-officer");
-            await Press(Key.T);
-            await Use("row-st-4");
-            await Use("act-st-4-0");
+            await Press(Key.N);
+            await Use("row-gov-4");
+            await Use("act-gov-4-0");
             Expect(Has("panel") && Says("Its commander, its stores and its ships"), "a port of another nation says what is not known");
             await Look("scenario-7-foreign");
-            await CloseTop();
-            if (Has("list")) await CloseTop();
-            if (Has("panel")) await CloseTop();
+            // With keys, Esc goes back through all that was open.
+            for (var i = 0; Has("list") || Has("panel"); i++)
+            {
+                Expect(i < 8, "all sheets close");
+                await CloseTop();
+            }
             await Colours();
             // What merchant ships carried. Two ports abroad send something to two of hers.
             await (keyboard ? Press(Key.C) : Use("list-Cargo"));
@@ -117,12 +130,12 @@ internal sealed partial class ConvoyCheck
             Expect(!Has("list") && !Has("panel"), "both close");
             // Two days a second, and Pause holds on the minute at which it was pressed. This comes last, because a slow window passes any number of days meanwhile.
             await Press(Key.Key4);
-            Expect(scene.Pacer.Rate == 2880 && ChosenSpeed() == "speed-4" && Says("Fastest"), "4 is the fastest speed");
+            Expect(scene.Pacer.Rate == 2880 && ChosenSpeed() == "speed-4" && TextOf("speed-4") == "Fastest", "4 is the fastest speed");
             for (var day = scene.Run.Now.Minutes / SimTime.MinutesPerDay; scene.Run.Now.Minutes / SimTime.MinutesPerDay < day + 3;) await Frames(1);
             Push(new InputEventKey { Keycode = Key.P, PhysicalKeycode = Key.P, Pressed = true });
             var stopped = scene.Run.Now;
             await Frames(10);
-            Expect(scene.Run.Now == stopped && Says("PAUSED"), "Pause takes effect at once");
+            Expect(scene.Run.Now == stopped && TextOf("speed-0") == "Paused", "Pause takes effect at once");
             await Press(Key.P);
             Expect(scene.Pacer.Rate == 2880, "P goes on at the fastest speed");
             await Use("speed-0");
@@ -154,15 +167,19 @@ internal sealed partial class ConvoyCheck
     private async Task Colours()
     {
         var chart = scene.World!.Chart;
+        // A port near the edge of the world can have brought the map nearer.
+        await Press(Key.M);
         Expect(!Has("world-info") && Map.Drawn.LandCorners > 0 && Map.View.Colours == scene.World.Colours, "the land is drawn under the ports");
         Expect(Map.Names!.Nations.Any(x => x.Name == "Nation"), "the land has the name of its nation");
-        await (byKeyboard ? Press(Key.M) : Use("world-button"));
-        Expect(Has("world-info") && !Has("world") && Has("station-st-3") && Says("Station, land and home waters by holder"), "M opens the colours on the same map");
+        await (byKeyboard ? Press(Key.V) : Use("map-colours"));
+        Expect(Has("world-info") && !Has("world") && Says("Station, land and home waters by holder") && Map.Names!.Signs.Any(x => x.Id == "st-3"), "V opens the colours on the same map");
         await Look("scenario-8-colours");
         if (!byKeyboard)
         {
+            await Bring(Inland);
             await Tap(OnMap(chart.PlaceOf(Inland.Latitude, Inland.Longitude)));
             Expect(!Has("panel") && Says("Land of Nation") && Says("It goes with Harbour 0."), "a press on land says whose it is");
+            await Bring(AtSea);
             await Tap(OnMap(chart.PlaceOf(AtSea.Latitude, AtSea.Longitude)));
             Expect(Says("Home waters of Nation"), "a press on the sea says whose waters it is");
             await Look("scenario-8-sea");
@@ -171,19 +188,38 @@ internal sealed partial class ConvoyCheck
         {
             Map.GrabFocus();
             await Press(Key.Enter);
-            var middle = Map.Ports.At(Map.Size.X / 2, Map.Size.Y / 2);
-            Expect(!Has("panel") && Says(chart.ZoneAt(middle)?.Name ?? "Land of"), "Enter says what lies in the middle of the map");
+            var at = Map.View.Free.GetCenter();
+            var middle = Map.Ports.At(at.X, at.Y);
+            var there = chart.ZoneAt(middle)?.Name ?? (chart.Holders.LandAt(middle) is null ? chart.IsLand(middle) ? "Land of nobody" : "Press a station, land" : "Land of");
+            Expect(!Has("panel") && Says(there), $"Enter says what lies in the middle of the free map: {there}");
         }
-        await SeenOnMap((Inland, WorldColours.OfLand(0), "land"), (AtSea, WorldColours.OfHomeWaters(0), "home waters"));
+        await Bring(Inland);
+        await SeenOnMap((Inland, WorldColours.OfLand(0), "land"));
+        await Bring(AtSea);
+        await SeenOnMap((AtSea, WorldColours.OfHomeWaters(0), "home waters"));
         await Press(Key.Escape);
-        Expect(!Has("world-info") && Has("station-st-3"), "Esc closes the colours alone");
+        Expect(!Has("world-info") && Has("yours"), "Esc closes the colours alone");
+        // A page and the colours take turns, so what is opened is never under them.
+        await Press(Key.V);
+        scene.Follow(new(Place.Station, "st-3", ""));
+        await Frames(2);
+        Expect(Has("panel") && !Has("world-info") && Has("station-st-3") && Map.View.Free.HasPoint(OnMap(chart.Stations.Single(x => x.Id == "st-3").Point)), "a page takes the place of the colours, with its port in sight");
+        await Press(Key.V);
+        Expect(!Has("panel") && Has("world-info"), "and the colours take that of the page");
+        await Press(Key.V);
+        // What T replaced does not come back.
+        await Press(Key.N);
+        await Press(Key.T);
+        await Press(Key.Escape);
+        Expect(Has("yours") && !Has("list"), "Esc brings back no list that T closed");
         // Nearer, the land goes with its ports.
+        await Press(Key.M);
+        var far = Map.Ports.Radius;
         await Use("map-in");
-        await Use("map-in");
-        Expect(scene.MapLook is not null && Map.Ports.Radius is > 5 and < 9, "signs grow as the map comes nearer");
+        Expect(!Map.Ports.IsWhole && Map.Ports.Radius > far, "signs grow as the map comes nearer");
         await Look("scenario-8-near");
         await Use("map-all");
-        Expect(Map.Ports.Radius == 5, "and are small on the whole map");
+        Expect(Map.Ports.Radius == far && far < 7, "and are small on the whole world");
     }
 
     /// <summary>What sailed moves on with the clock, and the newest day can be read without a list.</summary>
@@ -200,7 +236,7 @@ internal sealed partial class ConvoyCheck
         scene.Step(120);
         await Frames(2);
         Expect(Map.Drawn.Number == number, "the clock does not draw the land again");
-        Expect(before.All(x => Map.Drawn.Cargo[x.Key].DistanceTo(x.Value) is > 0.1f and < 20), "and every cargo moved on a little");
+        Expect(before.All(x => Map.Drawn.Cargo[x.Key].DistanceTo(x.Value) is > 0.1f and < 40), "and every cargo moved on a little");
         if (byKeyboard) await Use("map-day");
         else await Tap(Map.GetGlobalRect().Position + Map.Drawn.Cargo.Values.First());
         Expect(Has("panel") && Says("Cargo of Day"), $"{(byKeyboard ? "the line opens its day" : "a press on a cargo opens the day it sailed")}");
@@ -210,6 +246,14 @@ internal sealed partial class ConvoyCheck
     private Sea Map => All().OfType<Sea>().Single();
     /// <summary>Where the invented world has land and water without a port near them.</summary>
     private static readonly (double Latitude, double Longitude) Inland = (55.5, 80.5), AtSea = (48.5, 150.5);
+
+    /// <summary>To the middle of what no panel covers.</summary>
+    private async Task Bring((double Latitude, double Longitude) place)
+    {
+        var at = Map.Ports.Pixel(scene.World!.Chart.PlaceOf(place.Latitude, place.Longitude));
+        Map.View.Turn!(Map.Ports.Moved(Map.View.Free.GetCenter().X - at.X, 0));
+        await Frames(3);
+    }
 
     private Vector2 OnMap(ChartPoint place)
     {

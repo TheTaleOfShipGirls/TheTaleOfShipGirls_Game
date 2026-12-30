@@ -17,6 +17,8 @@ internal sealed record SeaView(MapScreen Map, PortMap Ports, SimTime Now, MapNam
     public Action<Link>? Open { get; init; }
     /// <summary>Takes a place where there is neither.</summary>
     public Action<ChartPoint>? Press { get; init; }
+    /// <summary>The part of a world that no column covers.</summary>
+    public Rect2 Free { get; init; }
 }
 
 /// <summary>What was drawn last, by kind, so that a check can tell an empty map from a full one. It says nothing about pixels.</summary>
@@ -34,8 +36,6 @@ internal sealed record SeaDrawing(int Number, List<(Vector2 From, Vector2 To)> M
 /// </summary>
 public partial class Sea : MapHand
 {
-    /// <summary>For the notes and the legend, at the lower edge.</summary>
-    public const int NotesHeight = 82;
     private const int CargoReach = 10;
     private readonly MapLayer cargo, signs;
     /// <summary>The ways are the same objects every day.</summary>
@@ -89,8 +89,11 @@ public partial class Sea : MapHand
     /// <summary>Of land and sea alone. A port and the days of cargo have buttons.</summary>
     protected override void Ask()
     {
-        if (Ports.IsOnWorld) View.Press!(Ports.At(Size.X / 2, Size.Y / 2));
+        if (Ports.IsOnWorld) View.Press!(Ports.At(Middle.X, Middle.Y));
     }
+
+    /// <summary>Of what is not covered, because the cross would not be seen under a panel.</summary>
+    protected override Vector2 Middle => View.Free.GetCenter();
 
     /// <summary>By what is drawn, because signs can lie on each other: a port, else a cargo, else the land or the sea.</summary>
     protected override void Pick(Vector2 at)
@@ -99,7 +102,7 @@ public partial class Sea : MapHand
         // Just beside a port, a cargo that lies nearer was meant.
         if (Map.Cargo.Where(x => Drawn.Cargo.ContainsKey(x.Id)).MinBy(x => Drawn.Cargo[x.Id].DistanceTo(at)) is { } near && Drawn.Cargo[near.Id].DistanceTo(at) is var far && far <= CargoReach && far < (port?.Far ?? CargoReach + 1)) View.Open!(near.Link);
         else if (port is { Station: var station }) View.Open!(new(Place.Station, station.Id, station.Name));
-        else if (Ports.IsOnWorld && at.Y < Size.Y - NotesHeight) View.Press!(Ports.At(at.X, at.Y));
+        else if (Ports.IsOnWorld) View.Press!(Ports.At(at.X, at.Y));
     }
 
     public override void _Draw()
@@ -111,10 +114,6 @@ public partial class Sea : MapHand
             var corner = Ports.At(0, 0);
             Drawn.LandCorners = colours.Draw(this, new((float)(-corner.X * Ports.Scale), (float)(-corner.Y * Ports.Scale)), (float)Ports.Scale, Size);
             foreach (var line in View.Zone is { } zone ? Ports.Outlines(zone.Outline) : []) DrawPolyline([.. line.Select(x => new Vector2((float)x.X, (float)x.Y))], Look.Light, 2, true);
-            // Beyond the cut it is the same land once more, without its ports.
-            var (left, right) = ((float)Ports.Ends.Left, (float)Ports.Ends.Right);
-            if (left > 0) DrawRect(new(0, 0, left, Size.Y), new(Look.Shore, 0.6f));
-            if (right < Size.X) DrawRect(new(right, 0, Size.X - right, Size.Y), new(Look.Shore, 0.6f));
         }
         foreach (var route in Map.Routes)
         {
@@ -140,7 +139,7 @@ public partial class Sea : MapHand
             var bow = at == ahead ? Vector2.Right : at.DirectionTo(ahead);
             // Each keeps to its right, so that two that meet on a route are both seen.
             at -= bow.Orthogonal() * half * 0.7f;
-            if (at.X < -half || at.Y < -half || at.X > Size.X + half || at.Y > Size.Y - NotesHeight) continue;
+            if (at.X < -half || at.Y < -half || at.X > Size.X + half || at.Y > Size.Y + half) continue;
             Drawn.Cargo[item.Id] = at;
             foreach (var (long_, color) in new[] { (half + 1.5f, Look.Shore), (half, Look.Paper) })
             {
@@ -160,18 +159,16 @@ public partial class Sea : MapHand
         }
         foreach (var (x, y, text) in Names.Miles) Write(text, new((float)x, (float)y - 14), Look.Haze);
         foreach (var (name, box) in Names.Nations) Write(name, new((float)box.X, (float)box.Y), Look.Amber);
-        // A sign that cannot be pressed would mislead. Below lie the notes and the legend.
-        foreach (var port in Names.Signs) Sign(Point(Ports.Ports[port.Station.Id]), port.Station);
+        foreach (var station in Names.Signs) Sign(Point(Ports.Ports[station.Id]), station);
         foreach (var port in Names.Ports.Where(x => x.Text != "")) Write(port.Text, new((float)port.Box.X, (float)port.Box.Y), port.Station.IsYours ? Look.Light : Look.Haze);
         if (Map.Convoy is { IsAtSea: true } && Names.Convoy is not null)
         {
             layer.DrawCircle(Point(Ports.Convoy!.Value), 6, Look.Shore, antialiased: true);
             layer.DrawCircle(Point(Ports.Convoy!.Value), 4.5f, Look.Amber, antialiased: true);
         }
-        layer.DrawRect(new(0, Size.Y - NotesHeight, Size.X, NotesHeight), Look.Water);
         if (HasFocus())
         {
-            layer.DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+            layer.DrawRect(View.Free, Look.Amber, false, 2);
             DrawCross(layer);
         }
 

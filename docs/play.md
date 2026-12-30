@@ -30,7 +30,7 @@ The app still has the name of an older sample. It opens the convoy. It has no si
 4. Let the clock run. Reports come into the inbox. Teal writes a letter and waits three days for an answer.
 5. On day 31 the run ends. The page says who decided what, what it kept and broke, and what the other choice was. Below stands a comparison. Play again from the same start and choose differently. The last three different runs stand side by side. A run replaces an earlier one with the same choice and passage, and giving no instruction counts as choosing the fleet's plan. All runs outside the three branches below share one place.
 
-The four buttons at the left open lists: the nations, your fleets, your ships and the stations. Press a row to see what you can do with it. What cannot be done now stays there and says why. A list stays open beside a panel, so you can go through it row by row.
+The map lies under everything. **Yours**, at the left, lists your stations, fleets and ships. Press a row to see what you can do with it. What cannot be done now stays there and says why. **Nations** has everybody else with their stations. A list stays open beside a panel, so you can go through it row by row. The bar at the top says whom you lead, where you are, and how many ships you have. Each of these is a button that leads there.
 
 Press an officer's name on a panel, or **About** in a list, to open that officer's page: post, whereabouts, standing with you, what your office told her, promises and abilities.
 
@@ -44,9 +44,12 @@ To stop on the way, save. **Resume the last save** on the first page goes on fro
 | `1` `2` `3` | Slow, normal, fast |
 | `4` | Fastest, two days a second. Only in a [scenario of your own](#look-at-a-scenario-of-your-own) |
 | `I` `O` `R` `J` | Inbox, orders, promises, journal |
-| `N` `F` `H` `T` | The lists of nations, fleets, ships and stations |
+| `Q` | Show or hide the list of what is yours |
+| `T` `F` `H` | The same list at your stations, fleets or ships |
+| `N` | The nations and their stations |
 | `C` | What merchant ships carried on each day. Only in a [scenario of your own](#look-at-a-scenario-of-your-own) with an economy |
-| `M` | World map. On a map that shows your own world already, the list of colours |
+| `M` | The whole world |
+| `V` | Whose land and seas these are. Only on a map of your own world |
 | `G` | Go to what the line of news is about |
 | `Esc` | Close what was opened last |
 | `Tab`, `Enter` | Reach and press any button without a mouse |
@@ -60,11 +63,11 @@ Saves lie outside the checkout. On a Mac that is `~/Library/Application Support/
 
 Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-`. Press a station for its name and holder, or the sea for its zone. **Next station** goes through them all without a mouse. Nothing can be ordered there yet.
 
-**The map of a run** goes by your world too. If your world file names any port of the run, by the same identifier, the run has one map: that world's land in the colours of its nations, and on it the ports, routes, convoy and cargo. `M` then opens and closes the list of colours, and so does a press on land or sea, which also says whose it is. A port that it does not name is not drawn: a line at the lower edge says which, and **Stations** still has it. If it names none, the convoy sample keeps its own drawing. The world that comes with the program changes nothing there.
+**The map of a run** goes by your world too. If your world file names any port of the run, by the same identifier, the run has one map: that world's land in the colours of its nations, and on it the ports, routes, convoy and cargo. It fills the window and goes round without end to the left and right. The first view has your own ports in its middle. **Colours** or `V` opens and closes the list of colours, and so does a press on land or sea, which also says whose it is. The list and a page take the same place, so each closes the other. A port that it does not name is not drawn: a line at the lower edge says which, and the lists still have it. If it names none, the convoy sample keeps its own drawing. The world that comes with the program changes nothing there.
 
-A light edge marks your ports, a dark one those of others. Seen from afar they are small and a name stands only where there is room. Come nearer with the wheel, a pinch or the **+** button, and the signs grow, get the letter of their nation, and tell the fuel and the ships of your ports. A sign can be pressed a little beside it too. Drag the map to move it. Without a mouse, press `Tab` until the map has a frame, then use `+`, `-` and the arrow keys. `Enter` says whose land or sea lies under the cross in the middle. Your own ports get their names first, then those nearest to the middle. **Whole map** goes back, and **Show the convoy** finds it. A port that you open from **Stations** comes into sight by itself. The convoy sample's own drawing does not zoom.
+A light edge marks your ports, a dark one those of others. Seen from afar they are small and a name stands only where there is room. Come nearer with the wheel, a pinch or the **+** button, and the signs grow, get the letter of their nation, and tell the fuel and the ships of your ports. A sign can be pressed a little beside it too. Drag the map to move it. Without a mouse, press `Tab` until the map has a frame, then use `+`, `-` and the arrow keys. `Enter` says whose land or sea lies under the cross in the middle of what no panel covers. Your own ports get their names first, then those nearest to the middle. **World** or `M` goes back, and **Show the convoy** finds it. A port that you open from a list comes into sight beside the panels by itself. The convoy sample's own drawing does not zoom.
 
-**Each small light ship on the map is a cargo** that you were told has sailed, with its bow where it goes. It moves with the clock and stands where its plan has it. Press it for all cargo of the day it sailed. The line at the lower left counts what sailed and landed on the newest day and what is at sea. Press that for the day's list.
+**Each small light ship on the map is a cargo** that you were told has sailed, with its bow where it goes. It moves with the clock and stands where its plan has it. Press it for all cargo of the day it sailed. The line at the lower right counts what sailed and landed on the newest day and what is at sea. Press that for the day's list. It makes room while a page is open.
 
 Land has the colour of the nation whose station it goes with, and a tinted sea is home waters: one nation has at least two stations there and no other has any. A plain sea is nobody's. Press land or sea to read whose it is. Each colour is in the list at the lower right.
 
@@ -89,10 +92,11 @@ bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 ```
 
 - `4` or **Fastest** passes two days each second, so a year takes about three minutes. `P` stops it at once.
-- `C` or **Cargo** lists the days on which merchant ships of yours, or for you, sailed or landed. Open a day for a line for each route, with the goods and when they are due. Only the days that are still on record are there, as a rule the last 30.
+- `C` or **Reports** lists the days on which merchant ships of yours, or for you, sailed or landed. Open a day for a line for each route, with the goods and when they are due. Only the days that are still on record are there, as a rule the last 30.
 - The first page has the button **Your scenario** above everything else. If the file cannot be used, the page says why there.
 - `--government` takes the identifier of the nation you want to lead. Without it, you lead the first one in the file that has a leader. To lead another, close the window and start it again with its identifier. The top bar says whom you lead.
-- The ports lie where your world file has the same identifiers. A port without a place is not drawn, and **Stations** has them all. Only the identifiers of the invented samples have places without a world of yours.
+- With an economy, the bar also says how many of your stations are short of nothing they use each day, and how many of the standing shipments that were due at the last midnight sailed.
+- The ports lie where your world file has the same identifiers. A port without a place is not drawn, and the lists have them all. Only the identifiers of the invented samples have places without a world of yours.
 - To name a world file for this start only, add `--world /full/path/to/world.json`.
 - The variables `MARITIME_SCENARIO` and `MARITIME_GOVERNMENT` do the same as the options.
 - **Refused:** a file whose news take time (`newsDelay` above 0), one of version 1, and one with scripted test data (`fixture`).
@@ -106,7 +110,7 @@ Fuel       120 t, 20 kept back. Uses 3 a day. Short on Day 41, sooner if ships l
 Yard       None
 ```
 
-What a shortage or a lack of material has stopped stands first, with a `!`. The list **Stations** marks every port of yours that lacks something. The sample `supply.json` is such a scenario, but it has test data and a news delay. This writes a copy without both to try:
+What a shortage or a lack of material has stopped stands first, with a `!`. The list **Yours** marks every port of yours that lacks something. The sample `supply.json` is such a scenario, but it has test data and a news delay. This writes a copy without both to try:
 
 ```bash
 python3 -c 'import json, os; s = json.load(open("samples/supply.json", encoding="utf-8")); s.pop("fixture"); s["newsDelay"] = 0; json.dump(s, open(os.path.expanduser("~/supply-to-look-at.json"), "w"))'

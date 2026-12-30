@@ -24,7 +24,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         if (facts.Promise is { Outcome: Outcome.Open } promise) deadlines.Add((promise.Deadline, $"Promise to {story.HolderName(story.Receiver)}", new(Place.Promises, promise.Id, "")));
         var next = deadlines.Where(x => x.Due.Minutes <= demonstration.End).OrderBy(x => x.Due).FirstOrDefault();
         return new($"You lead the {story.NameOf(facts.Government)}", lists.Here, facts.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(now), next.What is null ? null : $"Next: {next.What}, {At(next.Due)} ({Until(now, next.Due)})", next.Link,
-            Inbox().SelectMany(x => x.Items).Count(x => x.Mark == "NEW" || (x.Default is not null && !read.Contains(x.Key))), facts.Orders.Count, Promises().Count(x => x.State == Of(Outcome.Open)));
+            Inbox().SelectMany(x => x.Items).Count(x => x.Mark == "NEW" || (x.Default is not null && !read.Contains(x.Key))), facts.Orders.Count, Promises().Count(x => x.State == Of(Outcome.Open)))
+        { Nation = story.NameOf(facts.Government), Port = lists.Port, Figures = lists.Ships };
     }
 
     public MapScreen Map() => new StationPage(facts, story).Map();

@@ -20,6 +20,16 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
+## 2026-12-29 · The map lies under everything
+
+The owner found the window not playable for somebody who tries it. The first of two parts of the [plan](plans/window-frame.md): the frame. The second gives the map and the panels one look.
+
+- **The map fills the window and never changes its size.** Lists and pages lie on it. What they cover is known to the names, so no port counts as seen under a panel, and what is opened comes beside them.
+- **The world goes round.** The map had been cut where no port is and darkened beyond. Now each place is drawn in every turn in sight, and the whole world always fills the window.
+- **The bar has figures in place of keys.** They come from `Campaign.Overview`, asked once after a midnight or news. Keys stand in the tips of the buttons.
+- **What is hers is one list,** open at the start. The stations of others are found through their nation.
+- The convoy sample lies in no world. It keeps its drawing between the columns, which does change its size.
+
 ## 2026-12-29 · What needs a leader now
 
 The new frame of the window asked for it. The [plan](plans/leader-alerts.md) has the rules. No page uses it yet.
