@@ -87,13 +87,27 @@ public sealed class Campaign
     /// <summary>The complete campaign at the last finished minute, including orders still pending.</summary>
     public byte[] Save() => StateCodec.Write(StateCodec.Encode(fingerprint, state));
 
+    /// <summary>
+    /// The same, after the days that were cut are safely in the archive. If one cannot be written, nothing is returned and all go on
+    /// waiting. Store the bytes afterwards: a stop in between leaves parts that nothing uses, and the save before is whole.
+    /// </summary>
+    public byte[] Save(IHistoryArchive archive)
+    {
+        foreach (var day in Closed) archive.Write(day.Name, day.Content);
+        Closed = [];
+        return Save();
+    }
+
     internal CampaignState State => state;
 
-    /// <summary>Days that were cut. No rule reads them, and the state holds only the name of the newest.</summary>
+    /// <summary>Days that were cut and wait for the archive. No rule reads them, and the state holds only the name of the newest.</summary>
     internal ImmutableList<ClosedDay> Closed { get; private set; } = [];
 
-    /// <summary>For tests. Nothing writes these days to disk yet, so a game that kept them would only grow.</summary>
-    internal bool KeepsClosed { get; set; }
+    /// <summary>
+    /// Keep the days that are cut until <see cref="Save(IHistoryArchive)"/> writes them. For whoever saves, from the start and after each
+    /// loading. Without saves they would only pile up. No result depends on it, and a trial never keeps them.
+    /// </summary>
+    public bool KeepsHistory { get; set; }
 
     /// <summary>Another number is for tests.</summary>
     internal int MostRecords { get; set; } = HistoryRules.MostRecords;
@@ -252,7 +266,7 @@ public sealed class Campaign
             next = next with { Schedule = next.Schedule.FinishAt(stop) };
             if (stop != midnight) continue;
             (next, var days) = history.Cut(next, midnight, MostRecords);
-            if (KeepsClosed) closed = closed.AddRange(days);
+            if (KeepsHistory) closed = closed.AddRange(days);
         }
         while (next.Schedule.Now < target);
         (state, Closed) = (next, closed);
@@ -286,8 +300,18 @@ public sealed class Campaign
     /// What a post, a leader's office or a person has been told, oldest first. A person's list includes
     /// what she learned while she held a post. Of the days that were cut it has only what something still refers to.
     /// </summary>
-    public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select(known =>
-        state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order, IsOfHers(observer, item)) : null!)];
+    public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select(known => Show(observer, known, state.Events[known.Event]))];
+
+    /// <summary>
+    /// Those that <see cref="Reports"/> no longer has, from the archive: the newest page first. It reads files, so ask when somebody wants to
+    /// see them and not for each picture. The pages belong to the reports as they were before the first page. Once a midnight has passed, read
+    /// <see cref="Reports"/> again and begin with null: days may have been cut, and a report would be there twice or not at all.
+    /// </summary>
+    /// <param name="from">The Next of the page before, or null for the newest.</param>
+    public EarlierReports Earlier(IHistoryArchive archive, string observer, ReportPlace? from = null) =>
+        new HistoryPages(state, Closed, archive, news.Delay, (known, item) => Show(observer, known, item)).Of(observer, from, 100);
+
+    private Report Show(string observer, Known known, EventRecord item) => Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order, IsOfHers(observer, item));
 
     /// <summary>What was left in a port is for the leader of that port.</summary>
     private bool IsOfHers(string observer, EventRecord item) => item.Kind switch

@@ -1,7 +1,7 @@
 # ADR-0010 — How history stays bounded
 
 ## Status
-Accepted as proposed, 2026-12-25 03:00 UTC. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). The cut is built since 2026-12-26, and the archive is not: see the [plan](../plans/bounded-history.md), which also says where the build differs.
+Accepted as proposed, 2026-12-25 03:00 UTC. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). The cut is built since 2026-12-26 and the archive since 2026-12-29: see the [plan](../plans/bounded-history.md), which also says where the build differs. The screens do not ask the archive yet, and nothing deletes parts.
 
 **2026-12-26 03:04 UTC, a temporary departure from what was accepted.** The economy is built before the archive. Until the archive lands, records older than the period are dropped. The results of the game lose nothing by it, which a test proves, and the journal on screen says that older days are not kept yet. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
 
@@ -128,6 +128,6 @@ And these, one for each promise made above:
 ## Consequences
 - A save has a folder of small files beside it, up to 365 for a year. Copying a save by hand without them loses the older journal and nothing else.
 - Whoever deletes a save has to look at which parts the others still use.
-- Someone who never saves keeps all waiting parts in memory, as today. The first save after a long time writes many files at once, which nobody has measured.
+- Someone who never saves keeps all waiting parts in memory, as today. The first save after a long time writes many files at once: 1.4 s for a year of a large world.
 - The form of a save changes in step 2, again between step 2 and step 3 with the cut and the archive, and in step 3 with the economy. Older saves are refused with a sentence that says so (ADR-0003).
 - Not measured: how long the lists for each reader become, and how many memories a long campaign makes. At ten a year for each of 300 officers they would add about 0.7 MB a year, reckoned from 230 bytes each.
