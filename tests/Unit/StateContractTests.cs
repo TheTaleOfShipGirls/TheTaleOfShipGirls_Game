@@ -16,7 +16,7 @@ public sealed partial class StateContractTests
     [Theory]
     [InlineData("commitments[].kind", typeof(CommitmentKind), null)]
     [InlineData("commitments[].outcome", typeof(Outcome), nameof(Outcome.PartlyKept))]
-    [InlineData("promises[].outcome", typeof(Outcome), null)]
+    [InlineData("promises[].outcome", typeof(Outcome), nameof(Outcome.Lapsed))]
     [InlineData("letters[].answer", typeof(LetterAnswer), null)]
     [InlineData("orders[].decidedBy", typeof(Decider), null)]
     public void The_contract_lists_every_code(string field, Type codes, string? never)

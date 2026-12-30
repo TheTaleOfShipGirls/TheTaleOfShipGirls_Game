@@ -101,7 +101,7 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
 
     /// <summary>
     /// The numbers of all events before the first kept one that the present refers to, and of some others: what people remember, the last sailing and the delays of every ship and
-    /// convoy, the recall of a ship that is still at sea, an appointment that waits, what broke an open meeting, news on the way, all that a leader heard of a convoy, and what
+    /// convoy, what ended the stay of a ship that is still at sea, every ship that was sunk, an appointment that waits, what broke an open meeting, news on the way, all that a leader heard of a convoy, and what
     /// she had last heard of each ship and of the fuel in each station when the kept days began. A report of a kept day looks back to that.
     /// If news take time, the last sailing from each station that anyone had read of, and that a hull was laid down which is still being built.
     /// Every sailing of cargo that is at sea, or whose landing is still news.
@@ -109,13 +109,15 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
     /// </summary>
     public HashSet<long> Needed(CampaignState state, long since, long first)
     {
-        var numbers = state.Events.All.TakeWhile(x => x.Id < first).Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged or EventKind.LetterSent or EventKind.LetterClosed or EventKind.TookPost).Select(x => x.Id).ToHashSet();
+        var numbers = state.Events.All.TakeWhile(x => x.Id < first).Where(x => x.Kind is EventKind.PromiseJudged or EventKind.CommitmentJudged or EventKind.LetterSent or EventKind.LetterClosed or EventKind.TookPost or EventKind.ShipSunk).Select(x => x.Id).ToHashSet();
         numbers.UnionWith(state.Passages.Ships.Values.SelectMany(x => new[] { x.Departure, x.Delay?.Event }).OfType<long>());
         numbers.UnionWith(state.Fleet.Escorts.Select(x => StayRules.RecallOf(state, x.Key)?.Id).OfType<long>().Where(x => x < first));
         numbers.UnionWith(state.Passages.Convoys.Values.SelectMany(x => x.Delays.Select(delay => delay.Event).Append(x.Departure)));
         numbers.UnionWith(state.Posts.Appointed.Values.Select(x => x.Event));
         numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open).Select(x => x.Cause?.Departure).OfType<long>());
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
+        // Whoever has not heard of a battle counts on the voyage as it was ordered.
+        numbers.UnionWith(state.Knowledge.OnTheWay.Keys.Select(x => state.Events.Find(x)).Where(x => x?.Kind is EventKind.ShipReported or EventKind.ShipSunk).Select(x => x!.Cause).OfType<long>().Where(x => x < first));
         // Whoever has heard that cargo sailed counts on it, until it is heard to have landed.
         numbers.UnionWith(state.Stores.Cargo.Values.Select(x => x.Voyage!.Event).Where(x => x != CargoRules.Expected));
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys.Select(x => state.Events.Find(x)).Where(x => x?.Kind == EventKind.CargoArrived).Select(x => x!.Cause).OfType<long>().Where(x => x != CargoRules.Expected));

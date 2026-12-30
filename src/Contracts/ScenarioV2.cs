@@ -8,6 +8,7 @@ namespace Maritime;
 /// <param name="StayKnots">Lying in some waters for a day burns what a day at this speed does, 8 if there is none. Only in version 3.</param>
 /// <param name="Orders">What a leader orders by herself from some day on, once. Only with an economy.</param>
 /// <param name="Wars">Who is at war from some day on. Only with an economy.</param>
+/// <param name="Battle">The figures of battles. Without them enemies who meet do nothing to each other. Only with an economy.</param>
 /// <param name="Economy">Null if stations only have fuel, which nothing refills. Only in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
@@ -28,7 +29,8 @@ public sealed record ScenarioV2(
     Agreement[]? Agreements = null,
     int? StayKnots = null,
     DatedOrder[]? Orders = null,
-    War[]? Wars = null)
+    War[]? Wars = null,
+    BattleBlock? Battle = null)
 {
     public const int Version = 2, WithAbilities = 3;
 }

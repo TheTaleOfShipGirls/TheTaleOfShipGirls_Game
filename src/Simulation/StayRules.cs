@@ -47,31 +47,45 @@ internal sealed class StayRules(Scenario scenario, PeopleRules people)
         var docked = ships.Where(ship => state.Fleet.Escorts[ship].Voyage is null).ToImmutableArray();
         if (!docked.IsEmpty)
             state = people.Arrived(state with { Log = state.Log.AddRange(docked.Select(ship => new EscortArrived(now, ship, recall.Waters))) }, now, docked, recall.Waters.Value, null);
-        // Whoever would have missed a meeting for the stay may be there in time after all.
+        return Mend(state, ships);
+    }
+
+    /// <summary>By how much a battle on her last day made her late. Nobody chose that.</summary>
+    public static long Overdue(CampaignState state, EscortId ship) => state.Fleet.Escorts[ship].Voyage is { Stay: not null } voyage && state.Passages.Ships[ship.Value].Facts.Planned is { } planned
+        ? Math.Max(0, voyage.Arrives.Minutes - planned.Minutes) : 0;
+
+    /// <summary>Whether a battle holds her in the waters where she stays: then nothing says when she leaves.</summary>
+    public static bool IsHeld(CampaignState state, EscortId ship) => state.Fleet.Escorts.GetValueOrDefault(ship)?.Voyage?.Stay is not null && !state.Schedule.Pending.Values.Contains(new EscortDue(ship));
+
+    /// <summary>These ships come home sooner than they were to. Whoever would have missed a meeting for the stay may be there in time after all.</summary>
+    public CampaignState Mend(CampaignState state, ImmutableArray<EscortId> ships)
+    {
         var home = ships.Select(ship => people.PersonOf(ship.Value)).OfType<string>().ToHashSet();
         foreach (var open in state.Society.Commitments.Values.Where(x => x is { Outcome: Outcome.Open, Cause: not null } && (home.Contains(x.By) || home.Contains(x.To))))
             if (people.IsOnPlan(state, open)) state = state with { Society = state.Society.With(open with { Cause = null }) };
         return state;
     }
 
-    /// <summary>What was said when she sailed, with the dates of the recall if there was one since. Every later report of that voyage says this.</summary>
+    /// <summary>What was said when she sailed, with the dates of the recall or of the battle if there was one since. Every later report of that voyage says this.</summary>
     public static EventFacts FactsNow(CampaignState state, EscortId ship)
     {
         var sailed = state.Passages.Ships[ship.Value];
         return sailed.Facts.Waters is not null && NewsRules.Newest(state).TakeWhile(x => x.Id > sailed.Departure)
-            .FirstOrDefault(x => x.Kind == EventKind.Recalled && x.Cause == sailed.Departure && x.Facts.Ship == ship.Value) is { Facts: var recall }
+            .FirstOrDefault(x => x.Kind is EventKind.Recalled or EventKind.ShipReported && x.Cause == sailed.Departure && x.Facts.Ship == ship.Value) is { Facts: var recall }
                 ? sailed.Facts with { Planned = recall.Planned, Until = recall.Until } : sailed.Facts;
     }
 
     /// <summary>Whether every loaded stay comes home when it was planned, or when the recall that the record names says.</summary>
     public static bool Fits(CampaignState state) => state.Fleet.Escorts.All(pair => pair.Value.Voyage is not { } voyage
         || state.Passages.Ships.GetValueOrDefault(pair.Key.Value)?.Facts is { } sailed && sailed.Waters == voyage.Stay?.Waters.Value
-            && (voyage.Stay is null || IsAsIn(voyage, RecallOf(state, pair.Key)?.Facts ?? sailed)));
+            && (voyage.Stay is not { } stay || RecallOf(state, pair.Key) is var ended && IsAsIn(voyage, ended?.Facts ?? sailed)
+                // Only a battle keeps her longer than an order can.
+                && (ended?.Kind == EventKind.ShipReported || stay.Leaves <= Stay.EndOf(stay.There, Stay.MostDays))));
 
     private static bool IsAsIn(Voyage voyage, EventFacts facts) => facts.Planned == voyage.Arrives && facts.Until == voyage.Stay!.Leaves;
 
-    /// <summary>The event that ended the stay of a ship at sea by an order, or null. It is held until she is home.</summary>
+    /// <summary>The event that ended the stay of a ship at sea, an order or a battle, or null. It is held until she is home.</summary>
     public static EventRecord? RecallOf(CampaignState state, EscortId ship) => state.Fleet.Escorts[ship].Voyage is { Stay: not null } voyage
         && state.Passages.Ships.GetValueOrDefault(ship.Value) is { } sailed && !IsAsIn(voyage, sailed.Facts)
-        ? state.Events.All.LastOrDefault(x => x.Kind == EventKind.Recalled && x.Cause == sailed.Departure && x.Facts.Ship == sailed.Ship) : null;
+        ? state.Events.All.LastOrDefault(x => x.Kind is EventKind.Recalled or EventKind.ShipReported && x.Cause == sailed.Departure && x.Facts.Ship == sailed.Ship) : null;
 }

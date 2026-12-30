@@ -43,10 +43,12 @@ public class StoredSaveTests
     private static readonly Scenario Dated = Scenario.From(DatedOrderTests.Saved());
     /// <summary>With a war that begins on day 3.</summary>
     private static readonly Scenario Fighting = Scenario.From(WarTests.Saved());
+    /// <summary>With figures for battles.</summary>
+    private static readonly Scenario Meeting = Scenario.From(ZoneTests.Saved());
     /// <summary>Its ports keep fuel for their own fleets. That is never saved.</summary>
     private static readonly Scenario Marked = Scenario.From(AccessTests.Keeping(AccessTests.World(), 100, null));
 
-    private static Scenario WorldOf(string name) => name switch { "marked" => Marked, "save-unsent" => Waiting, "save-short" => Partly, "save-access" => Visiting, "save-dated" => Dated, "save-war" => Fighting, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    private static Scenario WorldOf(string name) => name switch { "marked" => Marked, "save-unsent" => Waiting, "save-short" => Partly, "save-access" => Visiting, "save-dated" => Dated, "save-war" => Fighting, "save-battle" => Meeting, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -181,6 +183,9 @@ public class StoredSaveTests
 
         // A war has begun. One ship lay in the port of a friend who is an enemy now, and left it at once. Another is still on her way there, and a shipment waits.
         yield return ("save-war", WarTests.Busy());
+
+        // A battle has ended, in which an officer was lost with her ship, and another lasts.
+        yield return ("save-battle", ZoneTests.Busy());
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -224,6 +229,7 @@ public class StoredSaveTests
     [InlineData("save-stays", "c86f018fa63c56d73af7784c07dbe3538f55012765fc21b6da0f9886d82240fc")]
     [InlineData("save-dated", "8899d11128ff22a81443006110459eef6175d7296b04042d37c4039add3cf813")]
     [InlineData("save-war", "5caafe2c74d277b47f89d848f3cf4efb218ae126e10f2415dd1bf20566898d8d")]
+    [InlineData("save-battle", "e4607e14afc0ddd41b9a74823e2b8fcd0bf90c9cc9043aeef81b6fec58ddf0ed")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
@@ -306,8 +312,9 @@ public class StoredSaveTests
         // A passage repeats what the departure says, without the fuel. These are not in it. Who holds an office is asked when news arrive.
         // A shortage is held after a cut only if its news arrive a day later. HistoryTests has that, and held facts are saved like kept ones.
         // The same holds for what is told of a yard and of cargo.
-        string[] shortage = ["Against", "Days", "Fleet", "Good", "Goods", "Left", "Missing"];
-        string[] never = [.. shortage.Select(x => $"Events.Held[].value.Facts.{x}"), "Knowledge.OnTheWay[].value.Readers[].Holder",
+        // And for what is told of a battle. Guns that fire drive the enemy off and are whole then, so 0 is what stays unless both sides have some.
+        string[] shortage = ["Against", "Battle", "Days", "Enemies", "Fleet", "Good", "Goods", "HullBefore", "HullPoints", "Left", "Missing", "Zone"];
+        string[] never = [.. shortage.Select(x => $"Events.Held[].value.Facts.{x}"), "Guns[].value", "Knowledge.OnTheWay[].value.Readers[].Holder",
             .. shortage.Concat(["Fuel", "FuelLeft", "Outcome", "Station", "Subject"]).Order(StringComparer.Ordinal).Select(x => $"Passages.Ships[].value.Facts.{x}")];
         // Nor such an order that was replaced or refused: sh-a4 is at st-a2 already.
         var turned = Campaign.Start(World, 7);
@@ -333,7 +340,9 @@ public class StoredSaveTests
         // What no play changes could be left out of a save unnoticed.
         Assert.Equal(string.Join(' ', passing), string.Join(' ', all.Except(changed).Where(x => !still.Any(part => Holds(part, x)) && !changed.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
         // Orders and entries come only with play, so each value in them counts as changed. It must have been used too.
-        Assert.Equal(string.Join(' ', never), string.Join(' ', changed.Where(x => !used.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
+        // The request of a battle is made from the scenario and the state again. What the simple battle never reads is always empty in it.
+        const string request = "Battles.Running[]";
+        Assert.Equal(string.Join(' ', never), string.Join(' ', changed.Where(x => !x.StartsWith(request, StringComparison.Ordinal) && !used.Any(part => Holds(x, part))).Order(StringComparer.Ordinal)));
 
         static bool Holds(string whole, string part) => part == whole || part.StartsWith(whole + ".", StringComparison.Ordinal) || part.StartsWith(whole + "[", StringComparison.Ordinal);
         static string Place(string value) => System.Text.RegularExpressions.Regex.Replace(value[..value.IndexOf(" = ", StringComparison.Ordinal)], @"\[\d+\]", "[]");
@@ -388,7 +397,7 @@ public class StoredSaveTests
         Assert.Equal([LetterAnswer.Explain, LetterAnswer.Promise], orders.Select(x => x.Command).OfType<AnswerLetter>().Select(x => x.Answer).Distinct().Order());
         Assert.Equal([Decider.Player, Decider.Ai], orders.Select(x => x.DecidedBy).Distinct().Order());
         Assert.Equal(Enum.GetValues<Decider>(), states.SelectMany(x => x.Events.All).Select(x => x.DecidedBy).Distinct().Order());
-        Assert.Equal(Enum.GetValues<Phase>().Except([Phase.Planning, Phase.Shipment]), states.SelectMany(x => x.Schedule.Pending.Keys).Select(x => x.Phase).Distinct().Order());
+        Assert.Equal(Enum.GetValues<Phase>().Except([Phase.Contact, Phase.Planning, Phase.LateContact, Phase.Shipment]), states.SelectMany(x => x.Schedule.Pending.Keys).Select(x => x.Phase).Distinct().Order());
         // A new kind of named value has to be added above or in the next test. Deeds are weighed within their minute and never saved.
         Assert.Equal(["CommitmentKind", "Decider", "Deed", "EventKind", "LetterAnswer", "Outcome", "Phase"], Named(typeof(CampaignState), []).Select(x => x.Name).Distinct().Order(StringComparer.Ordinal));
 

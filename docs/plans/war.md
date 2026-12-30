@@ -137,7 +137,7 @@ The number of the form stays 6 and the rules stay 7, as long as a world without 
 | PR | Fields |
 | --- | --- |
 | A | One field in the facts of an event: the other side of a war. Wars themselves come from the scenario and the clock |
-| B | Hull points of a damaged ship. Battles that run: the whole request, as the battle needs it. For each zone its holder. Silenced guns. Since when a ship is there is in her stay already |
+| B | Hull points of a damaged ship. Battles that run: zone, start, sides and ships. For each zone its holder. Silenced guns. Since when a ship is there is in her stay already |
 | C | For cargo at sea, which government held each of the two ports when it sailed |
 | D | Who holds a station, only where it is not the one in the scenario |
 | E | Landings that run: zone, station, government, due |
@@ -161,6 +161,28 @@ Each comes with the PR that makes it true, as a question an office asks and is a
 | The check before a landing | The refusal, or the day it would be done | E |
 | Landings | Our own, with their day. Those on our stations that we heard of | E |
 | What needs the leader now | New lines: a battle was lost, a port is closed, a landing on our station, a station fell | B, C, E |
+
+## What became different in B
+
+B is two pull requests. The first has the battle and what comes out of it. The second has who holds a zone, `stay` by date, and what is listed under "left for the second".
+
+| Planned | Built |
+| --- | --- |
+| Every world with a war has a `battle` block | One without it is allowed, and nobody fights in it. So worlds and saves of A stay as they are |
+| `latestEnd`, `landingDays` | `latestEndMinutes`, and `area`, because a battle needs one. `landingDays` comes with E, which reads it |
+| A save holds the whole request of a battle | It holds the zone, the start, both sides and the ships. The rest follows from the scenario and the state, because nothing in them changes while a battle lasts |
+| A promise by a lost officer is missed with an outside cause | Only leaders and offices promise, and no leader is aboard in a war. What was promised to her lapses |
+| Of two sides who hold out, the one that came last goes home | The same, and guns that still fire count as first. Otherwise a fleet would lie beside them and fight again in the same minute |
+| Guns are whole when no enemy warship stays | The same, so guns that hold out are whole at once: whoever came has gone home |
+
+Four things the plan did not say:
+
+- **A stay cannot end during a battle.** A ship whose days are over then leaves in the minute it ends. She is home later than she was to be, and nobody is blamed for what she misses.
+- **A new battle needs no news.** If a third side lies there too, or one comes in the minute of the end, the next battle begins in that same minute, with the hull points that are left.
+- **A leader without news counts on what was ordered.** For her, a ship in an unheard battle stays and sails home as planned, a sunk one is still there with her officer and her post, and one that docked early is still out. In the port where the leader is, she sees who lies there.
+- **A leader who has heard only of the start** cannot call the fleet back, and knows no end.
+
+Left for the second: who holds a zone and who hears of it, `stay` by date (W11), enemy warships told to the stations of a zone, trust that a loss costs among friends (the scenario has no list of friends yet), the check before a stay with the guns that would fire, the list of an office's battles as one answer, "a battle was lost" among what needs the leader, the comparison of zones with a map, a pass with another implementation of the battle, and a year of a large world with a war.
 
 ## What became different in A
 

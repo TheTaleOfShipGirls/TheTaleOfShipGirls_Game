@@ -62,6 +62,12 @@ public sealed record Fleet
     /// <summary>Those of the ships that the scenario does not have.</summary>
     public ImmutableSortedDictionary<EscortId, BuiltShip> Built { get; private init; } = ImmutableSortedDictionary<EscortId, BuiltShip>.Empty;
 
+    /// <summary>The hull points that damaged ships have left. A ship that is whole has no entry.</summary>
+    public ImmutableSortedDictionary<EscortId, long> Damaged { get; private init; } = ImmutableSortedDictionary<EscortId, long>.Empty;
+
+    /// <summary>They are nowhere any more. What they were stays known, and no yard gives a name again.</summary>
+    public ImmutableSortedSet<EscortId> Sunk { get; private init; } = [];
+
     public static Fleet From(Scenario scenario) => new()
     {
         Fleets = [.. (scenario.Details?.Fleets ?? []).Select(fleet => new FleetId(fleet.Id))],
@@ -73,7 +79,9 @@ public sealed record Fleet
     };
 
     /// <exception cref="InvalidDataException">The saved locations do not fit the scenario or the clock.</exception>
-    public static Fleet Restore(Scenario scenario, ISeaRoutes map, SimTime now, IEnumerable<KeyValuePair<EscortId, EscortState>> saved, IEnumerable<BuiltShip> built)
+    /// <param name="fighting">Ships in a battle. The end of their stay waits for it.</param>
+    public static Fleet Restore(Scenario scenario, ISeaRoutes map, SimTime now, IEnumerable<KeyValuePair<EscortId, EscortState>> saved, IEnumerable<BuiltShip> built,
+        IEnumerable<KeyValuePair<EscortId, long>> damaged, IEnumerable<EscortId> sunk, IReadOnlySet<EscortId> fighting)
     {
         var fleet = From(scenario);
         foreach (var ship in built)
@@ -83,17 +91,20 @@ public sealed record Fleet
             fleet = fleet.With(ship, hull);
         }
         var escorts = saved.ToImmutableSortedDictionary();
-        if (!escorts.Keys.SequenceEqual(fleet.Escorts.Keys) || !escorts.All(pair => Fits(pair.Key, pair.Value)))
+        fleet = fleet with { Damaged = damaged.ToImmutableSortedDictionary(), Sunk = [.. sunk] };
+        if (!fleet.Sunk.IsSubsetOf(fleet.Escorts.Keys) || !escorts.Keys.SequenceEqual(fleet.Escorts.Keys.Except(fleet.Sunk)) || !fleet.Damaged.Keys.All(escorts.ContainsKey) || !escorts.All(pair => Fits(pair.Key, pair.Value)))
             throw new InvalidDataException(SaveCodes.Invalid);
         // Whoever keeps the pace of a slower ship sails beside her.
         foreach (var (id, voyage) in escorts.Where(x => x.Value.Voyage?.Pace is not null).Select(x => (x.Key, x.Value.Voyage!)))
             if (voyage.Pace >= fleet.SpeedKnots[id] || !escorts.Any(x => x.Value.Voyage == voyage with { Pace = null } && fleet.SpeedKnots[x.Key] == voyage.Pace
-                && fleet.FleetOf(x.Key) == fleet.FleetOf(id))) throw new InvalidDataException(SaveCodes.Invalid);
+                && fleet.FleetOf(x.Key) == fleet.FleetOf(id))
+                // Or did so until she was sunk.
+                && !(voyage.Stay is not null && fleet.Sunk.Any(x => fleet.SpeedKnots[x] == voyage.Pace && fleet.FleetOf(x) == fleet.FleetOf(id)))) throw new InvalidDataException(SaveCodes.Invalid);
         return fleet with { Escorts = escorts };
 
         bool Fits(EscortId id, EscortState escort) => escort.Voyage is { } voyage
             ? voyage.Departed.Minutes >= (fleet.Built.GetValueOrDefault(id)?.Day ?? 0) * SimTime.MinutesPerDay && (voyage.Stay is null ? map.Distance(voyage.From, voyage.To) : StayDistance(map, voyage.From, voyage.Stay.Waters)) is { } miles
-                && voyage.Departed.Minutes >= 0 && voyage.Departed <= now && voyage.Arrives > now
+                && voyage.Departed.Minutes >= 0 && voyage.Departed <= now && (voyage.Arrives > now || fighting.Contains(id) && voyage.Stay is not null)
                 // The voyage of a convoy is checked with the convoy.
                 && (voyage.Convoy is not null ? voyage.Pace is null : voyage.Pace is null or > 0 && TravelMinutes(miles, voyage.Pace ?? fleet.SpeedKnots[id]) is var travel
                     && (voyage.Stay is { } stay ? FitsStay(voyage, stay, travel, now) : voyage.Arrives == voyage.Departed.Plus(travel)))
@@ -135,10 +146,16 @@ public sealed record Fleet
     /// <summary>Miles to the waters of a station. A port lies in its own.</summary>
     public static int? StayDistance(ISeaRoutes map, StationId from, StationId waters) => from == waters ? 0 : map.Distance(from, waters);
 
+    /// <summary>A battle on the last day can hold a ship for another day.</summary>
+    private const int BattleDays = 1;
+
     /// <summary>Whether a loaded stay could be one: as ordered, or with a recall that ended it already or will when she gets there.</summary>
     private static bool FitsStay(Voyage voyage, Stay stay, long travel, SimTime now) => voyage.From == voyage.To && stay.There == voyage.Departed.Plus(travel)
-        && voyage.Arrives == stay.Leaves.Plus(travel) && stay.Leaves >= stay.There && stay.Leaves <= Stay.EndOf(stay.There, Stay.MostDays)
+        && voyage.Arrives == stay.Leaves.Plus(travel) && stay.Leaves >= stay.There && stay.Leaves <= Stay.EndOf(stay.There, Stay.MostDays + BattleDays)
         && (stay.Leaves == stay.There || stay.Leaves <= now || stay.Days > 0 && stay.Leaves.Minutes % SimTime.MinutesPerDay == 0);
+
+    /// <summary>The ships of a fleet that sailed to stay in these waters and are not home yet.</summary>
+    public IEnumerable<EscortId> In(FleetId fleet, StationId waters) => Escorts.Where(x => x.Value.Voyage?.Stay?.Waters == waters && Ships[x.Key].Fleet == fleet.Value).Select(x => x.Key);
 
     /// <summary>The ships of a fleet that stay in these waters or are on their way to it, and have not been called back.</summary>
     public ImmutableArray<EscortId> Staying(FleetId fleet, StationId waters, SimTime now) =>
@@ -171,7 +188,21 @@ public sealed record Fleet
     }
 
     /// <summary>For the look-ahead of someone who has not heard that this ship was finished.</summary>
-    public Fleet Without(EscortId id) => this with { Built = Built.Remove(id), Ships = Ships.Remove(id), SpeedKnots = SpeedKnots.Remove(id), Escorts = Escorts.Remove(id) };
+    public Fleet Without(EscortId id) => this with { Damaged = Damaged.Remove(id), Sunk = Sunk.Remove(id), Built = Built.Remove(id), Ships = Ships.Remove(id), SpeedKnots = SpeedKnots.Remove(id), Escorts = Escorts.Remove(id) };
+
+    /// <summary>What a battle left of a ship.</summary>
+    /// <param name="most">Undamaged.</param>
+    public Fleet Hurt(EscortId id, long left, long most) => this with { Damaged = left == most ? Damaged.Remove(id) : Damaged.SetItem(id, left) };
+
+    public Fleet Sink(EscortId id) => this with { Escorts = Escorts.Remove(id), Damaged = Damaged.Remove(id), Sunk = Sunk.Add(id) };
+
+    /// <summary>For the look-ahead of someone who has not heard what a battle did to this ship.</summary>
+    /// <param name="isHome">Whether the voyage has ended for all that they know.</param>
+    public Fleet AsBelieved(EscortId id, Voyage voyage, bool isHome) => this with
+    {
+        Sunk = Sunk.Remove(id),
+        Escorts = Escorts.SetItem(id, isHome ? EscortState.DockedAt(voyage.To) : EscortState.On(voyage))
+    };
 
     /// <summary>The ships of a fleet that lie in a station.</summary>
     public ImmutableArray<EscortId> ShipsIn(StationId station, FleetId fleet) =>

@@ -132,7 +132,9 @@ public class ArchitectureTests
             // What a war changes on the day it begins, for ships, agreements and the record together.
             "WarRules.cs",
             // Words in a file become commands of several modules, and all or none of them are carried out.
-            "WrittenOrders.cs"],
+            "WrittenOrders.cs",
+            // A battle is told who is in a zone, and what it leaves changes ships, guns, posts and promises in one minute.
+            "ZoneRules.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
 
     /// <summary>Its rules belong to three modules. It can only get shorter: lower the number with it.</summary>

@@ -68,15 +68,17 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     /// <summary>An outcome that is still news is open to her.</summary>
     public IReadOnlyList<CommitmentView> Commitments => [.. campaign.View().People.Commitments.Where(x => x.By == Leader)
-        .Select(x => x.Outcome == Outcome.Open || IsTold(EventKind.CommitmentJudged, x.Id) ? x : x with { Outcome = Outcome.Open, IsMakersFault = false, IsSettled = false })];
+        .Select(x => x.Outcome == Outcome.Open || (x.Outcome == Outcome.Lapsed ? IsToldLost(x.To) : IsTold(EventKind.CommitmentJudged, x.Id)) ? x : x with { Outcome = Outcome.Open, IsMakersFault = false, IsSettled = false })];
 
     /// <summary>The letters that have reached her.</summary>
-    public IReadOnlyList<LetterView> Letters => [.. campaign.View().People.Letters.Where(x => x.To == Leader && IsTold(EventKind.LetterSent, x.Id))];
+    public IReadOnlyList<LetterView> Letters => [.. campaign.View().People.Letters.Where(x => x.To == Leader && IsTold(EventKind.LetterSent, x.Id))
+        .Select(x => x.Answer == LetterAnswer.Lapsed && !IsToldLost(x.From) ? x with { Answer = null } : x)];
 
     /// <summary>What her fleet promised in her name. It is open until she hears how it ended.</summary>
     public PromiseView? Promise => campaign.View().People.Promises.FirstOrDefault(x => x.Convoy == Convoy.Id) is not { } promise ? null
         : promise.Outcome == Outcome.Open || IsTold(EventKind.PromiseJudged, promise.Id) ? promise : promise with { Outcome = Outcome.Open, Supplied = 0 };
 
+    private bool IsToldLost(string officer) => Reports.Any(x => x.Kind == EventKind.ShipSunk && x.Facts.Person == officer);
     private bool IsTold(EventKind kind, string subject) => Reports.Any(x => x.Kind == kind && x.Facts.Subject == subject);
     /// <summary>Without what is still news to come.</summary>
     public Standing StandingOf(string person) => campaign.StandingAsTold(person, Leader);
@@ -103,7 +105,7 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
         if (!ShipsOfHers.Contains(ship)) throw new ArgumentException("Another government's ship.", nameof(ship));
         var heard = PortHeard(ship);
         if (LeadersPort is not { } here) return heard;
-        return campaign.View().Escorts.Single(x => x.Id.Value == ship.Id).Station?.Value == here ? here : heard == here ? null : heard;
+        return campaign.View().Escorts.SingleOrDefault(x => x.Id.Value == ship.Id)?.Station?.Value == here ? here : heard == here ? null : heard;
     }
 
     private string? PortHeard(Ship ship) => LastMove(ship, Reports) is { } move ? move.Facts.Station : ship.Station;

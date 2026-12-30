@@ -65,7 +65,8 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
                 ?? DepartureRefusal(state, sail.Escorts[0], new(state.Convoys.Plans[sail.Convoy].To), sail),
             MoveFleet move => MoveRefusal(state, move),
             StayAt stay => StayRefusal(state, stay),
-            RecallFleet recall => state.Fleet.Staying(recall.Fleet, recall.Waters, now).IsEmpty ? OrderCodes.NotStaying : null,
+            RecallFleet recall => state.Fleet.In(recall.Fleet, recall.Waters).Any(ship => StayRules.IsHeld(state, ship)) ? OrderCodes.InBattle
+                : state.Fleet.Staying(recall.Fleet, recall.Waters, now).IsEmpty ? OrderCodes.NotStaying : null,
             SetFuelReserve reserve => reserve.Tonnes < 0 ? OrderCodes.Amount : null,
             SetReserve reserve => state.Stores.ReserveRefusal(reserve.Station, reserve.Good, reserve.Amount),
             LayDownHull lay => state.Stores.LayDownRefusal(lay.Station, lay.Hull)

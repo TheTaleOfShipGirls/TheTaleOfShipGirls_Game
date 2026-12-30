@@ -21,7 +21,10 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     // Who is where
 
     public EscortState? ShipOf(CampaignState state, string person) =>
-        characters[person].Escort is { } ship ? state.Fleet.Escorts[new(ship)] : null;
+        characters[person].Escort is { } ship ? state.Fleet.Escorts.GetValueOrDefault(new(ship)) : null;
+
+    /// <summary>Whether she was sunk with her ship.</summary>
+    public bool IsLost(CampaignState state, string person) => characters.GetValueOrDefault(person)?.Escort is { } ship && state.Fleet.Sunk.Contains(new(ship));
 
     public string? StationOf(CampaignState state, string person) =>
         ShipOf(state, person) is { } ship ? ship.Station?.Value : characters[person].Station;
@@ -76,12 +79,14 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         if (item.Kind == EventKind.CommitmentJudged && reader.Reason != Reasons.SailedInConvoy) return true;
         // Both see the deadline of a letter pass. An answer has to travel.
         if (item.Kind == EventKind.LetterClosed && own is null) return true;
+        // A battle is seen by whoever is in it, and their offices hear of it as if they were.
+        if (IsOfBattle(item.Kind) && offices.Find(reader.Id) is { Kind: not OfficeKind.Leader }) return true;
         var facts = item.Facts;
         var sailing = item.Kind == EventKind.CommitmentJudged ? ShipOf(state, facts.Person!)!.Voyage : null;
         var place = item.Kind switch
         {
             EventKind.Departed or EventKind.Assigned or EventKind.CargoSailed => facts.From,
-            EventKind.Arrived or EventKind.CargoArrived or EventKind.ShortageBegan or EventKind.ShortageEnded or EventKind.HullLaidDown or EventKind.HullFinished or EventKind.ProjectEnded => facts.Station,
+            EventKind.Arrived or EventKind.CargoArrived or EventKind.ShortageBegan or EventKind.ShortageEnded or EventKind.HullLaidDown or EventKind.HullFinished or EventKind.ProjectEnded or EventKind.GunsReported => facts.Station,
             EventKind.PromiseJudged => state.Convoys.Plans[new(facts.Convoy!)].To,
             EventKind.TookPost or EventKind.LetterSent => StationOf(state, facts.Person!),
             EventKind.LetterClosed => StationOf(state, own!.Issuer),
@@ -188,6 +193,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     public CampaignState AsKnownTo(CampaignState state, string? person)
     {
         if (Delay == 0 || person is null) return state;
+        state = WithoutBattles(state, person);
         var now = state.Schedule.Now;
         foreach (var (id, voyage) in state.Convoys.Voyages.Where(x => x.Value.Delay > 0 && x.Value.Arrives > now))
         {
@@ -217,7 +223,9 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         if (person is null) return Without(state, unknown);
         var unheard = Unheard(state, person, state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.Departed));
         // A ship can sail more than once in the time that news take. The first of these sailings tells where she lay.
-        var ports = unheard.DistinctBy(x => x.Facts.Ship).ToDictionary(x => new EscortId(x.Facts.Ship!), x => (Port: new StationId(x.Facts.From!), Home: wayHome(state, new(x.Facts.Ship!), new(x.Facts.From!), x.Time)));
+        // Whoever has not heard of a battle has still another belief of a ship that was in it, whatever she did after it.
+        var blows = UnheardBlows(state, person);
+        var ports = unheard.Where(x => !blows.ContainsKey(new(x.Facts.Ship!))).DistinctBy(x => x.Facts.Ship).ToDictionary(x => new EscortId(x.Facts.Ship!), x => (Port: new StationId(x.Facts.From!), Home: wayHome(state, new(x.Facts.Ship!), new(x.Facts.From!), x.Time)));
         var convoys = unheard.Select(x => x.Facts.Convoy).OfType<string>().Select(x => new ConvoyId(x)).ToHashSet();
         // An order that is given now acts in the next minute.
         var acts = state.Schedule.Now.Plus(1);
@@ -230,6 +238,89 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
                 .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item)),
             Posts = PostsKnownTo(state, person)
         }, unknown);
+    }
+
+    private static bool IsOfBattle(EventKind kind) => kind is EventKind.BattleBegan or EventKind.BattleEnded or EventKind.ShipReported or EventKind.ShipSunk or EventKind.GunsReported;
+
+    /// <summary>
+    /// For each ship the first report of a battle that is still news to come: neither this person nor an office of hers has read of it or of
+    /// a later move of that ship, and the ship does not lie in the port where the person is.
+    /// </summary>
+    /// <param name="office">Asked too, and alone if nobody holds it.</param>
+    public Dictionary<EscortId, EventRecord> UnheardBlows(CampaignState state, string? person, string? office = null)
+    {
+        var blows = new Dictionary<EscortId, EventRecord>();
+        if (Delay == 0) return blows;
+        foreach (var item in state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]))
+            if (item.Kind is EventKind.ShipReported or EventKind.ShipSunk && !IsHeard(item)) blows.TryAdd(new(item.Facts.Ship!), item);
+        if (blows.Count == 0) return blows;
+        var (since, here) = (blows.Values.Min(x => x.Id), person is null ? null : StationOf(state, person));
+        foreach (var move in Newest(state).TakeWhile(x => x.Id > since))
+            if (move.Facts.Ship is { } name && move.Kind is EventKind.Departed or EventKind.Arrived && blows.TryGetValue(new(name), out var blow) && blow.Id < move.Id && IsHeard(move)) blows.Remove(new(name));
+        if (here is not null)
+            foreach (var ship in blows.Keys.Where(x => state.Fleet.Escorts.GetValueOrDefault(x)?.Station?.Value == here).ToList()) blows.Remove(ship);
+        return blows;
+
+        bool IsHeard(EventRecord item) => person is not null && HasHeard(state, person, item) || office is not null && Knows(state, office, item.Id, item.Time);
+    }
+
+    /// <summary>The ships that were not sunk, for all that someone has heard to whom these reports are still news.</summary>
+    public static IEnumerable<EscortId> Afloat(CampaignState state, Dictionary<EscortId, EventRecord> blows) =>
+        state.Fleet.Escorts.Keys.Concat(state.Fleet.Sunk.Where(blows.ContainsKey)).Order();
+
+    /// <summary>Whether an officer was lost, for all that this person and this office have heard.</summary>
+    public bool IsLostAsTold(CampaignState state, string officer, string? person, string office) =>
+        IsLost(state, officer) && !UnheardBlows(state, person, office).ContainsKey(new(characters[officer].Escort!));
+
+    /// <summary>
+    /// The campaign as this person has to take it, as far as battles go. One of which she has not heard did not begin, and its ships stay and
+    /// come home as they were ordered to. One of which she has heard only that it began still lasts: its ships are held.
+    /// </summary>
+    private CampaignState WithoutBattles(CampaignState state, string person)
+    {
+        var own = offices.Find(person)!.Government;
+        var begun = state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.BattleBegan && x.Facts.Subject == own && !HasHeard(state, person, x)).Select(x => x.Facts.Battle!).ToHashSet(StringComparer.Ordinal);
+        var blows = UnheardBlows(state, person).Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x.Key)) == own).ToList();
+        foreach (var battle in begun.Where(x => state.Battles!.Running.ContainsKey(x)))
+        {
+            var ships = state.Battles!.Running[battle].Request.Units.Where(x => x.Side == own).Select(x => new EscortId(x.Id)).Where(state.Fleet.Escorts.ContainsKey).ToList();
+            state = state with { Battles = state.Battles.WithoutUnheard(battle), Schedule = state.Schedule.Cancel(new BattleDue(battle)) };
+            foreach (var ship in ships) state = Believe(state, ship, state.Fleet.Escorts[ship].Voyage!, false);
+        }
+        foreach (var (ship, blow) in blows)
+        {
+            if (state.Events.Find(blow.Cause!.Value) is not { Facts: { Planned: { } planned, Until: { } until, From: { } from, Waters: { } waters } } sailed) continue;
+            var there = sailed.Time.Plus(planned.Minutes - until.Minutes);
+            state = Believe(state, ship, new(new(from), new(from), sailed.Time, planned, Stay: new(new(waters), there, until)), !begun.Contains(blow.Facts.Battle!));
+            if (blow is { Kind: EventKind.ShipSunk, Facts.Person: { } officer }) state = Revive(state, officer);
+        }
+        return state;
+
+        CampaignState Believe(CampaignState state, EscortId ship, Operations.Voyage voyage, bool isHeld)
+        {
+            var now = state.Schedule.Now;
+            var isDue = !isHeld && voyage.Arrives <= now;
+            // Whoever stands in that port sees that she has not come yet.
+            var isHome = isDue && StationOf(state, person) != voyage.To.Value;
+            if (isDue && !isHome) voyage = voyage with { Arrives = now.Plus(1) };
+            var schedule = state.Schedule.Pending.Values.Contains(new EscortDue(ship)) ? state.Schedule.Cancel(new EscortDue(ship)) : state.Schedule;
+            return state with
+            {
+                Fleet = state.Fleet.AsBelieved(ship, voyage, isHome),
+                Schedule = isHeld || isHome ? schedule : schedule.Add(voyage.Next(now), Phase.Completion, ship.Value, new EscortDue(ship))
+            };
+        }
+    }
+
+    /// <summary>For someone who has not heard that an officer was lost. Who held her post is asked when the posts are.</summary>
+    private static CampaignState Revive(CampaignState state, string officer)
+    {
+        var (society, commitments, letters) = state.Society.Unlose(officer, state.Schedule.Now);
+        var schedule = commitments.Aggregate(state.Schedule, (all, x) => all.Add(x.Due, Phase.Deadline, x.Id, new CommitmentDue(x.Id)));
+        state = state with { Society = society, Schedule = letters.Aggregate(schedule, (all, x) => all.Add(x.ReplyBy, Phase.Deadline, x.Id, new LetterDue(x.Id))) };
+        // The last thing that was said of her and a post tells whether she waited for one.
+        return state.Events.All.LastOrDefault(x => x.Kind is EventKind.Appointed or EventKind.TookPost or EventKind.Overtaken && x.Facts.Person == officer) is { Kind: EventKind.Appointed, Facts.Subject: { } post } waiting
+            && !state.Posts.Appointed.ContainsKey(post) ? state with { Posts = state.Posts with { Appointed = state.Posts.Appointed.Add(post, new(officer, waiting.Id)) } } : state;
     }
 
     /// <summary>These ships do not exist: they land nowhere, and a convoy has only its others, or did not sail.</summary>
@@ -265,15 +356,16 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
                     told.UnionWith((item.Kind == EventKind.Departed ? ShipsOf(state, item) : [new(item.Facts.Ship)]).Select(x => x.Value));
         }
         var (here, hers) = person is null ? (null, null) : (StationOf(state, person), ShipOf(state, person)?.Voyage);
-        return fresh.Select(x => (x.Key, Ship: state.Fleet.Escorts[x.Key])).Where(x => !told.Contains(x.Key.Value) && (here is null || x.Ship.Station?.Value != here)
-            && (hers is null || x.Ship.Voyage is not { } theirs || hers with { Pace = null } != theirs with { Pace = null })).Select(x => x.Key);
+        return fresh.Select(x => (x.Key, Ship: state.Fleet.Escorts.GetValueOrDefault(x.Key))).Where(x => !told.Contains(x.Key.Value) && (here is null || x.Ship?.Station?.Value != here)
+            && (hers is null || x.Ship?.Voyage is not { } theirs || hers with { Pace = null } != theirs with { Pace = null })).Select(x => x.Key);
     }
 
     /// <summary>
     /// How many of these ships are at sea for all that an office has heard: she has read that they sailed, and not that they arrived.
     /// Whoever holds the office sees the port that he or she is in.
     /// </summary>
-    public int ShipsAtSea(CampaignState state, string office, IEnumerable<EscortId> ships)
+    /// <param name="wayHome">As for <see cref="WithoutUnheard"/>.</param>
+    public int ShipsAtSea(CampaignState state, string office, IEnumerable<EscortId> ships, Func<CampaignState, EscortId, StationId, SimTime, Operations.Voyage?> wayHome)
     {
         var person = state.Posts.HolderOf(offices, office);
         // The newest move that the office knows of, or the oldest that it does not.
@@ -291,12 +383,16 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var here = person is null ? null : StationOf(state, person);
         return ships.Count(ship =>
         {
-            var present = state.Fleet.Escorts[ship].Station?.Value;
+            var present = state.Fleet.Escorts.GetValueOrDefault(ship)?.Station?.Value;
             var port = known.TryGetValue(ship, out var last) ? last.Kind == EventKind.Arrived ? last.Facts.Station : null
-                : unknown.TryGetValue(ship, out var first) ? first.Kind == EventKind.Departed ? first.Facts.From : null
+                : unknown.TryGetValue(ship, out var first) ? first.Kind == EventKind.Departed ? PortOf(ship, first) : null
                 : present;
             return here is not null && (present == here || port == here) ? present != here : port is null;
         });
+
+        // From the port of an enemy she had to sail, and everyone knows how long that takes.
+        string? PortOf(EscortId ship, EventRecord sailed) => wayHome(state, ship, new(sailed.Facts.From!), sailed.Time) is { } home
+            ? home.Arrives > state.Schedule.Now ? null : home.To.Value : sailed.Facts.From;
     }
 
     /// <summary>
@@ -350,8 +446,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     public Posts PostsAsTold(CampaignState state, IReadOnlyCollection<string> readers, long minute) =>
         Posts(state, x => x.Time.Minutes < minute && (x.Time.Plus(Delay) <= state.Schedule.Now || readers.Any(reader => Knows(state, reader, x.Id, x.Time))));
 
-    private Posts Posts(CampaignState state, Func<EventRecord, bool> counts) => state.Events.All.Where(x => x.Kind == EventKind.TookPost && counts(x))
-        .Aggregate(Government.Posts.From(scenario), (posts, x) => posts.Take(x.Facts.Person!, x.Facts.Subject!));
+    private Posts Posts(CampaignState state, Func<EventRecord, bool> counts) => state.Events.All.Where(x => x is { Kind: EventKind.TookPost or EventKind.ShipSunk, Facts.Person: not null } && counts(x))
+        .Aggregate(Government.Posts.From(scenario), (posts, x) => x.Kind == EventKind.ShipSunk ? posts.Without(x.Facts.Person!) : posts.Take(x.Facts.Person!, x.Facts.Subject!));
 
     /// <summary>
     /// How one person stands with a leader, for all that the leader was told: without what is still news to come. That is only the end

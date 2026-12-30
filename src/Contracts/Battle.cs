@@ -21,6 +21,27 @@ public interface IBattleDraws
 public sealed record BattleRules(int Version, int Minutes, int AircraftFire, ImmutableArray<string> AircraftLayers, int LuckLeast, int LuckMost,
     int LossMost, int LossEven, ImmutableSortedDictionary<string, ImmutableArray<string>> Layers);
 
+/// <summary>What a scenario says about battles. No figure of it is in the code.</summary>
+/// <param name="LatestEndMinutes">After the start. A day at most.</param>
+/// <param name="Weapons">By name.</param>
+/// <param name="Classes">What a ship is in a battle, by the name that <see cref="Ship.Class"/> uses.</param>
+/// <param name="Guns">Null if no station has any.</param>
+public sealed record BattleBlock(OutcomeFigures Rules, int LatestEndMinutes, BattleArea Area, IReadOnlyDictionary<string, WeaponFigures> Weapons,
+    IReadOnlyDictionary<string, ClassFigures> Classes, GunFigures? Guns = null);
+
+/// <summary>As in <see cref="BattleRules"/>. The layers follow from the classes and the guns.</summary>
+public sealed record OutcomeFigures(int Version, int Minutes, int AircraftFire, string[] AircraftLayers, int LuckLeast, int LuckMost, int LossMost, int LossEven);
+
+/// <summary>As in <see cref="BattleWeapon"/>.</summary>
+public sealed record WeaponFigures(string Type, string TargetLayer, int MostRange, int Reload, int Base, int Falloff, int Damage, int PenetrationNear, int PenetrationFar, int Critical);
+
+/// <param name="Class">What the enemy sees her as.</param>
+/// <param name="Weapons">The salvos of each.</param>
+public sealed record ClassFigures(string Kind, string Class, string Layer, int HullPoints, IReadOnlyDictionary<string, int> Weapons, int Aircraft = 0);
+
+/// <param name="StationClasses">Every station of these classes has guns ashore, whoever holds it.</param>
+public sealed record GunFigures(string[] StationClasses, string Kind, string Class, string Layer, int HullPoints, IReadOnlyDictionary<string, int> Weapons);
+
 /// <summary>
 /// Everything a battle is told. The simple battle checks or ignores much of it. A battle that plays out minute by minute needs
 /// the rest, and the campaign does not have to change for it. Distances are metres from the south-west corner.

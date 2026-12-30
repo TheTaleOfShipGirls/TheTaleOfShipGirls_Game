@@ -47,7 +47,7 @@ public sealed record Convoys
     {
         if (!Plans.TryGetValue(id, out var plan)) return OrderCodes.UnknownConvoy;
         if (Voyages.ContainsKey(id)) return OrderCodes.ConvoySailed;
-        if (!fleet.CanFormConvoy(new(plan.Fleet), escorts)) return OrderCodes.ConvoyEscorts;
+        if (!fleet.CanFormConvoy(new(plan.Fleet), escorts) || !escorts.All(fleet.Escorts.ContainsKey)) return OrderCodes.ConvoyEscorts;
         if (escorts.Any(ship => fleet.Escorts[ship].Voyage is not null)) return OrderCodes.UnderWay;
         return escorts.All(ship => fleet.Escorts[ship].Station == new StationId(plan.From)) ? null : OrderCodes.Elsewhere;
     }

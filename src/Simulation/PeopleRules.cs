@@ -61,7 +61,7 @@ internal sealed class PeopleRules
         AnswerLetter answer => state.Society.Letters[answer.Letter].Answer switch
         {
             null => null,
-            LetterAnswer.NoReply => OrderCodes.Expired,
+            LetterAnswer.NoReply or LetterAnswer.Lapsed => OrderCodes.Expired,
             _ => OrderCodes.AlreadyAnswered
         },
         _ => null
@@ -70,7 +70,7 @@ internal sealed class PeopleRules
     /// <summary>A letter to someone else is unknown too, and so is one that has not arrived. Any other code would tell that it was written.</summary>
     public string? Unknown(CampaignState state, string? office, Command command) => command switch
     {
-        AppointOfficer appoint => !characters.ContainsKey(appoint.Officer) ? OrderCodes.UnknownOfficer
+        AppointOfficer appoint => !characters.ContainsKey(appoint.Officer) || news.IsLost(state, appoint.Officer) ? OrderCodes.UnknownOfficer
             : offices.Find(appoint.Post) is not { Kind: OfficeKind.Station or OfficeKind.Fleet } ? OrderCodes.UnknownPost : null,
         AnswerLetter answer => state.Society.Letters.GetValueOrDefault(answer.Letter) is { } letter
             && (office is null || letter.To == office && news.Knows(state, office, letter.Sending, letter.Sent))
@@ -264,7 +264,7 @@ internal sealed class PeopleRules
 
     private bool IsExpected(CampaignState state, string person, Commitment meeting) =>
         news.ShipOf(state, person)?.Voyage is not { } voyage ? IsAt(state, person, meeting.Station!)
-            : voyage.To.Value == meeting.Station && voyage.Arrives.Plus(-(voyage.Convoy is { } convoy ? state.Convoys.Voyages[convoy].Delay : 0)) <= meeting.Due;
+            : voyage.To.Value == meeting.Station && voyage.Arrives.Plus(-(voyage.Convoy is { } convoy ? state.Convoys.Voyages[convoy].Delay : StayRules.Overdue(state, new(characters[person].Escort!)))) <= meeting.Due;
 
     private bool AreTogether(CampaignState state, Commitment meeting) =>
         IsAt(state, meeting.By, meeting.Station!) && IsAt(state, meeting.To, meeting.Station!);
@@ -306,7 +306,7 @@ internal sealed class PeopleRules
     {
         if (person is null) return ([], []);
         bool IsLate(ConvoyId convoy) => news.IsAwaited(state, person, convoy) || state.Passages.Convoys.GetValueOrDefault(convoy.Value) is { } sailed && news.IsUnheard(state, state.Schedule.Now, person, sailed.Departure);
-        bool IsAboardLate(string who) => PassageOf(state, who) is { } sailed && (news.IsUnheard(state, state.Schedule.Now, person, sailed.Departure) || sailed.Facts.Convoy is { } convoy && IsLate(new(convoy)));
+        bool IsAboardLate(string who) => characters[who].Escort is { } aboard && StayRules.IsHeld(state, new(aboard)) || PassageOf(state, who) is { } sailed && (news.IsUnheard(state, state.Schedule.Now, person, sailed.Departure) || sailed.Facts.Convoy is { } convoy && IsLate(new(convoy)));
         return ([.. state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open && x.By == person && !(x.Cause is { } cause && news.IsUnheard(state, state.Schedule.Now, person, cause.Departure)) && !IsAboardLate(x.By) && !IsAboardLate(x.To))],
             [.. promises.Values.Where(x => !state.Society.Promises.ContainsKey(x.Id) && !IsLate(new(x.Convoy))
                 && offices.MoversOf(FleetOf(state, x)).Any(office => HolderOf(state, office) == person))]);
