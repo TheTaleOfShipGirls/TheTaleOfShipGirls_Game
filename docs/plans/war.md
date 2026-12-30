@@ -33,6 +33,7 @@ All optional and only in version 3. What a war needs is checked at loading, in o
 | `class` on a ship | A key of `battle.classes`. Needed for every ship of a scenario with a war |
 | `battle` in a hull class of the economy | The same key, for ships that a yard finishes |
 | `battle` | `rules` (the figures of the outcome), `classes`, `weapons`, `guns` (the station classes that have them, and their figures), `landingDays`, `latestEnd`. No figure is in the code |
+| `leadersAshore` | If true, a scenario with a leader aboard a ship is refused at loading |
 | `shipNames[]` of a government | The names for ships its yards finish, in this order. When they run out, a ship is named as today |
 
 A ship's speed and use of fuel stay her own. Everything else in a battle comes from her class.
@@ -150,6 +151,7 @@ All names and figures are invented. East and west are at war from day 2. News ta
 
 ## Tests
 
+- `leadersAshore` with a leader aboard and with one ashore, and a leader who is lost with her ship.
 - W1 to W10 in the PR that builds each, and every refusal in its order.
 - Random campaigns with a war: a reload at any minute changes nothing. Every ship is in exactly one place or sunk. Two enemies never lie in one zone after a battle. No zone has two holders. Goods are only made, used, lost or in one place.
 - **Secrecy:** two campaigns that differ only in what an office has not heard give it the same pages, checks and forecasts.
@@ -164,13 +166,13 @@ All names and figures are invented. East and west are at war from day 2. News ta
 | **At the start of a war agreements between the two end,** and warships in an enemy port leave as if the station had fallen | Let them be interned. That needs a rule for getting them back |
 | **Ships in port do not fight** | A fleet defends its port by staying in its waters, which is an order that exists |
 | **The winner gets all stocks of a station** | Part of them could be destroyed |
+| **A leader who is an officer can go down with her ship.** The game goes on, her offices give no orders, and the player reads that the campaign is over for her. Only a scenario that puts a leader aboard can meet this, as the convoy sample does. One whose leaders are people without a ship cannot | Another leader takes over. That needs a rule for who follows |
 | **No repair.** Each battle wears a fleet down for good | Repair is an order for a yard and comes later |
 
 ## Open
 
-1. **A leader who is an officer goes down with her ship.** The government then has no leader, and today nothing gives it another. Until that is decided the game goes on, her offices give no orders, and the player reads that the campaign is over for her. This has to be answered before B.
-2. **Lost cargo costs no merchant ships.** A port has a capacity for each day and no single merchant ships, see the plan for [cargo](cargo.md). So a closed port costs goods and fuel only.
-3. **The slowest question in a large world** goes through all ships. It has to be faster before B.
+1. **Lost cargo costs no merchant ships.** A port has a capacity for each day and no single merchant ships, see the plan for [cargo](cargo.md). So a closed port costs goods and fuel only.
+2. **The slowest question in a large world** goes through all ships. It has to be faster before B.
 
 ## Not here
 
