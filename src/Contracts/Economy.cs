@@ -132,6 +132,39 @@ public sealed record GoodReading(string Good, string Name, string Unit, long Sto
 /// <param name="Day">The first day that closes with too little. It can be past already, if no news of that has come.</param>
 public sealed record ShortDay(string Good, long Day);
 
+/// <summary>An order for cargo that somebody thinks of.</summary>
+/// <param name="Goods">For every day an amount takes the place of the shipment of that good that stands now, and 0 ends it.</param>
+public sealed record CargoPlan(StationId From, StationId To, GoodAmounts Goods, bool IsDaily);
+
+/// <summary>
+/// What such an order would do within a year, if nothing else changes, for all that the office has heard. A day is the one with whose close
+/// something happens, and null means not within the year. "Without" is without the order.
+/// </summary>
+/// <param name="Code">Why the order would be refused. Then nothing else is said. A daily one is refused only for its way and its amounts, because its stock is asked at each midnight.</param>
+/// <param name="Lands">The day with whose close the first cargo is there. Null for an order that only ends shipments.</param>
+/// <param name="Receiver">For each good of the order. Empty if the office may not know what the receiver has.</param>
+/// <param name="Fails">When a daily shipment first does not sail in full. Null for a single cargo.</param>
+/// <param name="Sender">For each good that the sender lacks within the year, without the order or with it.</param>
+/// <param name="SenderShipments">The other standing shipments from the sender, of those that fail within the year without the order or with it.</param>
+/// <param name="ReceiverShipments">The same for those that leave the receiver. Empty where <paramref name="Receiver"/> is.</param>
+/// <param name="NotPlayed">Stations whose stocks the office does not know and that count as if they had plenty: the receiver, and those that send to one of the two.</param>
+/// <param name="HasMoreUnknown">Whether there are others further up, in the shipments that the office has heard of.</param>
+public sealed record CargoForecast(string? Code, long? Lands, IReadOnlyList<GoodForecast> Receiver, ShipmentStop? Fails, IReadOnlyList<GoodForecast> Sender,
+    IReadOnlyList<ShipmentForecast> SenderShipments, IReadOnlyList<ShipmentRecovery> ReceiverShipments, IReadOnlyList<StationId> NotPlayed, bool HasMoreUnknown);
+
+/// <summary>The first day on which a station is short of a good.</summary>
+/// <param name="Without">It can be past, if the station is short already.</param>
+/// <param name="With">For a receiver from the day on which the first cargo is there. Until then nothing changes.</param>
+public sealed record GoodForecast(string Good, long? Without, long? With);
+/// <param name="Code">As in an <see cref="UnsentReading"/>.</param>
+public sealed record ShipmentStop(long Day, string Good, string Code);
+/// <summary>The first day after whose close a shipment does not sail in full.</summary>
+public sealed record ShipmentForecast(StationId To, string Good, long Amount, long? Without, long? With);
+public sealed record ShipmentRecovery(StationId To, string Good, long Amount, InFull Without, InFull With);
+/// <param name="From">After the close of this day and of each of the next 29 it sails in full. The day that is open now if it does so already.</param>
+/// <param name="FailsAgain">The first day after that on which it does not.</param>
+public sealed record InFull(long? From, long? FailsAgain);
+
 /// <summary>What a leader or the office of a station can act on now.</summary>
 public enum AlertKind { ShortNow = 1, ShortSoon = 2, NotSailed = 3, SailedShort = 4, ShipFinished = 5 }
 
