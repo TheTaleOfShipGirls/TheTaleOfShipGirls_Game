@@ -20,16 +20,6 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
-## 2026-12-29 · Days that were cut go into an archive
-
-Part 3 of the [bounded history](plans/bounded-history.md), which had to land before battles and before a long scenario is played with orders.
-
-- **A day that is cut waits in memory until the next save,** which writes it to a folder beside the saves first. A stop between the two loses nothing. Only a campaign whose host asks for it keeps days, so one without saves does not grow.
-- **`Campaign.Earlier` gives older reports in pages of 100,** and says before which day nothing can be shown if a part is missing or damaged. In random campaigns the pages and the kept reports together are what a campaign without a cut has, for every reader.
-- **The form of a save did not change.** The name of the newest part has been in it since the cut was built.
-- **Found by the tests:** the oldest part has no part before it, and was first taken for a damaged one.
-- The command line can print all reports of a run that was saved on the way. The windows do not ask yet.
-
 ## 2026-12-29 · A port keeps fuel for its own fleets
 
 Two gaps of the use of foreign ports, found when it was checked for merging. The [plan](plans/fleet-moves.md) has the examples.
