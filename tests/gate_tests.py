@@ -216,18 +216,37 @@ class Repository(unittest.TestCase):
     def test_the_check_runs_beside_the_checkout_and_leaves_nothing(self):
         lines = "\n".join(f"echo {line}" for line in gate.OK_LINES)
         script = f"touch made\necho '   Unit  Total: 7, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0'\n{lines}\n"
-        (_, right, summary, details), compared = self.played(script, lambda tree: (tree / "made").exists())
+        (_, same, said, _), (_, right, summary, details), compared = self.played(script, lambda tree: (tree / "made").exists())
         self.assertTrue(compared)
+        self.assertEqual((True, f"{self.git('rev-parse', 'HEAD').strip()} was checked, the head of the pull request"), (same, said))
         self.assertEqual((True, "7 unit tests, 4 of 4 scenes", list(gate.OK_LINES)), (right, summary, details))
 
     def test_a_failed_check_keeps_its_output_and_nothing_else(self):
-        [(_, right, _, details)] = self.played("echo broken\nexit 3\n", lambda tree: self.fail("a failed check has nothing to compare"))
+        [_, (_, right, _, details)] = self.played("echo broken\nexit 3\n", lambda tree: self.fail("a failed check has nothing to compare"))
         self.assertFalse(right)
         self.assertIn("tools/check.sh ended with 3", details)
         log = Path(details[-1].removeprefix("the whole output: "))
         self.addCleanup(lambda: (log.unlink(), log.parent.rmdir()))
         self.assertEqual("broken\n", log.read_text())
         self.assertEqual([log], list(log.parent.iterdir()))
+
+
+    def test_a_check_of_another_commit_does_not_count(self):
+        passed = "echo '   Unit  Total: 7, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0'\n" + "\n".join(f"echo {line}" for line in gate.OK_LINES)
+        for script, summary in (("git checkout --quiet --detach HEAD~1", "was checked, and the head is"),
+                                ("echo more >>tools/check.sh", "was checked with 1 files that differ from it")):
+            with self.subTest(script):
+                (name, right, said, _), (_, check, _, _) = self.played(f"{passed}\n{script}\nexit 0\n", lambda tree: self.fail("nothing to compare"))
+                self.assertEqual(("commit", False, True), (name, right, check))
+                self.assertIn(summary, said)
+
+    def test_two_heads_stop_the_gate(self):
+        head = "a" * 40
+        with mock.patch.object(gate, "run", return_value=json.dumps({"headRefOid": head})):
+            with mock.patch.object(gate, "git", return_value=f"{head}\trefs/pull/7/head\n"):
+                self.assertEqual(head, gate.pull(7)["headRefOid"])
+            with mock.patch.object(gate, "git", return_value=f"{'b' * 40}\trefs/pull/7/head\n"), self.assertRaises(gate.Stop):
+                gate.pull(7)
 
 
 class Parts(unittest.TestCase):

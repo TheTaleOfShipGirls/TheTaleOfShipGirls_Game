@@ -4,6 +4,7 @@
 Usage: python3 tools/gate.py <pull request number> [--quick] [--accept NAME ...]
 
 It takes its turn with the other checks on this computer (tools/turn.py). CHECK_TURN=off does not wait.
+The check runs in a new folder that is removed afterwards. The row "commit" is what that folder held.
 Run it from an up-to-date main, so that a pull request cannot change the gate that judges it.
 It needs git, the GitHub command line tool gh with a login, and what tools/check.sh needs.
 Exit 0: nothing is off. 1: something is off, or the check was not run. 2: the gate could not do its work.
@@ -233,6 +234,17 @@ def listed(tree, environment):
         raise Stop(f"the list of unit tests could not be read: {error}") from None
 
 
+def judge_commit(tree, head):
+    """The row that says which commit the folder of the check holds after it. Read there, not taken from what was asked for."""
+    commit = git("rev-parse", "HEAD", cwd=tree).strip()
+    changed = [row[3:] for row in git("status", "--porcelain", "--untracked-files=no", cwd=tree).splitlines()]
+    if commit != head:
+        return "commit", False, f"{commit} was checked, and the head is {head}", changed
+    if changed:
+        return "commit", False, f"{commit} was checked with {len(changed)} files that differ from it", changed
+    return "commit", True, f"{commit} was checked, the head of the pull request", []
+
+
 def compare_tests(tree, base, environment):
     """List the tests of the head, which the check has built, and then those of main in the same tree."""
     head = listed(tree, environment)
@@ -284,8 +296,9 @@ def play_check(repo, head, environment, compare=None):
                     check.wait()
         name, right, summary, details = judge_check(log.read_text(encoding="utf-8", errors="replace"), status)
         keep = not right
-        rows = [(name, right, summary, details + ([f"the whole output: {log}"] if keep else []))]
-        return rows + [compare(tree)] if right and compare else rows
+        commit = judge_commit(tree, head)
+        rows = [commit, (name, right, summary, details + ([f"the whole output: {log}"] if keep else []))]
+        return rows + [compare(tree)] if right and commit[1] and compare else rows
     finally:
         if tree.exists():
             subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=repo, capture_output=True)
@@ -311,7 +324,11 @@ def show(rows, accepted):
 
 def pull(number):
     fields = "number,title,body,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository"
-    return json.loads(run("gh", "pr", "view", str(number), "--json", fields))
+    request = json.loads(run("gh", "pr", "view", str(number), "--json", fields))
+    head = git("ls-remote", "--exit-code", "origin", f"refs/pull/{number}/head").split()[0]
+    if head != request["headRefOid"]:
+        raise Stop(f"GitHub names two heads, {request['headRefOid']} and {head}. A push may be on its way: run the gate again.")
+    return request
 
 
 def main_commit():
