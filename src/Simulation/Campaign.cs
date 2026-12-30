@@ -22,6 +22,7 @@ public sealed class Campaign
     private readonly HistoryRules history;
     private readonly SupplyRules supply;
     private readonly CargoRules cargo;
+    private readonly LeaderRules leading;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -37,6 +38,7 @@ public sealed class Campaign
         cargo = new(map, offices, people);
         supply = new(scenario, offices, people, news, cargo);
         rules = new(map, offices, people, supply, cargo);
+        leading = new(scenario, offices, people, news, supply);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -171,6 +173,19 @@ public sealed class Campaign
     }
 
     /// <summary>
+    /// What it would take to send cargo from a station to each other one, the nearest first, if the order were given now. The
+    /// station's office and its leader's may ask, and are answered as for <see cref="Moves"/>. Null for anyone else, for an unknown station and in a scenario without merchant ships.
+    /// </summary>
+    /// <param name="goods">What would be sent. Null while nothing is chosen: a code then says what stops even one unit of every good.</param>
+    public IReadOnlyList<MoveOffer>? Shipping(string office, StationId from, GoodAmounts? goods = null)
+    {
+        if (offices.Find(office) is not { } asking || !state.Stores.Stations.ContainsKey(from)) return null;
+        if (asking.Id != offices.PostOf(from.Value) && asking.Id != Offices.LeaderOf(offices.GovernmentOf(from))) return null;
+        if (people.HolderOf(state, office) is not { } person) return null;
+        return rules.Shipping(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), offices.PostOf(from.Value), from, goods, asking.Kind == OfficeKind.Leader);
+    }
+
+    /// <summary>
     /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
     /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port, and one that is late unheard as in time. The order
     /// itself can then still be refused, or pass where this names a code: a ship that is late unheard counts as arrived, and would need fuel.
@@ -286,6 +301,17 @@ public sealed class Campaign
 
     /// <summary>The same for all stations of which this office may read: a leader's office for those of its government, a station's for its own.</summary>
     public IReadOnlyDictionary<StationId, IReadOnlyList<ShortDay>> ShortDays(string office) => supply.ShortDays(state, office);
+
+    /// <summary>
+    /// What needs an office now, for all that it has heard: what is short, what will be within so many days, which shipments did not
+    /// sail, and which ships were finished of which it heard in the last 1,440 minutes. In this order. For a leader's office, or for
+    /// a station's own. Empty for anyone else. It counts days ahead, so ask after a midnight, news or an order and keep the answer,
+    /// and do not ask for each picture.
+    /// </summary>
+    public IReadOnlyList<Alert> Alerts(string office, int days) => leading.Alerts(state, office, days);
+
+    /// <summary>A few figures on all stations and ships of a leader's government. Null for anyone but her office. Ask as seldom as for <see cref="Alerts"/>.</summary>
+    public Overview? Overview(string office) => leading.Overview(state, office);
 
     /// <summary>
     /// The ships of an office's government: those of the scenario, and those that its yards have finished. Such a ship is on the list for

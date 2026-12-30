@@ -77,7 +77,7 @@ internal static partial class StateCodec
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
-            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles) || HasGap(x.Jobs)) || HasGap(saved.Projects) || HasGap(saved.Cargo) || HasGap(saved.Sent) || HasGap(saved.BuiltShips) || HasGap(saved.Agreements) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
+            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles) || HasGap(x.Jobs)) || HasGap(saved.Projects) || HasGap(saved.Cargo) || HasGap(saved.Sent) || HasGap(saved.BuiltShips) || HasGap(saved.Agreements) || HasGap(saved.Unsent) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
             || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Held) || HasGap(saved.Refused) || HasGap(saved.ConvoyOrders) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
             || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)
@@ -117,6 +117,7 @@ internal static partial class StateCodec
             Troubles = [.. saved.Troubles ?? []],
             ReserveChanges = [.. saved.ReserveChanges ?? []],
             ShipmentChanges = [.. saved.ShipmentChanges ?? []],
+            Unsent = [.. saved.Unsent ?? []],
             Closings = [.. (saved.Closings ?? []).Select(x => new Closing(x.Day, x.Stock.Length != stores.Stations.Count ? throw Invalid()
                 : stores.Stations.Keys.Zip(x.Stock).ToImmutableSortedDictionary(pair => pair.First, pair => Amounts(pair.Second)), [.. x.Troubles ?? []],
                 (x.Jobs ?? []).ToImmutableSortedDictionary(job => new StationId(job.Station), job => job.Job)))]

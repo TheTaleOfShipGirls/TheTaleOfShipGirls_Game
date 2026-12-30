@@ -20,6 +20,23 @@ A dated history of milestones, decisions and open risks. Significant decisions h
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
 
+## 2026-12-29 · What needs a leader now
+
+The new frame of the window asked for it. The [plan](plans/leader-alerts.md) has the rules. No page uses it yet.
+
+- `Campaign.Alerts` lists what is short, what soon will be, what did not sail and which ships are new. `Campaign.Overview` gives a few figures on a whole nation.
+- Both are gathered from what an office may read already, so they add no way to learn more, and nothing is saved.
+- They read every station of a nation, so a window asks after a midnight, news or an order, and keeps the answer.
+
+## 2026-12-29 · What the cargo pages may ask
+
+B4 of the plan for [cargo](plans/cargo.md). Both answers were asked for by the author of the screens. No page uses them yet.
+
+- **What a sailing would take:** for each port the way, the time, the fuel and the code that would refuse it, as for a fleet. A test compares the code with the check of the same order in random plays.
+- **Why a standing shipment did not sail** at the last midnight. It is a field of the save and no event, because a large world would have many each day.
+- **The reason tells what the sender has.** So only the sender's office and its leader read it, she when the news have arrived. The receiving port sees the shipment and no reason.
+- **Older saves load** and have no reasons until the next midnight. One stored save ends with another checksum than before, because its shipments wait at the end. Without the new list the checksum is the old one.
+
 ## 2026-12-29 · Warships use the ports of other governments
 
 Part B of the plan for [moving fleets](plans/fleet-moves.md), see [ADR-0015](adr/0015-warships-in-foreign-ports.md).
@@ -58,6 +75,15 @@ In a scenario of the player's own, `C` lists what merchant ships carried, see it
 
 - **A day that is cut came back with too few cargoes.** The core keeps the report of a cargo that is still at sea when it cuts the rest of that day. The list now leaves out every day before the first that is kept. The review found it.
 - **An open page vanished with its day** and left an empty strip beside the map. It now says that the day is no longer on record.
+
+## 2026-12-29 · Whole checks take turns
+
+Several checks at once on one computer were the main reason why one took 10 to 15 minutes. Alone it takes two to three.
+
+- **The turn is a lock of the system and not a file that has to be deleted.** The process of the check holds it, and what it starts does not. It is free as soon as that process has ended, also when it was killed. The file only says who has it.
+- **Waiting ends when one check has had the turn for 30 minutes.** Then the next runs beside it and says so. The same happens if the file cannot be opened. A check is never refused because of the turn.
+- **The order is not kept.** Those who wait look once a second, and whoever looks first is next.
+- **The gate sees two more things.** A file of `main` that was emptied counts as a deleted one. The unit tests are listed for the head and for `main`, and fewer cases are off. Cases that a test makes only when it runs are not listed.
 
 ## 2026-12-29 · A gate before a merge
 

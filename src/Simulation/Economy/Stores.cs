@@ -278,21 +278,27 @@ public sealed record Stores
     internal Stores WithShipments(StationId station, ImmutableList<Shipment> shipments) =>
         this with { Shipments = shipments.IsEmpty ? Shipments.Remove(station) : Shipments.SetItem(station, shipments) };
 
-    /// <summary>What the shipments to one station can take now, after those that had their turn before. Null if nothing sails.</summary>
+    /// <summary>What the shipments to one station can take now, after those that had their turn before. Goods are null if nothing sails.</summary>
     /// <param name="fuel">What the sailing burns. It is taken before any goods.</param>
-    internal GoodAmounts? Due(StationId from, StationId to, long fuel)
+    /// <returns>With the goods of which nothing sails, each with the code that would refuse an order for one unit more.</returns>
+    internal (GoodAmounts? Goods, ImmutableArray<(string Good, string Code)> Left) Due(StationId from, StationId to, long fuel)
     {
-        if (Sent.ContainsKey((from, to)) || Stations[from].Free(ShipGood) < fuel) return null;
         var room = Rules.ShippingFrom(from) - Sent.Where(x => x.Key.From == from).Sum(x => x.Value.Amount);
+        var stop = Sent.ContainsKey((from, to)) ? EconomyCodes.ShippingBusy : Stations[from].Free(ShipGood) < fuel ? OrderCodes.FuelReserve : null;
         var goods = new Dictionary<string, long>();
+        var left = ImmutableArray.CreateBuilder<(string, string)>();
         foreach (var shipment in ShipmentsFrom(from).Where(x => x.To == to.Value))
         {
             var amount = Math.Min(Math.Min(shipment.Amount, room), Stations[from].Free(shipment.Good) - (shipment.Good == ShipGood ? fuel : 0));
-            if (amount <= 0) continue;
+            if (room <= 0 || stop is not null || amount <= 0)
+            {
+                left.Add((shipment.Good, room <= 0 ? EconomyCodes.ShippingCapacity : stop ?? EconomyCodes.CargoReserve));
+                continue;
+            }
             goods.Add(shipment.Good, amount);
             room -= amount;
         }
-        return goods.Count == 0 ? null : new(goods);
+        return (goods.Count == 0 ? null : new(goods), left.ToImmutable());
     }
 
     private (Stores Next, Cargo Cargo) Take(ConvoyId convoy, long day)

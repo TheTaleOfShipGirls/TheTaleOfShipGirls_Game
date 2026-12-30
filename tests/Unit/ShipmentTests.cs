@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Maritime.Tests;
 
-/// <summary>Standing shipments. The examples are C8 to C11 of docs/plans/cargo.md.</summary>
+/// <summary>Standing shipments. The examples are C8 to C11 and C19 to C21 of docs/plans/cargo.md.</summary>
 public class ShipmentTests
 {
     private const string Leader = "leader:gov-a", Yard = "po-a1", Harbor = "po-a2", Fleet = "po-af";
@@ -106,6 +106,81 @@ public class ShipmentTests
         Assert.Equal((!ships, !ships), (Short(campaign, Leader) is not null, Short(campaign, Harbor) is not null));
     }
 
+    /// <summary>The leader is in the port.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    [InlineData(1440)]
+    public void C19_a_reading_says_why_nothing_sailed(int delay)
+    {
+        var campaign = At(Give(Start(With(CargoTests.Sample(delay, "st-a2"), To(Away, 5))), Yard, new SetReserve(Home, "fuel", 5000)), Day - 1);
+        Assert.Empty(campaign.Read(Yard, Home)!.Unsent);
+        UnsentReading expected = new(Away, "supplies", 1, OrderCodes.FuelReserve);
+        Assert.Equal([expected], At(campaign, Day).Read(Yard, Home)!.Unsent);
+        Assert.DoesNotContain(campaign.State.Events.All, x => x.Time.Minutes == Day);
+        if (delay > 0) Assert.Empty(At(campaign, Day + delay - 1).Read(Leader, Home)!.Unsent);
+        Assert.Equal([expected], At(campaign, Day + delay).Read(Leader, Home)!.Unsent);
+        // The next night takes its place, for each of them when they hear of it.
+        At(campaign, 2 * Day);
+        Assert.Equal([expected with { Day = 2 }], campaign.Read(Yard, Home)!.Unsent);
+        Assert.Equal(delay is 0 ? 2 : 1, Assert.Single(campaign.Read(Leader, Home)!.Unsent).Day);
+        // The receiving port sees the shipment and never why it does not come.
+        Assert.All(new[] { Harbor, Leader }, x => Assert.Equal((1, 0), (campaign.Read(x, Away)!.Shipments.Count, campaign.Read(x, Away)!.Unsent.Count)));
+        Assert.Null(campaign.Read(Harbor, Home));
+    }
+
+    [Fact]
+    public void C20_each_good_has_a_reason_of_its_own()
+    {
+        var campaign = At(Give(Start(With(CargoTests.Sample(), To(Away, 5), To(Away, 5, "steel"))), Yard, new SetReserve(Home, "steel", 5000)), Day);
+        Assert.Equal("st-a2: 5 supplies", Sailed(campaign, Day));
+        Assert.Equal([new(Away, "steel", 1, EconomyCodes.CargoReserve)], campaign.Read(Yard, Home)!.Unsent);
+        // Once the shipment has ended there is nothing left to explain.
+        Assert.Empty(At(Give(campaign, Yard, Set(0, good: "steel")), Day + 1).Read(Yard, Home)!.Unsent);
+    }
+
+    /// <summary>A reason that the leader misses before its time would tell her that the yard has ended the shipment.</summary>
+    [Fact]
+    public void She_reads_the_reason_until_she_hears_that_the_shipment_has_ended()
+    {
+        var campaign = At(Give(Start(With(CargoTests.Sample(360, "st-a2"), To(Away, 5, "steel"))), Yard, new SetReserve(Home, "steel", 5000)), Day + 400);
+        At(Give(campaign, Yard, Set(0, good: "steel")), Day + 401);
+        Assert.Empty(campaign.Read(Yard, Home)!.Unsent);
+        Assert.Single(At(campaign, Day + 760).Read(Leader, Home)!.Unsent);
+        Assert.Empty(At(campaign, Day + 761).Read(Leader, Home)!.Unsent);
+    }
+
+    /// <summary>Orders come before shipments in the minute of the close, and may leave them neither room nor fuel.</summary>
+    [Theory]
+    [InlineData(60, 0, EconomyCodes.ShippingCapacity)]
+    [InlineData(7, 390, EconomyCodes.ShippingBusy)]
+    public void An_order_of_that_minute_can_leave_a_shipment_behind(long sent, long kept, string code)
+    {
+        var world = With(CargoTests.Sample(), To(Away, 5));
+        var campaign = At(Give(Start(world), Yard, new SetReserve(Home, "fuel", kept)), Day - 1);
+        var spare = Stock(At(Start(With(CargoTests.Sample())), Day), Home, "fuel") - kept;
+        At(Give(campaign, Yard, new SetReserve(Home, "fuel", kept == 0 ? 0 : kept + spare - 10)), Day - 1);
+        At(Give(campaign, Yard, Send(sent)), Day);
+        Assert.Equal($"st-a2: {sent} supplies", Sailed(campaign, Day));
+        Assert.Equal([new(Away, "supplies", 1, code)], campaign.Read(Yard, Home)!.Unsent);
+        if (kept > 0) Assert.Equal(0, campaign.State.Stores.Stations[Home].Free("fuel"));
+        Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(world), campaign.Save()).Checksum());
+    }
+
+    [Fact]
+    public void C21_the_reason_is_gone_when_it_sails()
+    {
+        var campaign = At(Give(Start(With(CargoTests.Sample(), To(Away, 5))), Yard, new SetReserve(Home, "fuel", 5000)), Day);
+        Assert.Single(campaign.Read(Yard, Home)!.Unsent);
+        At(Give(campaign, Yard, new SetReserve(Home, "fuel", 0)), 2 * Day);
+        Assert.Equal("st-a2: 5 supplies", Sailed(campaign, 2 * Day));
+        Assert.Empty(campaign.Read(Yard, Home)!.Unsent);
+        // Nor does it stay when nothing stands any more.
+        campaign = At(Give(At(Start(With(CargoTests.Sample(0), To(Away, 5, "steel"))), 1), Yard, new SetReserve(Home, "steel", 5000)), Day);
+        Assert.Single(campaign.State.Daybook.Unsent);
+        Assert.Empty(At(Give(campaign, Yard, Set(0, good: "steel")), 2 * Day).State.Daybook.Unsent);
+    }
+
     // How a day is divided
 
     [Fact]
@@ -126,6 +201,7 @@ public class ShipmentTests
         var campaign = At(Start(With(CargoTests.ThreePorts(), To(Away, 40), To(Third, 40))), Day - 1);
         At(Give(campaign, Yard, Send(11)), Day);
         Assert.Equal("st-a2: 11 supplies st-a3: 40 supplies", Sailed(campaign, Day));
+        Assert.Equal([new(Away, "supplies", 1, EconomyCodes.ShippingBusy)], campaign.Read(Yard, Home)!.Unsent);
         Assert.Equal("st-a2: 40 supplies st-a3: 9 supplies", Sailed(At(campaign, 2 * Day), 2 * Day));
     }
 
@@ -158,12 +234,18 @@ public class ShipmentTests
             // Written apart: a sheet of what is free, from which one line after the other is crossed off.
             var sheet = stock.Keys.ToDictionary(x => x, x => stock[x] - reserve[x]);
             var expected = new List<string>();
+            var why = new List<string>();
             var seen = new HashSet<string>();
             foreach (var first in shipments)
             {
                 if (!seen.Add(first.To)) continue;
                 var burnt = (long)Math.Ceiling(miles[first.To] * 40 / 1000m);
-                if (sheet["fuel"] < burnt) { dry++; continue; }
+                if (sheet["fuel"] < burnt)
+                {
+                    dry++;
+                    why.AddRange(shipments.Where(x => x.To == first.To).Select(x => $"{x.To} {x.Good} {(capacity == 0 ? "SHIPPING_CAPACITY" : "FUEL_RESERVE")}"));
+                    continue;
+                }
                 sheet["fuel"] -= burnt;
                 var aboard = new SortedDictionary<string, long>(StringComparer.Ordinal);
                 foreach (var line in shipments.Where(x => x.To == first.To))
@@ -171,12 +253,15 @@ public class ShipmentTests
                     long loaded = 0;
                     while (loaded < line.Amount && capacity > 0 && sheet[line.Good] > 0) { loaded++; capacity--; sheet[line.Good]--; }
                     if (loaded < line.Amount) cut++;
+                    if (loaded == 0) why.Add($"{line.To} {line.Good} {(capacity == 0 ? "SHIPPING_CAPACITY" : "CARGO_RESERVE")}");
                     if (loaded > 0) aboard[line.Good] = loaded;
                 }
                 if (aboard.Count == 0) { sheet["fuel"] += burnt; none++; }
                 else expected.Add($"{first.To}: {string.Join(", ", aboard.Select(x => $"{x.Value} {x.Key}"))}");
             }
-            Assert.Equal(string.Join(" ", expected), Sailed(At(Start(file), Day), Day));
+            var campaign = At(Start(file), Day);
+            Assert.Equal(string.Join(" ", expected), Sailed(campaign, Day));
+            Assert.Equal(why, campaign.Read(Yard, Home)!.Unsent.Select(x => $"{x.To} {x.Good} {x.Code}"));
         }
         Assert.True(cut > 50 && dry > 50 && none > 50, $"{cut} {dry} {none}");
     }
@@ -372,8 +457,9 @@ public class ShipmentTests
             foreach (var (office, station) in new[] { (Leader, Home), (Leader, Away), (Harbor, Away) })
             {
                 var reading = campaign.Read(office, station)!;
-                text.Append(reading.ShippingUsed).AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', reading.Shipments).AppendJoin('|', campaign.ShortDays(office, station)!);
+                text.Append(reading.ShippingUsed).AppendJoin('|', reading.Goods).AppendJoin('|', reading.Troubles).AppendJoin('|', reading.Incoming).AppendJoin('|', reading.Shipments).AppendJoin('|', reading.Unsent).AppendJoin('|', campaign.ShortDays(office, station)!);
             }
+            text.AppendJoin('|', (campaign.Shipping(Leader, Home) ?? []).Concat(campaign.Shipping(Leader, Home, CargoTests.Of(("supplies", 30)))!).Select(x => $"{x.To} {x.Way} {x.Refusal}"));
             foreach (var amount in new[] { 1, 30, 60 }) text.Append(campaign.Preview(new Order(Yard, 99, Send(amount)) { InstructedBy = Leader })).Append('|');
             foreach (var office in new[] { Leader, Harbor }) text.AppendJoin('|', campaign.Reports(office).Select(x => $"{x.Kind} {x.Told.Minutes} {x.Facts}"));
             return text.ToString();
@@ -626,6 +712,100 @@ public class ShipmentTests
         return Give(campaign, Yard, Set(2, good: "fuel"));
     }
 
+    /// <summary>The steel is kept back. On the second midnight an order has already served the port.</summary>
+    internal static readonly ScenarioV2 Held = With(CargoTests.Sample(), To(Away, 5), To(Away, 4, "steel"), To(Away, 3, "fuel"));
+    internal static Campaign Waiting()
+    {
+        var campaign = At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10);
+        return At(Give(At(campaign, 2 * Day - 1), Yard, Send(7)), 2 * Day + 100);
+    }
+
+    [Theory]
+    [InlineData("unsent/0", "day", "0")]
+    [InlineData("unsent/0", "day", "2")]
+    [InlineData("unsent/3", "day", "3")]
+    [InlineData("unsent/1", "code", "\"CARGO_RESERVE\"")]
+    [InlineData("unsent/1", "code", "\"FUEL_RESERVE\"")]
+    [InlineData("unsent/1", "code", "\"NO_ROUTE\"")]
+    [InlineData("unsent/1", "code", "null")]
+    [InlineData("unsent/1", "good", "\"tea\"")]
+    [InlineData("unsent/1", "good", "\"steel\"")]
+    [InlineData("unsent/1", "good", "null")]
+    [InlineData("unsent/1", "to", "\"st-x\"")]
+    [InlineData("unsent/1", "to", "\"st-b1\"")]
+    [InlineData("unsent/1", "to", "null")]
+    [InlineData("unsent/1", "from", "\"st-x\"")]
+    [InlineData("unsent/1", "from", "null")]
+    [InlineData("unsent", "1", "null")]
+    public void A_damaged_reason_is_refused(string path, string field, string value)
+    {
+        var campaign = Waiting();
+        Assert.Equal("1 steel CARGO_RESERVE, 2 supplies SHIPPING_BUSY, 2 steel SHIPPING_BUSY, 2 fuel SHIPPING_BUSY", string.Join(", ", campaign.State.Daybook.Unsent.Select(x => $"{x.Day} {x.Good} {x.Code}")));
+        Refused(Held, campaign.Save(), path, field, value);
+    }
+
+    /// <summary>What sailed with the shipments of the last midnight was not left behind.</summary>
+    [Theory]
+    [InlineData("good", "\"supplies\"")]
+    [InlineData("code", "\"SHIPPING_BUSY\"")]
+    [InlineData("code", "\"FUEL_RESERVE\"")]
+    public void A_reason_that_the_record_denies_is_refused(string field, string value) =>
+        Refused(Held, At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10).Save(), "unsent/0", field, value);
+
+    /// <summary>The reasons are compared with the record, which can be damaged itself.</summary>
+    [Theory]
+    [InlineData("goods")]
+    [InlineData("from")]
+    [InlineData("to")]
+    [InlineData("left")]
+    [InlineData(null)]
+    public void A_damaged_sailing_beside_a_reason_is_refused(string? fact)
+    {
+        var campaign = At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10);
+        Assert.Single(campaign.State.Daybook.Unsent);
+        var sailed = campaign.State.Events.All.ToList().FindIndex(x => x.Kind == EventKind.CargoSailed);
+        Refused(Held, campaign.Save(), fact is null ? $"events/{sailed}" : $"events/{sailed}/facts", fact ?? "facts", "null");
+    }
+
+    /// <summary>An order had served the port, so its goods stayed for want of room or a turn, and never because of a reserve. Goods that sailed were not without room.</summary>
+    [Fact]
+    public void The_record_of_that_midnight_decides_which_reasons_can_be()
+    {
+        Refused(Held, Waiting().Save(), "unsent/3", "code", "\"CARGO_RESERVE\"");
+        var sailed = At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10).Save();
+        Refused(Held, sailed, "", "unsent", """[{"from":"st-a1","to":"st-a2","good":"supplies","day":1,"code":"SHIPPING_CAPACITY"}]""");
+    }
+
+    /// <summary>Of a midnight that nobody waits to hear of nothing is kept, and the first one closes day 1.</summary>
+    [Theory]
+    [InlineData(0, 2, 1)]
+    [InlineData(360, 1, 0)]
+    public void A_reason_of_a_day_that_is_not_kept_is_refused(int delay, int today, int day)
+    {
+        var world = Held with { NewsDelay = delay };
+        Refused(world, At(Give(Start(world), Yard, new SetReserve(Home, "steel", 5000)), today * Day + 10).Save(), "unsent/0", "day", $"{day}");
+    }
+
+    /// <summary>The older midnight comes first.</summary>
+    [Fact]
+    public void Reasons_out_of_order_are_refused()
+    {
+        var unsent = JsonNode.Parse(Waiting().Save())!["state"]!["unsent"]!.AsArray();
+        Refused(Held, Waiting().Save(), "", "unsent", new JsonArray([.. unsent.Skip(1).Append(unsent[0]).Select(x => x!.DeepClone())]).ToJsonString());
+    }
+
+    /// <summary>A save from before the reasons has none until the next midnight.</summary>
+    [Fact]
+    public void A_save_without_reasons_loads()
+    {
+        var file = JsonNode.Parse(Waiting().Save())!;
+        Assert.True(file["state"]!.AsObject().Remove("unsent"));
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        var campaign = Campaign.Load(Scenario.From(Held), Encoding.UTF8.GetBytes(file.ToJsonString()));
+        Assert.Empty(campaign.Read(Yard, Home)!.Unsent);
+        Assert.Equal(At(Waiting(), 4 * Day).Checksum(), At(campaign, 4 * Day).Checksum());
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(360)]
@@ -684,8 +864,13 @@ public class ShipmentTests
     [InlineData("shipmentChanges/0/set", "good", "null")]
     public void A_damaged_save_is_refused(string path, string field, string? value)
     {
-        var scenario = Scenario.From(World);
-        var file = JsonNode.Parse(Busy().Save())!;
+        Refused(World, Busy().Save(), path, field, value);
+    }
+
+    private static void Refused(ScenarioV2 world, byte[] save, string path, string field, string? value)
+    {
+        var scenario = Scenario.From(world);
+        var file = JsonNode.Parse(save)!;
         var state = file["state"]!;
         var part = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Aggregate(state, (node, name) => int.TryParse(name, out var index) ? node[index]! : node[name]!);
         if (part is JsonArray list) list[int.Parse(field, System.Globalization.CultureInfo.InvariantCulture)] = JsonNode.Parse(value!);

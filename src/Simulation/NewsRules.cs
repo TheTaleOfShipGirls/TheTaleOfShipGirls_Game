@@ -266,6 +266,44 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     }
 
     /// <summary>
+    /// How many of these ships are at sea for all that an office has heard: she has read that they sailed, and not that they arrived.
+    /// Whoever holds the office sees the port that he or she is in.
+    /// </summary>
+    public int ShipsAtSea(CampaignState state, string office, IEnumerable<EscortId> ships)
+    {
+        var person = state.Posts.HolderOf(offices, office);
+        // The newest move that the office knows of, or the oldest that it does not.
+        var (known, unknown) = (new Dictionary<EscortId, EventRecord>(), new Dictionary<EscortId, EventRecord>());
+        foreach (var move in Delay == 0 ? [] : Newest().TakeWhile(x => x.Time.Minutes + Delay > state.Schedule.Now.Minutes))
+        {
+            if (move.Kind is not (EventKind.Departed or EventKind.Arrived)) continue;
+            // Each ship of a convoy has a record of her own.
+            var ship = new EscortId(move.Facts.Ship!);
+            if (known.ContainsKey(ship)) continue;
+            if (Knows(state, office, move.Id, move.Time) || person is not null && HasHeard(state, person, move)) known.Add(ship, move);
+            else unknown[ship] = move;
+        }
+        var here = person is null ? null : StationOf(state, person);
+        return ships.Count(ship =>
+        {
+            var present = state.Fleet.Escorts[ship].Station?.Value;
+            var port = known.TryGetValue(ship, out var last) ? last.Kind == EventKind.Arrived ? last.Facts.Station : null
+                : unknown.TryGetValue(ship, out var first) ? first.Kind == EventKind.Departed ? first.Facts.From : null
+                : present;
+            return here is not null && (present == here || port == here) ? present != here : port is null;
+        });
+
+        // By index, because a copy of a long record takes milliseconds. Of what is older than the delay everyone has heard. A full
+        // record can cut even yesterday, but news on their way are held.
+        IEnumerable<EventRecord> Newest()
+        {
+            var kept = state.Events.Kept;
+            for (var index = kept.Count - 1; index >= 0; index--) yield return kept[index];
+            foreach (var held in state.Events.Held.Values.Reverse()) yield return held;
+        }
+    }
+
+    /// <summary>
     /// Who admits the warships of this government, for all that has reached it. Whoever ends or grants it knows it at once, and the word
     /// takes the same time to everyone of the other government.
     /// </summary>
