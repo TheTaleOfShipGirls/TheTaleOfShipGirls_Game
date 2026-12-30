@@ -8,14 +8,15 @@ Status: planned, 2026-12-30, nothing built yet. It follows [what a commander cha
 
 ```json
 "orders": [
-  { "id": "or-visit", "office": "leader:gov-b", "fromDay": 10,
+  { "id": "or-visit", "office": "leader:gov-b", "fromDay": 10, "untilDay": 40,
     "effect": { "module": "Operations", "command": "move-fleet", "values": { "fleet": "fl-b", "from": "st-b1", "to": "st-a2" } } }
 ]
 ```
 
 - **`office`** is a leader's. She orders the post that the command belongs to, as in play, so a vacant post does not stop it.
 - **`effect`** has the form that the [written events](narrative.md) use for what a choice does.
-- **It is tried once after each day closes,** from the close of `fromDay` on, without an end. It is **given once:** after it was carried out it is never tried again.
+- **It is tried once after each day closes,** from the close of `fromDay` on. It is **given once:** after it was carried out it is never tried again.
+- **`untilDay`, optional,** is the last day on whose close it is tried. After that it has lapsed, and nothing says so. Without it there is no end. A visit meant for the first weeks should not sail in the second year, when a war has begun or the port was opened for another reason.
 - **A day on which it is not possible leaves no trace.** No refusal is written, or a year of waiting would fill the record. Nobody is told that it waits.
 - **It is carried out in the minute of the close,** after the ships of that minute have landed and before any other order of that minute. From then on it is an order like any other: with a number of its office, in the record, and with news that take their time.
 - **Without `orders`** nothing changes. A scenario in which no days close cannot have any.
@@ -56,6 +57,7 @@ The order is the one above. News take six hours, and the way takes 30 hours.
 | --- | --- | --- |
 | D1 | `gov-a` has admitted `gov-b` before day 10 | The fleet sails at the close of day 10, once |
 | D2 | `gov-a` admits on day 14 at noon | It sails at the close of day 14. No refusal is in the record before |
+| D12 | `gov-a` admits on day 41, one day after the last | Nothing sails, then or later, and nothing is written. If she admits on day 40, it still sails at the close of day 40 |
 | D3 | `gov-a` admits and ends it again before midnight | Nothing sails, and nothing is written |
 | D4 | The port has too little fuel on day 10 and enough on day 12 | It sails at the close of day 12 |
 | D5 | The fleet is at sea on day 10 and lands on day 11 | It sails at the close of day 11 |
@@ -68,8 +70,8 @@ The order is the one above. News take six hours, and the way takes 30 hours.
 
 ## Tests
 
-- D1 to D11 one by one. D10 asks `TryAll` itself, because no scenario of today has two effects.
-- Each command of the table, from a file to its result. A wrong word, a missing value, an extra value, an amount of 0, an office that is no leader's and a day below 1 are refused with `ORDERS` when the scenario is loaded.
+- D1 to D12 one by one. D10 asks `TryAll` itself, because no scenario of today has two effects.
+- Each command of the table, from a file to its result. A wrong word, a missing value, an extra value, an amount of 0, an office that is no leader's a day below 1 and a last day before the first are refused with `ORDERS` when the scenario is loaded.
 - A world without `orders` gives the same bytes as before.
 - Random campaigns with several written orders: each is given at most once, on the first close on which the rules allow it.
 
