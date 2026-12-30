@@ -279,7 +279,7 @@ public class AccessTests
 
     private static ScenarioV2 Keeping(long? ofClass, long? own = null) => Keeping(World(0, Ours, Theirs), ofClass, own);
 
-    private static ScenarioV2 Keeping(ScenarioV2 file, long? ofClass, long? own) => file with
+    internal static ScenarioV2 Keeping(ScenarioV2 file, long? ofClass, long? own) => file with
     {
         Economy = file.Economy! with
         {

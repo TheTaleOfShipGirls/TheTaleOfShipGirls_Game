@@ -38,7 +38,10 @@ public class StoredSaveTests
     private static readonly Scenario Visiting = Scenario.From(AccessTests.World(360, new Agreement("gov-b", "gov-a")));
     /// <summary>With waters to stay in.</summary>
     private static readonly Scenario Staying = Scenario.From(StayTests.Saved());
-    private static Scenario WorldOf(string name) => name switch { "save-unsent" => Waiting, "save-access" => Visiting, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    /// <summary>Its ports keep fuel for their own fleets. That is never saved.</summary>
+    private static readonly Scenario Marked = Scenario.From(AccessTests.Keeping(AccessTests.World(), 100, null));
+
+    private static Scenario WorldOf(string name) => name switch { "marked" => Marked, "save-unsent" => Waiting, "save-access" => Visiting, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -297,7 +300,7 @@ public class StoredSaveTests
         Give(ordered, Fleet, new SailConvoy(new("cv-1"), [new("sh-a2")]), instructed: Leader);
         ordered.AdvanceTo(new(5000));
         HashSet<string> all = [], changed = [], used = [];
-        foreach (var (name, campaign) in Play().Concat([("", waiting), ("", silent), ("", turned), ("save-cut", ordered)]))
+        foreach (var (name, campaign) in Play().Concat([("", waiting), ("", silent), ("", turned), ("save-cut", ordered), ("marked", Campaign.Start(Marked, 7))]))
         {
             var values = Values(campaign.State);
             Assert.Equal(values, Values(Campaign.Load(WorldOf(name), campaign.Save()).State));
