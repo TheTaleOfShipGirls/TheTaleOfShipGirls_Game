@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# One whole check at a time on one computer, whoever started it. CHECK_TURN=off does not wait.
+[[ -n ${CHECK_TURN:-}${CI:-} ]] || exec python3 -B tools/turn.py 'The check of the game' bash tools/check.sh
 # The parts below use one build and write only to temporary folders, so they run at the same time. ONE_BY_ONE=1 runs them
 # one after another, for a machine that is short of cores. Each keeps its output and shows it whole when all are done.
 names=() jobs=() out=$(mktemp -d) home= hang=
@@ -76,6 +78,7 @@ part format dotnet format whitespace Maritime.slnx --verify-no-changes --no-rest
 part unit dotnet run --project tests/Unit --no-build
 part programs python3 tests/check.py
 part gate python3 -B tests/gate_tests.py
+part turn python3 -B tests/turn_tests.py
 echo "Running: ${names[*]}"
 failed=()
 for i in "${!jobs[@]}"; do
