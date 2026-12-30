@@ -22,7 +22,9 @@ public enum Standing { Cooler, Unchanged, Warmer }
 
 /// <summary>An officer who could take a post.</summary>
 /// <param name="Fit">In tenths of a point.</param>
-public sealed record Candidate(string Officer, Abilities Abilities, int Fit)
+/// <param name="Change">What she would change in this post, in hundredths of a percent: 400 is 4 % more loading for a station, or 4 % less fuel for a fleet.</param>
+/// <param name="Loading">The tonnes of cargo that could leave the station in a day with her. Null for a fleet and for a station without merchant ships.</param>
+public sealed record Candidate(string Officer, Abilities Abilities, int Fit, int Change = 0, long? Loading = null)
 {
     /// <summary>Less than a point apart, there is little to choose.</summary>
     public bool IsCloseTo(Candidate other) => Math.Abs(Fit - other.Fit) < 10;
@@ -132,6 +134,16 @@ public static class Reasons
 /// <param name="Time">When it happened.</param>
 /// <param name="Told">When this observer heard of it. Reports are in this order.</param>
 public sealed record Report(long Number, EventKind Kind, SimTime Time, SimTime Told, string Reason, EventFacts Facts, long? OrderNumber);
+
+/// <summary>One page of reports that a campaign no longer keeps, oldest first.</summary>
+/// <param name="Next">Where the page before this one begins. Null if there is none. A page can have few reports or none although there is a next one.</param>
+/// <param name="LostBefore">What happened before this day, as the clock shows it, cannot be shown: a part of the archive is missing or damaged. Null if none was missing.</param>
+public sealed record EarlierReports(IReadOnlyList<Report> Reports, ReportPlace? Next, long? LostBefore);
+
+/// <summary>A place between two pages. Hand it back as it is.</summary>
+/// <param name="Below">Only reports with a smaller number follow.</param>
+/// <param name="Before">The part is of a day before this one, as the clock shows it.</param>
+public sealed record ReportPlace(string Part, long Below, long Before);
 
 /// <summary>The facts of an event that every observer may read, except where noted.</summary>
 public sealed record EventFacts

@@ -294,13 +294,13 @@ public class SupplyTests
         Assert.Equal((true, 488L), (reading.IsPresent, reading.Goods.Single(x => x.Good == "fuel").Stock));
     }
 
-    /// <summary>The fuel of the yard with which this person looks ahead.</summary>
-    private static long Known(Campaign campaign, ScenarioV2 file, string person)
+    /// <summary>The stock of the yard with which this person looks ahead.</summary>
+    internal static long Known(Campaign campaign, ScenarioV2 file, string person, string good = "fuel")
     {
         var scenario = Scenario.From(file);
         var offices = new Offices(file);
         var news = new NewsRules(scenario, offices);
-        return new SupplyRules(scenario, offices, new PeopleRules(scenario, offices, news), news, new(new(scenario), offices, new(scenario, offices, news))).AsKnownTo(campaign.State, person).Stores.Stations[Home].Stock["fuel"];
+        return new SupplyRules(scenario, offices, new PeopleRules(scenario, offices, news), news, new(new(scenario), offices, new(scenario, offices, news), new(scenario, offices))).AsKnownTo(campaign.State, person).Stores.Stations[Home].Stock[good];
     }
 
     /// <summary>Her own ship leaves the yard and that day is cut. Later a ship of the other fleet leaves, which nobody tells her.</summary>

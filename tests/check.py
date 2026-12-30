@@ -124,6 +124,8 @@ with tempfile.TemporaryDirectory() as directory:
         (["fitness"], ..., "FITNESS"),
         (["fitness", "fleet", "tactics"], 5, "FITNESS"),
         (["fitness", "station"], {"logistics": 11, "administration": -1}, "FITNESS"),
+        (["fitness", "effect"], {"reference": 9, "station": 20, "fleet": 20, "most": 150}, "FITNESS"),
+        (["fitness", "effect"], {"reference": 100, "station": 20, "fleet": 20}, "INVALID_JSON"),
         (["fitness", "station", "logistics"], ..., "INVALID_JSON"),
         (["fitness", "fleet", "tactics"], 6.0, "INVALID_JSON"),
         (["newsDelay"], ..., "NEWS"),
@@ -534,6 +536,13 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     assert states[silent]["history"] == {"from": None, "period": 30, "limit": None}, states[silent]["history"]
     told = subprocess.run(["dotnet", host, "--fixture", "replay", brief, root / "samples/convoy-on-time.json", "--reports", "leader:gov-a"], capture_output=True, text=True, encoding="utf-8", timeout=15)
     assert told.stdout.startswith("Kept from Day 29: 2 of 2 days before today. "), told
+    # With an archive nothing is missing. The days before the save come from files, those after it are still waiting.
+    whole = subprocess.run([*host_run, "replay", convoy_path, root / "samples/convoy-on-time.json", "--reports", "leader:gov-a"], capture_output=True, text=True, encoding="utf-8", check=True, timeout=15).stdout
+    kept = Path(directory) / "kept"
+    run_kept = [*host_run, "replay", brief, root / "samples/convoy-on-time.json", "--via-save", "20000", kept, "--reports", "leader:gov-a"]
+    assert whole and subprocess.run(run_kept, capture_output=True, text=True, encoding="utf-8", check=True, timeout=15).stdout == whole
+    assert list((kept / "history").glob("*.json")) and not list((kept / "history").glob("*.tmp"))
+    print("PASS the archive gives back every report")
     print(f"PASS the state output has the {len(contract)} fields of its contract")
 
     # Names outside plain ASCII, and characters that JSON writers often escape, must not change the bytes.

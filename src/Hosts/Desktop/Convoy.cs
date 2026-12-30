@@ -17,7 +17,7 @@ public partial class Convoy : Control
     /// <summary>The last one is for a scenario that is only looked at. It would pass over the decision and the letters of the convoy.</summary>
     private int SpeedCount => Watch is null ? Speeds.Length - 1 : Speeds.Length;
 
-    private enum Screen { Start, Run, Comparison, World }
+    private enum Screen { Start, Run, Comparison, World, Notices }
     internal enum Window { Decision, Reading, Orders, Order, Promises, Journal }
     private enum Dialog { None, Question, Leave }
 
@@ -85,9 +85,10 @@ public partial class Convoy : Control
         string? Named(string option, string variable) => options.GetValueOrDefault(option) ?? (System.Environment.GetEnvironmentVariable(variable) is { Length: > 0 } set ? set : null);
         var path = Named(WorldOption, WorldVariable);
         Pictures = new(Named(Pictures.Option, Pictures.Variable));
-        // A check has a world of its own.
-        LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
-        LoadScenario(Named(ScenarioOption, ScenarioVariable), Named(GovernmentOption, GovernmentVariable));
+        // A check has a world and a scenario of its own.
+        string? Own(string file) => args.Length == 0 ? ProjectSettings.GlobalizePath(file) : null;
+        LoadWorld(path, Own(OwnWorld));
+        LoadScenario(Named(ScenarioOption, ScenarioVariable), Named(GovernmentOption, GovernmentVariable), Own(OwnScenario));
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
@@ -101,6 +102,7 @@ public partial class Convoy : Control
         GD.Print("CONVOY_SCENE_OK");
         if (args is ["--convoy-check", ..]) ConvoyCheck.Run(this, args.ElementAtOrDefault(1));
         else if (args is ["--world-check", ..]) ConvoyCheck.Run(this, args.ElementAtOrDefault(1), world: true);
+        else if (args is [NoticesOption, var file]) WriteNotices(file);
         else if (args.Length > 0) ConvoyCheck.Fail(this, "Unknown arguments.");
     }
 
@@ -470,7 +472,7 @@ public partial class Convoy : Control
             Close();
             return;
         }
-        if (screen == Screen.World)
+        if (screen is Screen.World or Screen.Notices)
         {
             GoToStart();
             return;
@@ -603,6 +605,7 @@ public partial class Convoy : Control
         {
             Screen.Start => [StartPage()],
             Screen.World => [WorldPage()],
+            Screen.Notices => [NoticesPage()],
             Screen.Comparison => [ComparisonPage(), .. DialogPage()],
             _ => [RunPage(), .. DialogPage()]
         });

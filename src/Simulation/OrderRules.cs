@@ -2,12 +2,13 @@ using System.Collections.Immutable;
 using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
+using Maritime.Simulation.People;
 using Maritime.Simulation.World;
 
 namespace Maritime.Simulation;
 
 /// <summary>Carries out the orders of one minute. See docs/adr/0005-offices-and-voyages.md.</summary>
-internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people, SupplyRules supply, CargoRules cargo, StayRules stays)
+internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people, SupplyRules supply, CargoRules cargo, StayRules stays, DutyRules duty)
 {
     /// <summary>The code for an order that could never be handled, or null. A save may not contain one either.</summary>
     public string? Unacceptable(Order order)
@@ -130,14 +131,15 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     private (CampaignState, List<Order>) RankFleets(CampaignState state, SimTime now, List<Order> given, IEnumerable<Order> acting)
     {
         var wanted = given.Intersect(acting).GroupBy(order => order.Issuer).SelectMany(orders => Wanted(state, now, [.. orders])).ToList();
-        // With enough for everyone, the sequence cannot matter.
-        var scarce = wanted.GroupBy(want => want.Need.Origin)
-            .Where(group => !state.Stores.CanRelease(group.Key, group.Sum(want => want.Need.Tonnes)))
-            .Select(group => group.Key).ToHashSet();
+        // With enough for everyone, the sequence cannot matter. What a port keeps for its own fleets makes fuel scarce for guests only.
+        var totals = wanted.GroupBy(want => want.Need.Origin).Select(group => (Origin: group.Key, Tonnes: group.Sum(want => want.Need.Tonnes))).ToList();
+        var stores = state.Stores;
+        var scarce = new[] { false, true }.ToDictionary(isGuest => isGuest,
+            isGuest => totals.Where(total => !CanTake(stores, total.Origin, total.Tonnes, isGuest)).Select(total => total.Origin).ToHashSet());
         // An order that leaves a port abroad cannot take the ships of one that leaves a port at home, so the two may change places.
         // Two that leave the same port may not, also if the second of them is going to be refused.
         var abroad = given.Where(order => Leaves(state, order.Command) is { } port && state.Stores.Stations.ContainsKey(port)
-            && offices.GovernmentOf(port) != offices.Find(order.Issuer)!.Government).ToHashSet();
+            && IsGuest(port, offices.Find(order.Issuer)!.Government)).ToHashSet();
         var ranked = new List<(bool IsGuest, string Issuer)>();
         foreach (var equals in given.Select(order => (IsGuest: abroad.Contains(order), order.Issuer)).Distinct()
             .GroupBy(x => (x.IsGuest, Government: x.IsGuest ? "" : offices.Find(x.Issuer)!.Government, Priority: x.IsGuest ? 0 : state.Priorities.GetValueOrDefault(offices.Find(x.Issuer)!.Of)))
@@ -145,7 +147,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         {
             var fleets = equals.Select(x => x.Issuer).ToList();
             var isGuest = equals.Key.IsGuest;
-            if (scarce.Any(origin => wanted.Where(want => want.Need.Origin == origin && abroad.Contains(want.Order) == isGuest && fleets.Contains(want.Order.Issuer))
+            if (scarce[isGuest].Any(origin => wanted.Where(want => want.Need.Origin == origin && abroad.Contains(want.Order) == isGuest && fleets.Contains(want.Order.Issuer))
                 .Select(want => want.Order.Issuer).Distinct().Count() > 1))
             {
                 // An order that is refused anyway takes no fuel, so it goes first and has no part in the draw.
@@ -194,12 +196,16 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     {
         var (ships, destination, days) = Sailing(state, command);
         var origin = state.Fleet.Escorts[ships[0]].Station!.Value;
-        return (origin, ships.Sum(ship => FuelFor(state.Fleet, ship, origin, destination, days)));
+        return (origin, ships.Sum(ship => FuelFor(state, ship, origin, destination, days)));
     }
 
-    /// <summary>For one way, or for a stay: the way out, the days and the way home, each in whole tonnes.</summary>
-    private long FuelFor(Operations.Fleet fleet, EscortId ship, StationId from, StationId to, int days) => days == 0 ? fleet.FuelFor(ship, map.Distance(from, to)!.Value)
-        : 2 * fleet.FuelFor(ship, Operations.Fleet.StayDistance(map, from, to)!.Value) + fleet.FuelFor(ship, stays.Miles(days));
+    /// <summary>For one way, or for a stay: the way out, the days and the way home, each in whole tonnes. The commander of the fleet changes the sum.</summary>
+    private long FuelFor(CampaignState state, EscortId ship, StationId from, StationId to, int days)
+    {
+        var fleet = state.Fleet;
+        return duty.Fuel(state.Posts, fleet.FleetOf(ship), days == 0 ? fleet.FuelFor(ship, map.Distance(from, to)!.Value)
+            : 2 * fleet.FuelFor(ship, Operations.Fleet.StayDistance(map, from, to)!.Value) + fleet.FuelFor(ship, stays.Miles(days)));
+    }
 
     /// <summary>The ships that a possible order takes, as they sail.</summary>
     private (Operations.Fleet Next, Operations.Voyage Voyage) Depart(CampaignState state, Command command, SimTime now) => Sailing(state, command) is var (ships, destination, days) && days == 0
@@ -306,7 +312,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>The only place that takes fuel for warships.</summary>
     private CampaignState Refuel(CampaignState state, SimTime now, Order order, ImmutableArray<EscortId> ships, Operations.Voyage voyage)
     {
-        ImmutableArray<long> charges = [.. ships.Select(ship => FuelFor(state.Fleet, ship, voyage.From, voyage.Stay?.Waters ?? voyage.To, (int)(voyage.Stay?.Days ?? 0)))];
+        ImmutableArray<long> charges = [.. ships.Select(ship => FuelFor(state, ship, voyage.From, voyage.Stay?.Waters ?? voyage.To, (int)(voyage.Stay?.Days ?? 0)))];
         foreach (var (ship, fuel) in ships.Zip(charges))
         {
             state = state with
@@ -363,7 +369,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             var command = new MoveFleet(fleet, from, to);
             return new MoveOffer(to, map.Way(from, to) is { } way && Need(state, command).Tonnes is var fuel ? new(way.Past, way.Miles,
                 Operations.Fleet.TravelMinutes(way.Miles, ships.Min(state.Fleet.Speed)), fuel,
-                FuelLeft(state, from, fleet, fuel)) : null, Refusal(state, now, office, command, isInstruction));
+                FuelLeft(state, from, fleet, fuel)) : null, Refusal(state, now, office, command, isInstruction), IsGuest(to, offices.GovernmentOf(fleet)));
         }).OrderBy(x => x.Way?.Miles ?? int.MaxValue).ThenBy(x => x.To)]);
     }
 
@@ -378,9 +384,15 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         if (!offices.Exist) return null;
         var (origin, tonnes) = Need(state, command);
         // It is asked when she sails. Whoever is under way lands, and may always come home from there.
-        if (!state.Agreements.Admits(offices.GovernmentOf(destination), offices.GovernmentOf(state.Fleet.FleetOf(first)))) return OrderCodes.ForeignDestination;
-        return state.Stores.CanRelease(origin, tonnes) ? null : OrderCodes.FuelReserve;
+        var government = offices.GovernmentOf(state.Fleet.FleetOf(first));
+        if (!state.Agreements.Admits(offices.GovernmentOf(destination), government)) return OrderCodes.ForeignDestination;
+        return CanTake(state.Stores, origin, tonnes, IsGuest(origin, government)) ? null : OrderCodes.FuelReserve;
     }
+
+    private bool IsGuest(StationId station, string government) => offices.GovernmentOf(station) != government;
+
+    private static bool CanTake(Stores stores, StationId station, long tonnes, bool isGuest) =>
+        isGuest ? stores.CanReleaseToGuest(station, tonnes) : stores.CanRelease(station, tonnes);
 
     private string? Unknown(CampaignState state, string? office, Command command) => command switch
     {

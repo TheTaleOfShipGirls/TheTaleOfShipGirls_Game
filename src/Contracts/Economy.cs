@@ -53,9 +53,10 @@ public sealed record Shipment(string From, string To, string Good, long Amount);
 /// <param name="Reserve">What cargo and departing ships must leave, at the start.</param>
 /// <param name="WorksPerDay">The most the works put out in a day. The works run in whole batches of the recipe.</param>
 /// <param name="ShippingPerDay">The most that may leave as cargo in a day, of all goods together. Null for nothing.</param>
+/// <param name="FuelForOwnFleets">Warships of other governments take fuel only above this, and above the reserve. Null for no such mark.</param>
 public sealed record StationClass(string Id, IReadOnlyDictionary<string, long> Makes, IReadOnlyDictionary<string, long> Uses,
     IReadOnlyDictionary<string, long> Opening, IReadOnlyDictionary<string, long> Reserve, IReadOnlyDictionary<string, long> Full,
-    bool HasYard, long WorksPerDay, long? ShippingPerDay = null);
+    bool HasYard, long WorksPerDay, long? ShippingPerDay = null, long? FuelForOwnFleets = null);
 
 /// <summary>One batch.</summary>
 public sealed record WorksRecipe(string Input, long InputAmount, string Output, long OutputAmount);
@@ -75,8 +76,9 @@ public sealed record GoodPrice(string Good, long Amount);
 /// <param name="WorksPerDay">Its own figure, or null for the class's.</param>
 /// <param name="Opening">Its own stock at the start for each good named here. The class's figure holds for the others.</param>
 /// <param name="ShippingPerDay">Its own figure, or null for the class's.</param>
+/// <param name="FuelForOwnFleets">Its own figure, or null for the class's.</param>
 public sealed record EconomyStation(string Id, string Class, IReadOnlyDictionary<string, long>? Makes = null, long? WorksPerDay = null,
-    IReadOnlyDictionary<string, long>? Opening = null, long? ShippingPerDay = null);
+    IReadOnlyDictionary<string, long>? Opening = null, long? ShippingPerDay = null, long? FuelForOwnFleets = null);
 
 /// <summary>What happened in the economy. The module hands it out and keeps none.</summary>
 /// <param name="Of">The station, convoy or government concerned.</param>
@@ -91,14 +93,16 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 /// <param name="ShippingUsed">How much of that has left on the day that is open, as far as the office has heard. What it does not know of can still refuse an order.</param>
 /// <param name="Incoming">Cargo of which the office has heard that it sailed, and not yet that it arrived. The earliest first.</param>
 /// <param name="Shipments">Standing shipments of which the office has heard: first those that leave here in the order of their turns, then those that come here.</param>
-/// <param name="Unsent">Those from here of which nothing sailed after the day of these figures had closed. One that sent a part is not among them.</param>
+/// <param name="Unsent">Those from here that sent less than they were set to, or nothing, after the day of these figures had closed.</param>
 public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, long ShippingUsed, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments,
     IReadOnlyList<UnsentReading> Unsent);
 
-/// <summary>A standing shipment from this station of which nothing sailed.</summary>
-/// <param name="Day">Nothing sailed after the close of this day.</param>
-/// <param name="Code"><c>SHIPPING_CAPACITY</c>, <c>SHIPPING_BUSY</c> if an order had sent cargo there in that minute, <c>FUEL_RESERVE</c> or <c>CARGO_RESERVE</c>.</param>
-public sealed record UnsentReading(StationId To, string Good, long Day, string Code);
+/// <summary>A standing shipment from this station that sent less than it was set to.</summary>
+/// <param name="Day">It was due after the close of this day.</param>
+/// <param name="Code"><c>SHIPPING_CAPACITY</c>, <c>SHIPPING_BUSY</c> if an order had sent cargo there in that minute, <c>FUEL_RESERVE</c> for the fuel of the voyage, or <c>CARGO_RESERVE</c> for the good itself. Only the first and the last leave a part behind.</param>
+/// <param name="Amount">What it was set to at that time. Null after loading an older save, until the next midnight.</param>
+/// <param name="Sent">0 if nothing sailed.</param>
+public sealed record UnsentReading(StationId To, string Good, long Day, string Code, long? Amount, long Sent);
 
 /// <summary>Cargo on its way to a station.</summary>
 public sealed record CargoReading(StationId From, GoodAmounts Goods, SimTime Due);
@@ -128,17 +132,51 @@ public sealed record GoodReading(string Good, string Name, string Unit, long Sto
 /// <param name="Day">The first day that closes with too little. It can be past already, if no news of that has come.</param>
 public sealed record ShortDay(string Good, long Day);
 
+/// <summary>An order for cargo that somebody thinks of.</summary>
+/// <param name="Goods">For every day an amount takes the place of the shipment of that good that stands now, and 0 ends it.</param>
+public sealed record CargoPlan(StationId From, StationId To, GoodAmounts Goods, bool IsDaily);
+
+/// <summary>
+/// What such an order would do within a year, if nothing else changes, for all that the office has heard. A day is the one with whose close
+/// something happens, and null means not within the year. "Without" is without the order.
+/// </summary>
+/// <param name="Code">Why the order would be refused. Then nothing else is said. A daily one is refused only for its way and its amounts, because its stock is asked at each midnight.</param>
+/// <param name="Lands">The day with whose close the first cargo is there. A daily one may first wait until the sender has something to spare. Null if none lands within the year, as for an order that only ends shipments.</param>
+/// <param name="Receiver">For each good of the order. Empty if the office may not know what the receiver has.</param>
+/// <param name="Fails">When a daily shipment first does not sail in full. Null for a single cargo.</param>
+/// <param name="Sender">For each good that the sender lacks within the year, without the order or with it.</param>
+/// <param name="SenderShipments">The other standing shipments from the sender, of those that fail within the year without the order or with it.</param>
+/// <param name="ReceiverShipments">The same for those that leave the receiver. Empty where <paramref name="Receiver"/> is.</param>
+/// <param name="NotPlayed">Stations whose stocks the office does not know and that count as if they had plenty: the receiver, and those that send to one of the two.</param>
+/// <param name="HasMoreUnknown">Whether there are others further up, in the shipments that the office has heard of.</param>
+public sealed record CargoForecast(string? Code, long? Lands, IReadOnlyList<GoodForecast> Receiver, ShipmentStop? Fails, IReadOnlyList<GoodForecast> Sender,
+    IReadOnlyList<ShipmentForecast> SenderShipments, IReadOnlyList<ShipmentRecovery> ReceiverShipments, IReadOnlyList<StationId> NotPlayed, bool HasMoreUnknown);
+
+/// <summary>The first day on which a station is short of a good.</summary>
+/// <param name="Without">It can be past, if the station is short already.</param>
+/// <param name="With">For a receiver, days before the first cargo of this good is there count only if it is not short on them without the order. If none comes, all days count.</param>
+/// <param name="Lands">For a receiver the day on which the first cargo of this good is there. Another good of the order can land weeks before. If <paramref name="Without"/> is earlier, it can be short until then all the same.</param>
+public sealed record GoodForecast(string Good, long? Without, long? With, long? Lands = null);
+/// <param name="Code">As in an <see cref="UnsentReading"/>.</param>
+public sealed record ShipmentStop(long Day, string Good, string Code);
+/// <summary>The first day after whose close a shipment does not sail in full.</summary>
+public sealed record ShipmentForecast(StationId To, string Good, long Amount, long? Without, long? With);
+public sealed record ShipmentRecovery(StationId To, string Good, long Amount, InFull Without, InFull With);
+/// <param name="From">After the close of this day and of each of the next 29 it sails in full. The day that is open now if it does so already.</param>
+/// <param name="FailsAgain">The first day after that on which it does not.</param>
+public sealed record InFull(long? From, long? FailsAgain);
+
 /// <summary>What a leader or the office of a station can act on now.</summary>
-public enum AlertKind { ShortNow = 1, ShortSoon = 2, NotSailed = 3, ShipFinished = 4 }
+public enum AlertKind { ShortNow = 1, ShortSoon = 2, NotSailed = 3, SailedShort = 4, ShipFinished = 5 }
 
 /// <param name="Station">Where it is: for a shipment the one that sends, for a ship her yard.</param>
-/// <param name="Day">Short since this day or from this day on, nothing sailed after this day, or the ship was finished on it.</param>
+/// <param name="Day">Short since this day or from this day on, less or nothing sailed after this day, or the ship was finished on it.</param>
 /// <param name="Good">Null for a ship.</param>
 /// <param name="To">Who waits for the shipment. Null for any other kind, and so is the next one.</param>
-/// <param name="Code">Why nothing sailed, as in an <see cref="UnsentReading"/>.</param>
+/// <param name="Code">Why no more sailed, as in an <see cref="UnsentReading"/>. So are the amount and what was sent.</param>
 /// <param name="Ship">Null for any other kind, and for a hull whose class gives no ship.</param>
 /// <param name="Hull">The class of the finished hull. Null for any other kind.</param>
-public sealed record Alert(AlertKind Kind, StationId Station, long Day, string? Good = null, StationId? To = null, string? Code = null, EscortId? Ship = null, string? Hull = null);
+public sealed record Alert(AlertKind Kind, StationId Station, long Day, string? Good = null, StationId? To = null, string? Code = null, EscortId? Ship = null, string? Hull = null, long? Amount = null, long? Sent = null);
 
 /// <summary>How a nation stands, for all that its leader's office has heard.</summary>
 /// <param name="InNeed">Stations that are short of something.</param>

@@ -1,6 +1,6 @@
 # Bounded history
 
-Status: parts 1 and 2 are built, 2026-12-26, in one pull request (43). Part 3 is open. It builds [ADR-0010](../adr/0010-how-history-stays-bounded.md), which is accepted and gives the reasons. This page only says in which parts, and what each is tested by.
+Status: parts 1 and 2 are built, 2026-12-26, in one pull request (43), and part 3, 2026-12-29. The lines on screen for older entries are still open. It builds [ADR-0010](../adr/0010-how-history-stays-bounded.md), which is accepted and gives the reasons. This page only says in which parts, and what each is tested by.
 
 **Goal.** A campaign can run for years. The state and a save keep the present, what people remember, and the last days of the record. Older days go into closed parts, and nothing that a rule, a load or a screen needs is lost with them.
 
@@ -14,7 +14,7 @@ Each leaves a game that runs. Parts 1 and 2 became one pull request: what the pr
 | --- | --- | --- |
 | 1 | The record is read by number and not by its place in a list. The present holds what loading and the desk still look back for: the last word a leader has of each ship and convoy, the last order for a convoy, how many orders of an office were refused, how many reports a reader has had, and a copy of each event whose news are on the way | Nothing is cut yet. All results, reports and forecasts are as before. Only the form of a save changes |
 | 2 | The cut at midnight, with its two limits. Whole days leave the state as closed parts, each with its two names. Loading checks the days that are kept | The tests below. The convoy sample cuts nothing, and its 32 comparison runs give the same |
-| 3 | The archive on disk beside the saves, and the lines on screen for what is older: "The newest 100 of 412" | A stop between the two writes loses nothing. A missing or damaged part is named with its day, and the campaign goes on |
+| 3 | The archive on disk beside the saves. The lines on screen for what is older, "The newest 100 of 412", come in a later pull request | A stop between the two writes loses nothing. A missing or damaged part is named with its day, and the campaign goes on |
 
 After part 2 the days that were cut are gone. The state keeps only the name of the newest part. **That is a loss of the journal and never of the game,** and the journal says so. The economy is wired in before part 3. **Part 3 must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
 
@@ -32,6 +32,28 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 | C6 A late arrival | A ship sails on day 1 and arrives on day 5 | She arrives as if nothing had been cut. Her voyage holds who ordered it |
 | C7 News on the way | An event at 23:59 of day 1, a news delay of a day, and a limit of 0 records | The news arrive and are read, although the event was cut. A period alone cannot do this: it always keeps yesterday, and no delay is longer than a day |
 | C8 Who decided | The same orders by a player and by an AI | The names of the parts differ, and so do the full checksums. The effects checksums are equal |
+
+## Part 3: the archive
+
+**No save changes for it.** The state already holds the name of the newest closed part, and each part names the one before.
+
+- **Whoever saves campaigns asks for it** (`Campaign.KeepsHistory`). Then a day that is cut waits in memory, outside the state. `Campaign.Save(archive)` writes the waiting days to the archive first and then gives the bytes of the save. A mode without saves does not ask, and its memory does not grow. A trial, such as a forecast, never does.
+- **`IHistoryArchive`** has two calls: write a part under its name, and read one by its name. A folder beside the saves has one file for each part, and all saves share it. To write a part again changes nothing, and repairs a damaged file.
+- **Older reports come in pages.** `Campaign.Earlier(archive, observer, from)` gives up to 100 reports that `Reports` no longer has, oldest first, and where the next page begins. Days that still wait are found too. One call reads at most 60 parts, so a page can be short although there are more.
+- **A part is believed only if its checksum is its name.** Otherwise, or if it is missing, the page says before which day nothing can be shown. The parts behind it cannot be found either, because their names stood in it. The campaign goes on.
+- **It shows what `Reports` showed:** the same number, words and facts, and nothing that the reader could not read then.
+- **Not here:** deleting parts, which waits for a way to delete saves. The orders and the log of a cut day: they are in the parts, but no screen asks for them. A leader reads of her orders in her reports. The screens' own lines and the button for older ones are a pull request of theirs.
+
+| Example | Given | Expected |
+| --- | --- | --- |
+| A1 The whole journal | A campaign with a period of 2 days and one that never cuts, the same orders | The pages and then `Reports` of the first are the `Reports` of the second, one for one |
+| A2 Pages | 412 reports, of which 40 are kept | Pages of 100, 100, 100 and 72, and no further one. The newest page comes first |
+| A3 A stop between the two writes | The parts are written, and the save is not | The old save loads, and its older reports are all there. It plays on, saves, and the parts have the same names |
+| A4 A write that fails | The second of three parts cannot be written | No save is given, all three go on waiting, and the next save writes them |
+| A5 A missing part | Days 1 to 5 were cut, and the part of day 3 is gone | Days 5 and 4 are shown, and "before Day 4" nothing can be |
+| A6 A damaged part | Something in it was changed | As A5. If the day is still waiting in a campaign, the next save repairs the file |
+| A7 Two lines from one save | A save, two ways on, both saved | Each save leads to its own past |
+| A8 No archive at all | The folder is empty | The campaign loads and ends as before |
 
 ## Tests besides
 
@@ -62,7 +84,13 @@ A scenario with a period of 2 days. **Every number is invented.** Day 1 begins a
 
 ## Not here
 
+**A known limit:** a leader who also holds a post hears of an event at once there, and of the fuel accounts with the news to her office. If the day is cut in between, which takes more than 30,000 records in a day or two, the archived report lacks those figures. She reads less, never more.
+
+**The harbor sample** saves without the archive. Nobody reads reports there, and its log of cut days is lost as before, which its screen says.
+
+**Measured** once, by a test that is not kept, in a large world without orders, a year of which 30 days are kept: more than 300 parts with about 44 MB. The first save of the whole year took 1.4 s, later ones 25 ms, and 34 ms with one day to write. A page of 100 reports of a leader who had more than 30,000 took 4 ms, the longest 30 ms.
+
 The last page of a run looks back at everything, also at single ships that were sent away. It is right only if nothing of the run was cut, so it needs the archive. The run of the sample ends before any cut.
 
-The line "The newest 100 of 412" comes with part 3. That older days are not kept is said by the journal, the command line and the printed state. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
+The line "The newest 100 of 412" comes after part 3, with the screens. That older days are not kept is said by the journal, the command line and the printed state. A convoy's events are held for the whole campaign, which is a few for each convoy. If the economy lets convoys sail again and again, they need an end.
 Daily and monthly sums of goods come with the economy. When a part may be deleted is for the time when a player can delete saves.

@@ -31,6 +31,7 @@ public class StoredSaveTests
     private static readonly Scenario Shipping = Scenario.From(ShipmentTests.World);
     /// <summary>With shipments that cannot sail.</summary>
     private static readonly Scenario Waiting = Scenario.From(ShipmentTests.Held);
+    private static readonly Scenario Partly = Scenario.From(ShipmentTests.PartlyWorld());
     /// <summary>With hulls that become ships.</summary>
     private static readonly Scenario Launching = Scenario.From(NewShipTests.World());
     private static readonly Scenario Moving = Scenario.From(MoveTests.World());
@@ -38,7 +39,10 @@ public class StoredSaveTests
     private static readonly Scenario Visiting = Scenario.From(AccessTests.World(360, new Agreement("gov-b", "gov-a")));
     /// <summary>With waters to stay in.</summary>
     private static readonly Scenario Staying = Scenario.From(StayTests.Saved());
-    private static Scenario WorldOf(string name) => name switch { "save-unsent" => Waiting, "save-access" => Visiting, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    /// <summary>Its ports keep fuel for their own fleets. That is never saved.</summary>
+    private static readonly Scenario Marked = Scenario.From(AccessTests.Keeping(AccessTests.World(), 100, null));
+
+    private static Scenario WorldOf(string name) => name switch { "marked" => Marked, "save-unsent" => Waiting, "save-short" => Partly, "save-access" => Visiting, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -149,6 +153,11 @@ public class StoredSaveTests
         // Some shipments sent nothing after either of the last two days, and the leader has not heard of the second.
         yield return ("save-unsent", ShipmentTests.Waiting());
 
+        // A shipment sent a part of what was set.
+        var part = ShipmentTests.Partly();
+        part.AdvanceTo(new(SimTime.MinutesPerDay + 10));
+        yield return ("save-short", part);
+
         // A fleet is under way over two routes, and the order for its other ships waits.
         yield return ("save-moves", MoveTests.Busy());
 
@@ -194,8 +203,9 @@ public class StoredSaveTests
     [InlineData("save-reserve", "5dde6dfa86dd05ad0f65aa55d7af81191086d8cf485572fea18f127e79094627")]
     [InlineData("save-yard", "203541a7ca5839a900b1b5247ad9c801c25f59836934db80c03a029dd5ca2770")]
     [InlineData("save-cargo", "8d958ac11d7ab54184477249cfc722dbbd7c5e0e6abe3f71b710303d60f5671c")]
-    [InlineData("save-shipments", "aaefdcb23471b283943485895d27815d866f7888b40885a94708634529591323")]
-    [InlineData("save-unsent", "046dabd5d668db0e2dd8d3de3deee78541e11d18deda6f7c9c04f6f24cad8cba")]
+    [InlineData("save-shipments", "8fdc824bf8d6722fbddf64a13084e240115414f76f80f58f7029cade005b16e8")]
+    [InlineData("save-unsent", "97fa57c64529f987e732c9858f4e9aa454b2a2a12f117979bb29bf36e26d0ef1")]
+    [InlineData("save-short", "77851576e9464912b0621810706e66898a351f10e7f984a9bf8cf8a4ccca7398")]
     [InlineData("save-moves", "e1d0cd2a457149708537296360342b04e43db86e578fd393454d1be84d685922")]
     [InlineData("save-ships", "6ab7d4a30e0654ff3175e050a9868ad8939e92e178aa551d96b88f729f8ee8bc")]
     [InlineData("save-access", "e9714d0f8e4d9affa628bd8b56f0d2dd94c8c77f8296078b8b5f1ada6ca815a0")]
@@ -297,7 +307,7 @@ public class StoredSaveTests
         Give(ordered, Fleet, new SailConvoy(new("cv-1"), [new("sh-a2")]), instructed: Leader);
         ordered.AdvanceTo(new(5000));
         HashSet<string> all = [], changed = [], used = [];
-        foreach (var (name, campaign) in Play().Concat([("", waiting), ("", silent), ("", turned), ("save-cut", ordered)]))
+        foreach (var (name, campaign) in Play().Concat([("", waiting), ("", silent), ("", turned), ("save-cut", ordered), ("marked", Campaign.Start(Marked, 7))]))
         {
             var values = Values(campaign.State);
             Assert.Equal(values, Values(Campaign.Load(WorldOf(name), campaign.Save()).State));

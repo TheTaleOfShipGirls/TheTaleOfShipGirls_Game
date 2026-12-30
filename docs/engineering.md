@@ -2,23 +2,36 @@
 
 A dated history of milestones, decisions and open risks. Significant decisions have an [ADR](adr/). Routine changes need no entry.
 
+**New entries are files of their own in [record/](record/README.md).** This file keeps the open risks and the entries up to 2026-12-29. Edit the risks here, and add no entry.
+
 ## Outstanding risks
 
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
 - About a third of the hosted macOS jobs never got a runner on 2026-12-22 (20 of 65). Such a job is now run again, at most twice. Until that has worked once on `main`, run `tools/check.sh` on a Mac if a result is missing.
+- **Godot 4.8 can damage memory while .NET frees its objects.** `Cleaner` keeps the two apart since 2026-12-30. A frame that allocates more than 128 MB still runs the old risk, and so does a computer with too little free memory for it. See the [plan](plans/window-crash.md).
 - Simulation cost, memory and save growth are measured only with synthetic shuttle loads.
 - A campaign keeps up to 30,000 log entries and events, about 200 bytes each in a save. Somewhere between 10,000 and 20,000 of them, which 100 busy ships write in 17 to 33 days, redrawing the window may take a whole frame, because its parts each read the reports again. See the [figures](figures.md).
-- Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names.
+- Without a window, as in the hosted checks, the check of the world map says only what the code asked the engine to draw. Colours are compared with what a press says only in a window (`WINDOW=1`), and nobody compares lines, marks and names. The same goes for the shader that paints the land: without a window its rule for borders is not run at all.
 - `Campaign.Reports` is limited to what an observer knows. `Campaign.View` and the log still show everything. Only tests, the harbour scene and one class of the desk read them.
 - Trust numbers are provisional. Promising a new meeting pays more than an explanation when both people are already at the station.
 - Loading trusts the reasons, facts and exact readers of saved events, trust values, and what a save says of projects and, without a news delay, of hulls. See ADR-0006.
 - A save that was changed by hand can still load and play on although its next save is refused: with another order number in the log, or a huge count of readers. A review found it with random damage. No save of the game is affected.
+- Loading a save does not compare the fuel that a warship took with the ship and the way. A save altered by hand can hold another figure there, and what is owed for fuel abroad follows it.
+- **With a news delay, a leader who holds a port's office herself and is replaced from afar notices it at once,** because the stock she reads changes from the present to the last report. It was so before commanders changed anything.
 - Speeds are whole knots, so close speeds can round apart.
-- **Days that are cut are lost** until the archive exists (part 3 of the [plan](plans/bounded-history.md)). The game never misses them, but the screens do: the journal, the rows of the inbox about single ships, the count of orders in the top bar, and the last page of a run, which can even say something wrong about a cut day. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.** One exception: a scenario of one's own may be watched for longer, because that mode has no journal, no orders and no saves. The archive must land before that mode gives orders. The economy comes first, which departs from ADR-0010 for a time. The convoy sample ends before anything is cut.
+- **The screens do not show days that were cut yet.** Since 2026-12-29 the archive has them (part 3 of the [plan](plans/bounded-history.md)). Whoever builds saves into a mode has to set `Campaign.KeepsHistory` and to save through the archive, or those days are lost. Nothing deletes parts that no save needs any more. The last page of a run still looks only at the kept days. The convoy sample ends before anything is cut.
 - The world file and a scenario each name stations and holders. Only a test keeps the samples alike. See ADR-0009.
 - **No scenario with a news delay above 0 may use the screens yet.** The answers of the core are ready for it since 2026-12-26, see the entry on station figures. The window still has to ask who may decide for a fleet that sails on its own, and to say in the leader's own port that a ship is gone. It refuses such a scenario with a sentence. See [ADR-0012](adr/0012-news-takes-time.md). The convoy sample has no delay.
 - **Saves work in one direction across the parts of the [station orders](plans/yard-orders.md).** All three still load those of format 6. An older build refuses a save with something that it does not know. No release has been made yet.
 - Nothing asks for the fuel back that ships took in a foreign port, and nobody can ask for an agreement yet. A ship can wait abroad for fuel that the port never has to spare: no rule helps her home. Nothing sinks cargo yet. No rule finds out who needs what: a scenario or an office has to set each [standing shipment](plans/cargo.md). A finished hull is a ship without a character, and nothing limits how many there are.
+
+## 2026-12-29 · A port keeps fuel for its own fleets
+
+Two gaps of the use of foreign ports, found when it was checked for merging. The [plan](plans/fleet-moves.md) has the examples.
+
+- **A guest who sailed one minute earlier could take all the spare fuel of a port,** and several guests could empty it. A scenario can now give a class of station, or one station, `fuelForOwnFleets`. Guests take only what lies above it. Without the figure nothing changes, and no order changes it during a campaign.
+- **The offer for a move says `IsReturnUnsure`** for a station of another government, because nobody knows what fuel the ships will find there. No page shows it yet.
+- Nothing is added to a save. A save still belongs to a scenario with the same figures.
 
 ## 2026-12-29 · A fleet stays in some waters
 

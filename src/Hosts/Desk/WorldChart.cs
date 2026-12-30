@@ -22,7 +22,12 @@ public sealed record ChartLand(bool IsLand, IReadOnlyList<ChartPoint> Outline)
     }
 }
 
-public sealed record ChartZone(string Id, string Name, ChartPoint Anchor, IReadOnlyList<ChartPoint> Outline);
+public sealed record ChartZone(string Id, string Name, ChartPoint Anchor, IReadOnlyList<ChartPoint> Outline)
+{
+    private readonly ChartLand area = new(false, Outline);
+
+    internal bool Holds(ChartPoint at) => area.Holds(at);
+}
 
 /// <param name="Nation">Its place in the list of nations.</param>
 public sealed record ChartStation(string Id, string Name, int Nation, string Zone, ChartPoint Point);
@@ -34,17 +39,15 @@ public sealed record ChartStation(string Id, string Name, int Nation, string Zon
 public sealed class WorldChart
 {
     public const int Turn = 360;
-    private const int MostTurns = 3;
     private readonly Dictionary<string, GeoPoint> places;
     private readonly WorldData world;
-    private readonly double top;
 
     public WorldChart(WorldData world)
     {
         Summary = WorldCheck.Inspect(world);
         this.world = world;
-        top = Miller(world.View.North);
-        Height = top - Miller(world.View.South);
+        Top = Miller(world.View.North);
+        Height = Top - Miller(world.View.South);
         West = world.View.West;
         Land = [.. world.Land.Select(x => new ChartLand(x.Kind == LandLayer.Land, Flat(x.Outline)))];
         Zones = [.. world.Zones.Select(x => new ChartZone(x.Id, x.Name, Flat(x.Anchor), Flat(x.Outline)))];
@@ -59,6 +62,8 @@ public sealed class WorldChart
     public string Summary { get; }
     public double West { get; }
     public double Height { get; }
+    /// <summary>Of the upper edge above the equator, in degrees of the drawing.</summary>
+    public double Top { get; }
     public IReadOnlyList<ChartLand> Land { get; }
     public IReadOnlyList<ChartZone> Zones { get; }
     public IReadOnlyList<string> Nations { get; }
@@ -73,7 +78,10 @@ public sealed class WorldChart
 
     /// <summary>The zone whose water this is, or null on land.</summary>
     public ChartZone? ZoneAt(ChartPoint at) =>
-        IsLand(at) ? null : Zones.FirstOrDefault(x => Holds(x.Outline, at));
+        IsLand(at) ? null : ZoneOver(at);
+
+    /// <summary>The same without asking for land.</summary>
+    internal ChartZone? ZoneOver(ChartPoint at) => Zones.FirstOrDefault(x => x.Holds(at));
 
     public bool IsLand(ChartPoint at) => Land.LastOrDefault(x => x.Holds(at))?.IsLand == true;
 
@@ -97,8 +105,8 @@ public sealed class WorldChart
     }
 
     /// <summary>In degrees, north positive.</summary>
-    public double LatitudeOf(ChartPoint at) => Degrees(2.5 * (Math.Atan(Math.Exp(0.8 * Radians(top - at.Y))) - Math.PI / 4));
-    public ChartPoint PlaceOf(double latitude, double longitude) => new(longitude, top - Miller(latitude));
+    public double LatitudeOf(ChartPoint at) => Degrees(2.5 * (Math.Atan(Math.Exp(0.8 * Radians(Top - at.Y))) - Math.PI / 4));
+    public ChartPoint PlaceOf(double latitude, double longitude) => new(longitude, Top - Miller(latitude));
 
     /// <summary>The way from one station to another by the file's route, or straight if it has none. Null if a station is missing.</summary>
     public IReadOnlyList<ChartPoint>? Way(string from, string to) => places.ContainsKey(from) && places.ContainsKey(to) ? Flat(Line(from, to)) : null;
@@ -148,7 +156,7 @@ public sealed class WorldChart
         return [places[from], .. route?.From == to ? between.Reverse() : between, places[to]];
     }
 
-    private ChartPoint Flat(GeoPoint point) => new(point.Longitude / 1000.0, top - Miller(point.Latitude / 1000.0));
+    private ChartPoint Flat(GeoPoint point) => new(point.Longitude / 1000.0, Top - Miller(point.Latitude / 1000.0));
 
     /// <summary>A line never jumps from one edge of the world to the other: it goes the short way.</summary>
     private List<ChartPoint> Flat(IEnumerable<GeoPoint> points)
@@ -171,9 +179,6 @@ public sealed class WorldChart
             + Math.Cos(from) * Math.Cos(to) * Math.Pow(Math.Sin(Radians((b.Longitude - a.Longitude) / 1000.0) / 2), 2);
         return 2 * Math.Asin(Math.Min(1, Math.Sqrt(across)));
     }
-
-    private static bool Holds(IReadOnlyList<ChartPoint> outline, ChartPoint at) =>
-        Enumerable.Range(-MostTurns, 2 * MostTurns + 1).Any(turn => HoldsHere(outline, at.Turned(turn)));
 
     internal static bool HoldsHere(IReadOnlyList<ChartPoint> outline, ChartPoint at)
     {

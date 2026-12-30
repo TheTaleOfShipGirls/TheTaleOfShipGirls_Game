@@ -22,7 +22,9 @@ public sealed class Campaign
     private readonly HistoryRules history;
     private readonly SupplyRules supply;
     private readonly CargoRules cargo;
+    private readonly DutyRules duty;
     private readonly LeaderRules leading;
+    private readonly ForecastRules forecasts;
     private readonly StayRules stays;
     private readonly Scenario scenario;
     private readonly WorldMap map;
@@ -36,11 +38,13 @@ public sealed class Campaign
         news = new(scenario, offices);
         history = new(scenario, offices);
         people = new(scenario, offices, news);
-        cargo = new(map, offices, people);
+        duty = new(scenario, offices);
+        cargo = new(map, offices, people, duty);
         supply = new(scenario, offices, people, news, cargo);
         stays = new(scenario, people);
-        rules = new(map, offices, people, supply, cargo, stays);
+        rules = new(map, offices, people, supply, cargo, stays, duty);
         leading = new(scenario, offices, people, news, supply);
+        forecasts = new(offices, rules, cargo, supply);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -87,13 +91,27 @@ public sealed class Campaign
     /// <summary>The complete campaign at the last finished minute, including orders still pending.</summary>
     public byte[] Save() => StateCodec.Write(StateCodec.Encode(fingerprint, state));
 
+    /// <summary>
+    /// The same, after the days that were cut are safely in the archive. If one cannot be written, nothing is returned and all go on
+    /// waiting. Store the bytes afterwards: a stop in between leaves parts that nothing uses, and the save before is whole.
+    /// </summary>
+    public byte[] Save(IHistoryArchive archive)
+    {
+        foreach (var day in Closed) archive.Write(day.Name, day.Content);
+        Closed = [];
+        return Save();
+    }
+
     internal CampaignState State => state;
 
-    /// <summary>Days that were cut. No rule reads them, and the state holds only the name of the newest.</summary>
+    /// <summary>Days that were cut and wait for the archive. No rule reads them, and the state holds only the name of the newest.</summary>
     internal ImmutableList<ClosedDay> Closed { get; private set; } = [];
 
-    /// <summary>For tests. Nothing writes these days to disk yet, so a game that kept them would only grow.</summary>
-    internal bool KeepsClosed { get; set; }
+    /// <summary>
+    /// Keep the days that are cut until <see cref="Save(IHistoryArchive)"/> writes them. For whoever saves, from the start and after each
+    /// loading. Without saves they would only pile up. No result depends on it, and a trial never keeps them.
+    /// </summary>
+    public bool KeepsHistory { get; set; }
 
     /// <summary>Another number is for tests.</summary>
     internal int MostRecords { get; set; } = HistoryRules.MostRecords;
@@ -199,6 +217,17 @@ public sealed class Campaign
     }
 
     /// <summary>
+    /// What each of these orders for cargo would do to the stores of both ports within a year, if it alone were given now and nothing else
+    /// changed. Whoever may ask for <see cref="Shipping"/> may ask this. Null for anyone else, for a vacant office, and where no days close or
+    /// no merchant ships sail. It plays a year for each order and once more, so ask for all at once, and not for each picture.
+    /// </summary>
+    public IReadOnlyList<CargoForecast>? ForecastCargo(string office, params IReadOnlyList<CargoPlan> plans)
+    {
+        if (offices.Find(office) is not { Kind: OfficeKind.Leader or OfficeKind.Station } asking || state.Stores.Rules.Shipping is null || people.HolderOf(state, office) is not { } person) return null;
+        return forecasts.Of(state, WhenOrdersAct(ForTrial(AsHeard(person), person, office)), Now.Plus(1), asking, plans);
+    }
+
+    /// <summary>
     /// The code that would refuse this order if it were given now together with these others of the same office, or null. It
     /// answers for all that the person who decides the order has heard: a ship that sailed unheard counts as in port, and one that is late unheard as in time. The order
     /// itself can then still be refused, or pass where this names a code: a ship that is late unheard counts as arrived, and would need fuel.
@@ -252,7 +281,7 @@ public sealed class Campaign
             next = next with { Schedule = next.Schedule.FinishAt(stop) };
             if (stop != midnight) continue;
             (next, var days) = history.Cut(next, midnight, MostRecords);
-            if (KeepsClosed) closed = closed.AddRange(days);
+            if (KeepsHistory) closed = closed.AddRange(days);
         }
         while (next.Schedule.Now < target);
         (state, Closed) = (next, closed);
@@ -286,8 +315,18 @@ public sealed class Campaign
     /// What a post, a leader's office or a person has been told, oldest first. A person's list includes
     /// what she learned while she held a post. Of the days that were cut it has only what something still refers to.
     /// </summary>
-    public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select(known =>
-        state.Events[known.Event] is var item ? Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order, IsOfHers(observer, item)) : null!)];
+    public IReadOnlyList<Report> Reports(string observer) => [.. state.Knowledge.Of(observer).Select(known => Show(observer, known, state.Events[known.Event]))];
+
+    /// <summary>
+    /// Those that <see cref="Reports"/> no longer has, from the archive: the newest page first. It reads files, so ask when somebody wants to
+    /// see them and not for each picture. The pages belong to the reports as they were before the first page. Once a midnight has passed, read
+    /// <see cref="Reports"/> again and begin with null: days may have been cut, and a report would be there twice or not at all.
+    /// </summary>
+    /// <param name="from">The Next of the page before, or null for the newest.</param>
+    public EarlierReports Earlier(IHistoryArchive archive, string observer, ReportPlace? from = null) =>
+        new HistoryPages(state, Closed, archive, news.Delay, (known, item) => Show(observer, known, item)).Of(observer, from, 100);
+
+    private Report Show(string observer, Known known, EventRecord item) => Knowledge.Show(known, item.Kind, item.Time, item.Facts, item.Order, IsOfHers(observer, item));
 
     /// <summary>What was left in a port is for the leader of that port.</summary>
     private bool IsOfHers(string observer, EventRecord item) => item.Kind switch
@@ -374,9 +413,13 @@ public sealed class Campaign
         scenario.Details is { Fitness: { } weights } file && offices.Find(office) is { Kind: OfficeKind.Leader } leader
             && file.Posts.FirstOrDefault(x => x.Id == post) is { } wanted && offices.Find(post)!.Government == leader.Government
             ? [.. file.Characters.Where(x => x.Abilities is not null && x.Government == leader.Government)
-                .Select(x => new Candidate(x.Id, x.Abilities!, Duty.Fit(weights, wanted.Kind, x.Abilities!)))
+                .Select(x => (Officer: x, Fit: Duty.Fit(weights, wanted.Kind, x.Abilities!)))
+                .Select(x => new Candidate(x.Officer.Id, x.Officer.Abilities!, x.Fit, duty.Change(wanted.Kind, x.Fit), LoadingWith(wanted, duty.Change(wanted.Kind, x.Fit))))
                 .OrderByDescending(x => x.Fit).ThenBy(x => x.Officer, StringComparer.Ordinal)]
             : [];
+
+    private long? LoadingWith(Post post, int change) => post.Kind == Post.StationKind && state.Stores.Rules.Shipping is not null
+        ? Duty.Loading(state.Stores.Rules.ShippingFrom(new(post.Of)), change) : null;
 
     /// <summary>
     /// How open commitments and convoy promises would end if this order were given now, with these others of the

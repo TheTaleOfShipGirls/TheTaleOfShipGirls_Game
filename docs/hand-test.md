@@ -46,7 +46,7 @@ bash tools/play.sh -- --pictures "/full/path/to/pictures"
 | --- | --- | --- |
 | ☐ 17 | Read the line beside **World map** on the first page | "This is your own world, from" and the place of your world file. If it says "the invented sample" instead, it also says why |
 | ☐ 18 | Press **World map** | The whole world. Land has the colours of its holders, and some seas are tinted. Most nations have their name on or beside their land; names that would overlap are left out. At the lower right is a list of all nations |
-| ☐ 19 | Compare one nation in the list with the map. Then move the pointer over the list and use the wheel | Each row shows the dot of its stations on the colour of its land, and at the right the colour that its home waters would have. A list longer than its box scrolls to the last nation |
+| ☐ 19 | Compare one nation in the list with the map. Then move the pointer over the list and use the wheel | Each row shows the colour of its land, and at the right the paler one that its home waters would have. A list longer than its box scrolls to the last nation |
 | ☐ 20 | Press a station. Then press **Next station** three times | Its name, its holder and its waters above the list. The dot, the land around it and the row in the list have related colours. Each press shows another station, in sight |
 | ☐ 21 | Press land, away from a station | "Land of" its nation, and "It goes with" a station. For land that your file gives to no station: "Land of nobody" |
 | ☐ 22 | Press **Whole world**. Press a tinted sea, then a plain one | First "Home waters of" a nation, and that no other has stations there. Then "Home waters of nobody" |
@@ -71,9 +71,9 @@ bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 | ☐ C | Go on until a line of news says that something is short, then press `G` | The page of that station. What is short stands first, with a `!` and the day |
 | ☐ D | Press `4`, wait for ten seconds, then `P` | About 20 days pass, without stutter. The clock stops at once |
 | ☐ E | Press `C`, then a day and **Open**. Needs a file with standing shipments | A line for each route, with its goods and when they are due. Every line can be read |
-| ☐ F | Needs a world file of your own that names the scenario's ports. Look at the map, then press `3` for a few seconds | Land in the colours of its nations under the ports, without pressing anything. Small light ships move along the routes. The line at the lower right goes on with the day |
+| ☐ F | Needs a world file of your own that names the scenario's ports. Look at the map, then press `3` for a few seconds | Land in the colours of its nations under the ports, without pressing anything. Dots move along the routes. The line at the lower right goes on with the day |
 | ☐ F2 | Drag the map to the left for more than a whole world, then open and close **Yours**, **Nations** and a station | The world comes round again without an edge. No list or page moves the map or makes it smaller |
-| ☐ G | Zoom in with the wheel over your own ports, then press land, then `Esc` | The signs grow and get a letter. A box says whose the land is and lists the colours, and `Esc` closes it |
+| ☐ G | Zoom in with the wheel over your own ports, then press land, then `Esc` | The signs grow in two steps, first your ports and then all get names, and the dots become small ships. Borders are clean lines without stairs. A box says whose the land is and lists the colours, and `Esc` closes it |
 | ☐ H | Press **Menu** | The first page at once, without a question |
 
 **A world that does not say whose the land is.** On a Mac, this makes a copy of your world file without that part, beside it. Your own file stays as it is.

@@ -145,9 +145,10 @@ internal static partial class StateCodec
         var offices = new Offices(scenario.Details);
         var news = new NewsRules(scenario, offices);
         var people = new PeopleRules(scenario, offices, news);
-        var cargo = new CargoRules(map, offices, people);
+        var duty = new DutyRules(scenario, offices);
+        var cargo = new CargoRules(map, offices, people, duty);
         var supply = new SupplyRules(scenario, offices, people, news, cargo);
-        var rules = new OrderRules(map, offices, people, supply, cargo, new(scenario, people));
+        var rules = new OrderRules(map, offices, people, supply, cargo, new(scenario, people), duty);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
         // Each voyage has exactly one next step, and waiting orders are due in the next minute.
@@ -209,8 +210,8 @@ internal static partial class StateCodec
             }, new Knowledge
             {
                 Readers = Society.Sorted((saved.Readers ?? []).Select(x => new Reader(x.Id, x.Count ?? x.Events.Length,
-                    [.. x.Events.Select((number, index) => Known(x.Numbers is { } numbers && index < numbers.Length ? numbers[index] : (x.Count ?? x.Events.Length) - x.Events.Length + index + 1,
-                        number, x.Reasons[index], x.As[index]))],
+                    [.. x.Events.Select((number, index) => Known.From(x.Numbers is { } numbers && index < numbers.Length ? numbers[index] : (x.Count ?? x.Events.Length) - x.Events.Length + index + 1,
+                        number, (events.Find(number) ?? throw Invalid()).Time, x.Reasons[index], x.As[index], news.Delay))],
                     (x.Silences ?? []).ToImmutableSortedSet(StringComparer.Ordinal))), x => x.Id),
                 OnTheWay = (saved.News ?? []).ToImmutableSortedDictionary(x => x.Event, x => new News(x.Event, x.Order,
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
@@ -220,13 +221,6 @@ internal static partial class StateCodec
 
         ImmutableSortedDictionary<string, long> Amounts(long[] amounts) => amounts.Length != goods.Count ? throw Invalid()
             : goods.Zip(amounts).ToImmutableSortedDictionary(x => x.First, x => x.Second, StringComparer.Ordinal);
-
-        // When she learned of it follows from the event.
-        Known Known(long report, long number, string reason, int flags)
-        {
-            var (time, isLate) = ((events.Find(number) ?? throw Invalid()).Time, (flags & 4) != 0);
-            return new(report, number, isLate ? time.Plus(news.Delay) : time, isLate, reason, (flags & 1) != 0, (flags & 2) != 0);
-        }
     }
 
     private static bool HasGap<T>(T[]? items) => items is not null && Array.Exists(items, item => item is null);

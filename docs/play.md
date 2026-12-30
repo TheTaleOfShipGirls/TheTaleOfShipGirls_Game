@@ -22,6 +22,8 @@ open "build/Harbor Check.app"
 
 The app still has the name of an older sample. It opens the convoy. It has no signature for distribution, so macOS blocks it on other computers.
 
+**Licences**, at the end of the first page, shows the notices of the Godot Engine and .NET. They go with every copy of the app.
+
 ## Play it
 
 1. Choose **Calm passage**. The clock is paused, one minute before the convoy is to sail. The top bar says which nation you lead, where you are, and the time.
@@ -65,11 +67,11 @@ Drag the map to move it and use the wheel to zoom, or the arrow keys, `+` and `-
 
 **The map of a run** goes by your world too. If your world file names any port of the run, by the same identifier, the run has one map: that world's land in the colours of its nations, and on it the ports, routes, convoy and cargo. It fills the window and goes round without end to the left and right. The first view has your own ports in its middle. **Colours** or `V` opens and closes the list of colours, and so does a press on land or sea, which also says whose it is. The list and a page take the same place, so each closes the other. A port that it does not name is not drawn: a line at the lower edge says which, and the lists still have it. If it names none, the convoy sample keeps its own drawing. The world that comes with the program changes nothing there.
 
-A light edge marks your ports, a dark one those of others. Seen from afar they are small and a name stands only where there is room. Come nearer with the wheel, a pinch or the **+** button, and the signs grow, get the letter of their nation, and tell the fuel and the ships of your ports. A sign can be pressed a little beside it too. Drag the map to move it. Without a mouse, press `Tab` until the map has a frame, then use `+`, `-` and the arrow keys. `Enter` says whose land or sea lies under the cross in the middle of what no panel covers. Your own ports get their names first, then those nearest to the middle. **World** or `M` goes back, and **Show the convoy** finds it. A port that you open from a list comes into sight beside the panels by itself. The convoy sample's own drawing does not zoom.
+Your ports have a thick magenta ring, and those that build ships are filled. Ports of others are smaller, with a thin dark ring. From afar only your ports with a yard have names, and the port where you are. If you have no yard, all of yours do. Come nearer with the wheel, a pinch or the **+** button. First all your ports get names, and those that you trade with. Then everyone does, and yours tell their fuel and ships. The port whose page is open has a second ring, and its routes are magenta. From afar the map shows only routes that your standing shipments use, if you have any. A sign can be pressed a little beside it too. Drag the map to move it. Without a mouse, press `Tab` until the map has a frame, then use `+`, `-` and the arrow keys. `Enter` says whose land or sea lies under the cross in the middle of what no panel covers. Where room is short, those nearest to the middle get their names first. **World** or `M` goes back, and **Show the convoy** finds it. A port that you open from a list comes into sight beside the panels by itself. The convoy sample's own drawing does not zoom.
 
-**Each small light ship on the map is a cargo** that you were told has sailed, with its bow where it goes. It moves with the clock and stands where its plan has it. Press it for all cargo of the day it sailed. The line at the lower right counts what sailed and landed on the newest day and what is at sea. Press that for the day's list. It makes room while a page is open.
+**Each small ship on the map is a cargo** that you were told has sailed, with its bow where it goes. From afar it is a dot. It moves with the clock and stands where its plan has it. Press it for all cargo of the day it sailed. The line at the lower right counts what sailed and landed on the newest day and what is at sea. Press that for the day's list. It makes room while a page is open.
 
-Land has the colour of the nation whose station it goes with, and a tinted sea is home waters: one nation has at least two stations there and no other has any. A plain sea is nobody's. Press land or sea to read whose it is. Each colour is in the list at the lower right.
+Land has the colour of the nation whose station it goes with, and a tinted sea is home waters: one nation has at least two stations there and no other has any. The tint fades towards the open sea, which is nobody's. A darker band runs along every coast and says nothing. Press land or sea to read whose it is. Each colour is in the list at the lower right.
 
 **To always play with a world of your own,** put its file, named `world.json`, into the folder that holds the `saves` folder. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/world.json`. The first page says which world is loaded and where the program looked. If your file cannot be used, the page names it, says why and opens the sample.
 
@@ -90,6 +92,8 @@ The window can open a [scenario file](../contracts/README.md) of yours, to look 
 ```bash
 bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 ```
+
+**To open it without Terminal,** put the file, named `scenario.json`, into the folder that holds the `saves` folder, beside a `world.json` of your own. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/scenario.json`. If the folder is not there yet, start the program once. Then start the program: the first page has **Your scenario** and says where the file is. You lead the first nation in the file that has a leader. A file named with `--scenario` comes first.
 
 - `4` or **Fastest** passes two days each second, so a year takes about three minutes. `P` stops it at once.
 - `C` or **Reports** lists the days on which merchant ships of yours, or for you, sailed or landed. Open a day for a line for each route, with the goods and when they are due. Only the days that are still on record are there, as a rule the last 30.
