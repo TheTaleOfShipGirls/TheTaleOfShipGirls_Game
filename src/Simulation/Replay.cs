@@ -73,10 +73,13 @@ public sealed class Replay
     private static Order Read(ReplayOrder order, long number)
     {
         if (order.Issuer is null || new object?[] { order.Escort ?? (order.Station is null ? order.Destination : null), order.Convoy ?? (object?)order.Escorts,
-            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? order.Amount ?? (object?)order.Cargo, order.Project, (order.Hull is null && order.Destination is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer, order.Guest ?? order.Access }
+            order.Station ?? order.Good ?? order.Hull ?? order.FuelReserve ?? order.Amount ?? (object?)order.Cargo, order.Project, (order.Hull is null && order.Destination is null && order.Waters is null ? order.Fleet : null) ?? order.Priority ?? (object?)order.Delegation, order.Officer ?? order.Post, order.Letter ?? order.Answer, order.Guest ?? order.Access, order.Station is null ? order.Waters : null }
             .Count(field => field is not null) != 1) throw Malformed();
         return new(order.Issuer, number, order switch
         {
+            { Station: { } id, Waters: { } waters, Days: { } days, Fleet: { } fleet, Destination: null, FuelReserve: null, Cargo: null, Good: null, Amount: null, Hull: null } => new StayAt(new(fleet), new(id), new(waters), days),
+            { Station: null, Waters: { } waters, Days: null, Fleet: { } fleet, Priority: null, Delegation: null } => new RecallFleet(new(fleet), new(waters)),
+            not { Waters: null, Days: null } => throw Malformed(),
             { Escort: { } ship, Destination: { } destination } => new DispatchEscort(new(ship), new(destination)),
             { Convoy: { } id, Escorts: { } ships } => new SailConvoy(new(id), ships.Select(ship => new EscortId(ship))),
             { Station: { } id, Destination: { } to, Cargo: { } goods, FuelReserve: null, Good: null, Amount: null, Hull: null, Fleet: null } => new SendCargo(new(id), new(to), new(goods)),

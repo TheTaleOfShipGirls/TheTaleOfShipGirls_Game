@@ -160,6 +160,10 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
         (SailConvoy a, SailConvoy b) => a.Convoy == b.Convoy,
         (DispatchEscort a, DispatchEscort b) => a.Escort == b.Escort,
         (MoveFleet a, MoveFleet b) => (a.Fleet, a.From) == (b.Fleet, b.From),
+        (MoveFleet a, StayAt b) => (a.Fleet, a.From) == (b.Fleet, b.From),
+        (StayAt a, MoveFleet b) => (a.Fleet, a.From) == (b.Fleet, b.From),
+        (StayAt a, StayAt b) => (a.Fleet, a.From) == (b.Fleet, b.From),
+        (RecallFleet a, RecallFleet b) => a == b,
         _ => false
     };
 

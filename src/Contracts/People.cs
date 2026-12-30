@@ -87,7 +87,13 @@ public enum EventKind
     CargoArrived,
     /// <summary>A government lets the warships of another one use its stations, or no longer. The subject is the other one.</summary>
     AccessGranted,
-    AccessEnded
+    AccessEnded,
+    /// <summary>A ship is in the waters where she was ordered to stay.</summary>
+    StayBegan,
+    /// <summary>Her days there are over, and she sails home.</summary>
+    StayEnded,
+    /// <summary>Her stay was ended by an order. Planned says when she is home.</summary>
+    Recalled
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>
@@ -104,6 +110,7 @@ public static class Reasons
     public const string InTime = "ARRIVED_IN_TIME";
     public const string DelayedAtSea = "DELAYED_AT_SEA";
     public const string RouteInterrupted = "ROUTE_INTERRUPTED";
+    public const string DaysOver = "DAYS_OVER";
     public const string NotSailed = "NOT_SAILED";
     public const string NotArrived = "NOT_ARRIVED";
     public const string NewerOrder = "NEWER_ORDER";
@@ -156,6 +163,10 @@ public sealed record EventFacts
     public long? Days { get; init; }
     /// <summary>The fleet that a new hull will join.</summary>
     public string? Fleet { get; init; }
+    /// <summary>The station in whose waters a ship was ordered to stay.</summary>
+    public string? Waters { get; init; }
+    /// <summary>When she was to leave them.</summary>
+    public SimTime? Until { get; init; }
     public string? Subject { get; init; }
     public string? Outcome { get; init; }
 }

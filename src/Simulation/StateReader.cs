@@ -147,12 +147,12 @@ internal static partial class StateCodec
         var people = new PeopleRules(scenario, offices, news);
         var cargo = new CargoRules(map, offices, people);
         var supply = new SupplyRules(scenario, offices, people, news, cargo);
-        var rules = new OrderRules(map, offices, people, supply, cargo);
+        var rules = new OrderRules(map, offices, people, supply, cargo, new(scenario, people));
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
-        // Each voyage has exactly one arrival, and waiting orders are due in the next minute.
+        // Each voyage has exactly one next step, and waiting orders are due in the next minute.
         var arrivals = fleet.Escorts.Where(pair => pair.Value.Voyage is { Convoy: null })
-            .Select(pair => (pair.Key.Value, pair.Value.Voyage!.Arrives))
+            .Select(pair => (pair.Key.Value, pair.Value.Voyage!.Next(now)))
             .Concat(convoys.Voyages.Where(pair => pair.Value.Arrives > now).Select(pair => (pair.Key.Value, pair.Value.Arrives))).ToHashSet();
         var orders = waiting.IsEmpty ? 0 : 1;
         foreach (var (key, item) in schedule.Pending)
@@ -235,7 +235,7 @@ internal static partial class StateCodec
     {
         { Station: { } station, Voyage: null } => EscortState.DockedAt(new(station)),
         { Station: null, Voyage: { } v } => EscortState.On(new(new(v.From), new(v.To), new(v.Departed), new(v.Arrives),
-            v.Convoy is null ? null : new ConvoyId(v.Convoy), v.Pace)),
+            v.Convoy is null ? null : new ConvoyId(v.Convoy), v.Pace, v is { Waters: { } waters, There: { } there, Leaves: { } leaves } ? new(new(waters), new(there), new(leaves)) : null)),
         _ => throw Invalid()
     };
 
@@ -256,6 +256,8 @@ internal static partial class StateCodec
     // Fields that do not belong together are lost here. The comparison with the original bytes notices.
     private static Order Order(SavedOrder order) => new(order.Issuer, order.Number, order switch
     {
+        { Station: { } from, Waters: { } waters, Days: { } days, Fleet: { } fleet } => new StayAt(new(fleet), new(from), new(waters), days),
+        { Waters: { } waters, Fleet: { } fleet } => new RecallFleet(new(fleet), new(waters)),
         { Escort: { } escort, Destination: { } destination } => new DispatchEscort(new(escort), new(destination)),
         { Convoy: { } convoy, Escorts: { } escorts } => new SailConvoy(new(convoy), escorts.Select(ship => new EscortId(ship))),
         { Station: { } from, Destination: { } to, Goods: { } goods } => new SendCargo(new(from), new(to), goods),
@@ -287,7 +289,7 @@ internal static partial class StateCodec
             { Order: { } order, By: { } by } => new OrderReplaced(time, Order(order), by),
             { Order: { } order } => new OrderCarriedOut(time, Order(order)),
             { Escort: { } escort, Station: { } from, To: { } to, Arrives: { } planned, Fuel: { } fuel } => new EscortDeparted(
-                time, new(escort), new(from), new(to), new(planned), fuel, entry.Convoy is null ? null : new ConvoyId(entry.Convoy)),
+                time, new(escort), new(from), new(to), new(planned), fuel, entry.Convoy is null ? null : new ConvoyId(entry.Convoy), entry.Waters is null ? null : new StationId(entry.Waters)),
             { Escort: { } escort, Station: { } station } => new EscortArrived(time, new(escort), new(station)),
             { Convoy: { } convoy, Disruption: { } disruption, Arrives: { } arrives } => new ConvoyDelayed(time, new(convoy), disruption, new(arrives)),
             { Disruption: { } disruption } => new DisruptionIgnored(time, disruption),

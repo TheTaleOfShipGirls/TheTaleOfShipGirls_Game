@@ -5,6 +5,7 @@ namespace Maritime;
 /// <param name="NewsDelay">Minutes until news reach whoever was not there.</param>
 /// <param name="HistoryDays">Whole days of the record that a campaign keeps, 30 if there is none. Only in version 3.</param>
 /// <param name="Agreements">Whose warships may use the stations of another government at the start. Only in version 3.</param>
+/// <param name="StayKnots">Lying in some waters for a day burns what a day at this speed does, 8 if there is none. Only in version 3.</param>
 /// <param name="Economy">Null if stations only have fuel, which nothing refills. Only in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
@@ -22,7 +23,8 @@ public sealed record ScenarioV2(
     int? NewsDelay = null,
     int? HistoryDays = null,
     EconomyBlock? Economy = null,
-    Agreement[]? Agreements = null)
+    Agreement[]? Agreements = null,
+    int? StayKnots = null)
 {
     public const int Version = 2, WithAbilities = 3;
 }
