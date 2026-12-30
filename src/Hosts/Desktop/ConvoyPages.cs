@@ -21,6 +21,7 @@ public partial class Convoy
         canResumePrevious ? Press("resume-previous", "Resume the save before it", () => Begin(() => Maritime.Desk.Desk.Resume(demonstration, Store, previous: true))).Narrow() : null,
         Say("Finished runs", "Heading"),
         Row(Press("compare", "Compare finished runs", ShowComparison, isOff: finished.Count == 0), Say(finished.Count == 0 ? "None yet. Play a run to its end." : $"{finished.Count} of at most 3 are kept.")),
+        Row(Press("notices-open", "Licences", ShowNotices), Say("Of the Godot Engine and .NET, which this program is built with.")),
         message is null ? null : Say(message, "Warning")));
 
     /// <summary>Another target is another button, so that a held click cannot open what it was not meant for.</summary>

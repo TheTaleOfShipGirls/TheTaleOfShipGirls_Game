@@ -22,6 +22,8 @@ open "build/Harbor Check.app"
 
 The app still has the name of an older sample. It opens the convoy. It has no signature for distribution, so macOS blocks it on other computers.
 
+**Licences**, at the end of the first page, shows the notices of the Godot Engine and .NET. They go with every copy of the app.
+
 ## Play it
 
 1. Choose **Calm passage**. The clock is paused, one minute before the convoy is to sail. The top bar says which nation you lead, where you are, and the time.

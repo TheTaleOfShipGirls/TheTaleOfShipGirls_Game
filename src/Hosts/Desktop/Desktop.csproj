@@ -14,4 +14,12 @@
     <ProjectReference Include="../../Simulation/Simulation.csproj" />
     <ProjectReference Include="../../Adapters/Adapters.csproj" />
   </ItemGroup>
+  <!-- An exported app holds the .NET runtime, so it must hold that runtime's own notices. They come from the package that is built in, so they always match it. -->
+  <Target Name="EmbedRuntimeNotices" DependsOnTargets="ResolveFrameworkReferences" BeforeTargets="AssignTargetPaths" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <RuntimeNotices Include="@(ResolvedRuntimePack->'%(PackageDirectory)/LICENSE.TXT')" LogicalName="dotnet-licence.txt" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <RuntimeNotices Include="@(ResolvedRuntimePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" LogicalName="dotnet-parts.txt" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <EmbeddedResource Include="@(RuntimeNotices)" WithCulture="false" />
+    </ItemGroup>
+  </Target>
 </Project>

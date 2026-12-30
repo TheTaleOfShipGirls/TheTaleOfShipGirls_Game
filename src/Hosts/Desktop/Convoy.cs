@@ -17,7 +17,7 @@ public partial class Convoy : Control
     /// <summary>The last one is for a scenario that is only looked at. It would pass over the decision and the letters of the convoy.</summary>
     private int SpeedCount => Watch is null ? Speeds.Length - 1 : Speeds.Length;
 
-    private enum Screen { Start, Run, Comparison, World }
+    private enum Screen { Start, Run, Comparison, World, Notices }
     internal enum Window { Decision, Reading, Orders, Order, Promises, Journal }
     private enum Dialog { None, Question, Leave }
 
@@ -470,7 +470,7 @@ public partial class Convoy : Control
             Close();
             return;
         }
-        if (screen == Screen.World)
+        if (screen is Screen.World or Screen.Notices)
         {
             GoToStart();
             return;
@@ -603,6 +603,7 @@ public partial class Convoy : Control
         {
             Screen.Start => [StartPage()],
             Screen.World => [WorldPage()],
+            Screen.Notices => [NoticesPage()],
             Screen.Comparison => [ComparisonPage(), .. DialogPage()],
             _ => [RunPage(), .. DialogPage()]
         });
