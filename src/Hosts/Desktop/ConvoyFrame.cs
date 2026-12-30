@@ -11,6 +11,8 @@ namespace Maritime.Desktop;
 public partial class Convoy
 {
     internal const float BarHeight = 44, RailWidth = 56, Gap = 8, YoursWidth = 240, ListWidth = 352, PanelWidth = 340;
+    /// <summary>For what comes next, before the names in the bar get any.</summary>
+    private const float LeastNext = 220;
     /// <summary>Where the columns begin.</summary>
     internal const float ColumnLeft = RailWidth + Gap, ColumnTop = BarHeight + Gap;
     /// <summary>What lies on the map while a run goes on, by its key.</summary>
@@ -74,13 +76,17 @@ public partial class Convoy
             Desk is { IsFinished: true } ? Press("compare-now", "The run is finished. Compare runs", ShowComparison, "Dark")
                 : bar.Next is null ? null : Press(NextKey(bar.NextLink!), bar.Next, () => Follow(bar.NextLink!), "Dark")
         ];
-        // A player's own names can be longer than the bar has room for.
+        // A player's own names can be longer than the bar has room for, and so can what comes next. Each keeps its beginning.
+        var next = bar.Next is null || Desk is { IsFinished: true } ? null : figures[^1];
         var others = figures.Concat(right).OfType<Control>().ToList();
-        var left = Size.X - 2 * Gap - others.Sum(Width) - (others.Count + 2) * Gap;
+        var left = Size.X - 2 * Gap - others.Where(x => x != next).Sum(Width) - (others.Count + 2) * Gap;
+        var least = next is null ? 0 : Math.Min(Width(next), LeastNext);
+        left -= least;
         var (you, here) = (Press("you", bar.Nation, () => ToggleList(ListKind.Nation), "Dark"), Press("here", bar.Port, () => Follow(bar.HereLink!), "Dark", isOff: bar.HereLink is null));
         var (first, second) = (Width(you), Width(here));
         var half = Math.Max(Target, left / 2);
         if (first + second > left) (first, second) = first <= half ? (first, left - first) : second <= half ? (left - second, second) : (half, half);
+        if (next is not null) Short(next, next.Text, Math.Min(Width(next), least + Math.Max(0, left - first - second)));
         Short(you, bar.You, first);
         Short(here, bar.Here, second);
         return new PanelContainer { ThemeTypeVariation = "Bar" }.Keyed("bar").At(0, 0, 1, 0, toY: BarHeight).With(Row([you, here, .. figures, new Control().Wide(), .. right]));

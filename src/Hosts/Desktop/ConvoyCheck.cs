@@ -858,6 +858,9 @@ internal sealed partial class ConvoyCheck
         await Frames(3);
         Expect(scene.Size == new Vector2(1280, 720), $"the check runs at 1280×720, not {scene.Size}");
         if (Has("you")) Expect((TextOf("you"), TextOf("here"), Convoy.Find<Act>(scene, "you")!.TooltipText) == (scene.Run!.Top.Nation, scene.Run.Top.Port, scene.Run.Top.You), $"{name}: the bar says who the player is and where");
+        // The names of the sample are short.
+        if (Desk is not null) foreach (var key in new[] { "you", "here" })
+            if (Convoy.Find<Act>(scene, key) is { } act) Expect(act.Size.X >= scene.GetThemeDefaultFont().GetStringSize(act.Text, fontSize: Desktop.Look.Small).X, $"{name}: the bar has room for {act.Text}");
         foreach (var control in All())
         {
             measured++;

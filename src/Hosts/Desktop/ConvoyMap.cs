@@ -105,8 +105,8 @@ public partial class Convoy
     private void NameOnSample(Sea sea, MapScreen map, PortMap ports)
     {
         sea.Show(new(map, ports, Run!.Now));
-        // Between two columns the text of the convoy needs the room beside the ports.
-        var above = ports.Width < 700 ? 32 : 14;
+        // Between the name of a port and its sign there is room for the miles of a route.
+        const int above = 32;
         foreach (var station in map.Stations)
         {
             if (!ports.Ports.TryGetValue(station.Id, out var place)) continue;
