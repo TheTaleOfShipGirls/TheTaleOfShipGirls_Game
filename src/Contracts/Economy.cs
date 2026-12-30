@@ -141,7 +141,7 @@ public sealed record CargoPlan(StationId From, StationId To, GoodAmounts Goods, 
 /// something happens, and null means not within the year. "Without" is without the order.
 /// </summary>
 /// <param name="Code">Why the order would be refused. Then nothing else is said. A daily one is refused only for its way and its amounts, because its stock is asked at each midnight.</param>
-/// <param name="Lands">The day with whose close the first cargo is there. Null for an order that only ends shipments.</param>
+/// <param name="Lands">The day with whose close the first cargo is there. A daily one may first wait until the sender has something to spare. Null if none lands within the year, as for an order that only ends shipments.</param>
 /// <param name="Receiver">For each good of the order. Empty if the office may not know what the receiver has.</param>
 /// <param name="Fails">When a daily shipment first does not sail in full. Null for a single cargo.</param>
 /// <param name="Sender">For each good that the sender lacks within the year, without the order or with it.</param>
@@ -154,8 +154,9 @@ public sealed record CargoForecast(string? Code, long? Lands, IReadOnlyList<Good
 
 /// <summary>The first day on which a station is short of a good.</summary>
 /// <param name="Without">It can be past, if the station is short already.</param>
-/// <param name="With">For a receiver from the day on which the first cargo is there. Until then nothing changes.</param>
-public sealed record GoodForecast(string Good, long? Without, long? With);
+/// <param name="With">For a receiver, days before the first cargo of this good is there count only if it is not short on them without the order. If none comes, all days count.</param>
+/// <param name="Lands">For a receiver the day on which the first cargo of this good is there. Another good of the order can land weeks before. If <paramref name="Without"/> is earlier, it can be short until then all the same.</param>
+public sealed record GoodForecast(string Good, long? Without, long? With, long? Lands = null);
 /// <param name="Code">As in an <see cref="UnsentReading"/>.</param>
 public sealed record ShipmentStop(long Day, string Good, string Code);
 /// <summary>The first day after whose close a shipment does not sail in full.</summary>

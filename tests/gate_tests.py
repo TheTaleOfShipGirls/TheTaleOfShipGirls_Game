@@ -2,10 +2,12 @@
 
 What must not stand in public is put together here from parts, so that the gate does not find it in this file."""
 import contextlib
+from datetime import datetime
 import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -255,7 +257,7 @@ class Parts(unittest.TestCase):
     def test_the_halves(self):
         for path, half in {"src/Hosts/Desktop/Sea.cs": "screens", "src/Hosts/Desk/Board.cs": "screens", "src/Hosts/Desk/LeaderFacts.cs": "rules",
                            "src/Hosts/Desk/RunFile.cs": "rules", "src/Hosts/Headless/Program.cs": "rules", "tests/Unit/DeskScreenTests.cs": "screens",
-                           "tests/Unit/CargoTests.cs": "rules", "docs/play.md": "screens", "docs/play.md.txt": "rules", "docs/engineering.md": "shared"}.items():
+                           "tests/Unit/CargoTests.cs": "rules", "docs/play.md": "screens", "docs/play.md.txt": "rules", "docs/engineering.md": "shared", "docs/record/2026-12-30-0240-a.md": "shared"}.items():
             self.assertEqual(half, gate.half(path), path)
 
     def test_the_named_files_exist(self):
@@ -295,6 +297,28 @@ class Parts(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(2, gate.show(rows, []))
             self.assertEqual(1, gate.show(rows, ["deletions"]))
+
+
+class Record(unittest.TestCase):
+    """The engineering record. An entry is a file of its own, so that two pull requests do not conflict."""
+
+    def test_no_entry_is_added_to_the_old_file(self):
+        entries = [line for line in (ROOT / "docs/engineering.md").read_text(encoding="utf-8").splitlines() if line.startswith("## 20")]
+        self.assertLessEqual(len(entries), 60, "Move your entry to a file, see docs/record/README.md")
+
+    def test_the_files_sort_by_time(self):
+        for path in (ROOT / "docs/record").iterdir():
+            if path.name != "README.md":
+                time = re.fullmatch(r"(\d{4}-\d\d-\d\d-\d{4})(-[a-z0-9]+)+\.md", path.name)
+                self.assertTrue(time, f"{path.name}: see docs/record/README.md")
+                datetime.strptime(time[1], "%Y-%m-%d-%H%M")
+                self.assertTrue(path.read_text(encoding="utf-8").startswith("# "), path.name)
+
+    def test_the_links_lead_somewhere(self):
+        # An entry that is moved here from the old file keeps links that no longer fit.
+        for path in (ROOT / "docs/record").iterdir():
+            for link in re.findall(r"\]\((?!https?:|#)([^)#]+)", path.read_text(encoding="utf-8")):
+                self.assertTrue((path.parent / link).exists(), f"{path.name} links to {link}, which is not there")
 
 
 if __name__ == "__main__":

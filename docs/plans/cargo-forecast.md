@@ -23,8 +23,8 @@ Today only a shipment that sent nothing is reported. One that sends 5 of 8 every
 | Answer | Meaning |
 | --- | --- |
 | `Code` | Why the order would be refused, or null. With a code there is no more. A daily shipment is refused only for its way and its amounts, because its stock is asked anew each midnight |
-| `Lands` | The day with whose close the first cargo is there |
-| `Receiver`, for each good she sends | The first day it is short without this order, and with it. "With it" counts from the day the first cargo is there, because nothing can change before. Null: not within a year |
+| `Lands` | The day with whose close the first cargo is there. A daily shipment can wait days for its first sailing, until the sender has something to spare. Null: none within a year |
+| `Receiver`, for each good she sends | The first day it is short without this order, and with it, and the day on which the first cargo of that good is there. If it is short before that day, it can be short until then, unless other cargo comes, and a page has to say so. A day before the first cargo of that good is there counts for "with it" only if the port would not be short on it without the order. Such days exist: goods of one order share the loading, so more of one can hold back another. Null: not within a year |
 | `Fails` | For a daily shipment the first day on which it no longer sails in full, with the good and the reason |
 | `Sender`, for each good the sender lacks within the year | The first day it is short without this order, and with it |
 | `SenderShipments` | The sender's **other** standing shipments, each with receiver, good and set amount: the first day on which it no longer sails in full, without this order and with it. A new order can empty the stock that carried them |
@@ -39,6 +39,7 @@ Today only a shipment that sent nothing is reported. One that sends 5 of 8 every
 - **A year ahead,** 365 days. The run goes 30 days further, only to see whether a stretch that begins late holds. The 30 is written in one place.
 - **Who may ask:** the office of the sender and its leader's, as for the offers. An office of a station does not know the stock of the receiver, so for it `Receiver` and `ReceiverShipments` are empty.
 - **News take time.** She is answered by what she has heard. The order itself can then find something else.
+- **What a research project yields is left out,** as in the shortage days.
 - **It gives no order and changes nothing.**
 
 It uses the counting ahead that the shortage days have today. That learns two things: to take one more cargo or shipment, and to say what each shipment sent.

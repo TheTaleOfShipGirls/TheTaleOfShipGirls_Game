@@ -259,6 +259,31 @@ public class WatchTests
     }
 
     /// <summary>
+    /// The map marks what her office may read and no more: her own yards, her partners, and the routes of her shipments.
+    /// Amber Quay lies between Saltmere and the port of another nation. Two foreign nations trade among themselves, of which she hears nothing.
+    /// </summary>
+    [Fact]
+    public void The_map_marks_only_yards_partners_and_routes_that_a_leader_knows_of()
+    {
+        var run = Open(x => x["economy"]!["shipments"] = JsonNode.Parse("""
+            [{"from":"st-a2","to":"st-b1","good":"supplies","amount":1},{"from":"st-b1","to":"st-c1","good":"supplies","amount":1}]
+            """), "gov-a");
+        ToDay(run, 5);
+        var map = run.Map;
+        string[] Ports(Func<StationMark, bool> which) => [.. map.Stations.Where(which).Select(x => x.Id)];
+        Assert.Equal(["st-a1"], Ports(x => x.HasYard));
+        Assert.Equal(["st-a1"], Ports(x => x.IsHere));
+        Assert.Equal(["st-b1"], Ports(x => x.Trades));
+        Assert.Equal(["st-a1 st-a2", "st-a1 st-b1"], map.Routes.Where(x => x.HasShipments).Select(x => $"{x.From} {x.To}").Order());
+        // The leader of the port between them hears of both.
+        var between = Open(x => x["economy"]!["shipments"] = JsonNode.Parse("""
+            [{"from":"st-a2","to":"st-b1","good":"supplies","amount":1},{"from":"st-b1","to":"st-c1","good":"supplies","amount":1}]
+            """), "gov-b").Map;
+        Assert.Equal(["st-a2", "st-c1"], between.Stations.Where(x => x.Trades).Select(x => x.Id));
+        Assert.Equal(3, between.Routes.Count(x => x.HasShipments));
+    }
+
+    /// <summary>
     /// A report of cargo at a foreign port does not say what is left there. Amber Quay sends steel to a port of another
     /// nation every day and gets supplies from it. All pages of both leaders are read each half day, before and after it lands.
     /// </summary>

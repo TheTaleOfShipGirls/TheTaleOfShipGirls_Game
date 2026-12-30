@@ -51,7 +51,7 @@ public class CargoDaysTests
         var known = run.Campaign.Overview("leader:gov-a")!;
         var bar = run.Top.Figures;
         Assert.Equal((known.Ships, known.AtSea, known.Stations, known.InNeed, known.Shipments, known.Sailed), (bar.Ships, bar.AtSea, bar.Stores!.Stations, bar.Stores.Short, bar.Stores.Due, bar.Stores.Sailed));
-        Assert.Equal($"Sailed today {known.Sailed} of {known.Shipments}", bar.Stores.OfShipments);
+        Assert.Equal($"Shipments sent {known.Sailed} of {known.Shipments}", bar.Stores.OfShipments);
         Assert.Equal(("The Amber League", "At Amber Quay"), ($"The {run.Top.Nation}", run.Top.Port));
         run.Advance(60);
         Assert.Same(bar, run.Top.Figures);

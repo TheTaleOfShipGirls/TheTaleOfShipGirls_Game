@@ -1,6 +1,6 @@
 # The window's frame: the map under everything
 
-Status: part A is built, 2026-12-29. Part B is next. It follows [one map](one-map.md).
+Status: part A is built, 2026-12-29. Part B has [a plan of its own](window-look.md). It follows [one map](one-map.md).
 
 **Goal.** Somebody who opens a scenario sees a world map that fills the window, what is theirs on it, and how they stand, without knowing a key. Lists and pages lie on the map as panels and never push it aside.
 

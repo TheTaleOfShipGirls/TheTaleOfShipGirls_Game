@@ -87,7 +87,7 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
     {
         var nation = story.NameOf(station.Government);
         var here = story.LeadersPort == station.Id ? " You are here." : "";
-        var text = facts.Stock(station.Id) is { } stock ? $"Yours. {stock.Fuel} t of fuel, {Count(facts.ShipsOfHers.Count(x => story.PortOf(x) == station.Id), "ship")} in port.{Troubles(station.Id)}"
+        var text = facts.Stock(station.Id) is { } stock ? $"Yours. {stock.Fuel} t of fuel, {(facts.ShipsOfHers.Count(x => story.PortOf(x) == station.Id) is > 0 and var ships ? Count(ships, "ship") : "no ships")} in port.{Troubles(station.Id)}"
             : $"{nation}. Commander, stores and ships: not known.";
         var commander = facts.HolderOf(facts.World.Posts.Single(x => x.Kind == Post.StationKind && x.Of == station.Id));
         return new(station.Id, story.NameOf(station.Id), text + here, [new("Open", new(Place.Station, station.Id, "")), .. About(commander)]);

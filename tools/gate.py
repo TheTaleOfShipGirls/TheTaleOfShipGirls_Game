@@ -34,7 +34,7 @@ SCREENS = ("src/Hosts/Desktop/", "src/Hosts/Desk/", "docs/play.md", "docs/hand-t
            "tests/Unit/DeskScreenTests.cs", "tests/Unit/DeskTests.cs", "tests/Unit/MapNamesTests.cs",
            "tests/Unit/PacerTests.cs", "tests/Unit/PortMapTests.cs")
 NOT_SCREENS = ("src/Hosts/Desk/LeaderFacts.cs", "src/Hosts/Desk/RunFile.cs")
-SHARED = ("docs/engineering.md",)
+SHARED = ("docs/engineering.md", "docs/record/")
 
 # What decides whether the check passes. A change here deserves a look, and is not a fault.
 CHECKS = ("tools/", "tests/check.py", "tests/compare.py", "tests/gate_tests.py", "tests/turn_tests.py", "src/BannedSymbols.txt", "Directory.Build.props", "global.json")
@@ -88,7 +88,7 @@ def emptied(repo, base, head, paths):
 
 
 def half(path):
-    if path in SHARED:
+    if path.startswith(SHARED):
         return "shared"
     if path in NOT_SCREENS:
         return "rules"

@@ -991,7 +991,7 @@ public class DeskScreenTests
         To(desk, 15600);
         Assert.Null(desk.Ship("sh-a2", "st-a1")!.Warning);
         Gives(desk, "sh-a1", "st-a1");
-        Assert.Equal("This order would be refused: The station has too little fuel above its reserve. (FUEL_RESERVE)", desk.Ship("sh-a2", "st-a1")!.Warning);
+        Assert.Equal("This order would be refused: The station has too little fuel to spare. (FUEL_RESERVE)", desk.Ship("sh-a2", "st-a1")!.Warning);
         Gives(desk, "sh-a2", "st-a1");
         desk.Advance(1);
         Assert.Equal("✕ Refused", desk.Orders[0].State);
@@ -1468,6 +1468,30 @@ public class DeskScreenTests
         var fallen = World(x => x["stations"]!.AsArray().Single(one => (string)one!["id"]! == "st-w1")!["nation"] = "gov-c");
         Assert.Equal("Cinder Union", fallen.Nations[fallen.Holders.LandAt(fallen.PlaceOf(52.5, 60))!.Nation]);
         Assert.False(World(x => x.AsObject().Remove("holdings")).Holders.HasLand);
+    }
+
+    [Fact]
+    public void Neighbours_share_one_border_and_it_has_no_stairs()
+    {
+        // A border of steps, one degree each: 30 rows, and each reaches a degree farther east than the one below it.
+        var rows = Enumerable.Range(0, 30).Select(x => $$"""{"lat":{{x}},"runs":[[0,{{20 + x}},"st-w1"],[{{20 + x}},60,"st-b2"]]}""");
+        var chart = World(x => x["holdings"] = JsonNode.Parse($"[{string.Join(',', rows)}]"));
+        var random = new Random(5);
+        for (var index = 0; index < 5000; index++)
+        {
+            var (latitude, longitude) = (1 + 28 * random.NextDouble(), 60 * random.NextDouble());
+            // The straight line through the middle of every step.
+            var east = longitude - latitude - 19.5;
+            if (Math.Abs(east) < 1e-6) continue;
+            Assert.Equal(east < 0 ? "st-w1" : "st-b2", chart.Holders.CellAt(chart.PlaceOf(latitude, longitude))?.Id);
+        }
+        // Where four lands meet two by two, nobody's corner is cut, or a press could not tell whose the middle is.
+        var crossed = World(x => x["holdings"] = JsonNode.Parse("""[{"lat":0,"runs":[[0,5,"st-w1"],[5,10,"st-b2"]]},{"lat":1,"runs":[[0,5,"st-b2"],[5,10,"st-w1"]]}]"""));
+        Assert.Equal(["st-w1", "st-b2", "st-b2", "st-w1"], new[] { (0.95, 4.95), (0.95, 5.05), (1.05, 4.95), (1.05, 5.05) }.Select(x => crossed.Holders.CellAt(crossed.PlaceOf(x.Item1, x.Item2))!.Id));
+        // A border that runs straight stays where the file has it, up to its end.
+        var straight = World(x => x["holdings"] = JsonNode.Parse("""[{"lat":0,"runs":[[0,9,"st-w1"],[9,20,"st-b2"]]},{"lat":1,"runs":[[0,9,"st-w1"],[9,20,"st-b2"]]}]"""));
+        foreach (var latitude in new[] { 0.01, 0.5, 1.0, 1.99 })
+            Assert.Equal(["st-w1", "st-b2"], new[] { 8.99, 9.01 }.Select(x => straight.Holders.CellAt(straight.PlaceOf(latitude, x))!.Id));
     }
 
     [Fact]

@@ -8,4 +8,4 @@ Inside Simulation, each folder owns its state. Kernel holds time, order and rand
 
 Document changes to identifiers, units and compatibility before changing the contract. Provide valid and failing fixtures. Run bash tools/check.sh with GODOT configured. Report revisions, commands, results, skipped checks and remaining risks. Attach a screenshot for visual changes. A reviewer should reproduce the result before integration. The [pull request template](.github/pull_request_template.md) asks for two or three real examples of what the change achieves and for its place in the plan.
 
-Record meaningful changes in the [engineering record](docs/engineering.md) and significant decisions in an [ADR](docs/adr).
+Record a meaningful change as a file of its own in [docs/record](docs/record/README.md), its risks in the [engineering record](docs/engineering.md), and significant decisions in an [ADR](docs/adr).

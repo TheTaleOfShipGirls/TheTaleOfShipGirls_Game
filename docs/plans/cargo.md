@@ -98,7 +98,7 @@ C11 needs those two figures. In the sample `st-a1` makes only 5 more of supplies
 - The fuel left is after the way and after any fuel among the goods.
 - It says nothing about the receiving port.
 
-**Why a standing shipment did not sail.** A station's reading gets a list of the shipments from there that sent nothing at the last midnight, each with the day that closed and one code:
+**Why a standing shipment did not sail.** A station's reading gets a list of the shipments from there that sent nothing, or less than they were set to (see the [forecast](cargo-forecast.md)), at the last midnight, each with the day that closed and one code:
 
 | Code | Meaning |
 | --- | --- |
