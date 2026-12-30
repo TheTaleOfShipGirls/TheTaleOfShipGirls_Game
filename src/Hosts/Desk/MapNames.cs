@@ -16,7 +16,8 @@ public sealed record PortName(StationMark Station, string Text, Box Box, int Siz
 public readonly record struct MapText(string Text, int Size, bool IsNation = false);
 
 /// <param name="Width">Of its largest land, in degrees.</param>
-public readonly record struct LandName(string Name, ChartPoint At, double Width);
+/// <param name="IsHers">The nation of the leader.</param>
+public readonly record struct LandName(string Name, ChartPoint At, double Width, bool IsHers = false);
 
 /// <summary>
 /// On a world the ports lie as they lie, so each name looks for room: the open port and the one where the leader is, then her nation and her other ports, then the other nations,
@@ -68,8 +69,7 @@ public sealed class MapNames
         var hasYard = placed.Any(x => x.HasYard);
         var nations = new List<(MapText, Box)>();
         // Her own nation comes before her ports, whose names would fill its land.
-        var own = map.Stations.FirstOrDefault(x => x.IsYours)?.Government;
-        var named = (ports.IsOnWorld ? lands ?? [] : []).ToLookup(x => x.Name == own);
+        var named = (ports.IsOnWorld ? lands ?? [] : []).ToLookup(x => x.IsHers);
         NamePorts(seen.Where(x => Rank(x) < 2));
         foreach (var land in named[true]) NameLand(land);
         NamePorts(seen.Where(x => x.IsYours && Rank(x) >= 2));

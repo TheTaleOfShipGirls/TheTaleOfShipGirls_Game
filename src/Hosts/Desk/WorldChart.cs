@@ -22,7 +22,12 @@ public sealed record ChartLand(bool IsLand, IReadOnlyList<ChartPoint> Outline)
     }
 }
 
-public sealed record ChartZone(string Id, string Name, ChartPoint Anchor, IReadOnlyList<ChartPoint> Outline);
+public sealed record ChartZone(string Id, string Name, ChartPoint Anchor, IReadOnlyList<ChartPoint> Outline)
+{
+    private readonly ChartLand area = new(false, Outline);
+
+    internal bool Holds(ChartPoint at) => area.Holds(at);
+}
 
 /// <param name="Nation">Its place in the list of nations.</param>
 public sealed record ChartStation(string Id, string Name, int Nation, string Zone, ChartPoint Point);
@@ -34,7 +39,6 @@ public sealed record ChartStation(string Id, string Name, int Nation, string Zon
 public sealed class WorldChart
 {
     public const int Turn = 360;
-    private const int MostTurns = 3;
     private readonly Dictionary<string, GeoPoint> places;
     private readonly WorldData world;
 
@@ -77,7 +81,7 @@ public sealed class WorldChart
         IsLand(at) ? null : ZoneOver(at);
 
     /// <summary>The same without asking for land.</summary>
-    internal ChartZone? ZoneOver(ChartPoint at) => Zones.FirstOrDefault(x => Holds(x.Outline, at));
+    internal ChartZone? ZoneOver(ChartPoint at) => Zones.FirstOrDefault(x => x.Holds(at));
 
     public bool IsLand(ChartPoint at) => Land.LastOrDefault(x => x.Holds(at))?.IsLand == true;
 
@@ -175,9 +179,6 @@ public sealed class WorldChart
             + Math.Cos(from) * Math.Cos(to) * Math.Pow(Math.Sin(Radians((b.Longitude - a.Longitude) / 1000.0) / 2), 2);
         return 2 * Math.Asin(Math.Min(1, Math.Sqrt(across)));
     }
-
-    private static bool Holds(IReadOnlyList<ChartPoint> outline, ChartPoint at) =>
-        Enumerable.Range(-MostTurns, 2 * MostTurns + 1).Any(turn => HoldsHere(outline, at.Turned(turn)));
 
     internal static bool HoldsHere(IReadOnlyList<ChartPoint> outline, ChartPoint at)
     {

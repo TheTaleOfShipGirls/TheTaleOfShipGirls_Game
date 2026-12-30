@@ -178,10 +178,11 @@ public partial class Convoy
         Box[] covered = [new(0, 0, RailWidth, size.Y), .. covers, .. tools.Select(x => x.Box)];
         var marker = map.Convoy is null ? null : ConvoyButton(map.Convoy);
         var marks = string.Join('\n', map.Stations.Select(x => $"{x.Id} {(ports.IsNear ? AboutPort(x) : x.Name)} {x.Government} {x.IsYours} {x.HasYard} {x.IsHere} {x.Trades}").Append($"{chosenPort} {map.Convoy}"));
+        var hers = map.Stations.FirstOrDefault(x => x.IsYours) is { } own ? ports.NationOf(own.Government) : null;
         MapNames names;
         if (named is { } kept && kept.Marks == marks && kept.Size == size && kept.Look == ports.Look && kept.Chart == ownChart && kept.Covers.SequenceEqual(covered) && kept.Routes.SequenceEqual(map.Routes)) (ports, names) = (kept.Ports, kept.Names);
         else names = new(map, ports, BarHeight, size.Y, covered, AboutPort, marker?.Text ?? "", x => Needs(x, Body), x => Sea.Takes(GetThemeDefaultFont(), x),
-            ownChart!.Holders.Names.Select(x => new LandName(ownChart.Nations[x.Nation], x.At, x.Width)), chosenPort);
+            ownChart!.Holders.Names.Select(x => new LandName(ownChart.Nations[x.Nation], x.At, x.Width, x.Nation == hers)), chosenPort);
         named = (marks, map.Routes, size, ports.Look, ownChart, covered, ports, names);
         sea.Show(new(map, ports, Run!.Now, names, globe!.Colours, zone) { Turn = LookAt, Open = Follow, Press = Choose, Free = free, Chosen = chosenPort });
         foreach (var (tool, box) in tools) sea.AddChild(Put(tool, box));

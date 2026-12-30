@@ -1485,6 +1485,9 @@ public class DeskScreenTests
             if (Math.Abs(east) < 1e-6) continue;
             Assert.Equal(east < 0 ? "st-w1" : "st-b2", chart.Holders.CellAt(chart.PlaceOf(latitude, longitude))?.Id);
         }
+        // Where four lands meet two by two, nobody's corner is cut, or a press could not tell whose the middle is.
+        var crossed = World(x => x["holdings"] = JsonNode.Parse("""[{"lat":0,"runs":[[0,5,"st-w1"],[5,10,"st-b2"]]},{"lat":1,"runs":[[0,5,"st-b2"],[5,10,"st-w1"]]}]"""));
+        Assert.Equal(["st-w1", "st-b2", "st-b2", "st-w1"], new[] { (0.95, 4.95), (0.95, 5.05), (1.05, 4.95), (1.05, 5.05) }.Select(x => crossed.Holders.CellAt(crossed.PlaceOf(x.Item1, x.Item2))!.Id));
         // A border that runs straight stays where the file has it, up to its end.
         var straight = World(x => x["holdings"] = JsonNode.Parse("""[{"lat":0,"runs":[[0,9,"st-w1"],[9,20,"st-b2"]]},{"lat":1,"runs":[[0,9,"st-w1"],[9,20,"st-b2"]]}]"""));
         foreach (var latitude in new[] { 0.01, 0.5, 1.0, 1.99 })

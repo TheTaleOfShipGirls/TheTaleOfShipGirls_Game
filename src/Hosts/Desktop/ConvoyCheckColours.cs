@@ -26,7 +26,7 @@ internal sealed partial class ConvoyCheck
         // Two stations of one nation in each zone, so that each has a colour.
         var stations = "a1 a n1 30 110,a2 a n1 20 110,b1 b n2 30 -110,b2 b n2 20 -110,c1 c n3 32 28,c2 c n3 38 28,d1 d n1 32 52,d2 d n1 38 52".Split(',').Select(x => x.Split(' '))
             .Select(x => $$"""{"id":"{{x[0]}}","name":"{{x[0]}}","zone":"{{x[1]}}","nation":"{{x[2]}}","position":[{{x[3]}},{{x[4]}}]}""");
-        var holdings = Enumerable.Range(-20, 70).Select(row => $$"""{"lat":{{row}},"runs":[{{(row >= 20 ? $"[20,{row + 10},\"a1\"],[{row + 10},60,\"b1\"]" : "[20,60,\"c1\"]")}}{{(row is >= -10 and < 10 ? ",[170,180,\"b1\"],[-180,-160,\"b1\"]" : "")}}]}""");
+        var holdings = Enumerable.Range(-20, 70).Select(row => $$"""{"lat":{{row}},"runs":[{{(row >= 20 ? $"[20,{row + 10},\"a1\"],[{row + 10},60,\"b1\"]" : "[20,60,\"c1\"]")}}{{(row is >= -10 and < 10 ? $",{Island(row)},[-180,-160,\"b1\"]" : "")}}]}""");
         File.WriteAllText(file, HardWorld.Replace("STATIONS", string.Join(',', stations)).Replace("HOLDINGS", string.Join(',', holdings)));
         scene.LoadWorld(file);
         scene.GoToStart();
@@ -38,8 +38,8 @@ internal sealed partial class ConvoyCheck
             scene.Refresh();
             await Compare($"{latitude} {longitude}");
         }
-        // The steps of a border, and the corner of a land, so near that a corner that is not cut would be seen.
-        foreach (var (latitude, longitude) in new[] { (24, 34), (-9, 171) })
+        // The steps of a border, the corner of a land, and four lands that meet two by two, so near that a corner that is not cut would be seen.
+        foreach (var (latitude, longitude) in new[] { (24, 34), (-9, 171), (-4, 175) })
         {
             Globe.GoTo(Globe.Chart.PlaceOf(latitude, longitude), 120);
             scene.Refresh();
@@ -47,6 +47,8 @@ internal sealed partial class ConvoyCheck
         }
         await Press(Key.Escape);
         Directory.Delete(folder, recursive: true);
+
+        static string Island(int row) => row switch { -5 => "[170,175,\"b1\"],[175,180,\"a1\"]", -4 => "[170,175,\"a1\"],[175,180,\"b1\"]", _ => "[170,180,\"b1\"]" };
     }
 
     /// <summary>Lines, marks and names lie over the colours, so a pixel is only wrong if it has the colour of something else.</summary>

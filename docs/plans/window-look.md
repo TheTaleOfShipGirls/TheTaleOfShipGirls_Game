@@ -23,7 +23,7 @@ A press still takes the nearest sign within 16 points, and every sign keeps its 
 
 **Home waters** fade out, because nobody has drawn a line in the open sea. A press still says whose they are.
 
-**Routes.** From afar only those that her cargo sails now, nearer all of them. The routes of the open station are magenta.
+**Routes.** From afar only those that her standing shipments use, or all if she has none. Nearer all of them. The routes of the open station are magenta.
 
 ## Panels
 
@@ -39,6 +39,7 @@ One paper, one thin edge, one soft shadow. The bar and the rail are one dark col
 - A leader without a yard would read almost no names from afar, so she reads those of all her ports.
 - The colours of some lands were too dark for the magenta signs. They are made lighter until 3.1 to 1 is reached.
 - Her nation's name comes before those of her ports, except the port where she is and the one that is open. Else the ports fill the land.
+- To paint the home waters, each degree of the sea is asked for its zone when a world is loaded. A review found that this doubled the time to load a large world, so a zone is skipped now when the place lies outside its box.
 - The focus stays amber on the dark bar, because magenta does not stand out there.
 
 ## How it will be proven
@@ -46,7 +47,7 @@ One paper, one thin edge, one soft shadow. The bar and the rail are one dark col
 | | Criterion | Check |
 | --- | --- | --- |
 | B1 | No sign or name on the map exceeds the table | Unit test over many views, in all three steps |
-| B2 | Text stands out by 4.5 to 1, signs by 3 to 1 | Computed from the colours in the window check |
+| B2 | Text stands out by 4.5 to 1. Signs, and names of nations from 20 points, by 3 to 1 | Computed from the colours in the window check |
 | B3 | Neighbours share one border line, and it has no stairs | Unit test of the rule. Pixels compared with it in a window |
 | B4 | One style for every panel | Window check |
 | B5 | The signs of her stations are told from others without colour | A thick ring or a filled disc against a thin one. Looked at |

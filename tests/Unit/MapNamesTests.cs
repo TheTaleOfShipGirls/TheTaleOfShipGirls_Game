@@ -156,9 +156,9 @@ public class MapNamesTests
 
         // Her nation's name keeps clear of the port where she is, and comes before her other ports.
         var home = Run.Stations.Single(x => x.IsHere);
-        var land = new MapNames(Run, Map(), Top, Bottom, [], x => x.Name, "Convoy", Button, Text, [new("Nation", World.Stations.Single(x => x.Id == home.Id).Point, 60)]);
+        var land = new MapNames(Run, Map(), Top, Bottom, [], x => x.Name, "Convoy", Button, Text, [new("Nation", World.Stations.Single(x => x.Id == home.Id).Point, 60, true), new("Neighbour", World.Stations.Single(x => x.Id == home.Id).Point, 60)]);
         Assert.NotEqual("", land.Ports.Single(x => x.Station == home).Text);
-        Assert.Single(land.Nations);
+        Assert.Equal("NATION", land.Nations[0].Name.Text);
 
         // Who builds no ships reads all of hers.
         var plain = Run with { Stations = [.. Run.Stations.Select(x => x with { HasYard = false })] };
