@@ -6,4 +6,4 @@ One file for each entry, so that two pull requests never write to the same one. 
 - **First line:** a title, `# Entries in files of their own`. What to write is unchanged: what was decided or found, why, and links to the plan or [ADR](../adr/).
 - **To read all in order:** `cat docs/record/2*.md`.
 
-An entry that a branch added to `engineering.md` moves to a file here when the branch next brings `main` in. The check fails until then.
+An entry that a branch added to `engineering.md` moves to a file here when the branch next brings `main` in. The check fails until then. Its links need `../` in front, as in `../plans/cargo.md`.

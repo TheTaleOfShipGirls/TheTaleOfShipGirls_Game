@@ -314,6 +314,12 @@ class Record(unittest.TestCase):
                 datetime.strptime(time[1], "%Y-%m-%d-%H%M")
                 self.assertTrue(path.read_text(encoding="utf-8").startswith("# "), path.name)
 
+    def test_the_links_lead_somewhere(self):
+        # An entry that is moved here from the old file keeps links that no longer fit.
+        for path in (ROOT / "docs/record").iterdir():
+            for link in re.findall(r"\]\((?!https?:|#)([^)#]+)", path.read_text(encoding="utf-8")):
+                self.assertTrue((path.parent / link).exists(), f"{path.name} links to {link}, which is not there")
+
 
 if __name__ == "__main__":
     unittest.main()
