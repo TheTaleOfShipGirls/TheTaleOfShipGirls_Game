@@ -14,7 +14,7 @@ public partial class Cleaner : Node
     private const long Room = 128L << 20;
     /// <summary>After this much a frame clears. Less of it makes each pause shorter and the sum of them longer: 8 MB took 10 ms, 64 MB took 54 ms.</summary>
     private const long Enough = 8L << 20;
-    /// <summary>With less room than this the node gives up, and .NET clears whenever it wants, as it does without the node.</summary>
+    /// <summary>A frame can start when almost 8 MB are used, so this leaves it about 8 MB. With less room the node gives up, and .NET clears whenever it wants, as it does without the node.</summary>
     private const long Least = 16L << 20;
     private static long room = Room, since;
 
@@ -55,11 +55,11 @@ public partial class Cleaner : Node
         GC.WaitForPendingFinalizers();
         // Without the clearing before it the game took 3 to 5 GB. Each refusal has cost a long clearing, so it is not asked for again with the same room.
         while (Unplanned is not null && !Holds(room))
-            if ((room /= 2) < Least)
-            {
-                Unplanned = null;
-                GD.PushWarning("There is too little memory to choose when it is cleared.");
-            }
+        {
+            if ((room /= 2) < Least) Unplanned = null;
+            // So that the report of a crash shows how weak the protection was.
+            GD.PushWarning(Unplanned is null ? "There is too little memory to choose when it is cleared." : $"Only {room >> 20} MB are asked for between two clearings of memory.");
+        }
         // To find room .NET may have cleared once more.
         GC.WaitForPendingFinalizers();
         since = GC.GetTotalAllocatedBytes();

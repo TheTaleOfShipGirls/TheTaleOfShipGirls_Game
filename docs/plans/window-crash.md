@@ -13,16 +13,16 @@ On a busy computer the convoy window crashes or stands still for good, in the mi
 1. It asks .NET not to clear while a frame runs, for up to 128 MB of new objects.
 2. After 8 MB, about twelve times that a page is drawn anew, it clears between two frames and waits until everything found is freed. That takes about 10 ms on a computer that is not busy. With everything else at work it was seen to take much longer, as every frame does.
 3. When the window closes it does so once more, for old objects as well, because the engine reports events that are not freed by then as errors.
-4. If .NET cannot keep 128 MB free, the node asks for half as much, and so on down to 16 MB. After that it gives up with a warning, and .NET clears as it does without the node.
+4. If .NET cannot keep 128 MB free, the node asks for half as much, and so on down to 16 MB, with a warning each time. The smaller room stays until the game is closed, and protects less. After 16 MB it gives up, and .NET clears as it does without the node.
 
 ## Examples
 | | What happens | What is seen |
 | --- | --- | --- |
 | W1 | A frame allocates 2 MB, 5 MB since the last clearing | Nothing is cleared |
 | W2 | 8 MB are reached | One clearing between two frames |
-| W3 | One frame allocates more than 128 MB | .NET clears by itself, as before. The next frame starts again at step 1. The old risk is there for that one frame |
+| W3 | One frame allocates more than the room, normally 128 MB | .NET clears by itself, as before. The next frame starts again at step 1. The old risk is there for that one frame |
 | W4 | The window is closed | All events are freed, those too that outlived earlier clearings |
-| W5 | The computer has too little memory for 16 MB | One warning. The game plays on, and the old risk is there |
+| W5 | The computer has too little memory for 16 MB | Four warnings at the start. The game plays on, and the old risk is there |
 
 ## What was tried and not taken
 | Way | Why not |
