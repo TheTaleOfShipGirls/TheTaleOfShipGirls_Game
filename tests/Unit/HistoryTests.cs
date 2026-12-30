@@ -14,7 +14,7 @@ public class HistoryTests
     private const long Day = SimTime.MinutesPerDay;
 
     /// <summary>Fuel for years.</summary>
-    private static ScenarioV2 World(int? days, int delay = 0, bool hasEconomy = false)
+    internal static ScenarioV2 World(int? days, int delay = 0, bool hasEconomy = false)
     {
         var file = VoyageTests.TwoFleets();
         return hasEconomy ? SupplyTests.World(delay, days, 1_000_000) : file with { HistoryDays = days, NewsDelay = delay, Stations = [.. file.Stations.Select(x => x with { Fuel = 1_000_000 })] };
@@ -22,9 +22,9 @@ public class HistoryTests
 
     private static Campaign Start(int? days, int delay = 0) => Kept(Campaign.Start(Scenario.From(World(days, delay)), 7));
 
-    private static Campaign Kept(Campaign campaign)
+    internal static Campaign Kept(Campaign campaign)
     {
-        campaign.KeepsClosed = true;
+        campaign.KeepsHistory = true;
         return campaign;
     }
 
@@ -41,7 +41,7 @@ public class HistoryTests
         Assert.Null(campaign.Submit(new(office, campaign.NextNumber(office), command) { InstructedBy = instructed, AskedLeader = asked, DecidedBy = by }).Rejection);
 
     /// <summary>One ship leaves or arrives on each of these days. A voyage takes 20 hours.</summary>
-    private static Campaign Traffic(int days, params long[] sailing)
+    internal static Campaign Traffic(int days, params long[] sailing)
     {
         var campaign = Start(days);
         foreach (var (day, index) in sailing.Select((day, index) => (day, index)))
@@ -206,6 +206,8 @@ public class HistoryTests
             var (cut, whole) = (Scenario.From(Promising(days, delay, hasEconomy)), Scenario.From(Promising(3650, delay, hasEconomy)));
             Campaign[] both = [Campaign.Start(cut, 5), Campaign.Start(whole, 5)];
             if (most is { } number) both[0].MostRecords = number;
+            var archive = new MemoryArchive();
+            Kept(both[0]);
             for (var round = 0; round < 45; round++)
             {
                 for (var count = random.Next(3); count > 0; count--)
@@ -222,13 +224,15 @@ public class HistoryTests
                 {
                     reloads++;
                     if (both[0].State.Events.Since > 0) afterCut++;
-                    both[0] = Campaign.Load(cut, both[0].Save());
+                    both[0] = Kept(Campaign.Load(cut, both[0].Save(archive)));
                     if (most is { } again) both[0].MostRecords = again;
                 }
                 var minutes = random.Next(900);
                 foreach (var campaign in both) At(campaign, campaign.Now.Minutes + minutes);
                 Same(both[0], both[1], Demo(cut), Demo(whole));
             }
+            // With the archive the journal of every reader is whole again, those included who lost their post.
+            foreach (var reader in both[1].State.Knowledge.Readers.Keys) Assert.Equal(both[1].Reports(reader), archive.Whole(both[0], reader));
             kinds.UnionWith(both[1].State.Events.Kept.Select(x => x.Kind));
             Assert.True(both[0].State.Events.First > 1);
             Assert.True(both[0].View().Log.Count < both[1].View().Log.Count);
@@ -451,7 +455,7 @@ public class HistoryTests
     public void Closed_days_do_not_pile_up_while_nothing_writes_them()
     {
         var campaign = Traffic(1, 1, 2, 3);
-        campaign.KeepsClosed = false;
+        campaign.KeepsHistory = false;
         var before = campaign.Closed.Count;
         At(campaign, 6 * Day);
         Assert.Equal(before, campaign.Closed.Count);

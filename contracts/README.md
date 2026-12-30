@@ -147,7 +147,7 @@ A refusal starts with a code and says what is wrong, for example `WORLD_NATION S
 
 # Going on from a save
 
-`Headless resume <scenario> <folder> <until>` loads the save that `replay ... --via-save <minute> <folder>` left and advances it. With a script it gives the orders after the save's minute and no others, because the save already holds those of its own minute. `--state` after the script prints the state in place of the log. A minute before the save or after the script's end is refused with `REPLAY_TIME`. Nothing checks that it is the script the save was made with.
+`--via-save` keeps days that were cut as files in `history` beside the save. With `--reports <reader>` after it, the reports of those days are printed too, and a first line says from which day back something is missing. `Headless resume <scenario> <folder> <until>` loads the save that `replay ... --via-save <minute> <folder>` left and advances it. With a script it gives the orders after the save's minute and no others, because the save already holds those of its own minute. `--state` after the script prints the state in place of the log. A minute before the save or after the script's end is refused with `REPLAY_TIME`. Nothing checks that it is the script the save was made with.
 
 # State output
 

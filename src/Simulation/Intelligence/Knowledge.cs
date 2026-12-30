@@ -11,7 +11,16 @@ internal sealed record Observer(string Id, string Reason, string? Holder = null)
 /// <param name="IsLate">Learned as news, not at once. Within a minute, news come last.</param>
 /// <param name="IsIssuer">Learned in the office that gave the order.</param>
 /// <param name="IsLeader">Learned in a leader's office. Only there the fuel accounts are read.</param>
-internal sealed record Known(long Number, long Event, SimTime Told, bool IsLate, string Reason, bool IsIssuer, bool IsLeader);
+internal sealed record Known(long Number, long Event, SimTime Told, bool IsLate, string Reason, bool IsIssuer, bool IsLeader)
+{
+    /// <summary>1 for the office that gave the order, 2 for a leader's office, 4 for news.</summary>
+    public int Flags => (IsIssuer ? 1 : 0) + (IsLeader ? 2 : 0) + (IsLate ? 4 : 0);
+
+    /// <summary>When she learned of it follows from the event.</summary>
+    /// <param name="delay">Of news, in minutes.</param>
+    public static Known From(long number, long item, SimTime happened, string reason, int flags, long delay) =>
+        new(number, item, (flags & 4) != 0 ? happened.Plus(delay) : happened, (flags & 4) != 0, reason, (flags & 1) != 0, (flags & 2) != 0);
+}
 
 /// <summary>News of an event that have not arrived yet.</summary>
 /// <param name="Order">The order that the event belongs to or follows from.</param>

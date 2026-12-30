@@ -15,6 +15,9 @@ try
         case ["replay", var scenario, var script, "--via-save", var minute, var folder] when long.TryParse(minute, out var at) && at >= 0 && folder.Length > 0:
             Play(scenario, script, at, folder);
             return 0;
+        case ["replay", var scenario, var script, "--via-save", var minute, var folder, "--reports", var observer] when long.TryParse(minute, out var at) && at >= 0 && folder.Length > 0:
+            Play(scenario, script, at, folder, observer);
+            return 0;
         case ["replay", var scenario, var script, "--reports", var observer]:
             Play(scenario, script, observer: observer);
             return 0;
@@ -46,7 +49,7 @@ try
             Console.Error.WriteLine("""
                 Usage: Headless <scenario.json>
                        Headless replay <scenario.json> <script.json>
-                       Headless replay <scenario.json> <script.json> --via-save <minute> <folder>
+                       Headless replay <scenario.json> <script.json> --via-save <minute> <folder> [--reports <post, office or person>]
                        Headless replay <scenario.json> <script.json> --reports <post, office or person>
                        Headless replay <scenario.json> <script.json> --state
                        Headless compare <scenario.json> <save.json> <reload minute> <new folder> <script.json>...
@@ -77,14 +80,17 @@ void Play(string scenarioPath, string scriptPath, long? saveAt = null, string fo
     var script = JsonReplaySource.Load(scriptFile);
     var scenario = LoadScenario(scenarioPath);
     var replay = new Replay(Campaign.Start(scenario, script.Seed), script);
+    var archive = new FileHistoryArchive(Path.Combine(folder, "history"));
     if (saveAt is { } minute)
     {
+        replay.Campaign.KeepsHistory = true;
         replay.StepTo(minute);
-        replay.Reload(scenario, new FileCampaignStore(folder), "replay");
+        replay.Reload(scenario, new FileCampaignStore(folder), "replay", archive);
     }
     replay.StepTo(script.UntilMinute);
     if (showState) Console.WriteLine(Compare.Json(Observed.Of(replay.Campaign, scenario)));
     else if (observer is null) Print(replay.Campaign);
+    else if (saveAt is not null) PrintAll(replay.Campaign, archive, observer);
     else
     {
         // A reader must not take what is left for all there was.
@@ -114,6 +120,20 @@ Scenario LoadScenario(string path)
 {
     using var file = File.OpenRead(path);
     return new JsonScenarioSource(allowFixture).Load(file);
+}
+
+// The reports of days that were cut as well, as if they were still kept.
+static void PrintAll(Campaign campaign, IHistoryArchive archive, string observer)
+{
+    var reports = campaign.Reports(observer).ToList();
+    for (ReportPlace? place = null; ;)
+    {
+        var page = campaign.Earlier(archive, observer, place);
+        reports.AddRange(page.Reports);
+        if (page.LostBefore is { } day) Console.WriteLine($"What happened before Day {day} cannot be shown. A part of the archive is missing or damaged.");
+        if ((place = page.Next) is null) break;
+    }
+    foreach (var report in reports.OrderBy(x => x.Number)) Console.WriteLine(Describe.Report(report));
 }
 
 static void Print(Campaign campaign)
