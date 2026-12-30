@@ -307,7 +307,51 @@ public class StayTests
         Assert.Single(campaign.State.Log.OfType<LotsDrawn>());
     }
 
+    /// <summary>The recall acts in the minute after it was given, however far the clock is then taken at once.</summary>
+    [Theory]
+    [InlineData(7198, null)]
+    [InlineData(7199, OrderCodes.NotStaying)]
+    public void In_the_minute_she_leaves_it_is_too_late(long given, string? code)
+    {
+        foreach (var step in new[] { 1, 2000 })
+        {
+            var campaign = At(Give(At(Start(Alone(0)), 1000), FleetPost, In(B)), given);
+            Assert.Equal(code, campaign.Preview(new Order(FleetPost, 9, Back(B))));
+            Assert.Equal(code, Refusal(At(Give(campaign, FleetPost, Back(B)), given + step)));
+        }
+    }
+
+    /// <summary>A ship that stays took the fuel already, so the second order for her wants none.</summary>
+    [Fact]
+    public void An_order_for_a_ship_that_stays_does_not_make_fuel_scarce()
+    {
+        var campaign = Start(Alone(0));
+        // 63 for the stay, and 24 for the two ships of the other fleet.
+        At(Give(campaign, Yard, new SetReserve(A, "fuel", Fuel(campaign, A) - 87)), 1);
+        Give(Give(campaign, FleetPost, In(B)), FleetPost, new DispatchEscort(Ship, C));
+        At(Give(campaign, OtherPost, new MoveFleet(Other, A, B), Leader), 2);
+        Assert.Empty(campaign.State.Log.OfType<LotsDrawn>());
+        Assert.Equal((OrderCodes.Committed, 3), (Refusal(campaign), campaign.State.Log.OfType<EscortDeparted>().Count()));
+    }
+
     // Abroad
+
+    /// <summary>A guest who wants to stay asks after the host's own fleets, and her two orders keep their sequence.</summary>
+    [Fact]
+    public void A_guest_who_stays_waits_for_the_fleets_of_the_host()
+    {
+        var file = AccessTests.World(0, new Agreement("gov-b", "gov-a"));
+        var campaign = At(Give(Start(file), FleetPost, new DispatchEscort(Ship, X)), 2500);
+        var fleet = campaign.Stay("po-bf", new("fl-b"), X, X, 1)!;
+        At(Give(campaign, "po-b1", new SetReserve(X, "fuel", Fuel(campaign, X) - fleet.Plan!.Fuel)), 2501);
+        At(Give(Give(campaign, FleetPost, In(X, 1, X)), "po-bf", new StayAt(new("fl-b"), X, X, 1)), 2502);
+        Assert.Equal((OrderCodes.FuelReserve, X), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Station));
+        Assert.All(fleet.Ships, x => Assert.NotNull(campaign.State.Fleet.Escorts[x].Voyage));
+
+        campaign = At(Give(Start(file), FleetPost, new DispatchEscort(Ship, X)), 2500);
+        At(Give(Give(campaign, FleetPost, In(X, 1, X)), FleetPost, Back(X)), 2501);
+        Assert.Equal((null, X), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Station));
+    }
 
     [Fact]
     public void The_waters_of_another_government_need_no_agreement()
@@ -381,6 +425,7 @@ public class StayTests
         Assert.Equal(2, campaign.Stay(Leader, Own, B, C, 3)!.Ships.Count);
         At(Give(campaign, FleetPost, Back(C)), 151);
         Assert.Empty(campaign.Stay(Leader, Own, B, C, 3)!.Ships);
+        Assert.Equal(2, campaign.Overview(Leader)!.AtSea);
         // The recall says when they are home, so she counts on them from then on.
         var home = Times(campaign, "sh-a4").Home;
         Assert.Empty(At(campaign, home - 2).Stay(Leader, Own, B, C, 3)!.Ships);
@@ -547,11 +592,57 @@ public class StayTests
         Assert.Equal(SaveCodes.Invalid, Refused(file));
     }
 
-    private static string? Refused(JsonNode file)
+    /// <summary>Here the records and the clock agree with a stay that no order could have given: only the rules of a stay can tell.</summary>
+    [Theory]
+    [InlineData(10081, 11581, "st-a2")]
+    [InlineData(10080, 11579, "st-a2")]
+    [InlineData(531360, 532860, "st-a2")]
+    [InlineData(2880, 4380, "st-a2")]
+    [InlineData(10080, 11580, "st-a1")]
+    public void A_stay_that_no_order_gives_is_refused(long leaves, long home, string to)
+    {
+        var file = JsonNode.Parse(Busy().Save())!;
+        var state = file["state"]!;
+        Assert.Equal(SaveCodes.Invalid, Refused(Changed()));
+
+        JsonNode Changed()
+        {
+            foreach (var ship in state["escorts"]!.AsArray().Where(x => (string)x!["id"]! is "sh-a4" or "sh-a5"))
+                (ship!["voyage"]!["leaves"], ship["voyage"]!["arrives"], ship["voyage"]!["to"]) = (leaves, home, to);
+            var records = new[] { "events", "passages" }.SelectMany(x => state[x]!.AsArray()).Where(x => x!["facts"]!["given"] is { } given && (long)given == 2501 && (string?)x["facts"]!["waters"] == "st-a3").ToList();
+            Assert.Equal(4, records.Count);
+            foreach (var record in records) (record!["facts"]!["until"], record["facts"]!["planned"], record["facts"]!["to"]) = (leaves, home, to);
+            if (leaves > 4002) return file;
+            var pending = state["pending"]!.AsArray();
+            foreach (var due in pending.Where(x => (string?)x!["escort"] is "sh-a4" or "sh-a5").ToList())
+            {
+                pending.Remove(due);
+                due!["time"] = home;
+                pending.Insert(pending.TakeWhile(x => ((long)x!["time"]!, (long)x["phase"]!).CompareTo((home, 10)) <= 0).Count(), due);
+            }
+            return file;
+        }
+    }
+
+    /// <summary>The same distance and other waters. Only the record of the sailing tells.</summary>
+    [Fact]
+    public void Other_waters_than_the_recorded_ones_are_refused()
+    {
+        var scenario = Scenario.From(MoveTests.World(360, new Route(A.Value, Island.Value, 240)) with { StayKnots = 1 });
+        var campaign = Campaign.Start(scenario, 7);
+        var file = JsonNode.Parse(At(Give(campaign, FleetPost, In(B)), 1).Save())!;
+        Campaign.Load(scenario, Sealed(file));
+        foreach (var ship in file["state"]!["escorts"]!.AsArray().Where(x => x!["voyage"] is not null)) ship!["voyage"]!["waters"] = Island.Value;
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(file))).Message);
+    }
+
+    private static byte[] Sealed(JsonNode file)
     {
         file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
-        return Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(Saved()), Encoding.UTF8.GetBytes(file.ToJsonString()))).Message;
+        return Encoding.UTF8.GetBytes(file.ToJsonString());
     }
+
+    private static string? Refused(JsonNode file) => Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(Saved()), Sealed(file))).Message;
 
     /// <summary>The end is always the midnight after the last whole day, whatever the minute she came.</summary>
     [Theory]
