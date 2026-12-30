@@ -2,6 +2,8 @@
 
 A dated history of milestones, decisions and open risks. Significant decisions have an [ADR](adr/). Routine changes need no entry.
 
+**New entries are files of their own in [record/](record/README.md).** This file keeps the open risks and the entries up to 2026-12-29. Edit the risks here, and add no entry.
+
 ## Outstanding risks
 
 - The macOS app is built and tested only by hand on Apple Silicon. It has no distribution signature, and its bundle identifier must be settled before a release.
