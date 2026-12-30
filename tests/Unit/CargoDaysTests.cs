@@ -45,7 +45,8 @@ public class CargoDaysTests
     public void The_bar_has_the_figures_of_the_game_and_asks_once_a_day()
     {
         var run = Open();
-        Assert.Equal("You send nothing daily", run.Top.Figures.Stores!.OfShipments);
+        // Before the first midnight none was due, though four sail each day.
+        Assert.Equal("No shipments due today", run.Top.Figures.Stores!.OfShipments);
         run.Advance(3 * SimTime.MinutesPerDay);
         var known = run.Campaign.Overview("leader:gov-a")!;
         var bar = run.Top.Figures;

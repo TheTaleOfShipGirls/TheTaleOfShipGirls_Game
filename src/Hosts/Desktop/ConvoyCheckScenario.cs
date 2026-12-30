@@ -45,7 +45,7 @@ internal sealed partial class ConvoyCheck
             await Use("scenario-open");
             Expect(scene is { Desk: null, Watch: not null } && scene.Pacer.Rate == 0 && scene.FocusKey() == "speed-0", "opens the scenario, paused");
             Expect(TextOf("you") == "Third Nation of the Long Coast" && TextOf("here") == $"At {LongName}", "the bar says who is led and where");
-            Expect((TextOf("supplied"), TextOf("sailed"), TextOf("ships")) == ("Supplied 10 of 10", "You send nothing daily", "Ships 11, 0 at sea"), $"and how she stands, not {TextOf("supplied")}, {TextOf("sailed")}, {TextOf("ships")}");
+            Expect((TextOf("supplied"), TextOf("sailed"), TextOf("ships")) == ("Supplied 10 of 10", "No shipments due today", "Ships 11, 0 at sea"), $"and how she stands, not {TextOf("supplied")}, {TextOf("sailed")}, {TextOf("ships")}");
             Expect(!new[] { "inbox-button", "orders-button", "promises-button", "journal-button", "save", "convoy", "map-convoy" }.Any(Has), "has nothing of the convoy sample");
             await Look("scenario-2-map");
             foreach (var key in new[] { Key.I, Key.O, Key.R, Key.J }) await Press(key);
@@ -167,6 +167,8 @@ internal sealed partial class ConvoyCheck
     private async Task Colours()
     {
         var chart = scene.World!.Chart;
+        // A port near the edge of the world can have brought the map nearer.
+        await Press(Key.M);
         Expect(!Has("world-info") && Map.Drawn.LandCorners > 0 && Map.View.Colours == scene.World.Colours, "the land is drawn under the ports");
         Expect(Map.Names!.Nations.Any(x => x.Name == "Nation"), "the land has the name of its nation");
         await (byKeyboard ? Press(Key.V) : Use("map-colours"));
@@ -197,7 +199,21 @@ internal sealed partial class ConvoyCheck
         await SeenOnMap((AtSea, WorldColours.OfHomeWaters(0), "home waters"));
         await Press(Key.Escape);
         Expect(!Has("world-info") && Has("yours"), "Esc closes the colours alone");
+        // A page and the colours take turns, so what is opened is never under them.
+        await Press(Key.V);
+        scene.Follow(new(Place.Station, "st-3", ""));
+        await Frames(2);
+        Expect(Has("panel") && !Has("world-info") && Has("station-st-3") && Map.View.Free.HasPoint(OnMap(chart.Stations.Single(x => x.Id == "st-3").Point)), "a page takes the place of the colours, with its port in sight");
+        await Press(Key.V);
+        Expect(!Has("panel") && Has("world-info"), "and the colours take that of the page");
+        await Press(Key.V);
+        // What T replaced does not come back.
+        await Press(Key.N);
+        await Press(Key.T);
+        await Press(Key.Escape);
+        Expect(Has("yours") && !Has("list"), "Esc brings back no list that T closed");
         // Nearer, the land goes with its ports.
+        await Press(Key.M);
         var far = Map.Ports.Radius;
         await Use("map-in");
         Expect(!Map.Ports.IsWhole && Map.Ports.Radius > far, "signs grow as the map comes nearer");

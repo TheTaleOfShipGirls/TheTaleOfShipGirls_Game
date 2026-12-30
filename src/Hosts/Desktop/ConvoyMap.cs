@@ -37,7 +37,7 @@ public partial class Convoy
         var zone = chosen is { } pressed ? ownChart?.ZoneAt(pressed) : null;
         // Names look for room anew each time, and with many ports that would take most of a picture.
         if (opened is null && drawn == (map, FreePart, size, look, ownChart, isBehind, showsColours, zone, covers) && Find<Sea>(this, "sea") is not null) return new Sea { OnlyTime = Run.Now }.Keyed("sea");
-        var ports = WithOpened(new(map, ownChart, size.X, size.Y, look, FreePart.GetCenter().X), map, size);
+        var ports = WithOpened(new(map, ownChart, size.X, size.Y, look, FreePart.GetCenter().X, BarHeight), map, size);
         (look, shownPorts) = (ports.Look, ports);
         drawn = (map, FreePart, size, look, ownChart, isBehind, showsColours, zone, covers);
         var sea = new Sea().Keyed("sea").At(0, 0, 1, 1);
@@ -224,6 +224,7 @@ public partial class Convoy
         var (x, y, free) = (wanted.X * size.X, wanted.Y * size.Y, FreePart);
         // The tools stand at the lower edge.
         if (x >= free.Position.X + ToEdge && x <= free.End.X - ToEdge && y >= free.Position.Y + ToEdge && y <= free.End.Y - Target - ToEdge) return ports;
-        return new(map, ownChart, size.X, size.Y, ports.To(wanted, free.Position.X, free.End.X));
+        Box inside = new(free.Position.X, free.Position.Y + ToEdge, free.Size.X, free.Size.Y - Target - 2 * ToEdge);
+        return new(map, ownChart, size.X, size.Y, ports.Into(wanted, inside), null, BarHeight);
     }
 }

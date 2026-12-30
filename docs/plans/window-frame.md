@@ -36,9 +36,10 @@ A comes first, because B's sizes are counted from A's whole-world scale. Each le
 ## Choices
 
 - **What a panel covers is known to the names.** A name or a sign under a panel is not counted as seen, and what is opened comes into the free part. So the map does not have to shrink.
-- **The names are placed again when a panel opens or closes.** The land is not drawn again for that.
+- **The names are placed again when a panel opens or closes.** The land is drawn again with them, but its shapes are made only once.
 - **A place has one longitude and is drawn at each turn in sight.** At the whole-world scale the window can show at most one turn, so nothing is seen twice.
-- **A world may lack the ports of a scenario.** The first page then says so and offers no start. A few missing ports are named on the map, as today.
+- **A world may lack the ports of a scenario.** A line on the map names the missing ports, as today. Later the first page should say so if none has a place, and offer no start. That is not built.
+- **A page and the list of colours take turns.** Both together would leave 222 points of the map.
 - **Pictures on the rail are drawn by the program,** simple shapes with their word below. No icon of another game or set is used.
 
 ## How it will be proven
@@ -48,7 +49,7 @@ A comes first, because B's sizes are counted from A's whole-world scale. Each le
 | A1 | A panel never resizes or moves the map | Window check: size and view before and after each list and page |
 | A2 | The world fills the window at any size, and turns without end | Unit test of places in views at each longitude. Looked at in a window |
 | A3 | No name or sign that counts as seen lies under a panel, a tool or another one | The unit test of names in 200 views, now with panels |
-| A4 | What is opened comes into the free part, which is at least 512 wide | Unit test and window check |
+| A4 | What is opened comes into the free part, which is at least 500 wide | Unit test and window check |
 | A5 | The bar says what the game says, and asks once for each midnight | Unit test with counted questions |
 | A6 | Everything can be done with the mouse alone and with keys alone | The window check, played twice |
 | A7 | The clock keeps up | The time of a picture with 100 ports, printed by the window check. A figure at 2560 by 1440 on mains belongs in the pull request |

@@ -95,7 +95,7 @@ bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 - `C` or **Reports** lists the days on which merchant ships of yours, or for you, sailed or landed. Open a day for a line for each route, with the goods and when they are due. Only the days that are still on record are there, as a rule the last 30.
 - The first page has the button **Your scenario** above everything else. If the file cannot be used, the page says why there.
 - `--government` takes the identifier of the nation you want to lead. Without it, you lead the first one in the file that has a leader. To lead another, close the window and start it again with its identifier. The top bar says whom you lead.
-- With an economy, the bar also says how many of your stations have all they need, and how many of the standing shipments that were due at the last midnight sailed.
+- With an economy, the bar also says how many of your stations are short of nothing they use each day, and how many of the standing shipments that were due at the last midnight sailed.
 - The ports lie where your world file has the same identifiers. A port without a place is not drawn, and the lists have them all. Only the identifiers of the invented samples have places without a world of yours.
 - To name a world file for this start only, add `--world /full/path/to/world.json`.
 - The variables `MARITIME_SCENARIO` and `MARITIME_GOVERNMENT` do the same as the options.

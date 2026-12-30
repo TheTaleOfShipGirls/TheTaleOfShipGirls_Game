@@ -93,8 +93,18 @@ public partial class Convoy
 
     private void ToggleColours()
     {
-        (showsColours, chosen) = (!showsColours, null);
+        if (showsColours) (showsColours, chosen) = (false, null);
+        else ShowColours(null);
         Refresh();
+    }
+
+    /// <summary>The colours and a page take the same place, because both together would leave too little of the map.</summary>
+    private void ShowColours(ChartPoint? place)
+    {
+        var focus = FocusKey();
+        if (view.Panel is not null) CloseSheet("panel");
+        (chosen, showsColours) = (place, true);
+        Focus(focus);
     }
 
     /// <summary>The whole world: on the map itself, or in place of the sample's drawing.</summary>
@@ -158,7 +168,7 @@ public partial class Convoy
 
     private void Choose(ChartPoint place)
     {
-        (chosen, showsColours) = (place, true);
+        ShowColours(place);
         Refresh();
     }
 

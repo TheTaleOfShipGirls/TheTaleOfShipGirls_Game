@@ -452,6 +452,7 @@ public partial class Convoy : Control
         // A panel that opens beside a list is what was opened last.
         var isBeside = next is { List: not null, Panel: not null, Window: null } && next.Panel != view.Panel;
         view = next;
+        if (view.Panel is not null) (showsColours, chosen) = (false, null);
         if (next.Window == Window.Reading) Desk!.Read(next.Id);
         Refresh();
         FocusFirst(isBeside ? "panel" : null);
@@ -486,6 +487,7 @@ public partial class Convoy : Control
         // What was chosen in an instruction window that is left does not follow into another one.
         if (view.Window == Window.Decision && (before.View.Window, before.View.Id) != (view.Window, view.Id)) choice = null;
         view = before.View;
+        if (view.Panel is not null) (showsColours, chosen) = (false, null);
         // The convoy can have sailed meanwhile.
         if (view is { Window: Window.Decision, Id: "" } && Desk!.Decision.Choices.Count == 0) view = view with { Id = AnyShip };
         Refresh();

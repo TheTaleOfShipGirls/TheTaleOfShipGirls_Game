@@ -918,7 +918,7 @@ internal sealed partial class ConvoyCheck
     private void ExpectFrame(string name, Sea sea)
     {
         Expect(sea.GetGlobalRect() == scene.GetGlobalRect(), $"{name}: the map fills the window whatever is open, not {sea.GetGlobalRect()}");
-        var (upper, lower) = (sea.Ports.At(0, 0), sea.Ports.At(sea.Size.X, sea.Size.Y));
+        var (upper, lower) = (sea.Ports.At(0, Convoy.BarHeight), sea.Ports.At(sea.Size.X, sea.Size.Y));
         Expect(upper.Y >= -1e-6 && lower.Y <= sea.Ports.World!.Height + 1e-6 && lower.X - upper.X <= Maritime.Desk.WorldChart.Turn + 1e-6, $"{name}: the world fills the map, and nothing is on it twice");
         if (Has("window")) return;
         var free = sea.View.Free;

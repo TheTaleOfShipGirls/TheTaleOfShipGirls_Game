@@ -9,7 +9,7 @@ Tick a step if you saw what the right column says. Otherwise note the step, the 
 | | Do | You should see |
 | --- | --- | --- |
 | ☐ 1 | Start the program. Make the window larger, then small again | A page "World and convoy" with the world map first and two ways to start the convoy sample. No text is cut off or overlaps |
-| ☐ 2 | Press **Calm passage** and wait a few seconds | A map. The clock says "Day 10 · 23:59" and "PAUSED", and stands still |
+| ☐ 2 | Press **Calm passage** and wait a few seconds | A map. The clock says "Day 10 · 23:59" and stands still, and the button beside it says "Paused" |
 | ☐ 3 | Press **Next: Escort decision** in the top bar | "Instruct First Flotilla (Fulmar)" with two choices. **Confirm the instruction** is pale and does nothing yet |
 | ☐ 4 | Read both choices. Pick **Sail with Teal and Plover**, then confirm | "Instruction given." The clock still stands |
 | ☐ 5 | Press `1`, then `2`, then `P`, then `P` again, then `P` once more | "Convoy CV-1 has sailed" within about a second. `2` is clearly faster than `1`. `P` pauses, and the second `P` goes on at the same speed |

@@ -83,6 +83,26 @@ public class PortMapTests
         Assert.Equal((0, near.Look!.Middle.X), (near.Whole!.Scale, near.Whole.Middle.X));
     }
 
+    [Theory]
+    [InlineData(64)]
+    [InlineData(5)]
+    [InlineData(-54)]
+    public void A_port_at_any_latitude_comes_into_the_free_part(double latitude)
+    {
+        // The bar covers the upper edge and tools the lower one.
+        const double bar = 44;
+        var (run, world) = (Run(["a", "b"], "a"), World($"{Port("a", 0, 0)},{Port("b", latitude, 150)}"));
+        Box free = new(312, 100, 612, 480);
+        var whole = new PortMap(run, world, Wide, High, null, null, bar);
+        Assert.Equal((0, world.Height), (Math.Round(whole.At(0, bar).Y, 6), whole.At(0, High).Y));
+        var map = new PortMap(run, world, Wide, High, whole.Into(whole.Ports["b"], free), null, bar);
+        var (x, y) = Pixels(map.Ports["b"]);
+        Assert.Equal(free.X + free.Width / 2, x, 6);
+        Assert.InRange(y, free.Y, free.Y + free.Height);
+        // No nearer than it has to be.
+        Assert.Equal(latitude == 5, map.IsWhole);
+    }
+
     [Fact]
     public void A_way_that_leaves_at_one_side_comes_back_at_the_other()
     {

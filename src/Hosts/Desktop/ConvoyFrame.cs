@@ -161,7 +161,9 @@ public partial class Convoy
     private void OpenYours(ListKind part)
     {
         showsYours = true;
-        if (view.HasSide || view.Window is not null) Go(view with { HasInbox = false, List = null, Window = null, Id = "" });
+        // A window can hold a choice, and Esc goes back to it. A list only makes room.
+        if (view.Window is not null) Go(view with { HasInbox = false, List = null, Window = null, Id = "" });
+        else if (view.HasSide) CloseSheet(view.HasInbox ? "inbox" : "list");
         else Refresh();
         Focus(FirstOf(part));
     }

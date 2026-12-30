@@ -101,12 +101,13 @@ public class MapNamesTests
         // At sea, and in each port.
         foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Concat(Run.Stations.Select(x => Screen(100, x.Id)).Select(x => (new PortMap(x, World, Wide, High), x))))
         {
-            var names = Names(map, run);
+            Box[] covers = placed % 2 == 0 ? [Tools] : [Tools, new(0, Top, 352, 300), new(Wide - 340, Top, 340, 480)];
+            var names = new MapNames(run, map, Top, Bottom, covers, x => $"{x.Name}\nNation", "Convoy", Button, Text, Lands);
             var signs = names.Ports.Select(x => (x.Station.Id, Box: Around(map, x.Station.Id, map.Radius + 1))).ToList();
             var texts = names.Ports.Where(x => x.Text != "").Select(x => (x.Station.Id, x.Box)).ToList();
             Assert.Equal(100, names.Ports.Count + names.Outside);
             var miles = names.Miles.Select(x => new Box(x.X, x.Y - 14, x.Text.Length * 7, 20)).ToList();
-            Assert.All(miles, x => Assert.DoesNotContain(texts.Select(y => y.Box).Concat(signs.Select(y => y.Box)).Append(Tools), x.Meets));
+            Assert.All(miles, x => Assert.DoesNotContain(texts.Select(y => y.Box).Concat(signs.Select(y => y.Box)).Concat(covers), x.Meets));
             Assert.All(miles.SelectMany((x, i) => miles.Skip(i + 1).Select(y => (x, y))), x => Assert.False(x.x.Meets(x.y)));
             if (names.Convoy is { } convoy)
             {
@@ -121,11 +122,11 @@ public class MapNamesTests
             for (var index = 0; index < texts.Count; index++)
             {
                 var (id, box) = texts[index];
-                Assert.True(box.X >= 0 && box.X + box.Width <= Wide && box.Y >= Top && box.Y + box.Height <= Bottom && !box.Meets(Tools), $"the name of {id} is in sight");
+                Assert.True(box.X >= 0 && box.X + box.Width <= Wide && box.Y >= Top && box.Y + box.Height <= Bottom && !covers.Any(box.Meets), $"the name of {id} is in sight");
                 Assert.DoesNotContain(texts.Skip(index + 1), x => x.Box.Meets(box));
                 Assert.DoesNotContain(signs, x => x.Box.Meets(box));
             }
-            Assert.All(signs.Select(x => (x.Id, Box: Around(map, x.Id, MapNames.Reach))), x => Assert.True(x.Box.X >= 0 && x.Box.X + 32 <= Wide && x.Box.Y >= Top && x.Box.Y + 32 <= Bottom && !x.Box.Meets(Tools), $"the sign of {x.Id} can be pressed"));
+            Assert.All(signs.Select(x => (x.Id, Box: Around(map, x.Id, MapNames.Reach))), x => Assert.True(x.Box.X >= 0 && x.Box.X + 32 <= Wide && x.Box.Y >= Top && x.Box.Y + 32 <= Bottom && !covers.Any(x.Box.Meets), $"the sign of {x.Id} can be pressed"));
         }
         Assert.True(free && over, "the convoy was seen with room and without");
         Assert.True(placed > 200, $"nations had names, {placed} in all views");

@@ -27,15 +27,16 @@ public sealed class PortMap
     private readonly WorldChart? world;
     private readonly Dictionary<string, ChartPoint> laid = [], raw = [];
     private readonly Dictionary<string, int> nations = [];
-    private readonly double left, top, scale = 1, whole = 1;
+    private readonly double left, top, under, scale = 1, whole = 1;
 
     /// <param name="own">The world that the player loaded. Null for the program's own sample.</param>
     /// <param name="width">Of the drawing, in pixels, like the height. A world fills all of it.</param>
     /// <param name="look">What the player looks at. Null at first. The sample's drawing is always shown whole.</param>
     /// <param name="start">Without a look, the middle of the leader's own ports lies at this pixel from the left. Null for the middle.</param>
-    public PortMap(MapScreen map, WorldChart? own, double width, double height, MapLook? look = null, double? start = null)
+    /// <param name="under">So many pixels at the upper edge lie under a bar. The world begins below them.</param>
+    public PortMap(MapScreen map, WorldChart? own, double width, double height, MapLook? look = null, double? start = null, double under = 0)
     {
-        (Width, Height) = (width, height);
+        (Width, Height, this.under) = (width, height, under);
         var here = map.Stations.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         raw = own?.Stations.Where(x => here.Contains(x.Id)).ToDictionary(x => x.Id, x => x.Point) ?? [];
         if (raw.Count > 0)
@@ -45,11 +46,11 @@ public sealed class PortMap
             foreach (var government in map.Stations.Where(x => raw.ContainsKey(x.Id)).GroupBy(x => x.Government))
                 nations[government.Key] = government.GroupBy(x => holders[x.Id]).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).First().Key;
             // No band without a world is left at any side, and nothing is there twice.
-            whole = Math.Max(height / own.Height, width / WorldChart.Turn);
+            whole = Math.Max((height - under) / own.Height, width / WorldChart.Turn);
             scale = look is null ? whole : Math.Clamp(look.Scale, whole, Math.Max(whole, Closest));
             var middle = look?.Middle ?? Middle([.. map.Stations.Where(x => x.IsYours && raw.ContainsKey(x.Id)).Select(x => raw[x.Id])]);
             left = middle.X - (look is null ? start ?? width / 2 : width / 2) / scale;
-            top = Math.Clamp(middle.Y - height / 2 / scale, 0, Math.Max(0, own.Height - height / scale));
+            top = Math.Clamp(middle.Y - height / 2 / scale, -under / scale, Math.Max(-under / scale, own.Height - height / scale));
             foreach (var (id, point) in raw) laid[id] = point with { X = InView(point.X) };
         }
         else
@@ -131,6 +132,22 @@ public sealed class PortMap
 
     /// <summary>This place comes to the middle between two pixels from the left, as near as the player looks now.</summary>
     public MapLook? To(ChartPoint share, double from, double to) => IsOnWorld ? Around(share, scale, (from + to) / 2) : null;
+
+    /// <summary>
+    /// This place comes into a part of the drawing, in pixels. As near as the player looks now, or nearer if it lies so far
+    /// north or south that the whole world cannot bring it there.
+    /// </summary>
+    public MapLook? Into(ChartPoint share, Box part)
+    {
+        if (!IsOnWorld) return null;
+        var place = new ChartPoint(left + share.X * Width / scale, top + share.Y * Height / scale);
+        for (var next = scale; ; next = Math.Min(next * 1.25, Math.Max(whole, Closest)))
+        {
+            var highest = Math.Clamp(place.Y - Height / 2 / next, -under / next, Math.Max(-under / next, world!.Height - Height / next));
+            var y = (place.Y - highest) * next;
+            if (y >= part.Y && y <= part.Y + part.Height || next >= Math.Max(whole, Closest)) return Around(share, next, part.X + part.Width / 2);
+        }
+    }
 
     /// <summary>This place comes to the middle between two pixels from the left, near enough to tell its surroundings apart.</summary>
     public MapLook? Near(ChartPoint share, double from, double to) => IsOnWorld ? Around(share, Math.Min(Math.Max(whole, Closest), Math.Max(scale, whole * Nearer)), (from + to) / 2) : null;
