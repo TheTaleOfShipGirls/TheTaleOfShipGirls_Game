@@ -87,12 +87,18 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         var acting = orders.GroupBy(order => Key(state, order))
             .ToDictionary(group => group.Key, group => group.OrderBy(order => order.InstructedBy is not null).ThenBy(order => order.Number).Last());
         // A station's cargo leaves after the warships, so it never takes the fuel that one of them was ordered to sail with.
-        foreach (var (kind, isCargo) in new[] { (OfficeKind.Leader, false), (OfficeKind.Station, false), (OfficeKind.Fleet, false), (OfficeKind.Station, true), (OfficeKind.Person, false) })
+        // Recalls act before every sailing. They want no fuel, can bring ships into port, and are for those that sailed before.
+        foreach (var (kind, isApart) in new[] { (OfficeKind.Leader, false), (OfficeKind.Station, false), (OfficeKind.Fleet, true), (OfficeKind.Fleet, false), (OfficeKind.Station, true), (OfficeKind.Person, false) })
         {
-            var given = orders.Where(order => offices.Find(order.Issuer)!.Kind == kind && (kind != OfficeKind.Station || order.Command is SendCargo == isCargo))
+            var given = orders.Where(order => offices.Find(order.Issuer)!.Kind == kind && kind switch
+            {
+                OfficeKind.Station => order.Command is SendCargo == isApart,
+                OfficeKind.Fleet => order.Command is RecallFleet == isApart,
+                _ => true
+            })
                 .OrderBy(order => order.Issuer, StringComparer.Ordinal)
                 .ThenByDescending(order => order.InstructedBy is not null).ThenBy(order => order.Number).ToList();
-            if (kind == OfficeKind.Fleet) (state, given) = RankFleets(state, now, given, acting.Values);
+            if (kind == OfficeKind.Fleet && !isApart) (state, given) = RankFleets(state, now, given, acting.Values);
             foreach (var order in given)
             {
                 var chosen = acting[Key(state, order)];
@@ -120,11 +126,9 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>
     /// Fleets can want the same fuel. In a port of their own government they go before any guest, and priority decides, then a draw.
     /// Among the guests of a port only a draw decides. All other fleets cannot affect each other, so their identifiers may order them.
-    /// Recalls act before every sailing: they want no fuel, can bring ships into port, and are for those that sailed before.
     /// </summary>
     private (CampaignState, List<Order>) RankFleets(CampaignState state, SimTime now, List<Order> given, IEnumerable<Order> acting)
     {
-        given = [.. given.OrderBy(order => order.Command is not RecallFleet)];
         var wanted = given.Intersect(acting).GroupBy(order => order.Issuer).SelectMany(orders => Wanted(state, now, [.. orders])).ToList();
         // With enough for everyone, the sequence cannot matter.
         var scarce = wanted.GroupBy(want => want.Need.Origin)
@@ -158,23 +162,18 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             }
             ranked.AddRange(fleets.Select(id => (isGuest, id)));
         }
-        return (state, [.. given.OrderBy(order => order.Command is not RecallFleet).ThenBy(order => ranked.IndexOf((abroad.Contains(order), order.Issuer)))]);
+        return (state, [.. given.OrderBy(order => ranked.IndexOf((abroad.Contains(order), order.Issuer)))]);
     }
 
     /// <summary>
     /// What each possible order of one fleet needs. Which ships a move takes depends on the orders of the fleet that act before
-    /// it, so with a move or a stay among them each order is asked after the ones before it. A recall needs no fuel, but it can bring ships into port.
+    /// it, so with a move or a stay among them each order is asked after the ones before it.
     /// </summary>
     private IEnumerable<(Order Order, (StationId Origin, long Tonnes) Need)> Wanted(CampaignState state, SimTime now, List<Order> orders)
     {
         var hasMove = orders.Any(order => order.Command is MoveFleet or StayAt);
         foreach (var order in orders.Where(order => Refusal(state, now, order) is null))
         {
-            if (order.Command is RecallFleet recall)
-            {
-                state = state with { Fleet = state.Fleet.Recall(state.Fleet.Staying(recall.Fleet, recall.Waters, now), now) };
-                continue;
-            }
             yield return (order, Need(state, order.Command));
             if (!hasMove) continue;
             state = state with { Fleet = Depart(state, order.Command, now).Next };

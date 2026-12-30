@@ -164,14 +164,14 @@ public class StayTests
         { OrderCodes.Amount, In(B, 0), FleetPost }, { OrderCodes.Amount, In(B, -1), FleetPost }, { OrderCodes.Amount, In(B, 366), FleetPost }, { OrderCodes.Amount, In(B, int.MaxValue), FleetPost },
         { OrderCodes.NoShips, In(B, 3, C), FleetPost }, { OrderCodes.NoRoute, In(Island), FleetPost }, { OrderCodes.FuelReserve, In(B, 365), FleetPost },
         { OrderCodes.UnknownFleet, new RecallFleet(new("fl-x"), B), FleetPost }, { OrderCodes.UnknownStation, Back(new("st-x")), FleetPost },
-        { OrderCodes.NotAuthorized, Back(B), Yard }, { OrderCodes.NotStaying, Back(B), FleetPost }
+        { OrderCodes.NotAuthorized, Back(B), Yard }, { OrderCodes.NotAuthorized, Back(B), Host }, { OrderCodes.NotStaying, Back(B), FleetPost }
     };
 
     [Theory]
     [MemberData(nameof(Refusals))]
     public void Every_refusal_comes_in_the_check_and_in_the_order(string code, Command command, string office)
     {
-        foreach (var instructed in new[] { null, Leader })
+        foreach (var instructed in office == Host ? [null] : new[] { null, Leader })
         {
             var campaign = Start(World());
             Assert.Equal(code, campaign.Preview(new Order(office, 1, command) { InstructedBy = instructed }));
@@ -376,6 +376,17 @@ public class StayTests
         At(Give(Give(campaign, FleetPost, In(X, 1, X)), "po-bf", new StayAt(new("fl-b"), X, X, 1)), 2502);
         Assert.Equal((OrderCodes.FuelReserve, X), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Station));
         Assert.All(fleet.Ships, x => Assert.NotNull(campaign.State.Fleet.Escorts[x].Voyage));
+
+        // Nor does she get before them by being at sea until this minute, whichever order sends her on.
+        foreach (var on in new Command[] { new DispatchEscort(Ship, A), new MoveFleet(Own, X, A) })
+        {
+            campaign = At(Give(Start(file), FleetPost, new DispatchEscort(Ship, X)), 2500);
+            At(Give(campaign, FleetPost, In(X, 5, X)), 2600);
+            At(Give(campaign, "po-b1", new SetReserve(X, "fuel", Fuel(campaign, X) - fleet.Plan.Fuel)), 2601);
+            At(Give(Give(Give(campaign, FleetPost, Back(X)), FleetPost, on), "po-bf", new StayAt(new("fl-b"), X, X, 1)), 2602);
+            Assert.Equal((OrderCodes.FuelReserve, X), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Station));
+            Assert.All(fleet.Ships, x => Assert.NotNull(campaign.State.Fleet.Escorts[x].Voyage));
+        }
     }
 
     [Fact]
