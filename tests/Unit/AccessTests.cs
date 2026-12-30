@@ -351,6 +351,46 @@ public class AccessTests
         Assert.Equal(draws ? ["po-af", "po-cf"] : [], winners.Order());
     }
 
+    /// <summary>The port has plenty for its own two fleets, so they do not draw because of a guest whom the mark refuses.</summary>
+    [Fact]
+    public void A_guest_who_meets_the_mark_makes_nobody_else_draw()
+    {
+        var file = World(0, Ours, Theirs);
+        file = file with
+        {
+            Fleets = [.. file.Fleets, new("fl-e", "gov-b")],
+            Posts = [.. file.Posts, new("po-be", Post.FleetKind, "fl-e", null)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-b2" ? x with { Fleet = "fl-e" } : x)]
+        };
+        var campaign = Visit(Keeping(file, Fuel(Visit(file), X) - 30, null));
+        Give(Give(campaign, HostFleet, Send(Y, "sh-b1")), "po-be", Send(Y, "sh-b2"), Host);
+        At(Give(campaign, FleetPost, Send(A)), 2501);
+        Assert.Equal(OrderCodes.FuelReserve, Refusal(campaign));
+        Assert.All(new[] { "sh-b1", "sh-b2" }, x => Assert.NotNull(campaign.State.Fleet.Escorts[new(x)].Voyage));
+        Assert.Empty(campaign.State.Log.OfType<LotsDrawn>());
+    }
+
+    [Theory]
+    [InlineData("70", null)]
+    [InlineData("null", null)]
+    [InlineData("1.5", "INVALID_JSON")]
+    [InlineData("\"70\"", "INVALID_JSON")]
+    public void The_mark_is_read_from_a_file(string value, string? code)
+    {
+        var node = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/supply.json")))!["economy"]!;
+        var root = node.Root;
+        node["plan"]!["classes"]![0]!["fuelForOwnFleets"] = JsonNode.Parse(value);
+        node["stations"]![0]!["fuelForOwnFleets"] = JsonNode.Parse(value);
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(root.ToJsonString()));
+        if (code is not null)
+        {
+            Assert.Equal(code, Assert.Throws<InvalidDataException>(() => new JsonScenarioSource(allowFixture: true).Load(stream)).Message);
+            return;
+        }
+        var economy = new JsonScenarioSource(allowFixture: true).Load(stream).Details!.Economy!;
+        Assert.Equal((value == "null" ? null : 70L, value == "null" ? null : 70L), (economy.Plan.Classes[0].FuelForOwnFleets, economy.Stations[0].FuelForOwnFleets));
+    }
+
     /// <summary>The mark binds no fleet at home, and a guest who is refused learns no more than without it: the offers and the check are the same.</summary>
     [Fact]
     public void The_mark_is_seen_by_nobody()

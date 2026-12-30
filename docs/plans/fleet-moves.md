@@ -92,7 +92,7 @@ M11: 4 days × 1,440 minutes × 8 knots × 0.05 t ÷ 60 is 38.4 t, rounded up.
 Two gaps that B left. A guest who sails a minute before the fleets of the port can take all its spare fuel, because those at home only go first within one minute. Several guests can empty a port together. And nothing tells a leader that her fleet may not get away again from a port abroad.
 
 - **`fuelForOwnFleets`, in tonnes, for a class of station,** and a station can have its own figure. An order of a guest may take only what lies above it. The port's own fleets and its cargo are held back by the reserve alone, as before. The higher of the two marks holds for a guest, so they are not added up.
-- **Without the figure everything stays as it is.** It is data of the scenario. No order changes it during a campaign, which is accepted for now.
+- **Without the figure everything stays as it is.** It is data of the scenario. No order changes it during a campaign and no reading shows it, also not to the host, which is accepted for now. A mark that a port never exceeds is allowed: such a port gives guests no fuel.
 - **The refusal is `FUEL_RESERVE`, as today,** and only when she would sail. The check and the offer say nothing of it, because the port does not tell what it has.
 - **An offer says `IsReturnUnsure`** for every station of another government: what fuel she would find there is not known. It is no refusal. Offers for cargo never say it, because merchant ships do not come back on the port's fuel.
 

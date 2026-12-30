@@ -130,10 +130,11 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     private (CampaignState, List<Order>) RankFleets(CampaignState state, SimTime now, List<Order> given, IEnumerable<Order> acting)
     {
         var wanted = given.Intersect(acting).GroupBy(order => order.Issuer).SelectMany(orders => Wanted(state, now, [.. orders])).ToList();
-        // With enough for everyone, the sequence cannot matter.
-        var scarce = wanted.GroupBy(want => want.Need.Origin)
-            .Where(group => !CanTake(state, group.Key, group.Sum(want => want.Need.Tonnes), group.Any(want => IsGuest(want.Need.Origin, offices.Find(want.Order.Issuer)!.Government))))
-            .Select(group => group.Key).ToHashSet();
+        // With enough for everyone, the sequence cannot matter. What a port keeps for its own fleets makes fuel scarce for guests only.
+        var totals = wanted.GroupBy(want => want.Need.Origin).Select(group => (Origin: group.Key, Tonnes: group.Sum(want => want.Need.Tonnes))).ToList();
+        var stores = state.Stores;
+        var scarce = new[] { false, true }.ToDictionary(isGuest => isGuest,
+            isGuest => totals.Where(total => !CanTake(stores, total.Origin, total.Tonnes, isGuest)).Select(total => total.Origin).ToHashSet());
         // An order that leaves a port abroad cannot take the ships of one that leaves a port at home, so the two may change places.
         // Two that leave the same port may not, also if the second of them is going to be refused.
         var abroad = given.Where(order => Leaves(state, order.Command) is { } port && state.Stores.Stations.ContainsKey(port)
@@ -145,7 +146,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         {
             var fleets = equals.Select(x => x.Issuer).ToList();
             var isGuest = equals.Key.IsGuest;
-            if (scarce.Any(origin => wanted.Where(want => want.Need.Origin == origin && abroad.Contains(want.Order) == isGuest && fleets.Contains(want.Order.Issuer))
+            if (scarce[isGuest].Any(origin => wanted.Where(want => want.Need.Origin == origin && abroad.Contains(want.Order) == isGuest && fleets.Contains(want.Order.Issuer))
                 .Select(want => want.Order.Issuer).Distinct().Count() > 1))
             {
                 // An order that is refused anyway takes no fuel, so it goes first and has no part in the draw.
@@ -380,13 +381,13 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         // It is asked when she sails. Whoever is under way lands, and may always come home from there.
         var government = offices.GovernmentOf(state.Fleet.FleetOf(first));
         if (!state.Agreements.Admits(offices.GovernmentOf(destination), government)) return OrderCodes.ForeignDestination;
-        return CanTake(state, origin, tonnes, IsGuest(origin, government)) ? null : OrderCodes.FuelReserve;
+        return CanTake(state.Stores, origin, tonnes, IsGuest(origin, government)) ? null : OrderCodes.FuelReserve;
     }
 
     private bool IsGuest(StationId station, string government) => offices.GovernmentOf(station) != government;
 
-    private static bool CanTake(CampaignState state, StationId station, long tonnes, bool isGuest) =>
-        isGuest ? state.Stores.CanReleaseToGuest(station, tonnes) : state.Stores.CanRelease(station, tonnes);
+    private static bool CanTake(Stores stores, StationId station, long tonnes, bool isGuest) =>
+        isGuest ? stores.CanReleaseToGuest(station, tonnes) : stores.CanRelease(station, tonnes);
 
     private string? Unknown(CampaignState state, string? office, Command command) => command switch
     {
