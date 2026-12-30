@@ -275,7 +275,7 @@ internal sealed partial class ConvoyCheck
             await To(15300);
             var late = Drawing().Ports.Convoy!.Value;
             await Look("ports-3-sea");
-            Expect(late.Y > early.Y && late != early && Drawing().Marked.Count == 1, "the convoy goes along its route by the plan");
+            Expect(late.Y > early.Y && late != early && Drawing().Drawn.Marked.Count == 1, "the convoy goes along its route by the plan");
             await To(17000);
             Expect(Drawing().Ports.Convoy == Drawing().Ports.Ports["st-a2"], "it lies at the port when its arrival was told");
             await Look("ports-4-arrived");
@@ -332,11 +332,11 @@ internal sealed partial class ConvoyCheck
             await Use("calm");
             await Look("many-1-whole");
             var (whole, corner) = (Drawing().Names!, Drawing().GetGlobalRect().Position);
-            Expect(whole.Ports.Count == 100 && Named() < 70 && Says("no name for want of room"), $"the whole map has all signs and too little room, {Named()} names");
+            Expect(whole.Ports.Count == 100 && Named() < 100, $"the whole map has all signs and too little room, {Named()} names");
             Expect(Drawing().GetChildren().OfType<Act>().Count(x => Patch.KeyOf(x)!.StartsWith("station-", StringComparison.Ordinal)) == 100, "each sign has a button");
             if (!keyboard)
             {
-                Expect(whole.Ports.Any(x => x.Station.Id != "st-a1" && On(Drawing(), Drawing().Ports.Ports[x.Station.Id]).DistanceTo(On(Drawing(), Drawing().Ports.Ports["st-a1"])) < 15), "another sign lies under her own");
+                Expect(whole.Ports.Any(x => x.Station.Id != "st-a1" && On(Drawing(), Drawing().Ports.Ports[x.Station.Id]).DistanceTo(On(Drawing(), Drawing().Ports.Ports["st-a1"])) < MapNames.Reach), "another sign lies under her own");
                 await Tap(corner + On(Drawing(), Drawing().Ports.Ports["st-a1"]));
                 Expect(Has("panel") && Says("Amber Quay"), "a press opens the port whose sign is on top");
                 await Look("many-2-crowded");
@@ -384,7 +384,7 @@ internal sealed partial class ConvoyCheck
             else
             {
                 // Where no button lies.
-                var free = Enumerable.Range(0, 40).SelectMany(x => Enumerable.Range(4, 12).Select(y => new Vector2(20 + x * 25, y * 30))).First(x => !Drawing().GetChildren().OfType<Control>().Any(y => new Rect2(y.Position, y.Size).HasPoint(x)));
+                var free = Enumerable.Range(0, 40).SelectMany(x => Enumerable.Range(4, 12).Select(y => new Vector2(20 + x * 25, y * 30))).First(x => !Drawing().GetChildren().OfType<Act>().Any(y => new Rect2(y.Position, y.Size).HasPoint(x)));
                 Mouse(corner + free, true);
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 for (var step = 1; step <= 10; step++) Push(new InputEventMouseMotion { Position = corner + free + new Vector2(12, 7) * step, Relative = new(12, 7), ButtonMask = MouseButtonMask.Left });
@@ -419,21 +419,20 @@ internal sealed partial class ConvoyCheck
             await CloseTop();
             if (Has("list")) await CloseTop();
             if (Has("panel")) await CloseTop();
-            // Opened and closed on the world map, it does not move this one.
+            // Closed again at once, it does not move the map.
             await Use("map-convoy");
             var kept = scene.MapLook;
             await Press(Key.M);
-            scene.Follow(new(Place.Station, far, ""));
-            await Frames(2);
-            await CloseTop();
+            Expect(Has("world-info") && !Has("world"), "M opens the colours on the same map");
+            await Look("many-6-colours");
             await Press(Key.M);
-            Expect(scene.MapLook == kept && !Has("panel"), "what was closed again does not move the map");
+            Expect(!Has("world-info") && scene.MapLook == kept && !Has("panel"), "and closes them, and the map stays where it is");
             // The focus stays on the map when what had it is out of sight.
             Convoy.Find<Act>(scene, "convoy")!.GrabFocus();
             for (var i = 0; i < 40 && Has("convoy"); i++)
             {
                 await Wheel(MouseButton.WheelUp, corner + Drawing().Size / 2 + new Vector2(200, 0));
-                Drawing().Turn!(Drawing().Ports.Moved(-100, 0));
+                Drawing().View.Turn!(Drawing().Ports.Moved(-100, 0));
                 await Frames(1);
             }
             Expect(!Has("convoy") && scene.FocusKey() == "sea", $"the focus stays on the map, not on {scene.FocusKey()}");

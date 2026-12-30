@@ -32,7 +32,23 @@ public sealed record ConvoyMark(string Id, string Name, string From, string To, 
     public bool IsAtSea => Port is null;
 }
 /// <param name="Convoy">Null for a scenario without one.</param>
-public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark? Convoy);
+public sealed record MapScreen(IReadOnlyList<StationMark> Stations, IReadOnlyList<RouteMark> Routes, ConvoyMark? Convoy)
+{
+    /// <summary>What merchant ships carry now, for all that the leader was told.</summary>
+    public IReadOnlyList<CargoMark> Cargo { get; init; } = [];
+}
+
+/// <summary>A cargo that sailed and of whose landing nothing was told yet.</summary>
+/// <param name="Way">The stations of its way, both ends included.</param>
+/// <param name="Due">When it lands by the plan she was told.</param>
+public sealed record CargoMark(string Id, IReadOnlyList<string> Way, SimTime Sailed, SimTime Due)
+{
+    /// <summary>The page of the day on which it sailed.</summary>
+    public Link Link => new(Place.Cargo, CargoDays.IdOf(CargoDays.DayOf(Sailed)), "");
+
+    /// <summary>How much of the way lies behind it by that plan, from 0 to 1. Nobody has told where it is.</summary>
+    public double Share(SimTime now) => Due.Minutes <= Sailed.Minutes ? 1 : Math.Clamp((double)(now.Minutes - Sailed.Minutes) / (Due.Minutes - Sailed.Minutes), 0, 1);
+}
 
 /// <param name="Portrait">Only on an officer's page. The first three lines stand beside it.</param>
 public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false, Portrait? Portrait = null);

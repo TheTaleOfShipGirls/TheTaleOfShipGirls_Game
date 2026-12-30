@@ -11,6 +11,8 @@ public class MapNamesTests
     private static readonly Box Tools = new(Wide - 330, Top, 318, 32);
     private static readonly (double Latitude, double Longitude)[] Places = [.. Invent()];
     private static readonly WorldChart World = Chart(Places);
+    /// <summary>Some lie at a port, so that not all find room.</summary>
+    private static readonly (string, ChartPoint)[] Lands = [.. World.Stations.Where((_, index) => index % 7 == 0).Select(x => ($"Nation of {x.Id}", x.Point))];
     private static readonly MapScreen Run = Screen(Places.Length);
 
     private static IEnumerable<(double, double)> Invent()
@@ -39,7 +41,7 @@ public class MapNamesTests
 
     private static PortMap Map(MapLook? look = null, double width = Wide, double height = High) => new(Run, World, width, height, look);
 
-    private static MapNames Names(PortMap map, MapScreen? run = null) => new(run ?? Run, map, Top, Bottom, [Tools], x => $"{x.Name}\nNation", "Convoy", Button, x => x.Length * 7);
+    private static MapNames Names(PortMap map, MapScreen? run = null) => new(run ?? Run, map, Top, Bottom, [Tools], x => $"{x.Name}\nNation", "Convoy", Button, Text, Lands);
 
     /// <summary>About what the letters of the window take.</summary>
     private static (double, double) Button(string text)
@@ -48,7 +50,15 @@ public class MapNamesTests
         return (Math.Max(32, lines.Max(x => x.Length) * 8.5 + 18), Math.Max(32, lines.Length * 25 + 8));
     }
 
+    private static (double, double) Text(string text)
+    {
+        var lines = text.Split('\n');
+        return (lines.Max(x => x.Length) * 7 + 4, lines.Length * 19);
+    }
+
     private static (double X, double Y) Pixel(PortMap map, string id) => (map.Ports[id].X * map.Width, map.Ports[id].Y * map.Height);
+
+    private static Box Around(PortMap map, string id, double half) => new(Pixel(map, id).X - half, Pixel(map, id).Y - half, 2 * half, 2 * half);
 
     private static IEnumerable<PortMap> Views(int count)
     {
@@ -87,19 +97,19 @@ public class MapNamesTests
         foreach (var places in new[] { new[] { (60.0, 0.0), (-50.0, 5.0) }, [(5.0, -60.0), (0.0, 80.0)] })
         {
             var run = Screen(2);
-            Assert.Equal(2, new MapNames(run, new(run, Chart(places), width, High), Top, Bottom, [Tools with { X = width - 330 }], x => x.Name, "Convoy", Button, x => x.Length * 7).Ports.Count);
+            Assert.Equal(2, new MapNames(run, new(run, Chart(places), width, High), Top, Bottom, [Tools with { X = width - 330 }], x => x.Name, "Convoy", Button, Text).Ports.Count);
         }
     }
 
     [Fact]
     public void Nothing_lies_on_anything_in_any_view()
     {
-        var (free, over) = (false, false);
+        var (free, over, placed) = (false, false, 0);
         // At sea, and in each port.
         foreach (var (map, run) in Views(200).Prepend(Map()).Select(x => (x, Run)).Concat(Run.Stations.Select(x => Screen(100, x.Id)).Select(x => (new PortMap(x, World, Wide, High), x))))
         {
             var names = Names(map, run);
-            var signs = names.Ports.Select(x => (x.Station.Id, Box: new Box(Pixel(map, x.Station.Id).X - 19, Pixel(map, x.Station.Id).Y - 19, 38, 38))).ToList();
+            var signs = names.Ports.Select(x => (x.Station.Id, Box: Around(map, x.Station.Id, map.Radius + 1))).ToList();
             var texts = names.Ports.Where(x => x.Text != "").Select(x => (x.Station.Id, x.Box)).ToList();
             Assert.Equal(100, names.Ports.Count + names.Outside);
             var miles = names.Miles.Select(x => new Box(x.X, x.Y - 14, x.Text.Length * 7, 20)).ToList();
@@ -113,6 +123,8 @@ public class MapNamesTests
                 if (!run.Convoy!.IsAtSea) Assert.DoesNotContain(texts, x => x.Box.Meets(convoy));
                 (free, over) = (free || !isOver, over || isOver);
             }
+            placed += names.Nations.Count;
+            texts.AddRange(names.Nations.Select(x => (x.Name, x.Box)));
             for (var index = 0; index < texts.Count; index++)
             {
                 var (id, box) = texts[index];
@@ -120,9 +132,10 @@ public class MapNamesTests
                 Assert.DoesNotContain(texts.Skip(index + 1), x => x.Box.Meets(box));
                 Assert.DoesNotContain(signs, x => x.Box.Meets(box));
             }
-            Assert.All(signs, x => Assert.True(x.Box.X >= 0 && x.Box.X + 38 <= Wide && x.Box.Y >= Top && x.Box.Y + 38 <= Bottom && !x.Box.Meets(Tools), $"the sign of {x.Id} can be pressed"));
+            Assert.All(signs.Select(x => (x.Id, Box: Around(map, x.Id, MapNames.Reach))), x => Assert.True(x.Box.X >= 0 && x.Box.X + 32 <= Wide && x.Box.Y >= Top && x.Box.Y + 32 <= Bottom && !x.Box.Meets(Tools), $"the sign of {x.Id} can be pressed"));
         }
         Assert.True(free && over, "the convoy was seen with room and without");
+        Assert.True(placed > 200, $"nations had names, {placed} in all views");
     }
 
     [Fact]
@@ -130,15 +143,18 @@ public class MapNamesTests
     {
         // Hers is first in the list and is drawn last. The three lie 10 pixels from each other.
         var run = Screen(3);
-        var names = new MapNames(run, new(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]), Wide, High), Top, Bottom, [], x => x.Name, "Convoy", Button, x => 1);
+        var names = new MapNames(run, new(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]), Wide, High), Top, Bottom, [], x => x.Name, "Convoy", Button, _ => (1, 1));
         var at = new PortMap(run, Chart([(0, 10), (0, 10.05), (0, 10.1)]), Wide, High);
         var (x, y) = Pixel(at, "p0");
 
         Assert.Equal(["p1", "p2", "p0"], names.Signs.Select(x => x.Station.Id));
-        Assert.Equal("p0", names.SignAt(x + 10, y)!.Id);
-        Assert.Equal("p2", names.SignAt(x + 17, y)!.Id);
-        Assert.Equal("p0", names.SignAt(x - 18, y)!.Id);
-        Assert.Null(names.SignAt(x - 20, y));
+        Assert.Equal("p0", names.PortAt(x + 8, y)!.Value.Station.Id);
+        Assert.Equal("p1", names.PortAt(x + 10, y)!.Value.Station.Id);
+        Assert.Equal("p2", names.PortAt(x + 17, y)!.Value.Station.Id);
+        // Beside the sign, because a small one would be hard to hit.
+        Assert.Equal("p0", names.PortAt(x - 15, y)!.Value.Station.Id);
+        Assert.Equal((0, 15), (names.PortAt(x, y)!.Value.Far, names.PortAt(x - 15, y)!.Value.Far));
+        Assert.Null(names.PortAt(x - 17, y));
     }
 
     [Fact]
@@ -148,7 +164,7 @@ public class MapNamesTests
         var places = Enumerable.Range(0, 7).Select(x => (Math.Round(3 - 0.15 * x, 2), 10.0)).ToArray();
         MapNames Column(int own) => Of(new MapScreen([.. Enumerable.Range(0, 7).Select(x => new StationMark($"p{x}", $"Port {x}", "Nation", 'A', x == own, null, null, null))], [], new("cv", "Convoy", "p0", "p6", "", 0, null, 0)));
         // As near as the map goes, it is 30 pixels from one to the next.
-        MapNames Of(MapScreen run) => new(run, new(run, Chart(places), Wide, High), Top, Bottom, [], x => x.Name, "Convoy", _ => (400, 100), _ => 1000);
+        MapNames Of(MapScreen run) => new(run, new(run, Chart(places), Wide, High), Top, Bottom, [], x => x.Name, "Convoy", _ => (400, 100), _ => (400, 100));
         // Each name is as high as three ports and there are two sides, so some have none.
         Assert.InRange(Column(-1).Ports.Count(x => x.Text != ""), 1, 6);
         foreach (var own in Enumerable.Range(0, 7)) Assert.NotEqual("", Column(own).Ports.Single(x => x.Station.IsYours).Text);
@@ -179,9 +195,9 @@ public class MapNamesTests
             var map = Map(near.Moved(x, y));
             var (west, east, north, south) = (map.Ports.Values.Min(p => p.X) * Wide, map.Ports.Values.Max(p => p.X) * Wide, map.Ports.Values.Min(p => p.Y) * High, map.Ports.Values.Max(p => p.Y) * High);
             // The margins of the whole map grow with it, so the last port is never at the very edge.
-            Assert.True(x <= 0 || west is > 500 and < Wide - 200, $"{west}");
-            Assert.True(x >= 0 || east is > 200 and < Wide - 500, $"{east}");
-            Assert.True(y <= 0 || north is > 500 and < 1200, $"{north}");
+            Assert.True(x <= 0 || west is > 200 and < Wide - 200, $"{west}");
+            Assert.True(x >= 0 || east is > 200 and < Wide - 200, $"{east}");
+            Assert.True(y <= 0 || north is > 400 and < 1200, $"{north}");
             Assert.True(y >= 0 || south is > High - 1200 and < High - 450, $"{south}");
         }
         Assert.Null(Map().Moved(50, 50));

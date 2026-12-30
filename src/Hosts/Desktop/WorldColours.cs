@@ -16,6 +16,7 @@ internal sealed class WorldColours
     /// <summary>A view shows at most one turn, and its middle lies between 0 and 360 degrees.</summary>
     private const int FromX = -WorldChart.Turn / 2, ToX = WorldChart.Turn * 3 / 2;
     public static readonly Color Ground = new("5b6b52");
+    private static readonly Color CoastLine = new(Look.Haze, 0.45f);
     private static readonly Vector2[] Nothing = [];
     private readonly WorldChart chart;
     private readonly int rows;
@@ -24,6 +25,8 @@ internal sealed class WorldColours
     public ArrayMesh Land { get; }
     /// <summary>The zones, each in its colour. It lies under the land.</summary>
     public ArrayMesh Sea { get; }
+    /// <summary>Where land meets water, as thin lines.</summary>
+    public ArrayMesh Coast { get; }
     public Texture2D Holders { get; }
 
     public WorldColours(WorldChart chart)
@@ -34,7 +37,7 @@ internal sealed class WorldColours
         List<(Vector2[] Outline, Color Color)> zones = [.. chart.Zones.Select(x => (Points(x.Outline), OfZone(x)))];
         // Where two zones overlap the first one counts, so it is painted last.
         zones.Reverse();
-        var (sea, land) = (new Shapes(), new Shapes());
+        var (sea, land, coast) = (new Shapes(), new Shapes(), new Shapes(Godot.Mesh.PrimitiveType.Lines));
         foreach (var (outline, color) in zones) sea.Add(Triangles(outline), color, White);
         for (var index = 0; index < chart.Land.Count; index++)
         {
@@ -52,7 +55,35 @@ internal sealed class WorldColours
                 for (var turn = -MostTurns; turn <= MostTurns; turn++)
                     foreach (var part in Geometry2D.IntersectPolygons(outline, zone.Select(x => x + new Vector2(turn * WorldChart.Turn, 0)).ToArray())) land.Add(Triangles(part), color, White);
         }
-        (Land, Sea) = (land.Mesh(), sea.Mesh());
+        foreach (var (from, to) in chart.Coast()) coast.Add([.. Points([from, to])], CoastLine, White);
+        (Land, Sea, Coast) = (land.Mesh(), sea.Mesh(), coast.Mesh());
+    }
+
+    /// <summary>Draws the world on a control of this size that reads pictures without smoothing and repeats them.</summary>
+    /// <param name="origin">The pixel of the upper edge at 0 degrees.</param>
+    /// <param name="scale">Pixels for a degree.</param>
+    /// <returns>The corners of the triangles of land, so that a check can tell an empty map from a full one.</returns>
+    public int Draw(CanvasItem on, Vector2 origin, float scale, Vector2 size)
+    {
+        // The shapes reach half a turn beyond the one from 0 to 360 degrees. A view that is a little wider needs them twice.
+        var (west, east) = (-origin.X / scale, (size.X - origin.X) / scale);
+        var middle = Mathf.FloorToInt((west + east) / 2 / WorldChart.Turn);
+        List<int> turns = [middle];
+        if (west < middle * WorldChart.Turn + FromX) turns.Insert(0, middle - 1);
+        if (east > middle * WorldChart.Turn + ToX) turns.Insert(0, middle + 1);
+        foreach (var shapes in new[] { Sea, Land, Coast })
+            foreach (var turn in turns)
+            {
+                if (shapes.GetSurfaceCount() == 0) continue;
+                on.DrawSetTransform(origin + new Vector2(turn * WorldChart.Turn * scale, 0), 0, new Vector2(scale, scale));
+                on.DrawMesh(shapes, Holders);
+            }
+        on.DrawSetTransform(Vector2.Zero);
+        // What lies beyond the edges of the view is not part of the map.
+        var bottom = origin.Y + (float)chart.Height * scale;
+        if (origin.Y > 0) on.DrawRect(new(0, 0, size.X, origin.Y), Look.Shore);
+        if (bottom < size.Y) on.DrawRect(new(0, bottom, size.X, size.Y - bottom), Look.Shore);
+        return Land.GetSurfaceCount() > 0 ? Land.SurfaceGetArrayLen(0) : 0;
     }
 
     public static Color OfLand(int nation) => Ground.Lerp(Globe.ColorOf(nation), 0.55f).Darkened(0.2f);
@@ -83,7 +114,7 @@ internal sealed class WorldColours
     private static List<Vector2> Simple(Vector2[] outline) => [.. Geometry2D.TriangulatePolygon(outline).Select(corner => outline[corner]).Chunk(3)
         .Where(x => Math.Abs((x[1] - x[0]).Cross(x[2] - x[0])) > 1e-6f).SelectMany(x => x)];
 
-    private sealed class Shapes
+    private sealed class Shapes(Godot.Mesh.PrimitiveType kind = Godot.Mesh.PrimitiveType.Triangles)
     {
         private readonly List<Vector2> points = [], places = [];
         private readonly List<Color> colors = [];
@@ -110,7 +141,7 @@ internal sealed class WorldColours
             arrays[(int)Godot.Mesh.ArrayType.Vertex] = points.ToArray();
             arrays[(int)Godot.Mesh.ArrayType.Color] = colors.ToArray();
             arrays[(int)Godot.Mesh.ArrayType.TexUV] = places.ToArray();
-            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays, flags: Godot.Mesh.ArrayFormat.FlagUse2DVertices);
+            mesh.AddSurfaceFromArrays(kind, arrays, flags: Godot.Mesh.ArrayFormat.FlagUse2DVertices);
             return mesh;
         }
     }

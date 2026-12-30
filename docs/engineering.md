@@ -60,6 +60,16 @@ Part B of the plan for [moving fleets](plans/fleet-moves.md), see [ADR-0015](adr
 - **Added to the plan:** who goes first when fuel is short. The port's own fleets do, and a draw decides among guests.
 - **One source test** now holds that only the rules of supply write stocks.
 
+## 2026-12-29 · One map with the land under the ports
+
+The owner ran a scenario of their own and saw ports without a world, large signs, and nothing that moved. See the [plan](plans/one-map.md).
+
+- **The land was on another map behind a key.** A run on the player's own world now has one map: land, coasts, holders, home waters, ports, routes and cargo. `M` opens the list of colours on it.
+- **A cargo is shown where its plan has it,** between the minute it sailed and the minute it is due, both of which the leader was told. An earlier design gave cargo at sea no place.
+- **The coast was drawn where no land is seen.** The file lays water over land, and each outline got its line, also under water. Now a line is drawn only where land meets water.
+- **Names were laid out anew with every cargo.** They stay now until something that is written on the map changes. The land is drawn again only when the view changes.
+- **Next:** this is the first part of a new window frame, in which the map lies under everything and lists and pages float on it.
+
 ## 2026-12-29 · A finished hull becomes a ship
 
 Part C of the [station orders](plans/yard-orders.md), see the plan for [new ships](plans/new-ships.md) and [ADR-0014](adr/0014-ships-that-a-yard-builds.md).
@@ -77,6 +87,14 @@ In a scenario of the player's own, `C` lists what merchant ships carried, see it
 
 - **A day that is cut came back with too few cargoes.** The core keeps the report of a cargo that is still at sea when it cuts the rest of that day. The list now leaves out every day before the first that is kept. The review found it.
 - **An open page vanished with its day** and left an empty strip beside the map. It now says that the day is no longer on record.
+
+## 2026-12-29 · A check says which commit it checked
+
+A folder that was used again still held an old commit, so its check passed for the wrong one. Nothing in the output said so.
+
+- **The gate reads the commit from the folder after the check** and is off if it is not the head of the pull request, or if the check changed a file of it. The folder was new each time already.
+- **The head has to be the same in two answers of GitHub,** the pull request and its branch. If they differ, the gate stops.
+- **`tools/check.sh` names its commit first and last,** with the number of files that differ from it, for those who run it by hand. It fails if the folder went to another commit meanwhile.
 
 ## 2026-12-29 · Whole checks take turns
 

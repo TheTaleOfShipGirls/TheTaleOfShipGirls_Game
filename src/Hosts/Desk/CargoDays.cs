@@ -8,18 +8,22 @@ internal sealed class CargoDays(Story story, IReadOnlyDictionary<string, GoodRea
 {
     private const string Day = "day-";
     private readonly ILookup<long, Report> days = story.Told.Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived)
-        .ToLookup(x => x.Time.Minutes / SimTime.MinutesPerDay + 1);
+        .ToLookup(x => DayOf(x.Time));
+    private IReadOnlyList<ListRow>? rows;
     private IEnumerable<IGrouping<long, Report>> Kept => days.Where(x => x.Key >= from);
+
+    public static long DayOf(SimTime time) => time.Minutes / SimTime.MinutesPerDay + 1;
+    public static string IdOf(long day) => $"{Day}{day}";
 
     public int Count => Kept.Count();
 
-    /// <summary>The newest day first.</summary>
-    public IReadOnlyList<ListRow> Rows() => [.. Kept.OrderByDescending(x => x.Key).Select(day =>
+    /// <summary>The newest day first. Written once, because the newest one stands on the map all the time.</summary>
+    public IReadOnlyList<ListRow> Rows() => rows ??= [.. Kept.OrderByDescending(x => x.Key).Select(day =>
     {
         var (sailed, ordered) = (day.Count(x => x.Kind == EventKind.CargoSailed), day.Count(IsOrdered));
         var landed = day.Count() - sailed;
         var text = sailed == 0 ? $"{Words.Count(landed, "cargo", "cargoes")} landed." : $"{Words.Count(sailed, "cargo", "cargoes")} sailed{(ordered > 0 ? $" ({ordered} by order)" : "")}{(landed > 0 ? $", {landed} landed" : "")}.";
-        return new ListRow($"cargo-{day.Key}", $"Day {day.Key}", text, [new("Open", new(Place.Cargo, $"{Day}{day.Key}", ""))]);
+        return new ListRow($"cargo-{day.Key}", $"Day {day.Key}", text, [new("Open", new(Place.Cargo, IdOf(day.Key), ""))]);
     })];
 
     /// <returns>Null for what is no day with cargo. A page can be open when its day is cut, and then it says so.</returns>

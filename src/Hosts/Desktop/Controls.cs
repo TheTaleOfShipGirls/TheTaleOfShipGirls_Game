@@ -117,8 +117,9 @@ internal static class Patch
                 continue;
             }
             if (same.GetIndex() != index) shown.MoveChild(same, index);
-            if (next is Sea { IsAsShown: true })
+            if (next is Sea { OnlyTime: { } now })
             {
+                ((Sea)same).Sail(now);
                 next.Free();
                 continue;
             }
@@ -178,7 +179,10 @@ internal static class Patch
                 old.Nation = sign.Nation;
                 break;
             case (Sea old, Sea sea):
-                old.Show(sea.Map, sea.Ports, sea.Names, sea.Turn, sea.Open);
+                old.Show(sea.View);
+                break;
+            case (PortSign old, PortSign sign):
+                old.Take(sign);
                 break;
         }
     }

@@ -77,6 +77,25 @@ public sealed class WorldChart
 
     public bool IsLand(ChartPoint at) => Land.LastOrDefault(x => x.Holds(at))?.IsLand == true;
 
+    /// <summary>
+    /// Every piece of an outline at which land is seen on one side and water on the other. The file lays land and water over
+    /// each other, and the outline of what is covered, or lies on its own kind, is no coast.
+    /// </summary>
+    public IEnumerable<(ChartPoint From, ChartPoint To)> Coast()
+    {
+        for (var index = 0; index < Land.Count; index++)
+        {
+            var (isLand, outline) = Land[index];
+            for (var corner = 0; corner < outline.Count; corner++)
+            {
+                var (from, to) = (outline[corner], outline[(corner + 1) % outline.Count]);
+                ChartPoint middle = new((from.X + to.X) / 2, (from.Y + to.Y) / 2);
+                if (Enumerable.Range(index + 1, Land.Count - index - 1).Any(x => Land[x].Holds(middle))) continue;
+                if ((Enumerable.Range(1, index).Select(x => Land[index - x]).FirstOrDefault(x => x.Holds(middle))?.IsLand ?? false) != isLand) yield return (from, to);
+            }
+        }
+    }
+
     /// <summary>In degrees, north positive.</summary>
     public double LatitudeOf(ChartPoint at) => Degrees(2.5 * (Math.Atan(Math.Exp(0.8 * Radians(top - at.Y))) - Math.PI / 4));
     public ChartPoint PlaceOf(double latitude, double longitude) => new(longitude, top - Miller(latitude));
@@ -104,6 +123,16 @@ public sealed class WorldChart
         }
         return way[^1];
     }
+
+    /// <summary>The way past several stations. Null if one of them is missing.</summary>
+    public Track? Track(IReadOnlyList<string> stops)
+    {
+        if (stops.Count < 2 || !stops.All(places.ContainsKey)) return null;
+        List<GeoPoint> line = [places[stops[0]], .. stops.Zip(stops.Skip(1)).SelectMany(x => Line(x.First, x.Second).Skip(1))];
+        return new(Flat(line), [.. line.Zip(line.Skip(1), Angle)]);
+    }
+
+    public bool HasStation(string id) => places.ContainsKey(id);
 
     /// <summary>How far apart two places are on the drawing, the short way round.</summary>
     public static double Distance(ChartPoint a, ChartPoint b)

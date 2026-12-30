@@ -17,6 +17,10 @@ public partial class Convoy
     /// <summary>Which world is loaded, and from where.</summary>
     private string worldNote = "";
     private bool showsWorld;
+    /// <summary>On the map of a run that lies on the player's world: whether the box with the colours is open, and what was pressed there.</summary>
+    private bool showsColours;
+    private ChartPoint? chosen;
+    private bool? liesOnWorld;
 
     internal Globe? World => globe;
 
@@ -81,9 +85,21 @@ public partial class Convoy
         Focus("world");
     }
 
+    /// <summary>The run's own map has the world under it, so there is no second one to turn to.</summary>
+    private bool LiesOnWorld => liesOnWorld ??= ownChart is { } chart && Run!.Map.Stations.Any(x => chart.HasStation(x.Id));
+
+    private Act WorldButton() => LiesOnWorld ? Press("world-button", "Colours (M)", ToggleWorld, showsColours ? "DarkChosen" : "Dark")
+        : Press("world-button", "World (M)", ToggleWorld, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null);
+
     private void ToggleWorld()
     {
         if (globe is null) return;
+        if (LiesOnWorld)
+        {
+            (showsColours, chosen) = (!showsColours, null);
+            Refresh();
+            return;
+        }
         showsWorld = !showsWorld;
         if (showsWorld && Pin() is { } pin) globe.GoTo(pin.At);
         Refresh();
@@ -120,22 +136,7 @@ public partial class Convoy
             Press("world-next", "Next station", () => View(x => x.Next()), "Dark"),
             pin is null ? null : Press("world-convoy", "Show the convoy", () => View(x => x.GoTo(pin.At)), "Dark")).Keyed("world-tools").At(0, 1, 0, 1, 12, -12, 12, -12);
         tools.GrowVertical = GrowDirection.Begin;
-        var info = new VBoxContainer();
-        if (globe!.Station is { } station)
-            info.With(Say(station.Name, "Heading"), Fields([new("Holder", globe.Chart.Nations[station.Nation]), new("Waters", station.Zone)], 60));
-        else if (globe.Zone is { } zone) info.With(Say(zone.Name, "Heading"), Say(globe.Chart.Holders.HomeOf(zone.Id) is { } home
-            ? $"Home waters of {globe.Chart.Nations[home]}. No other nation has stations here." : "A sea zone. Home waters of nobody."), Say("Nobody has reported who controls it.", "Quiet"));
-        else if (globe.Owner is { } owner) info.With(Say($"Land of {globe.Chart.Nations[owner.Nation]}", "Heading"), Say($"It goes with {owner.Name}."));
-        else if (globe.IsLand) info.With(Say(globe.Chart.Holders.HasLand ? "Land of nobody" : "Land", "Heading"), Say(globe.Chart.Holders.HasLand ? "It goes with no station." : "This file does not say whose it is."));
-        else info.AddChild(Say("Press a station, land or a sea zone. Drag the map to move it, and use the wheel or + and − to zoom."));
-        if (Desk is not null && pin is null) info.AddChild(Say("This world does not have the convoy's stations.", "Quiet"));
-        var nations = new VBoxContainer().Wide();
-        nations.AddThemeConstantOverride("separation", 0);
-        for (var index = 0; index < globe.Chart.Nations.Count; index++)
-            nations.AddChild(Row(new NationSign { Nation = index }, Say(globe.Chart.Nations[index], wraps: false)));
-        info.With(Say(globe.Chart.Holders.HasLand ? "Station, land and home waters by holder" : "Station and home waters by holder. This file does not say whose the land is.", "Quiet"), new Scroll { Highest = 250 }.Keyed("world-nations").Wide().With(nations));
-        var box = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("world-info").With(info).At(1, 1, 1, 1, -InfoWidth - 12, -12, -12, -12);
-        box.GrowVertical = GrowDirection.Begin;
+        var box = InfoBox(globe!.Station, globe.Zone, globe.IsLand, globe.Owner, -12, pin is null ? "This world does not have the convoy's stations." : null);
         var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, Run is null ? 0 : RailWidth, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);
         if (view.Window is not null || view.HasSide) whole.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return whole;
@@ -145,5 +146,43 @@ public partial class Convoy
             change(globe!);
             Refresh();
         }
+    }
+
+    private void Choose(ChartPoint place)
+    {
+        (chosen, showsColours) = (place, true);
+        Refresh();
+    }
+
+    /// <summary>Over the map of a run: what was pressed there, and which colour is whose.</summary>
+    private Control ColoursBox()
+    {
+        var chart = ownChart!;
+        var box = InfoBox(null, chosen is { } at ? chart.ZoneAt(at) : null, chosen is { } on && chart.IsLand(on), chosen is { } place ? chart.Holders.LandAt(place) : null, -Sea.NotesHeight - 12, null);
+        (box.OffsetLeft, box.OffsetRight) = view.Panel is null ? (box.OffsetLeft, box.OffsetRight) : (box.OffsetLeft - PanelWidth, box.OffsetRight - PanelWidth);
+        if (view.Window is not null || view.HasSide) box.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        return box;
+    }
+
+    /// <summary>What is selected, and the colours of all nations.</summary>
+    private PanelContainer InfoBox(ChartStation? station, ChartZone? zone, bool isLand, ChartStation? owner, float bottom, string? note)
+    {
+        var info = new VBoxContainer();
+        if (station is not null)
+            info.With(Say(station.Name, "Heading"), Fields([new("Holder", globe!.Chart.Nations[station.Nation]), new("Waters", station.Zone)], 60));
+        else if (zone is not null) info.With(Say(zone.Name, "Heading"), Say(globe!.Chart.Holders.HomeOf(zone.Id) is { } home
+            ? $"Home waters of {globe.Chart.Nations[home]}. No other nation has stations here." : "A sea zone. Home waters of nobody."), Say("Nobody has reported who controls it.", "Quiet"));
+        else if (owner is not null) info.With(Say($"Land of {globe!.Chart.Nations[owner.Nation]}", "Heading"), Say($"It goes with {owner.Name}."));
+        else if (isLand) info.With(Say(globe!.Chart.Holders.HasLand ? "Land of nobody" : "Land", "Heading"), Say(globe.Chart.Holders.HasLand ? "It goes with no station." : "This file does not say whose it is."));
+        else info.AddChild(Say("Press a station, land or a sea zone. Drag the map to move it, and use the wheel or + and − to zoom."));
+        if (Desk is not null && note is not null) info.AddChild(Say(note, "Quiet"));
+        var nations = new VBoxContainer().Wide();
+        nations.AddThemeConstantOverride("separation", 0);
+        for (var index = 0; index < globe!.Chart.Nations.Count; index++)
+            nations.AddChild(Row(new NationSign { Nation = index }, Say(globe.Chart.Nations[index], wraps: false)));
+        info.With(Say(globe.Chart.Holders.HasLand ? "Station, land and home waters by holder" : "Station and home waters by holder. This file does not say whose the land is.", "Quiet"), new Scroll { Highest = 250 }.Keyed("world-nations").Wide().With(nations));
+        var box = new PanelContainer { ThemeTypeVariation = "Sheet" }.Keyed("world-info").With(info).At(1, 1, 1, 1, -InfoWidth - 12, bottom, -12, bottom);
+        box.GrowVertical = GrowDirection.Begin;
+        return box;
     }
 }

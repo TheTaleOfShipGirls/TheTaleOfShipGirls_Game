@@ -34,13 +34,14 @@ public sealed class Watch : IRun
     /// <summary>Nothing in such a run is drawn by lot yet.</summary>
     private const ulong Seed = 1;
     private readonly LeaderFacts facts;
+    private readonly CargoAtSea atSea;
     /// <summary>Of each station that was looked at, until something changes, because each asks the game to play a year.</summary>
     private readonly Dictionary<string, IReadOnlyList<ShortDay>> shorts = new(StringComparer.Ordinal);
     private Story story;
     private MapScreen? map;
     private CargoDays? cargo;
 
-    private Watch(Campaign campaign, LeaderFacts facts) => (Campaign, this.facts, story) = (campaign, facts, new(facts, campaign.Now));
+    private Watch(Campaign campaign, LeaderFacts facts) => (Campaign, this.facts, atSea, story) = (campaign, facts, new(facts), new(facts, campaign.Now));
 
     /// <param name="government">Who is led. Null for the first government of the file that has a leader.</param>
     /// <exception cref="InvalidDataException">The message is a code, which <see cref="WatchCodes.Explain"/> puts into words.</exception>
@@ -69,8 +70,8 @@ public sealed class Watch : IRun
     public string Summary => $"Governments={facts.World.Governments.Length} Stations={facts.World.Stations.Length} Ships={facts.World.Escorts.Length}";
 
     public TopBar Top => new($"You lead the {story.NameOf(facts.Government)}", Lists.Here, story.LeadersPort is { } port ? new(Place.Station, port, "") : null, At(Now), null, null, 0, 0, 0);
-    /// <summary>The same object until a day closes or news come. Nothing on it changes before that.</summary>
-    public MapScreen Map => map ??= new StationPage(facts, story).Map();
+    /// <summary>The same object until a day closes or news come. Nothing on it changes before that: where a cargo is by its plan, the map works out by the clock.</summary>
+    public MapScreen Map => map ??= new StationPage(facts, story).Map() with { Cargo = atSea.Of(story) };
     public bool HasCargo => facts.World.Economy is not null;
     public IReadOnlyList<ListRow> List(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Rows() ?? [] : Lists.Of(kind);
     public int CountOf(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Count ?? 0 : Lists.CountOf(kind);
