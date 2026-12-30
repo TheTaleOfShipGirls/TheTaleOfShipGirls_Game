@@ -21,7 +21,9 @@ Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abi
 - **Change = (fitness − reference) × figure, kept within `most`.** A tenth of a point counts a tenth. Everything is counted in whole numbers.
 - **Without `effect` nothing changes,** and so in every file of today.
 - **A world in which every commander is at the reference is the same world as without the rule.** No loading and no fuel figure moves.
-- **A vacant post counts as the reference.** The leader acts for it, as today. So a poor commander is worse than none. That follows from a neutral point in the middle, and it makes the choice a real one.
+- **A vacant post counts as the reference** unless the scenario says otherwise. The leader acts for it, as today. So a poor commander is worse than none, and a good one better.
+- **`vacant`, optional,** is the fitness that an empty post counts with, in tenths like the reference: 60 is 6.0. It goes through the same formula and the same limit. With a low one, almost any officer is better than none. That is a choice of the scenario and not of the rule.
+- **A port or a fleet for which the scenario has no post** counts as the reference always, because nobody can be put there.
 - **Rounded once, at the end, against the player:** loading down, fuel up, for each ship as today. A port that can load something can always load at least 1.
 - **It counts from the minute in which she takes the post** until she leaves it. What has sailed keeps its figures, because fuel is taken once, when a ship sails. A stay takes its whole fuel at that moment too, with the way home.
 - **If a port has loaded more today than a new commander allows,** nothing more leaves that day. Nothing comes back.
@@ -69,22 +71,23 @@ All figures are invented: reference 10.0, 20 thousandths for each point, at most
 | K8 A shipment is held back | 62 a day are due, and she goes | `SailedShort`: 62 set, 60 sent |
 | K9 The leader is far away | The port got a new commander an hour ago, the news take six | The offer still counts with the old one. The order counts with the new one |
 | K10 She takes a fleet at sea | The ships are under way | They have taken their fuel. The next voyage counts with her |
+| K12 An empty post costs something | `vacant` is 60, and nobody is there | 60 × 0.92 = 55.2: **55**, and 30 × 1.08 = 32.4: **33**. An officer of 8.0 is then better than none |
 | K11 The world without the block | Any sample | The same campaign to the last byte |
 
 ## Tests
 
-- K1 to K10 one by one, through the public answers and not through the function alone.
+- K1 to K10 and K12 one by one, through the public answers and not through the function alone.
 - K11, and the neutral point: random campaigns with every officer at the reference are the same as without the block, except for the scenario's own checksum.
 - What is asked before an order is what the order finds, in random worlds without a delay. The forecast of cargo is compared the same way as in its own tests, now with commanders that differ.
 - With a delay: two campaigns that differ only in a change of post that she has not heard of give her the same answers.
 - Saves: a campaign with changes of post is saved and loaded at every step. A day above the band and a fuel outside it are refused.
 - The figures at the limits: abilities of 1 and 20, a loading of 1, the greatest amounts, `most` of 0 and of 500.
-- A file with a bad block is refused with `FITNESS`: a reference outside 10 to 200, a figure below 0, `most` below 0 or above 500.
+- A file with a bad block is refused with `FITNESS`: a reference or a `vacant` outside 10 to 200, a figure below 0, `most` below 0 or above 500.
 
 ## For whoever writes a scenario
 
-Choose the reference near the average of the officers who hold posts at the start. Then the figures of the world stay about where they are. A fixed 10.0 in a world whose commanders are all better would give everyone more loading and cheaper voyages at once.
+Choose the reference near the average of the officers who hold posts at the start. Then the figures of the world stay about where they are. Leave `vacant` out at first: with it, every empty post moves its port's loading, so measure a year before it is used. A fixed 10.0 in a world whose commanders are all better would give everyone more loading and cheaper voyages at once.
 
 ## Not here
 
-A penalty for a vacant post, abilities that grow, what a station makes, battles, and any screen.
+Abilities that grow, what a station makes, battles, and any screen.
