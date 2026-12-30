@@ -124,6 +124,8 @@ with tempfile.TemporaryDirectory() as directory:
         (["fitness"], ..., "FITNESS"),
         (["fitness", "fleet", "tactics"], 5, "FITNESS"),
         (["fitness", "station"], {"logistics": 11, "administration": -1}, "FITNESS"),
+        (["fitness", "effect"], {"reference": 9, "station": 20, "fleet": 20, "most": 150}, "FITNESS"),
+        (["fitness", "effect"], {"reference": 100, "station": 20, "fleet": 20}, "INVALID_JSON"),
         (["fitness", "station", "logistics"], ..., "INVALID_JSON"),
         (["fitness", "fleet", "tactics"], 6.0, "INVALID_JSON"),
         (["newsDelay"], ..., "NEWS"),

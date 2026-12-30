@@ -3,19 +3,20 @@ using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
 using Maritime.Simulation.Operations;
+using Maritime.Simulation.People;
 using Maritime.Simulation.World;
 
 namespace Maritime.Simulation;
 
 /// <summary>Sends cargo from one station to another and lands it. The merchant ships are figures and have no names. See docs/plans/cargo.md.</summary>
-internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules people)
+internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules people, DutyRules duty)
 {
     /// <summary>In place of the number of a record: this sailing is only expected. It never gets into a save.</summary>
     public const long Expected = 0;
 
     /// <summary>Both stations exist.</summary>
     public string? Refusal(CampaignState state, SendCargo send) => WayRefusal(state.Stores, send.From, send.To)
-        ?? state.Stores.SendRefusal(send.From, send.To, send.Goods.Amounts, FuelFor(state.Stores, Miles(send.From, send.To)));
+        ?? state.Stores.SendRefusal(send.From, send.To, send.Goods.Amounts, FuelFor(state.Stores, Miles(send.From, send.To)), LoadingFrom(state.Stores, state.Posts, send.From));
 
     /// <summary>Whether there is enough is asked anew at each sailing. Both stations exist.</summary>
     public string? Refusal(CampaignState state, SetShipment set) => WayRefusal(state.Stores, set.From, set.To) ?? state.Stores.ShipmentRefusal(set.Good, set.Amount)
@@ -26,6 +27,12 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         : from == to ? OrderCodes.AlreadyThere
         : map.Distance(from, to) is null ? OrderCodes.NoRoute : null;
 
+    /// <summary>Whether that depends on who commands.</summary>
+    public bool CommandersCount => duty.Counts;
+
+    /// <summary>What may leave a station in a day with whoever commands it. The only place that says it, for orders, shipments, readings and look-aheads.</summary>
+    public long LoadingFrom(Stores stores, Posts posts, StationId from) => duty.Loading(posts, from, stores.Rules.ShippingFrom(from));
+
     private int Miles(StationId from, StationId to) => map.Distance(from, to)!.Value;
 
     /// <summary>Every station sends what its standing shipments can take.</summary>
@@ -35,7 +42,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         foreach (var (from, shipments) in state.Stores.Shipments)
             foreach (var to in Turns(shipments))
             {
-                var (goods, left) = state.Stores.Due(from, to, FuelFor(state.Stores, Miles(from, to)));
+                var (goods, left) = state.Stores.Due(from, to, FuelFor(state.Stores, Miles(from, to)), LoadingFrom(state.Stores, state.Posts, from));
                 unsent.AddRange(left.Select(x => new UnsentShipment(from.Value, to.Value, x.Set.Good, state.Stores.Day, x.Code, x.Set.Amount, x.Sent)));
                 if (goods is not null) state = Send(state, now, null, new(from, to, goods));
             }
@@ -43,12 +50,14 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
     }
 
     /// <summary>The same for whoever counts ahead: nothing is recorded, and what sails lies in the stores with its arrival.</summary>
-    public Stores Expect(Stores stores, SimTime now, StationId from)
+    /// <param name="posts">Who held them then.</param>
+    public Stores Expect(Stores stores, Posts posts, SimTime now, StationId from)
     {
+        var loading = LoadingFrom(stores, posts, from);
         foreach (var to in Turns(stores.ShipmentsFrom(from)))
         {
             var fuel = FuelFor(stores, Miles(from, to));
-            if (stores.Due(from, to, fuel).Goods is { } goods) stores = stores.Send(to, goods.Amounts, fuel, new(from, now, Arrival(stores, now, Miles(from, to)), Expected)).Next;
+            if (stores.Due(from, to, fuel, loading).Goods is { } goods) stores = stores.Send(to, goods.Amounts, fuel, loading, new(from, now, Arrival(stores, now, Miles(from, to)), Expected)).Next;
         }
         return stores;
     }
@@ -119,7 +128,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         var miles = Miles(send.From, send.To);
         var fuel = FuelFor(state.Stores, miles);
         var voyage = new CargoVoyage(send.From, now, Arrival(state.Stores, now, miles), state.Events.Last + 1);
-        var (stores, id) = state.Stores.Send(send.To, send.Goods.Amounts, fuel, voyage);
+        var (stores, id) = state.Stores.Send(send.To, send.Goods.Amounts, fuel, LoadingFrom(state.Stores, state.Posts, send.From), voyage);
         return people.Record(state with { Stores = stores, Schedule = state.Schedule.Add(voyage.Arrives, Phase.Completion, id.Value, new CargoDue(id)) },
             now, EventKind.CargoSailed, order, null, new()
             {
@@ -174,7 +183,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         var records = state.Events.All.Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived).ToList();
         if (!records.All(IsRecord) || !stores.Shipments.All(x => AreShipments(stores, x.Key, x.Value))) return false;
         var sailed = records.Where(x => x.Kind == EventKind.CargoSailed).ToList();
-        if (sailed.GroupBy(x => (x.Facts.From, History.DayOf(x.Time))).Any(day => day.Sum(x => x.Facts.Goods!.Amounts.Values.Sum()) > rules.ShippingFrom(new(day.Key.From!)))) return false;
+        if (sailed.GroupBy(x => (x.Facts.From, History.DayOf(x.Time))).Any(day => day.Sum(x => x.Facts.Goods!.Amounts.Values.Sum()) > duty.MostLoading(rules.ShippingFrom(new(day.Key.From!))))) return false;
         var due = state.Schedule.Pending.Where(x => x.Value is CargoDue).Select(x => (Id: ((CargoDue)x.Value).Cargo, x.Key.Time.Minutes)).Order();
         // The day that is open is always kept, and so is what sailed on it.
         return due.SequenceEqual(stores.Cargo.Select(x => (x.Key, x.Value.Voyage!.Arrives.Minutes)))
@@ -189,7 +198,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
                 .SequenceEqual(records.Where(x => x.Kind == EventKind.CargoArrived && x.Cause >= state.Events.First).Select(x => x.Cause).Order());
 
         bool IsRecord(EventRecord item) => item.Facts is { From: { } from, Goods: { } goods, Left: { } left } facts
-            && rules.ShippingFrom(new(from)) is > 0 and var most && goods.Amounts.Count > 0 && goods.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value > 0 && x.Value <= most)
+            && duty.MostLoading(rules.ShippingFrom(new(from))) is > 0 and var most && goods.Amounts.Count > 0 && goods.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value > 0 && x.Value <= most)
             && left.Amounts.All(x => rules.Goods.Contains(x.Key) && x.Value is >= 0 and <= Stores.MostOfOneGood)
             && (item.Kind == EventKind.CargoSailed ? facts.To : facts.Station) is { } to && rules.Stations.ContainsKey(new(to))
             && map.Distance(new(from), new(to)) is { } miles

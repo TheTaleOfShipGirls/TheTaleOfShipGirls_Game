@@ -246,7 +246,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         }
         // Of the others an office of a station counts only what comes to it, and so does a leader of those abroad.
         stores = stations.Aggregate(stores, (all, x) => (own.Contains(x) ? all : IsOf(office.Government, x) ? Plenty(all, x) : Plenty(all, x).WithUnbounded(x)).WithShipments(x, shipments[x]));
-        return new(own, stations, stores, days, [.. laid.Select(x => (x.Key, FirstWork(x.Value), x.Value))], [.. AtSea(state, readers).Where(x => stations.Contains(x.To))]);
+        return new(own, stations, stores, days, [.. laid.Select(x => (x.Key, FirstWork(x.Value), x.Value))], [.. AtSea(state, readers).Where(x => stations.Contains(x.To))], PostsFor(state, reader));
     }
 
     /// <param name="Own">Those whose stocks the office may read.</param>
@@ -254,13 +254,14 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
     /// <param name="Stores">With those that receive something as well.</param>
     /// <param name="Short">What is short already, as far as the office knows or can count, and since when.</param>
     /// <param name="Laid">Hulls of which work has not begun, with the first day of it.</param>
+    /// <param name="Posts">Who commands, as far as the office was told. Nobody new is expected.</param>
     internal sealed record Ahead(List<StationId> Own, List<StationId> Senders, Stores Stores, IReadOnlyDictionary<(StationId Station, string Good), long> Short,
-        IReadOnlyList<(StationId Station, long Day, YardJob Job)> Laid, IReadOnlyList<Cargo> AtSea)
+        IReadOnlyList<(StationId Station, long Day, YardJob Job)> Laid, IReadOnlyList<Cargo> AtSea, Posts Posts)
     {
         /// <summary>Ready to play so many days.</summary>
         public Outlook Start(CargoRules cargo, int days)
         {
-            var outlook = new Outlook(Stores, Stores.Day + days, x => cargo.Ways(Stores, x));
+            var outlook = new Outlook(Stores, Stores.Day + days, x => cargo.Ways(Stores, x), x => cargo.LoadingFrom(Stores, Posts, x));
             foreach (var x in AtSea) outlook.Expect(Stores, x.To, x.Goods, x.Voyage!.Arrives);
             return outlook;
         }
@@ -294,11 +295,12 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             note(entries);
             // What sailed in this minute and is known comes first, and nothing more goes to the same station on that day.
             stores = Until(stores, moves, midnight + 1).WithSent(SentSince(state, readers, midnight));
+            var posts = cargo.CommandersCount ? news.PostsAsTold(state, readers, midnight) : state.Posts;
             foreach (var from in senders)
             {
                 stores = knowsStocks && IsOf(government, from) ? stores.WithReserves(from, ReserveAsTold(state, from, readers, midnight)) : Plenty(stores, from);
                 if (!IsOf(government, from)) stores = stores.WithUnbounded(from);
-                stores = cargo.Expect(stores.WithShipments(from, ShipmentsAsTold(state, government, from, readers, midnight)), new(midnight), from);
+                stores = cargo.Expect(stores.WithShipments(from, ShipmentsAsTold(state, government, from, readers, midnight)), posts, new(midnight), from);
             }
         }
         stores = Until(stores, moves, long.MaxValue, state.Schedule.Now.Minutes);
@@ -325,8 +327,12 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         }
     }
 
+    /// <summary>Who commands, as this office has to take it. It takes a walk through the record, so ask once for many stations.</summary>
+    public Posts PostsFor(CampaignState state, string reader) => cargo.CommandersCount ? news.PostsAsTold(state, reader) : state.Posts;
+
     /// <summary>What the leader's office or the station's own reads. Null for anyone else.</summary>
-    public StationReading? Read(CampaignState state, string reader, StationId station)
+    /// <param name="posts">What <see cref="PostsFor"/> says, for whoever reads many stations.</param>
+    public StationReading? Read(CampaignState state, string reader, StationId station, Posts? posts = null)
     {
         if (Reader(state, reader, station) is not { } office) return null;
         var present = state.Stores.Stations[station];
@@ -355,7 +361,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
                 reserve[x.Key], closesDays ? figures.Full[x.Key] : null, figures.Makes.GetValueOrDefault(x.Key), figures.Uses.GetValueOrDefault(x.Key),
                 rules.WorksOn(station, x.Key).Take, rules.WorksOn(station, x.Key).Put, x.Key == rules.ShipGood))],
             [.. troubles.Where(x => x.Station == station.Value).Select(x => new TroubleReading(x.Code, x.Good, x.Since))], figures.HasYard, job is null ? null : new(job.Hull, job.Order!.Fleet, job.DaysDone, job.Days),
-            figures.ShippingPerDay, state.Stores.Sent.Where(x => x.Key.From == station && (isPresent || Know(state, [reader], x.Value.Event) || HasLanded(state, [reader], x.Value.Event))).Sum(x => x.Value.Amount), [.. AtSea(state, [reader], station).Select(x => new CargoReading(x.Voyage!.From, x.Goods, x.Voyage.Arrives))
+            cargo.LoadingFrom(state.Stores, posts ?? PostsFor(state, reader), station), state.Stores.Sent.Where(x => x.Key.From == station && (isPresent || Know(state, [reader], x.Value.Event) || HasLanded(state, [reader], x.Value.Event))).Sum(x => x.Value.Amount), [.. AtSea(state, [reader], station).Select(x => new CargoReading(x.Voyage!.From, x.Goods, x.Voyage.Arrives))
                 .Concat(isPresent ? [] : Overdue(state, [reader], station).Select(x => new CargoReading(new(x.Facts.From!), x.Facts.Goods!, x.Time))).OrderBy(x => x.Due).ThenBy(x => x.From)],
             [.. shipments, .. StationsOf(office.Government).Concat(SendersAbroad(state, office.Government, [reader])).Where(x => x != station).Order()
                 .SelectMany(x => office.Kind == OfficeKind.Leader && ReadsPresent(state, office, reader, x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, office.Government, x, [reader])).Where(x => x.To == station.Value)],
