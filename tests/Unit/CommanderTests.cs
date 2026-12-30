@@ -239,8 +239,8 @@ public class CommanderTests
     }
 
     /// <summary>
-    /// She takes the yard in the minute of midnight, after its shipments, is moved to the fleet and sails. The word of that sailing
-    /// has not reached her, so she expects it, and with the commander of before.
+    /// She takes the yard in the minute of midnight, after its shipments, is moved to the fleet and sails. She was in the port, so she
+    /// knows of that sailing and expects no other.
     /// </summary>
     [Fact]
     public void Whoever_takes_the_post_at_midnight_comes_too_late_for_that_midnight()
