@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -265,6 +266,28 @@ class Repository(unittest.TestCase):
                     log = Path(details[-1].removeprefix("the whole output: "))
                     self.addCleanup(lambda: (log.unlink(), log.parent.rmdir()))
                     self.assertEqual([log], list(log.parent.iterdir()))
+
+    @unittest.skipIf(sys.platform == "win32", "needs process groups")
+    def test_an_ended_gate_ends_what_its_script_started(self):
+        # The script waits for a program that it started, as package.sh does for the engine.
+        self.write("inner.sh", "sleep 60 &\necho $! >pid.new\nmv pid.new pid\nwait\n")
+        self.write("outer.sh", "trap 'echo >cleaned' EXIT\nbash inner.sh\n")
+        code = ("import os, signal, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import gate; signal.signal(signal.SIGTERM, lambda *_: sys.exit(143)); "
+                "gate.play('outer.sh', Path.cwd(), dict(os.environ), Path('log'))")
+        ran = subprocess.Popen([sys.executable, "-B", "-c", code, str(ROOT / "tools")], cwd=self.repo)
+        self.addCleanup(lambda: ran.poll() is None and ran.kill())
+        self.until(lambda: (self.repo / "pid").exists())
+        started = int((self.repo / "pid").read_text())
+        ran.terminate()
+        self.assertEqual(143, ran.wait(20))
+        self.assertTrue((self.repo / "cleaned").exists())
+        self.until(lambda: subprocess.run(["ps", "-o", "stat=", "-p", str(started)], capture_output=True, text=True).stdout.strip()[:1] in ("", "Z"))
+
+    def until(self, holds):
+        end = time.monotonic() + 20
+        while not holds():
+            self.assertLess(time.monotonic(), end, "it took too long")
+            time.sleep(0.05)
 
     def test_a_change_that_only_packaging_proves_is_named(self):
         self.write("src/Hosts/Desktop/project.godot", "autoload\n")

@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shutil
 import signal
@@ -52,7 +53,8 @@ LAST = 8
 # How often the scenes are played if the engine crashes in them. Every try is named.
 TRIES = 3
 # What only packaging proves: the export, and what the engine loads before the scripts are built.
-PACKAGED = ("tools/package.sh", "global.json", "Directory.Build.props", "src/Hosts/Desktop/project.godot", "src/Hosts/Desktop/export_presets.cfg", "src/Hosts/Desktop/Desktop.csproj")
+PACKAGED = ("tools/package.sh", "global.json", "Directory.Build.props", "src/Hosts/Desktop/project.godot", "src/Hosts/Desktop/export_presets.cfg", "src/Hosts/Desktop/Desktop.csproj",
+            "src/Hosts/Desktop/Desktop.sln", "src/Hosts/Desktop/ConvoyNotices.cs", "src/Hosts/Desktop/ConvoyCheckNotices.cs")
 
 ACCEPTABLE = ("workflows", "deletions", "tests", "halves", "fork")
 PUBLIC_MAIL = re.compile(r"[^@]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com|[^@]+@([\w-]+\.)*example(\.(com|org|net))?|[^@]+@[\w.-]+\.(invalid|test)", re.I)
@@ -335,13 +337,13 @@ def play(script, tree, environment, log):
     """What a script of that folder said, and how it ended. The log keeps it too."""
     with open(log, "ab") as out:
         begin = out.tell()
-        ran = subprocess.Popen(["bash", script], cwd=tree, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        ran = subprocess.Popen(["bash", script], cwd=tree, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             status = ran.wait()
         finally:
-            # Asked and not forced, so that the script ends what it started.
+            # Asked and not forced, so that the script can clean up. All that it started is asked too, or an engine would run on beside the next check.
             if ran.poll() is None:
-                ran.terminate()
+                os.killpg(ran.pid, signal.SIGTERM)
                 ran.wait()
     return log.read_bytes()[begin:].decode("utf-8", "replace"), status
 
@@ -454,6 +456,8 @@ def main(arguments):
     options = parser.parse_args(arguments)
     if options.quick and options.package:
         parser.error("--quick runs nothing, so it cannot package.")
+    if options.package and (platform.system(), platform.machine()) != ("Darwin", "arm64"):
+        parser.error("--package needs a Mac with Apple Silicon.")
     environment = None if options.quick else check_environment()
 
     request, base = pull(options.number), main_commit()
