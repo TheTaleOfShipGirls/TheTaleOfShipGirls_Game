@@ -155,6 +155,19 @@ public class WarTests
         }
     }
 
+    /// <summary>Whoever looks ahead does not count on cargo that will wait. It is as if the shipment had been ended.</summary>
+    [Fact]
+    public void A_shipment_that_waits_takes_nothing_in_a_look_ahead()
+    {
+        var file = World(3, 0);
+        var campaign = At(Start(file with { Economy = file.Economy! with { Shipments = [new("st-a1", "st-b1", "fuel", 20)] } }), 2 * Day - 1);
+        var before = campaign.ShortDays(Yard)[A];
+        var waits = At(campaign, 2 * Day + 1).ShortDays(Yard)[A];
+        var ended = At(Give(campaign, Yard, new SetShipment(A, X, "fuel", 0)), 2 * Day + 2).ShortDays(Yard)[A];
+        Assert.Equal(ended, waits);
+        Assert.NotEqual(before, waits);
+    }
+
     // Agreements
 
     [Fact]
@@ -358,9 +371,12 @@ public class WarTests
         // From day 4 on it never could, and that is a mistake in the file.
         Assert.Equal("ORDERS", Error(World(5, 360, Theirs) with { Orders = [Visit(4)] }));
         Assert.Equal("ORDERS", Error(World(5) with { Orders = [new("or-open", Host, 4, new("Government", "admit", new Dictionary<string, string> { ["guest"] = "gov-a" }))] }));
-        // It waits for a port that opens too late.
-        var waits = At(Give(Start(World(5) with { Orders = [Visit(3)] }), "ch-a0", new AnswerLetter("letter:none", LetterAnswer.Promise)), 7 * Day);
-        Assert.Empty(waits.State.Written);
+        // The port opens after the last midnight of peace. In the next one the war comes first, and without it they would have sailed.
+        foreach (var (day, given) in new[] { (5, 0), (6, 1) })
+        {
+            var waits = At(Start(World(day) with { Orders = [Visit(3)] }), 3 * Day + 100);
+            Assert.Equal(given, At(Give(waits, Leader, new SetAccess("gov-b", true)), 4 * Day + 1).State.Written.Count);
+        }
     }
 
     // Ships
@@ -449,6 +465,36 @@ public class WarTests
         if (value is null) facts.Remove(field);
         else facts[field] = JsonNode.Parse(value);
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, AccessTests.Sealed(file))).Message);
+    }
+
+    /// <summary>A save in which there is one war more or less than the scenario has, and everything else fits.</summary>
+    [Fact]
+    public void A_save_tells_of_every_war_and_of_no_other()
+    {
+        var (one, two) = (World(), World() with { Wars = [new(["gov-a", "gov-b"], 2), new(["gov-b", "gov-c"], 2)] });
+        foreach (var (played, loaded) in new[] { (one, two), (two, one) })
+            Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Moved(At(Start(played), 2 * Day), loaded)).Message);
+        Moved(At(Start(one), 2 * Day), one);
+    }
+
+    [Fact]
+    public void A_save_with_a_port_open_to_an_enemy_is_refused()
+    {
+        var file = World() with { Wars = [new(["gov-a", "gov-c"], 2)] };
+        var campaign = At(Give(At(Start(file), Day + 10), Host, new SetAccess("gov-a", true)), 2 * Day);
+        Assert.True(campaign.State.Agreements.Admits("gov-b", "gov-a"));
+        Moved(campaign, file);
+        // The same with the war between the two.
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Moved(campaign, World(), facts => facts["against"] = "gov-b")).Message);
+    }
+
+    /// <summary>Loads it as a save of another scenario.</summary>
+    private static Campaign Moved(Campaign campaign, ScenarioV2 to, Action<JsonNode>? change = null)
+    {
+        var file = JsonNode.Parse(campaign.Save())!;
+        file["state"]!["scenario"] = JsonNode.Parse(Start(to).Save())!["state"]!["scenario"]!.DeepClone();
+        if (change is not null) change(file["state"]!["events"]!.AsArray().Select(x => x!["facts"]!).Single(x => x["against"] is not null));
+        return Campaign.Load(Scenario.From(to), AccessTests.Sealed(file));
     }
 
     // Many plays
