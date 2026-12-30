@@ -192,25 +192,59 @@ public class CommanderTests
         Assert.Equal((57L, 62L), (Loading(At(one, 700)), Loading(At(other, 700))));
     }
 
-    /// <summary>Over several midnights: what sails there is expected with the commander of that midnight, as far as she has heard.</summary>
+    /// <summary>What sails there at midnight is expected with the commander she has heard of. Without a change she is exactly right.</summary>
     [Fact]
     public void Expected_shipments_count_with_the_commander_she_has_heard_of()
     {
-        Campaign Play(bool changes, long until)
+        var file = World(8, 1440, leaderAt: "st-a2");
+        Campaign Play(bool changes)
         {
-            var campaign = Start(World(8, 1440, leaderAt: "st-a2"));
-            Give(campaign, new SetShipment(Home, Away, "supplies", 62));
-            At(campaign, 2 * Day - 200);
-            if (changes) Give(campaign, new AppointOfficer(Free, Yard));
-            return At(campaign, until);
+            var campaign = At(Give(Start(file), new SetShipment(Home, Away, "supplies", 62)), 2 * Day - 200);
+            return At(changes ? Give(campaign, new AppointOfficer(Free, Yard)) : campaign, 2 * Day + 600);
         }
-        string Told(Campaign campaign) => $"{campaign.Read(Leader, Home)!.Goods.Single(x => x.Good == "supplies").Stock} {string.Join(",", campaign.ShortDays(Leader, Home)!)} "
-            + $"{campaign.Shipping(Leader, Home, CargoTests.Of(("supplies", 1)))![0].Refusal} {campaign.State.Schedule.Now}";
-        long Known(Campaign campaign) => campaign.Shipping(Leader, Home, CargoTests.Of(("fuel", 1)))!.Single(x => x.To == Third).Way!.FuelLeft!.Value;
-        var (one, other) = (Play(false, 2 * Day + 600), Play(true, 2 * Day + 600));
+        var (one, other) = (Play(false), Play(true));
         Assert.Equal((57L, 62L), (one.State.Stores.Sent.Values.Single().Amount, other.State.Stores.Sent.Values.Single().Amount));
-        Assert.Equal((Told(one), Known(one)), (Told(other), Known(other)));
-        Assert.NotEqual(Told(Play(false, 4 * Day)), Told(Play(true, 4 * Day)));
+        Assert.Equal((Stock(one), Stock(one)), (SupplyTests.Known(one, file, "ch-a0", "supplies"), SupplyTests.Known(other, file, "ch-a0", "supplies")));
+        Assert.Equal(Stock(one) - 5, Stock(other));
+    }
+
+    /// <summary>The leader is a ship. She lands after midnight, sees the yard change hands and sails on. What sailed at midnight went with the one before.</summary>
+    [Fact]
+    public void A_midnight_counts_with_the_commander_of_that_midnight()
+    {
+        var file = World(8, 1440);
+        file = file with
+        {
+            Fleets = [.. file.Fleets, new("fl-d", "gov-a")],
+            Posts = [.. file.Posts, new("po-ad", Post.FleetKind, "fl-d", null)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a2" ? x with { Fleet = "fl-d", Station = Away.Value } : x)],
+            Characters = [.. file.Characters.Select(x => x.Id == "ch-a0" ? x with { Station = null, Escort = "sh-a2", Abilities = new(10, 10, 10) } : x)]
+        };
+        var campaign = At(Give(Start(file), new SetShipment(Home, Away, "supplies", 62)), 100);
+        var way = campaign.Moves(Leader, new("fl-d"), Away)!.Offers.Single(x => x.To == Home).Way!.Minutes;
+        Sail(At(campaign, 3 * Day + 60 - way), Away, Home);
+        At(campaign, 3 * Day + 90);
+        Assert.Equal(Home, campaign.State.Fleet.Escorts[new("sh-a2")].Station);
+        At(Give(campaign, new AppointOfficer(Free, Yard)), 3 * Day + 95);
+        Assert.Equal(Free, campaign.State.Posts.Holders[Yard]);
+        Sail(campaign, Home, Third);
+        At(campaign, 3 * Day + 200);
+        Assert.Equal(57, campaign.State.Stores.Sent.Values.Single().Amount);
+        Assert.Equal(Stock(campaign), SupplyTests.Known(campaign, file, "ch-a0", "supplies"));
+
+        static void Sail(Campaign campaign, StationId from, StationId to) => Assert.Null(campaign.Submit(
+            new("po-ad", campaign.NextNumber("po-ad"), new MoveFleet(new("fl-d"), from, to)) { InstructedBy = Leader, DecidedBy = Decider.Player }).Rejection);
+    }
+
+    private static long Stock(Campaign campaign) => campaign.State.Stores.Stations[Home].Stock["supplies"];
+
+    /// <summary>The two figures are not mixed up.</summary>
+    [Fact]
+    public void A_port_and_a_fleet_have_a_figure_each()
+    {
+        var campaign = At(Start(World(12, effect: new(100, 50, 100, 500))), 100);
+        var offer = campaign.Moves(Leader, Ships, Home)!;
+        Assert.Equal((66L, 24L * offer.Ships.Count), (Loading(campaign), offer.Offers.Single(x => x.To == Away).Way!.Fuel));
     }
 
     [Fact]

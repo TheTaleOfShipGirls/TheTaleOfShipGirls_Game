@@ -1,4 +1,3 @@
-using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.People;
 
@@ -19,8 +18,8 @@ internal sealed class DutyRules(Scenario scenario, Offices offices)
 
     /// <summary>The tonnes of cargo that may leave a station in a day.</summary>
     /// <param name="posts">Who commands, for whoever asks.</param>
-    /// <param name="usual">What the scenario says, or more than anything if the asker does not know it.</param>
-    public long Loading(Posts posts, StationId station, long usual) => weights is null || usual > EconomyRules.Most ? usual
+    /// <param name="usual">What the scenario says. For whoever does not know it, it is so much that no change matters.</param>
+    public long Loading(Posts posts, StationId station, long usual) => weights is null ? usual
         : Duty.Loading(usual, Duty.Change(weights, Post.StationKind, HolderOf(posts, station.Value)));
 
     /// <summary>The most that anyone could allow. The commander of an earlier day may have left since, so a save is held to no less.</summary>
