@@ -1,0 +1,90 @@
+# What a commander changes
+
+Status: planned, 2026-12-30, nothing built yet. It follows the [forecast of cargo](cargo-forecast.md).
+
+**Goal.** Who commands a port or a fleet has a result that a player can see. Today the leader acts for a vacant post, abilities are only shown, and no rule reads them.
+
+## The rule
+
+Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abilities. It is built. A scenario now names one fitness at which **nothing changes**, and how much each point away from it counts.
+
+| Post | What it moves | Better than the reference | Worse |
+| --- | --- | --- | --- |
+| Station | Tonnes of cargo that may leave in a day | More | Fewer |
+| Fleet | Fuel that each of its warships takes for a voyage | Less | More |
+
+```json
+"fitness": { "fleet": { "tactics": 6, "logistics": 4 }, "station": { "logistics": 8, "administration": 2 }, "effect": { "reference": 100, "station": 20, "fleet": 20, "most": 150 } }
+```
+
+- **`reference`** is a fitness in tenths: 100 is 10.0. **`station` and `fleet`** are thousandths for each whole point away from it. **`most`** is the limit in thousandths, up and down.
+- **Change = (fitness − reference) × figure, kept within `most`.** A tenth of a point counts a tenth. Everything is counted in whole numbers.
+- **Without `effect` nothing changes,** and so in every file of today.
+- **A world in which every commander is at the reference is the same world as without the rule.** No loading and no fuel figure moves.
+- **A vacant post counts as the reference.** The leader acts for it, as today. So a poor commander is worse than none. That follows from a neutral point in the middle, and it makes the choice a real one.
+- **Rounded once, at the end, against the player:** loading down, fuel up, for each ship as today. A port that can load something can always load at least 1.
+- **It counts from the minute in which she takes the post** until she leaves it. What has sailed keeps its figures, because fuel is taken once, when a ship sails. A stay takes its whole fuel at that moment too, with the way home.
+- **If a port has loaded more today than a new commander allows,** nothing more leaves that day. Nothing comes back.
+- **Not moved:** the fuel and the speed of the merchant ships, the speed of warships, what a station makes.
+
+## Who knows it
+
+- **Whoever is asked before an order answers with the commander he has heard of.** A leader far away counts with the one of whom she was told. The order itself then finds the one who is there. This holds for offers, stays, previews, the days until a shortage and the forecast of cargo.
+- **The list of officers for a post** gains the change that each would bring. So the page can say "60 a day, and 2 more with her".
+- **The page of a station** shows its loading for the day with the commander that the reader has heard of.
+- **Of another government** nobody is told the abilities, so what is said of its ports stays the figure of the scenario. No offer shows a loading of theirs.
+
+## Where it is built
+
+- `Duty` works out the change from a fitness. It stays the only place that reads abilities.
+- The Economy is told the loading of each station for the moment that is asked. It does not learn who commands. One function in front of it gives that figure to orders, shipments, readings and the look-ahead, so two of them cannot differ.
+- `OrderRules.FuelFor` is the one place that asks the fuel of a warship. The change goes in there.
+
+## Saves
+
+**The form does not change.** Who holds a post is saved already, and the change is worked out from it.
+
+Loading checks what the record says. The commander of an earlier day may have left since, so the check cannot always tell what she allowed.
+
+- **Loading of a day:** at most what the best officer that is possible could allow, which is the band of the scenario. Accepted as a known limit: a save altered by hand within that band loads.
+- **Fuel of a departure:** between the least and the most that the band allows. The same limit.
+- **Without `effect`** both checks are as strict as today.
+
+## Worked examples
+
+All figures are invented: reference 10.0, 20 thousandths for each point, at most 150. A port may load 60 a day. A ship takes 30 for a voyage.
+
+| # | Commander | Port | Ship |
+| --- | --- | --- | --- |
+| K1 | Nobody, or fitness 10.0 | 60 | 30 |
+| K2 | 12.0 | 60 × 1.04 = 62.4: **62** | 30 × 0.96 = 28.8: **29** |
+| K3 | 8.0 | 60 × 0.96 = 57.6: **57** | 30 × 1.04 = 31.2: **32** |
+| K4 | 20.0: 200 is above the limit | 60 × 1.15: **69** | 30 × 0.85 = 25.5: **26** |
+| K5 | 1.0: 180 is above the limit | 60 × 0.85: **51** | 30 × 1.15 = 34.5: **35** |
+
+| # | What happens | Result |
+| --- | --- | --- |
+| K6 She takes the post at noon | 60 have left in the morning, and she allows 62 | 2 more may leave today |
+| K7 She is relieved at noon | 62 have left, and nobody follows her | Nothing more leaves today, `SHIPPING_CAPACITY`. Tomorrow 60 |
+| K8 A shipment is held back | 62 a day are due, and she goes | `SailedShort`: 62 set, 60 sent |
+| K9 The leader is far away | The port got a new commander an hour ago, the news take six | The offer still counts with the old one. The order counts with the new one |
+| K10 She takes a fleet at sea | The ships are under way | They have taken their fuel. The next voyage counts with her |
+| K11 The world without the block | Any sample | The same campaign to the last byte |
+
+## Tests
+
+- K1 to K10 one by one, through the public answers and not through the function alone.
+- K11, and the neutral point: random campaigns with every officer at the reference are the same as without the block, except for the scenario's own checksum.
+- What is asked before an order is what the order finds, in random worlds without a delay. The forecast of cargo is compared the same way as in its own tests, now with commanders that differ.
+- With a delay: two campaigns that differ only in a change of post that she has not heard of give her the same answers.
+- Saves: a campaign with changes of post is saved and loaded at every step. A day above the band and a fuel outside it are refused.
+- The figures at the limits: abilities of 1 and 20, a loading of 1, the greatest amounts, `most` of 0 and of 500.
+- A file with a bad block is refused with `FITNESS`: a reference outside 10 to 200, a figure below 0, `most` below 0 or above 500.
+
+## For whoever writes a scenario
+
+Choose the reference near the average of the officers who hold posts at the start. Then the figures of the world stay about where they are. A fixed 10.0 in a world whose commanders are all better would give everyone more loading and cheaper voyages at once.
+
+## Not here
+
+A penalty for a vacant post, abilities that grow, what a station makes, battles, and any screen.
