@@ -248,6 +248,29 @@ class Repository(unittest.TestCase):
         self.assertEqual([log], list(log.parent.iterdir()))
 
 
+    def test_the_app_is_packaged_in_a_folder_where_nothing_was_built(self):
+        (self.repo / ".git/info/exclude").write_text("built\n")
+        self.write("built", "left over from an earlier build")
+        script = "[[ ! -e built ]] || exit 4\nmkdir built\necho 'PACKAGE_OK build/App.app'\n"
+        for more, right, said in (("", True, "the app was built and passed its checks"), ("exit 3\n", False, "tools/package.sh ended with 3")):
+            with self.subTest(more):
+                self.write("tools/package.sh", script + more)
+                head, before = self.commit("Package"), self.git("worktree", "list")
+                name, judged, summary, details = gate.play_package(self.repo, head, dict(os.environ))
+                self.assertEqual(("package", right, said), (name, judged, summary.rsplit(", ", 1)[0]))
+                self.assertEqual(before, self.git("worktree", "list"))
+                if right:
+                    self.assertEqual([], details)
+                else:
+                    log = Path(details[-1].removeprefix("the whole output: "))
+                    self.addCleanup(lambda: (log.unlink(), log.parent.rmdir()))
+                    self.assertEqual([log], list(log.parent.iterdir()))
+
+    def test_a_change_that_only_packaging_proves_is_named(self):
+        self.write("src/Hosts/Desktop/project.godot", "autoload\n")
+        self.write("src/Simulation/Rules.cs", "three\n")
+        self.assertEqual(["src/Hosts/Desktop/project.godot"], gate.packaged(self.repo, self.base, self.commit("Autoload")))
+
     def test_a_check_of_another_commit_does_not_count(self):
         passed = "echo '   Unit  Total: 7, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0'\n" + "\n".join(f"echo {line}" for line in gate.OK_LINES)
         for script, summary in (("git checkout --quiet --detach HEAD~1", "was checked, and the head is"),
@@ -276,7 +299,7 @@ class Parts(unittest.TestCase):
             self.assertEqual(half, gate.half(path), path)
 
     def test_the_named_files_exist(self):
-        for path in (*gate.SCREENS, *gate.NOT_SCREENS, *gate.SHARED, *gate.CHECKS):
+        for path in (*gate.SCREENS, *gate.NOT_SCREENS, *gate.SHARED, *gate.CHECKS, *gate.PACKAGED):
             self.assertTrue((ROOT / path).exists(), path)
 
     def test_what_may_be_said(self):
@@ -327,6 +350,16 @@ class Parts(unittest.TestCase):
                               ([first, ("CONVOY_SCENE_OK", 0)], "failed on try 2 of 3"), ([("", 1)], "failed on try 1 of 3")):
             _, right, summary, _ = gate.judge_tries(tries)
             self.assertEqual((False, result), (right, summary.rsplit(", ", 1)[-1]))
+
+    def test_a_package_needs_its_last_line_and_a_crash_is_named(self):
+        crash = "ENGINE_CRASHED CONVOY_CHECK_OK"
+        for output, status, right, said in (("PACKAGE_OK a", 0, True, "passed its checks"), ("done", 0, False, "ended with 0"), ("PACKAGE_OK a", 1, False, "ended with 1"),
+                                            (crash, 1, False, "the engine crashed in CONVOY_CHECK_OK"), (f"{crash}\nSCENE_FAILED UI_CHECK_OK", 1, False, "ended with 1")):
+            _, judged, summary, details = gate.judge_package(output, status, 200)
+            self.assertEqual((right, right), (judged, not details), output)
+            self.assertIn(said, summary)
+        details = gate.judge_package("\n".join(["\x1b[31mERROR: no script", *(f"step {n}" for n in range(20))]), 1, 9)[3]
+        self.assertEqual(["  ERROR: no script", *(f"  step {n}" for n in range(12, 20))], details)
 
     @unittest.skipIf(sys.platform == "win32", "needs bash")
     def test_a_scene_says_whether_the_engine_crashed(self):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Say on one screen whether a pull request can be merged. It never merges, and writes nothing to GitHub.
 
-Usage: python3 tools/gate.py <pull request number> [--quick] [--accept NAME ...]
+Usage: python3 tools/gate.py <pull request number> [--quick | --package] [--accept NAME ...]
 
 It takes its turn with the other checks on this computer (tools/turn.py). CHECK_TURN=off does not wait.
 If the engine crashes in the scenes and nothing else is wrong, they are played again, three times at most in all. Only a run
@@ -11,6 +11,8 @@ Run it from an up-to-date main, so that a pull request cannot change the gate th
 It needs git, the GitHub command line tool gh with a login, and what tools/check.sh needs.
 Exit 0: nothing is off. 1: something is off, or the check was not run. 2: the gate could not do its work.
 
+--package also builds the app in another new folder and runs its checks, tools/package.sh. It needs a Mac with Apple Silicon.
+          It takes minutes, so it is only done on request. The gate says when a pull request changes what only this proves.
 --quick   leaves out tools/check.sh. The result is then never 0.
 --accept  names a finding that you looked at and accept: workflows, deletions, tests, halves or fork.
           Deletions are also the files that were emptied.
@@ -49,6 +51,8 @@ OK_LINES = ("CONVOY_SCENE_OK", "UI_CHECK_OK", "CONVOY_CHECK_OK", "WORLD_CHECK_OK
 LAST = 8
 # How often the scenes are played if the engine crashes in them. Every try is named.
 TRIES = 3
+# What only packaging proves: the export, and what the engine loads before the scripts are built.
+PACKAGED = ("tools/package.sh", "global.json", "Directory.Build.props", "src/Hosts/Desktop/project.godot", "src/Hosts/Desktop/export_presets.cfg", "src/Hosts/Desktop/Desktop.csproj")
 
 ACCEPTABLE = ("workflows", "deletions", "tests", "halves", "fork")
 PUBLIC_MAIL = re.compile(r"[^@]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com|[^@]+@([\w-]+\.)*example(\.(com|org|net))?|[^@]+@[\w.-]+\.(invalid|test)", re.I)
@@ -368,6 +372,43 @@ def play_check(repo, head, environment, compare=None):
             shutil.rmtree(folder, ignore_errors=True)
 
 
+def packaged(repo, base, head):
+    """The changed files of which only tools/package.sh proves that they are right."""
+    return [path for path in git("diff", "--name-only", "-z", "--no-renames", base, head, cwd=repo).split("\0") if path in PACKAGED]
+
+
+def judge_package(output, status, seconds):
+    """The row for a run of tools/package.sh. It is not played again if the engine crashes, only named."""
+    lines = [line for line in re.sub(r"\x1b\[[0-9;]*m", "", output).splitlines() if line.strip()]
+    right = status == 0 and any(line.startswith("PACKAGE_OK ") for line in lines)
+    scenes = [line.split(" ", 1)[1] for line in lines if line.startswith("ENGINE_CRASHED ")]
+    said = "the app was built and passed its checks" if right else f"tools/package.sh ended with {status}"
+    if not right and scenes and not any(line.startswith("SCENE_FAILED ") for line in lines):
+        said = f"the engine crashed in {', '.join(scenes)}, run it again"
+    # The engine goes on after an error, so the reason can stand far above the end.
+    errors = [line for line in lines[:-LAST] if re.match(r"\s*(SCRIPT |USER )?ERROR:", line)][:LAST]
+    return "package", right, f"{said}, {seconds:.0f} seconds", [] if right else [f"  {line[:200]}" for line in errors + lines[-LAST:]]
+
+
+def play_package(repo, head, environment):
+    """Run tools/package.sh of the head in a new worktree, in which nothing was built or imported, as in a fresh clone."""
+    folder = Path(tempfile.mkdtemp(prefix="gate-"))
+    tree, log = folder / "tree", folder / "package.log"
+    keep = True
+    try:
+        git("worktree", "add", "--detach", str(tree), head, cwd=repo)
+        started = time.monotonic()
+        output, status = play("tools/package.sh", tree, environment, log)
+        name, right, summary, details = judge_package(output, status, time.monotonic() - started)
+        keep = not right
+        return name, right, summary, details + ([f"the whole output: {log}"] if keep else [])
+    finally:
+        if tree.exists():
+            subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=repo, capture_output=True)
+        if not keep or not log.exists():
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 def show(rows, accepted):
     """Print the rows. Returns how many are off."""
     off = 0
@@ -375,10 +416,10 @@ def show(rows, accepted):
         taken = right is False and name in accepted
         off += right is False and not taken
         print(f"{'ok  ' if right else 'look' if right is None else 'took' if taken else 'OFF '} {name:<10} {summary}")
-        if right and name != "check":
+        if right and name not in ("check", "package"):
             details = [line for line in details if line.startswith("not read")]
         # What a failed check said last is its reason, so none of it is left out.
-        most = len(details) if name == "check" else 12
+        most = len(details) if name in ("check", "package") else 12
         for line in details[:most]:
             print(f"       {line}")
         if len(details) > most:
@@ -408,8 +449,11 @@ def main(arguments):
     parser = argparse.ArgumentParser(description="Say whether a pull request can be merged.")
     parser.add_argument("number", type=int)
     parser.add_argument("--quick", action="store_true", help="leave out tools/check.sh")
+    parser.add_argument("--package", action="store_true", help="also run tools/package.sh")
     parser.add_argument("--accept", action="append", default=[], choices=ACCEPTABLE, help="a finding that you accept")
     options = parser.parse_args(arguments)
+    if options.quick and options.package:
+        parser.error("--quick runs nothing, so it cannot package.")
     environment = None if options.quick else check_environment()
 
     request, base = pull(options.number), main_commit()
@@ -428,6 +472,9 @@ def main(arguments):
     if not all(is_that_of(ROOT, base, path) for path in ("tools/gate.py", "tools/turn.py")):
         rows.append(("gate", None, "this gate is not the one of main", []))
     rows += inspect(ROOT, base, head, private_names(), [("the title", request["title"]), ("the description", request["body"]), ("the branch", request["headRefName"])])
+    touched = [] if options.package else packaged(ROOT, base, head)
+    if touched:
+        rows.append(("package", None, "not packaged, and files change that only packaging proves: add --package", touched))
     off, tried = show(rows, options.accept), ""
     sys.stdout.flush()
 
@@ -441,6 +488,10 @@ def main(arguments):
             rows = play_check(ROOT, head, environment, lambda tree: compare_tests(tree, base, environment))
             off += show(rows, options.accept)
             tried = next(" " + summary.rsplit(", ", 1)[-1] for name, _, summary, _ in rows if name == "check")
+            sys.stdout.flush()
+            if options.package:
+                passed = all(right for name, right, _, _ in rows if name in ("commit", "check"))
+                off += show([play_package(ROOT, head, environment) if passed else ("package", False, "not run, because the check failed", [])], [])
         finally:
             if held is not None:
                 os.close(held)
