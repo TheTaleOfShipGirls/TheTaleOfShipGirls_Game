@@ -47,7 +47,7 @@ Cargo in convoys comes with moves between any two stations, the step after this 
 
 - After a cut the screens miss more than the journal: rows of the inbox about single ships, and the count of orders in the top bar. The engineering record names only the journal today, and part 1 corrects it.
 - **Saves break again,** with parts 1 and 3. Older ones are refused with a sentence.
-- Days that are cut are lost until the archive exists. The archive comes before war and battle.
+- Days that are cut go into an archive since 2026-12-29, for whoever saves through it. See part 3 of the plan for the [history](bounded-history.md).
 - A full map needs a scenario with a class for every station. The public repository gets a small invented one. A private one is written elsewhere, against the format of part 1, and lies beside the player's own world file.
 
 ## Not here

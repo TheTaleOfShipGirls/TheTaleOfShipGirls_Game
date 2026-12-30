@@ -27,7 +27,7 @@ public sealed partial class FileCampaignStore(string folder) : ICampaignStore
         return File.Exists(path) ? File.ReadAllBytes(path) : throw new InvalidDataException(SaveCodes.Missing);
     }
 
-    private static void WriteToDisk(string path, ReadOnlySpan<byte> bytes)
+    internal static void WriteToDisk(string path, ReadOnlySpan<byte> bytes)
     {
         using var file = new FileStream(path, FileMode.Create, FileAccess.Write);
         file.Write(bytes);
