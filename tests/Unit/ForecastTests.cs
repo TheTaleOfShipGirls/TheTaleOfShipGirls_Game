@@ -344,6 +344,29 @@ public sealed class ForecastTests
         Assert.True(compared > 10, $"{compared}");
     }
 
+    /// <summary>In the last minute of a day an order acts after the close and takes its share of the loading before the shipments sail.</summary>
+    [Theory]
+    [InlineData(50, null)]
+    [InlineData(51, 2)]
+    public void An_order_just_before_midnight_leaves_the_shipments_the_rest_of_the_loading(long amount, int? fails)
+    {
+        var campaign = At(Start(World(500, 50, perDay: 60, shipments: Ship(Home, Away, 10))), 2 * Day - 1);
+        Assert.Equal(fails, Ask(campaign, Once(Third, amount)).SenderShipments.SingleOrDefault()?.With);
+    }
+
+    /// <summary>The port kept its supplies back an hour ago, and the leader hears it later.</summary>
+    [Fact]
+    public void A_refusal_for_a_reason_she_has_not_heard_is_not_told()
+    {
+        var campaign = At(Start(World(300, delay: 700)), 100);
+        Give(campaign, Harbor, new SetReserve(Away, "supplies", 80));
+        var plan = new CargoPlan(Away, Third, CargoTests.Of(("supplies", 5)), false);
+        At(campaign, 160);
+        Assert.Null(Ask(campaign, plan).Code);
+        Assert.Equal(EconomyCodes.CargoReserve, Ask(campaign, plan, Harbor).Code);
+        Assert.Equal(EconomyCodes.CargoReserve, Ask(At(campaign, 900), plan).Code);
+    }
+
     /// <summary>What the leader has not heard changes no answer, and what she has heard does.</summary>
     [Fact]
     public void Nothing_unheard_shows()
