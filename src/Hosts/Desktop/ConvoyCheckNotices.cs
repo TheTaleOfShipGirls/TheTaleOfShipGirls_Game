@@ -17,6 +17,10 @@ internal sealed partial class ConvoyCheck
             Expect(!shown.Editable && shown.GetThemeColor("font_readonly_color") == Desktop.Look.Ink, "they are to be read, and nothing else");
             await Press(Key.Pagedown);
             Expect(shown.GetCaretLine() > 0, "Page Down goes on");
+            var place = shown.GetCaretLine();
+            scene.Refresh();
+            await Frames(1);
+            Expect(Convoy.Find<TextEdit>(scene, "notices") == shown && shown.GetCaretLine() == place && scene.FocusKey() == "notices", "a window of another size keeps the text, the place and the focus");
             await Press(Key.Tab);
             Expect(scene.FocusKey() == "close", "Tab leaves the text");
             await Press(Key.Escape);
@@ -25,7 +29,7 @@ internal sealed partial class ConvoyCheck
 
         var text = Convoy.Notices();
         // One sentence of each, so that a text that was cut or is empty fails too.
-        string[] engine = ["Godot Engine contributors", "FreeType", "development of collaborative font projects", "Mbed TLS"];
+        string[] engine = ["Godot Engine contributors", "FreeType", "development of collaborative font projects", "Mbed TLS", "MoltenVK", "SPIRV-Tools", "cereal"];
         string[] runtime = ["Copyright (c) .NET Foundation and Contributors", "License notice for Slicing-by-8", "License notice for Brotli"];
         var isPackaged = !OS.HasFeature("editor");
         foreach (var words in isPackaged ? engine.Concat(runtime) : engine) Expect(text.Contains(words, StringComparison.Ordinal), $"the licences name {words}");
