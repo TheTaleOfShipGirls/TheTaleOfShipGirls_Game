@@ -991,7 +991,7 @@ public class DeskScreenTests
         To(desk, 15600);
         Assert.Null(desk.Ship("sh-a2", "st-a1")!.Warning);
         Gives(desk, "sh-a1", "st-a1");
-        Assert.Equal("This order would be refused: The station has too little fuel above its reserve. (FUEL_RESERVE)", desk.Ship("sh-a2", "st-a1")!.Warning);
+        Assert.Equal("This order would be refused: The station has too little fuel to spare. (FUEL_RESERVE)", desk.Ship("sh-a2", "st-a1")!.Warning);
         Gives(desk, "sh-a2", "st-a1");
         desk.Advance(1);
         Assert.Equal("✕ Refused", desk.Orders[0].State);
