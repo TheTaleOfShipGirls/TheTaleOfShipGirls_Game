@@ -74,7 +74,7 @@ public sealed class ForecastTests
     {
         var answer = Ask(At(Start(World(supplies: 200)), Day + 60), Once(Away, 70));
         Assert.Equal((null, 3L, null), (answer.Code, answer.Lands, answer.Fails));
-        Assert.Equal([new("supplies", 12, 22)], answer.Receiver);
+        Assert.Equal([new("supplies", 12, 22, 3)], answer.Receiver);
         Assert.Empty(answer.NotPlayed);
     }
 
@@ -83,10 +83,10 @@ public sealed class ForecastTests
     public void A_port_that_is_short_already_lasts_from_the_landing_on()
     {
         var campaign = At(Start(World(supplies: 500, gains: 9)), 14 * Day + 60);
-        Assert.Equal([new("supplies", 12, 26)], Ask(campaign, Once(Away, 70)).Receiver);
+        Assert.Equal([new("supplies", 12, 26, 16)], Ask(campaign, Once(Away, 70)).Receiver);
         // 3 a day never are enough.
-        Assert.Equal([new("supplies", 12, 17)], Ask(campaign, Daily(Away, 3)).Receiver);
-        Assert.Equal([new("supplies", 12, null)], Ask(campaign, Daily(Away, 9)).Receiver);
+        Assert.Equal([new("supplies", 12, 17, 17)], Ask(campaign, Daily(Away, 3)).Receiver);
+        Assert.Equal([new("supplies", 12, null, 17)], Ask(campaign, Daily(Away, 9)).Receiver);
     }
 
     [Theory]
@@ -304,7 +304,7 @@ public sealed class ForecastTests
         var troubles = start.State.Daybook.Troubles.Where(x => x.Code == EconomyCodes.Short).ToDictionary(x => (x.Station, x.Good), x => x.Since);
         var standing = start.State.Stores.Shipments.Values.SelectMany(x => x).ToList();
         return Text(new(null, lands.Count == 0 ? null : lands.Values.Min(),
-            [.. plan.Goods.Amounts.Keys.Select(x => new GoodForecast(x, FirstShort(without.Short, to, x), lands.TryGetValue(x, out var there) ? Year(with.Short[(to, x)].Where(day => day >= there || !without.Short[(to, x)].Contains(day))) : FirstShort(with.Short, to, x)))],
+            [.. plan.Goods.Amounts.Keys.Select(x => new GoodForecast(x, FirstShort(without.Short, to, x), lands.TryGetValue(x, out var there) ? Year(with.Short[(to, x)].Where(day => day >= there || !without.Short[(to, x)].Contains(day))) : FirstShort(with.Short, to, x), lands.TryGetValue(x, out var landed) ? landed : null))],
             !plan.IsDaily ? null : plan.Goods.Amounts.Where(x => x.Value > 0).SelectMany(x => with.Left[(from, to, x.Key)].Select(y => new ShipmentStop(y.Day, x.Key, y.Code))).Where(x => x.Day <= last).OrderBy(x => x.Day).ThenBy(x => x.Good, StringComparer.Ordinal).FirstOrDefault(),
             [.. new[] { "essence", "fuel", "iron", "steel", "supplies" }.Select(x => new GoodForecast(x, FirstShort(without.Short, from, x), FirstShort(with.Short, from, x))).Where(x => x.Without is not null || x.With is not null)],
             [.. standing.Where(x => x.From == from && !(plan.IsDaily && x.To == to && plan.Goods.Amounts.ContainsKey(x.Good)))
@@ -389,7 +389,7 @@ public sealed class ForecastTests
         var campaign = At(Give(Start(World(0, 5)), Yard, new SetReserve(Home, "supplies", reserve)), 1);
         var answer = Ask(campaign, Daily(Away, 5));
         Assert.Equal((lands, new(1, "supplies", EconomyCodes.CargoReserve)), (answer.Lands, answer.Fails));
-        Assert.Equal([new("supplies", 12, shortFrom)], answer.Receiver);
+        Assert.Equal([new("supplies", 12, shortFrom, lands)], answer.Receiver);
     }
 
     /// <summary>
@@ -401,7 +401,7 @@ public sealed class ForecastTests
     {
         var campaign = Start(World(5000, 20, opening: [("steel", 1500)], perDay: 60, shipments: [Ship(Home, Away, 1, "steel"), Ship(Home, Away, 10)]));
         var answer = Ask(campaign, new(Home, Away, CargoTests.Of(("steel", 60), ("supplies", 10)), true));
-        Assert.Equal(new("supplies", null, 12), answer.Receiver.Single(x => x.Good == "supplies"));
+        Assert.Equal(new("supplies", null, 12, 28), answer.Receiver.Single(x => x.Good == "supplies"));
         Assert.Equal((3L, new(1, "supplies", EconomyCodes.ShippingCapacity)), (answer.Lands, answer.Fails));
     }
 

@@ -49,7 +49,7 @@ internal sealed class ForecastRules(Offices offices, OrderRules orders, CargoRul
         // Those of the order itself are answered apart.
         var others = ahead.Stores.ShipmentsFrom(from).Where(x => !(plan.IsDaily && x.To == to.Value && plan.Goods.Amounts.ContainsKey(x.Good)));
         return new(null, landings.Values.Min(),
-            knowsReceiver ? [.. plan.Goods.Amounts.Keys.Select(good => new GoodForecast(good, FirstShort(without, to, good), FirstShortWith(good)))] : [],
+            knowsReceiver ? [.. plan.Goods.Amounts.Keys.Select(good => new GoodForecast(good, FirstShort(without, to, good), FirstShortWith(good), landings.GetValueOrDefault(good)))] : [],
             !plan.IsDaily ? null : plan.Goods.Amounts.Where(x => x.Value > 0).SelectMany(x => with.Stops(from, to, x.Key).Where(y => y.Day <= last).Take(1).Select(y => new ShipmentStop(y.Day, x.Key, y.Code)))
                 .OrderBy(x => x.Day).ThenBy(x => x.Good, StringComparer.Ordinal).FirstOrDefault(),
             [.. ahead.Stores.Rules.Goods.Select(good => new GoodForecast(good, FirstShort(without, from, good), FirstShort(with, from, good))).Where(x => x is not { Without: null, With: null })],
