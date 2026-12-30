@@ -198,6 +198,16 @@ public sealed class ForecastTests
         Assert.All(new[] { "ch-a0", "po-af", "nobody" }, x => Assert.Null(campaign.ForecastCargo(x, Once(Away, 1))));
     }
 
+    /// <summary>Nobody is there to ask. The leader still may.</summary>
+    [Fact]
+    public void A_vacant_office_gets_no_answer()
+    {
+        var file = World(200);
+        var campaign = Start(file with { Posts = [.. file.Posts.Select(x => x.Id == Yard ? x with { Holder = null } : x)] });
+        Assert.Null(campaign.ForecastCargo(Yard, Once(Away, 1)));
+        Assert.Null(Ask(campaign, Once(Away, 1)).Code);
+    }
+
     /// <summary>
     /// Random worlds without a delay. What a forecast says is compared with a campaign that is given the order and one that is not, both
     /// played for a year and a month.
