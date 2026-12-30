@@ -53,9 +53,10 @@ public sealed record Shipment(string From, string To, string Good, long Amount);
 /// <param name="Reserve">What cargo and departing ships must leave, at the start.</param>
 /// <param name="WorksPerDay">The most the works put out in a day. The works run in whole batches of the recipe.</param>
 /// <param name="ShippingPerDay">The most that may leave as cargo in a day, of all goods together. Null for nothing.</param>
+/// <param name="FuelForOwnFleets">Warships of other governments take fuel only above this, and above the reserve. Null for no such mark.</param>
 public sealed record StationClass(string Id, IReadOnlyDictionary<string, long> Makes, IReadOnlyDictionary<string, long> Uses,
     IReadOnlyDictionary<string, long> Opening, IReadOnlyDictionary<string, long> Reserve, IReadOnlyDictionary<string, long> Full,
-    bool HasYard, long WorksPerDay, long? ShippingPerDay = null);
+    bool HasYard, long WorksPerDay, long? ShippingPerDay = null, long? FuelForOwnFleets = null);
 
 /// <summary>One batch.</summary>
 public sealed record WorksRecipe(string Input, long InputAmount, string Output, long OutputAmount);
@@ -75,8 +76,9 @@ public sealed record GoodPrice(string Good, long Amount);
 /// <param name="WorksPerDay">Its own figure, or null for the class's.</param>
 /// <param name="Opening">Its own stock at the start for each good named here. The class's figure holds for the others.</param>
 /// <param name="ShippingPerDay">Its own figure, or null for the class's.</param>
+/// <param name="FuelForOwnFleets">Its own figure, or null for the class's.</param>
 public sealed record EconomyStation(string Id, string Class, IReadOnlyDictionary<string, long>? Makes = null, long? WorksPerDay = null,
-    IReadOnlyDictionary<string, long>? Opening = null, long? ShippingPerDay = null);
+    IReadOnlyDictionary<string, long>? Opening = null, long? ShippingPerDay = null, long? FuelForOwnFleets = null);
 
 /// <summary>What happened in the economy. The module hands it out and keeps none.</summary>
 /// <param name="Of">The station, convoy or government concerned.</param>
