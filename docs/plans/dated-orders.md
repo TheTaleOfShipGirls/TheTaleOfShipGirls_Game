@@ -21,7 +21,7 @@ Status: built, 2026-12-30. The decision is [ADR-0017](../adr/0017-orders-that-ar
 - **It is carried out in the minute of the close,** after the ships of that minute have landed and before any other order of that minute. From then on it is an order like any other: with a number of its office, in the record, and with news that take their time.
 - **Several on one day** are tried in the order of their identifiers, each on what the one before it left. The place in the file means nothing.
 - **The rules are asked, and not what the leader has heard.** If a port is opened less than a news delay before midnight, her fleet sails before the word of it can have reached her. That is accepted: a player's order finds the present in the same way.
-- **An order that could never be carried out is refused with the file:** no way, no yard, nothing may leave the station, or a fleet of someone else.
+- **An order that could never be carried out is refused with the file:** no way, no yard, more cargo than the best commander could load in a day, a government without a leader, or a fleet of someone else.
 - **All values are texts,** amounts too, as in a written event.
 - **Without `orders`** nothing changes. A scenario in which no days close cannot have any.
 
@@ -38,7 +38,7 @@ Status: built, 2026-12-30. The decision is [ADR-0017](../adr/0017-orders-that-ar
 A written event asks for commands too: all effects of a choice are carried out, or none. So there is one part, `WrittenOrders`, with two answers:
 
 1. **`CommandOf(effect)`** turns the plain words into a command, or says that it cannot. This table is its whole content. It is asked when a scenario is loaded, for orders now and for events later.
-2. **`TryAll(state, minute, office, effects)`** asks the rules for orders about each effect in turn, on what the ones before it left. If all are allowed it returns the state after them. Otherwise it returns the first code and the state as it was.
+2. **`TryAll(state, minute, office, effects)`** asks the rules for orders about each effect in turn, on what the ones before it left. If all are allowed it returns the state after them. Otherwise it returns the first code and the state as it was. It works in any minute. That a shipment set at a close sails in the same minute is the business of the orders by date alone. The events have to check the names in their effects when they are loaded, as it is done for orders here.
 
 An order by date is one effect, tried again each day. The default of an event is a list of effects, tried once, and its code is what the event keeps as the reason. An answer of the player is the same with the code shown. **So the events bring their inbox and their conditions, and no second way to carry something out.**
 

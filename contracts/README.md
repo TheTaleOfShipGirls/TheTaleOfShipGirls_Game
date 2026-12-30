@@ -36,6 +36,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | Field | Rules |
 | --- | --- |
 | `fitness` | Required. `fleet` has `tactics` and `logistics`, `station` has `logistics` and `administration`: how much each counts in such a post, in tenths. 0 to 10, and the two of one post add up to 10 |
+| `fitness.effect` | Optional. What the commander of a station changes in the cargo that may leave in a day, and that of a fleet in the fuel its ships take. `reference`: the fitness at which nothing changes, in tenths, 10 to 200. `station` and `fleet`: thousandths for each whole point above or below, 0 to 1000. `most`: the greatest change, in thousandths, 0 to 500. `vacant` (optional): the fitness that an empty post counts with, 10 to 200, and the reference without it. See the [decision](../docs/adr/0016-what-a-commander-changes.md) |
 | `abilities` of a character | `tactics`, `logistics` and `administration`, each from 1 to 20. Required with `escort`, and not allowed without |
 | `historyDays` | Optional. Whole days of the record kept before today, 1 to 3650, and 30 without it. Older days are cut, and sooner if there are more than 30,000 records. See the [decision](../docs/adr/0010-how-history-stays-bounded.md) |
 | `economy` | Optional. Stations make and use goods each day, see below. Without it stations have fuel only, and nothing refills it |

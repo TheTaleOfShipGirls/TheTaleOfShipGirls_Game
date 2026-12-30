@@ -205,6 +205,21 @@ public class DatedOrderTests
         Assert.Equal((campaign.State, null), rules.TryAll(campaign.State, new(103), Friend, []));
     }
 
+    /// <summary>Only a midnight sends shipments. Whoever answers an event at another time gets what a player gets who sets one then.</summary>
+    [Fact]
+    public void A_shipment_that_is_set_during_a_day_waits_for_its_close()
+    {
+        var file = World();
+        file = file with { Economy = file.Economy! with { Shipments = [new("st-a1", "st-a2", "supplies", 4)] } };
+        var campaign = At(Start(file), 2000);
+        var (sent, waiting) = (campaign.State.Stores.Sent, campaign.State.Schedule.Pending.Count);
+        var set = Written("x", Leader, 1, null, "Economy", "set-shipment", ("from", "st-a1"), ("to", "st-b1"), ("good", "supplies"), ("amount", "4")).Effect.AsWritten();
+        var (state, refusal) = Rules(file).TryAll(campaign.State, new(2001), Leader, [set]);
+        Assert.Null(refusal);
+        Assert.Equal((2, waiting), (state.Stores.ShipmentsFrom(A).Count, state.Schedule.Pending.Count));
+        Assert.Equal(sent, state.Stores.Sent);
+    }
+
     private static WrittenOrders Rules(ScenarioV2 file)
     {
         var scenario = Scenario.From(file);
@@ -404,6 +419,21 @@ public class DatedOrderTests
         Refuse(file with { Orders = [Written("or-1", Leader, 1, null, "Operations", "move-fleet", ("fleet", "fl-a"), ("from", "st-a1"), ("to", "st-a4"))] });
         file = file with { Economy = file.Economy! with { Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a1" ? x with { ShippingPerDay = 0 } : x)] } };
         Refuse(file with { Orders = [Written("or-1", Leader, 1, null, "Economy", "send-cargo", ("from", "st-a1"), ("to", "st-a2"), ("good", "steel"), ("amount", "4"))] });
+
+        // Nobody may give the orders of a government without a leader.
+        file = World(Visit());
+        Refuse(file with { Governments = [.. file.Governments.Select(x => x.Id == "gov-b" ? x with { Leader = null } : x)] });
+        // The port may load 60 a day, and 69 with the best commander that this world could have.
+        DatedOrder Send(int amount) => Written("or-1", Leader, 1, null, "Economy", "send-cargo", ("from", "st-a1"), ("to", "st-a2"), ("good", "steel"), ("amount", $"{amount}"));
+        Start(World(Send(60)));
+        Refuse(World(Send(61)));
+        var able = World() with { Fitness = World().Fitness! with { Effect = new(100, 20, 20, 150) } };
+        Start(able with { Orders = [Send(69)] });
+        Refuse(able with { Orders = [Send(70)] });
+        var absurd = able with { Fitness = able.Fitness! with { Effect = new(100, 20, 20, int.MaxValue) }, Orders = [Send(60)] };
+        Assert.Equal("FITNESS", Assert.Throws<InvalidDataException>(() => Start(absurd)).Message);
+        // A shipment sends what it can.
+        Start(World(Send(61) with { Effect = Send(61).Effect with { Command = "set-shipment" } }));
 
         static void Refuse(ScenarioV2 file) => Assert.Equal("ORDERS", Assert.Throws<InvalidDataException>(() => Start(file)).Message);
     }

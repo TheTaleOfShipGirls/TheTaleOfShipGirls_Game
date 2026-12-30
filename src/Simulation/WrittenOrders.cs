@@ -3,6 +3,7 @@ using System.Globalization;
 using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
+using Maritime.Simulation.People;
 using Maritime.Simulation.World;
 
 namespace Maritime.Simulation;
@@ -25,7 +26,11 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
         var day = History.DayOf(now);
         foreach (var order in dated)
             if (order.FromDay <= day && !(order.UntilDay < day) && !state.Written.Contains(order.Id) && TryAll(state, now, order.Office, [order.Effect.AsWritten()]) is (var next, null))
+            {
                 state = next with { Written = next.Written.Add(order.Id) };
+                // The close looks for standing shipments before this. One that was set just now sails with the others.
+                if (!state.Stores.Shipments.IsEmpty) state = supply.SailToday(state, now);
+            }
         return state;
     }
 
@@ -47,7 +52,6 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
             var order = new Order(issuer, (next.LastOrders.GetValueOrDefault(issuer)?.Number ?? 0) + 1, command) { InstructedBy = issuer == office ? null : office, DecidedBy = Decider.Ai };
             (next, var refusal) = rules.TryOne(next with { LastOrders = next.LastOrders.SetItem(issuer, order) }, now, order);
             if (refusal is not null) return (state, refusal);
-            if (command is SetShipment) next = supply.SailToday(next, now);
         }
         return (next, null);
     }
@@ -83,14 +87,15 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
     public static bool AreValid(ScenarioV2 file, WorldMap map, EconomyRules economy)
     {
         return (file.Orders ?? []).All(x => x is { FromDay: >= 1, Office: not null, Effect: { Module: not null, Command: not null, Values: { } values } } && !(x.UntilDay < x.FromDay)
-            && values.Values.All(value => value is not null) && file.Governments.FirstOrDefault(y => Offices.LeaderOf(y.Id) == x.Office)?.Id is { } own
+            && values.Values.All(value => value is not null) && file.Governments.FirstOrDefault(y => y.Leader is not null && Offices.LeaderOf(y.Id) == x.Office)?.Id is { } own
             && CommandOf(x.Effect.AsWritten()) is { } command && IsPossible(command, own));
 
         bool IsPossible(Command command, string own) => command switch
         {
             MoveFleet move => IsFleet(move.Fleet, own) && IsWay(move.From, move.To),
             SetAccess access => access.Guest != own && file.Governments.Any(x => x.Id == access.Guest),
-            SendCargo send => IsCargo(send.From, send.To, send.Goods.Amounts.Keys.Single(), own),
+            // All of it sails at once. A shipment can send a part.
+            SendCargo send => send.Goods.Amounts.Single() is var cargo && IsCargo(send.From, send.To, cargo.Key, own) && cargo.Value <= Duty.MostLoading(file.Fitness, economy.ShippingFrom(send.From)),
             SetShipment set => IsCargo(set.From, set.To, set.Good, own),
             LayDownHull lay => IsPort(lay.Station, own) && economy.Stations[lay.Station].HasYard && economy.Hulls.ContainsKey(lay.Hull) && IsFleet(lay.Fleet, own),
             _ => false
