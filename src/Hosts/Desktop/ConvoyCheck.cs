@@ -59,6 +59,7 @@ internal sealed partial class ConvoyCheck
             scene.QuitInstead = () => check.quits++;
             await check.Frames(5);
             await (world ? check.LookAround() : check.PlayAll());
+            Expect(Cleaner.Unplanned == 0, $"memory is never cleared while a frame runs ({Cleaner.Unplanned?.ToString() ?? "the node for it does not work"})");
             GD.Print($"{check.measured} controls measured.");
         }
         catch (Exception error)
