@@ -265,7 +265,7 @@ public sealed class Campaign
     private CampaignState AsHeard(string? person) => supply.AsKnownTo(news.AsKnownTo(state, person), person);
 
     /// <summary>What an order of this office finds, for all that whoever decides it may know.</summary>
-    private CampaignState ForTrial(CampaignState heard, string? person, string office) => news.WithoutUnheard(heard, person, office) is var known
+    private CampaignState ForTrial(CampaignState heard, string? person, string office) => news.WithoutUnheard(heard, person, office, rules.LeavesAtOnce) is var known
         && offices.Find(office) is { } asking ? supply.WithoutStocksAbroad(known, asking.Government) : known;
 
     /// <summary>A copy in which only these orders wait, with fresh numbers. The number of the first is 0 if it cannot be given.</summary>

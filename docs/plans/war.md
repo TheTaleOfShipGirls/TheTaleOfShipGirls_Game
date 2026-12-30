@@ -66,7 +66,7 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 
 What costs nothing in ships is to stay in port. Its price is the zone, and then the station.
 
-**A port that has become an enemy's.** Whoever docks in one leaves at once for her nearest own station, by miles and then by identifier. No fuel is charged, and nobody meets her on the way. It is one rule for all of these: a ship that lies there when the war begins or the station falls, one that is on her way there then, and a fleet that comes back from a stay that began there. If no way leads to an own station she stays, and every order to sail is refused with `NO_STATION`.
+**A port that has become an enemy's.** Whoever docks in one leaves at once for her nearest own station, by miles and then by identifier. No fuel is charged, and nobody meets her on the way. It is one rule for all of these: a ship that lies there when the war begins or the station falls, one that is on her way there then, and a fleet that comes back from a stay that began there. If no way leads to an own station she stays, and an order to sail to any port that a route leads to is refused with `NO_STATION`.
 
 **What a commander changes** has no part in a battle in this version: abilities count for cargo and fuel only. A war still moves it. When an officer dies, her port or fleet counts with a vacant post from the next minute on, and so does a station that fell. Fuel that a fleet took when it sailed is not counted again.
 
@@ -172,10 +172,11 @@ Each comes with the PR that makes it true, as a question an office asks and is a
 | The check of a world with a map compares the zones | Comes with B, the first PR that reads a zone |
 | Everyone hears of a war | Every office of a station, a fleet and a leader, with whoever holds it. An officer without a post has no such report |
 
-Two things the plan did not say:
+Three things the plan did not say:
 
 - **A war to come is no secret of the rules, but no answer tells of it.** Forecasts and checks count a port as open until the war begins, also in the minute before.
 - **A ship that leaves an enemy's port has an order,** of her fleet's own office and marked as decided by the computer. If the post is vacant it is the leader's instruction. So every rule about a voyage holds for her, and her fleet's office counts on with the next number.
+- **A name can tell of another ship before the news do.** Names go by the day on which a hull is finished. If two yards finish one on the same day, a leader who sees only the second reads the second name. That is accepted: a name that waited for news would have to change afterwards.
 
 ## Worked examples
 

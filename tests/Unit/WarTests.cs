@@ -132,9 +132,9 @@ public class WarTests
         Reloaded(campaign, file);
     }
 
-    /// <summary>A leader who is not there counts the days since the last news. On those before the war cargo sailed, and on those after it none did.</summary>
+    /// <summary>A leader who is not there counts the days since the last news once more, without the cargo that the war stopped.</summary>
     [Fact]
-    public void Whoever_has_no_news_yet_counts_what_sailed_before_the_war()
+    public void Whoever_has_no_news_yet_does_not_count_on_cargo_that_waits()
     {
         foreach (var start in new[] { 3, 4, 5 })
         {
@@ -287,6 +287,23 @@ public class WarTests
         Assert.Equal((OrderCodes.Committed, A), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Voyage!.To));
     }
 
+    /// <summary>The news of her sailing take a while, but the leader knows of the war and that nobody stays there.</summary>
+    [Fact]
+    public void A_leader_without_news_knows_that_she_has_left()
+    {
+        // She lay there when it began, and she docks there after it began.
+        foreach (var (day, asked) in new[] { (4, 3 * Day), (4, 3 * Day + 359), (2, 2401), (2, 2500) })
+        {
+            var campaign = At(Give(Start(World(day, 360, Ours)), FleetPost, Send(X)), asked);
+            Assert.Equal((OrderCodes.UnderWay, OrderCodes.UnderWay), (Asked(campaign, Send(A), FleetPost, Leader), Asked(campaign, Send(A), FleetPost)));
+            Assert.Empty(campaign.Moves(Leader, Own, X)!.Ships);
+        }
+        // She sailed for home in the last minutes of peace. Whoever has not heard of it knows all the same that she is gone.
+        var gone = At(Give(At(Give(Start(World(4, 360, Ours)), FleetPost, Send(X)), 3 * Day - 100), FleetPost, Send(A)), 3 * Day - 1);
+        Assert.Single(gone.Moves(Leader, Own, X)!.Ships);
+        Assert.Empty(At(gone, 3 * Day).Moves(Leader, Own, X)!.Ships);
+    }
+
     /// <summary>The leader answers for a post that nobody holds.</summary>
     [Fact]
     public void A_fleet_without_a_commander_leaves_too()
@@ -368,6 +385,8 @@ public class WarTests
     {
         DatedOrder Visit(int day) => new("or-visit", Host, day, new("Operations", "move-fleet", new Dictionary<string, string> { ["fleet"] = "fl-b", ["from"] = "st-b1", ["to"] = "st-a1" }));
         Assert.Equal(4, At(Start(World(5, 360, Theirs) with { Orders = [Visit(3)] }), 3 * Day).State.Fleet.Escorts.Values.Count(x => x.Voyage?.To == A));
+        // Nor does a fleet leave an enemy's port by such an order.
+        Assert.Equal("ORDERS", Error(World(5, 360, Ours) with { Orders = [new("or-back", Leader, 5, new("Operations", "move-fleet", new Dictionary<string, string> { ["fleet"] = "fl-a", ["from"] = "st-b1", ["to"] = "st-a1" }))] }));
         // From day 4 on it never could, and that is a mistake in the file.
         Assert.Equal("ORDERS", Error(World(5, 360, Theirs) with { Orders = [Visit(4)] }));
         Assert.Equal("ORDERS", Error(World(5) with { Orders = [new("or-open", Host, 4, new("Government", "admit", new Dictionary<string, string> { ["guest"] = "gov-a" }))] }));
@@ -486,6 +505,26 @@ public class WarTests
         Moved(campaign, file);
         // The same with the war between the two.
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Moved(campaign, World(), facts => facts["against"] = "gov-b")).Message);
+    }
+
+    [Fact]
+    public void A_save_with_a_ship_or_cargo_that_a_war_forbids_is_refused()
+    {
+        // She could not leave because no way led home, and now one does.
+        var file = World(4, 0, Ours);
+        var stuck = At(Give(Start(file with { Routes = [.. file.Routes.Where(x => (x.From, x.To) != ("st-b1", "st-a1"))] }), FleetPost, Send(X)), 3 * Day);
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Moved(stuck, file)).Message);
+
+        // The day on which the war began was cut, so nothing in the record tells that it was missing.
+        file = World(2, 0) with { HistoryDays = 1 };
+        var other = file with { Wars = [new(["gov-b", "gov-c"], 2)] };
+        foreach (var (sails, isRefused) in new[] { (Day - 100, false), (Day + 100, true) })
+        {
+            var campaign = At(Give(At(Start(other), sails), Yard, Cargo(A, X)), 3 * Day);
+            Assert.DoesNotContain(campaign.State.Events.All, x => x.Kind == EventKind.WarBegan);
+            if (isRefused) Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Moved(campaign, file)).Message);
+            else Moved(campaign, file);
+        }
     }
 
     /// <summary>Loads it as a save of another scenario.</summary>

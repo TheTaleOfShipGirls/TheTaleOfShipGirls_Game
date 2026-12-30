@@ -203,10 +203,11 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// <summary>
     /// For the trial of an order this person thinks of: ships whose sailing is still news to come lie in the port where she last
     /// knew them, their convoys have not sailed, and the posts are held as she was told. A ship that she believes to be at sea is
-    /// not put anywhere else. A new ship of which she has not heard is in none of it.
+    /// not put anywhere else, and neither is one that lay in what is an enemy's port now, if a way leads home: everyone knows that she is gone. A new ship of which she has not heard is in none of it.
     /// </summary>
     /// <param name="office">The one that decides. If nobody holds it, only the new ships are left out.</param>
-    public CampaignState WithoutUnheard(CampaignState state, string? person, string office)
+    /// <param name="leavesAtOnce">Whether a ship cannot lie in that port any more.</param>
+    public CampaignState WithoutUnheard(CampaignState state, string? person, string office, Func<CampaignState, EscortId, StationId, bool> leavesAtOnce)
     {
         if (Delay == 0) return state;
         if (offices.Find(office) is { } asking) state = state with { Agreements = AgreementsAsTold(state, asking.Government) };
@@ -214,7 +215,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         if (person is null) return Without(state, unknown);
         var unheard = Unheard(state, person, state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.Departed));
         // A ship can sail more than once in the time that news take. The first of these sailings tells where she lay.
-        var ports = unheard.DistinctBy(x => x.Facts.Ship).ToDictionary(x => new EscortId(x.Facts.Ship!), x => new StationId(x.Facts.From!));
+        var ports = unheard.DistinctBy(x => x.Facts.Ship).Select(x => (Ship: new EscortId(x.Facts.Ship!), Port: new StationId(x.Facts.From!)))
+            .Where(x => !leavesAtOnce(state, x.Ship, x.Port)).ToDictionary(x => x.Ship, x => x.Port);
         var convoys = unheard.Select(x => x.Facts.Convoy).OfType<string>().Select(x => new ConvoyId(x)).ToHashSet();
         return Without(state with
         {

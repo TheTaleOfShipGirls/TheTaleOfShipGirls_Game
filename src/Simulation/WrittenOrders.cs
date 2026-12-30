@@ -91,15 +91,15 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
             && values.Values.All(value => value is not null) && file.Governments.FirstOrDefault(y => y.Leader is not null && Offices.LeaderOf(y.Id) == x.Office)?.Id is { } own
             && CommandOf(x.Effect.AsWritten()) is { } command && IsPossible(command, own)
             // The war has begun before the first try.
-            && !(Other(command) is { } other && wars.AreEnemies(own, other, new(Math.Min(x.FromDay * (long)SimTime.MinutesPerDay, SimTime.Limit.Minutes)))));
+            && !Others(command).Any(other => other is not null && wars.AreEnemies(own, other, new(Math.Min(x.FromDay * (long)SimTime.MinutesPerDay, SimTime.Limit.Minutes)))));
 
-        string? Other(Command command) => command switch
+        string?[] Others(Command command) => command switch
         {
-            SetAccess access => access.Guest,
-            MoveFleet { To: var to } => GovernmentOf(to),
-            SendCargo { To: var to } => GovernmentOf(to),
-            SetShipment { To: var to } => GovernmentOf(to),
-            _ => null
+            SetAccess access => [access.Guest],
+            MoveFleet move => [GovernmentOf(move.From), GovernmentOf(move.To)],
+            SendCargo { To: var to } => [GovernmentOf(to)],
+            SetShipment { To: var to } => [GovernmentOf(to)],
+            _ => []
         };
         string? GovernmentOf(StationId station) => file.Stations.FirstOrDefault(x => x.Id == station.Value)?.Government;
 

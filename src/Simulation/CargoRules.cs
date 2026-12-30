@@ -62,13 +62,13 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
 
     /// <summary>The same for whoever counts ahead: nothing is recorded, and what sails lies in the stores with its arrival.</summary>
     /// <param name="posts">Who held them then.</param>
-    /// <param name="wars">Those of today. One that began later did not stop anything yet.</param>
+    /// <param name="wars">Those of today. News take at most a day, so no day before a war is counted once it has begun.</param>
     public Stores Expect(Stores stores, Posts posts, Wars wars, SimTime now, StationId from)
     {
         var loading = LoadingFrom(stores, posts, from);
         foreach (var to in Turns(stores.ShipmentsFrom(from)))
         {
-            if (AreEnemies(wars, from, to, now)) continue;
+            if (AreEnemies(wars, from, to)) continue;
             var fuel = FuelFor(stores, Miles(from, to));
             if (stores.Due(from, to, fuel, loading).Goods is { } goods) stores = stores.Send(to, goods.Amounts, fuel, loading, new(from, now, Arrival(stores, now, Miles(from, to)), Expected)).Next;
         }
