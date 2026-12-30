@@ -73,7 +73,10 @@ internal sealed partial class ConvoyCheck
             GD.Print($"A picture of 100 ports with the clock running took {clock.Elapsed.TotalMilliseconds / frames:F1} ms.");
             await Press(Key.P);
             Expect(scene.Pacer.Rate == 0 && Says("73 t, 10 kept back. Uses 7 a day. Short on Day 12"), "after a day 7 t less are there");
-            Expect(TextOf("station-st-3").Contains("117 t fuel", StringComparison.Ordinal), $"so does the map, not {TextOf("station-st-3")}");
+            Expect(Convoy.Find<Act>(scene, "station-st-3")!.AccessibilityName.Contains("117 t fuel", StringComparison.Ordinal), "so does the map");
+            await SailingCargo();
+            // Its page took the place of the station's.
+            scene.Follow(new(Place.Station, "st-3", ""));
             scene.Step(12 * SimTime.MinutesPerDay - scene.Run.Now.Minutes);
             await Frames(2);
             Expect(Has("news") && NewsText().Contains(" is short of Supplies since Day 12. 4 t were missing. And 9 more.", StringComparison.Ordinal), $"the news line tells of the shortages, not {NewsText()}");
@@ -95,10 +98,7 @@ internal sealed partial class ConvoyCheck
             await CloseTop();
             if (Has("list")) await CloseTop();
             if (Has("panel")) await CloseTop();
-            await Press(Key.M);
-            Expect(Has("world") && !Has("world-convoy") && !Says("convoy"), "the world map has no convoy");
-            await Look("scenario-8-world");
-            await Press(Key.M);
+            await Colours();
             // What merchant ships carried. Two ports abroad send something to two of hers.
             await (keyboard ? Press(Key.C) : Use("list-Cargo"));
             Expect(Has("list") && Has("row-cargo-2") && Says("2 cargoes sailed.") && Says("2 cargoes sailed, 2 landed."), "C lists the days with cargo");
@@ -150,6 +150,87 @@ internal sealed partial class ConvoyCheck
         Expect(!Has("scenario-open"), "without a scenario the first page says nothing of one");
     }
 
+    /// <summary>The land lies under the ports, and M says on the same map whose it is.</summary>
+    private async Task Colours()
+    {
+        var chart = scene.World!.Chart;
+        Expect(!Has("world-info") && Map.Drawn.LandCorners > 0 && Map.View.Colours == scene.World.Colours, "the land is drawn under the ports");
+        Expect(Map.Names!.Nations.Any(x => x.Name == "Nation"), "the land has the name of its nation");
+        await (byKeyboard ? Press(Key.M) : Use("world-button"));
+        Expect(Has("world-info") && !Has("world") && Has("station-st-3") && Says("Station, land and home waters by holder"), "M opens the colours on the same map");
+        await Look("scenario-8-colours");
+        if (!byKeyboard)
+        {
+            await Tap(OnMap(chart.PlaceOf(Inland.Latitude, Inland.Longitude)));
+            Expect(!Has("panel") && Says("Land of Nation") && Says("It goes with Harbour 0."), "a press on land says whose it is");
+            await Tap(OnMap(chart.PlaceOf(AtSea.Latitude, AtSea.Longitude)));
+            Expect(Says("Home waters of Nation"), "a press on the sea says whose waters it is");
+            await Look("scenario-8-sea");
+        }
+        else
+        {
+            Map.GrabFocus();
+            await Press(Key.Enter);
+            var middle = Map.Ports.At(Map.Size.X / 2, Map.Size.Y / 2);
+            Expect(!Has("panel") && Says(chart.ZoneAt(middle)?.Name ?? "Land of"), "Enter says what lies in the middle of the map");
+        }
+        await SeenOnMap((Inland, WorldColours.OfLand(0), "land"), (AtSea, WorldColours.OfHomeWaters(0), "home waters"));
+        await Press(Key.Escape);
+        Expect(!Has("world-info") && Has("station-st-3"), "Esc closes the colours alone");
+        // Nearer, the land goes with its ports.
+        await Use("map-in");
+        await Use("map-in");
+        Expect(scene.MapLook is not null && Map.Ports.Radius is > 5 and < 9, "signs grow as the map comes nearer");
+        await Look("scenario-8-near");
+        await Use("map-all");
+        Expect(Map.Ports.Radius == 5, "and are small on the whole map");
+    }
+
+    /// <summary>What sailed moves on with the clock, and the newest day can be read without a list.</summary>
+    private async Task SailingCargo()
+    {
+        var newest = scene.Run!.List(ListKind.Cargo)[0];
+        Expect(TextOf("map-day") == $"{newest.Title}: {newest.Text} {scene.Run.Map.Cargo.Count} at sea.", $"the map says what happened on the newest day, not {TextOf("map-day")}");
+        // By noon the cargoes of this day are on their way.
+        scene.Step(SimTime.MinutesPerDay - scene.Run.Now.Minutes % SimTime.MinutesPerDay + SimTime.MinutesPerDay / 2);
+        await Frames(2);
+        var (number, before) = (Map.Drawn.Number, new Dictionary<string, Vector2>(Map.Drawn.Cargo));
+        Expect(before.Count > 0 && before.Count == scene.Run.Map.Cargo.Count, $"every cargo at sea is on the map, {before.Count} of {scene.Run.Map.Cargo.Count}");
+        await Look("scenario-8-cargo");
+        scene.Step(120);
+        await Frames(2);
+        Expect(Map.Drawn.Number == number, "the clock does not draw the land again");
+        Expect(before.All(x => Map.Drawn.Cargo[x.Key].DistanceTo(x.Value) is > 0.1f and < 20), "and every cargo moved on a little");
+        if (byKeyboard) await Use("map-day");
+        else await Tap(Map.GetGlobalRect().Position + Map.Drawn.Cargo.Values.First());
+        Expect(Has("panel") && Says("Cargo of Day"), $"{(byKeyboard ? "the line opens its day" : "a press on a cargo opens the day it sailed")}");
+        await CloseTop();
+    }
+
+    private Sea Map => All().OfType<Sea>().Single();
+    /// <summary>Where the invented world has land and water without a port near them.</summary>
+    private static readonly (double Latitude, double Longitude) Inland = (55.5, 80.5), AtSea = (48.5, 150.5);
+
+    private Vector2 OnMap(ChartPoint place)
+    {
+        var at = Map.Ports.Pixel(place);
+        return Map.GetGlobalRect().Position + new Vector2((float)at.X, (float)at.Y);
+    }
+
+    /// <summary>What is seen. Without a window nothing is drawn.</summary>
+    private async Task SeenOnMap(params ((double Latitude, double Longitude) At, Color Color, string What)[] places)
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        await Frames(2);
+        await scene.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        var image = scene.GetViewport().GetTexture().GetImage();
+        foreach (var (at, color, what) in places)
+        {
+            var pixel = image.GetPixelv((Vector2I)(OnMap(scene.World!.Chart.PlaceOf(at.Latitude, at.Longitude)) * image.GetWidth() / scene.Size.X));
+            Expect(Near(pixel, color), $"{what} is drawn in {color}, not {pixel}");
+        }
+    }
+
     private static string Rows(IEnumerable<string> rows) => $"[{string.Join(',', rows)}]";
 
     /// <summary>Ten nations with ten ports and eleven ships each. All names and figures are invented.</summary>
@@ -181,14 +262,15 @@ internal sealed partial class ConvoyCheck
             """;
     }
 
-    /// <summary>The same ports, spread over a sea without land.</summary>
+    /// <summary>The same ports, spread over the world, with one large land in it.</summary>
     private static string WorldOfPorts()
     {
         var random = new Random(7);
         return $$"""
-            {"schemaVersion": 1, "view": {"north": 70, "south": -60, "west": 0}, "land": [], "nations": [{"id": "n", "name": "Nation"}], "routes": [],
+            {"schemaVersion": 1, "view": {"north": 70, "south": -60, "west": 0}, "land": [{"kind": "land", "outline": [[60, 60], [60, 130], [10, 120], [15, 70]]}], "nations": [{"id": "n", "name": "Nation"}], "routes": [],
              "zones": [{"id": "z", "name": "Sea", "anchor": [0, 170], "outline": [[50, 140], [50, 220], [-50, 220], [-50, 140]]}],
-             "stations": {{Rows(Enumerable.Range(0, 100).Select(x => $"{{\"id\":\"st-{x}\",\"name\":\"Harbour {x}\",\"position\":[{random.Next(-50, 60)},{random.Next(-175, 175)}],\"zone\":\"z\",\"nation\":\"n\"}}"))}} }
+             "stations": {{Rows(Enumerable.Range(0, 100).Select(x => $"{{\"id\":\"st-{x}\",\"name\":\"Harbour {x}\",\"position\":[{random.Next(-50, 60)},{random.Next(-175, 175)}],\"zone\":\"z\",\"nation\":\"n\"}}"))}},
+             "holdings": {{Rows(Enumerable.Range(10, 50).Select(x => $"{{\"lat\":{x},\"runs\":[[60,130,\"st-0\"]]}}"))}} }
             """;
     }
 }

@@ -833,9 +833,10 @@ internal sealed partial class ConvoyCheck
         return true;
     }
 
-    private static bool IsConvoyOn(Control one, Control other) => Patch.KeyOf(one) == "convoy" && Patch.KeyOf(other)?.StartsWith("station-", StringComparison.Ordinal) == true;
+    /// <summary>What takes a press around a sign is wider than the sign, and the convoy's text may stand on it. The unit tests see to the signs themselves.</summary>
+    private static bool IsConvoyOn(Control one, Control other) => Patch.KeyOf(one) == "convoy" && IsBareSign(other);
 
-    /// <summary>The sign of a port without a name. Neighbours on a large world lie where they lie, until the player comes nearer.</summary>
+    /// <summary>A port on a world, whose sign and name the map draws. Neighbours on a large world lie where they lie, until the player comes nearer.</summary>
     private static bool IsBareSign(Control control) => control is Act { Flat: true };
 
     private static Vector2 On(Sea sea, Maritime.Desk.ChartPoint share) => new Vector2((float)share.X, (float)share.Y) * sea.Size;
@@ -870,17 +871,16 @@ internal sealed partial class ConvoyCheck
                 Expect(room.Encloses(area), $"{what} stays inside {Patch.KeyOf(parent) ?? parent.GetType().Name}, {area} in {room}");
             }
         }
-        var isConvoyOver = All().OfType<Sea>().Any(x => x.Names is { IsConvoyOverOthers: true });
-        var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>()).ToList();
+        var signs = All().OfType<Sea>().SelectMany(x => x.GetChildren().OfType<Control>().Where(y => y is not MapLayer)).ToList();
         foreach (var (one, other) in signs.SelectMany((x, i) => signs.Skip(i + 1).Select(y => (x, y))))
-            Expect((IsBareSign(one) && IsBareSign(other)) || (isConvoyOver && (IsConvoyOn(one, other) || IsConvoyOn(other, one))) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
+            Expect((IsBareSign(one) && IsBareSign(other)) || IsConvoyOn(one, other) || IsConvoyOn(other, one) || !one.GetGlobalRect().Intersects(other.GetGlobalRect()), $"{name}: {Patch.KeyOf(one)} and {Patch.KeyOf(other)} lie apart");
         foreach (var drawn in All().OfType<Sea>())
         {
             if (drawn.Names is not null && Convoy.Find<Label>(drawn, "map-note") is { } note) Expect(note.Position.Y >= drawn.Size.Y - Sea.NotesHeight, $"{name}: the notes stay below the ports, not from {note.Position.Y}");
             if (drawn.Map.Convoy is not { } way) continue;
             var ends = new[] { way.From, way.To }.Where(drawn.Ports.Ports.ContainsKey).Select(x => On(drawn, drawn.Ports.Ports[x])).ToList();
             Expect(drawn.Ports.IsOnWorld || ends.Count == 2, $"{name}: the sample has a place for both ends of the route");
-            Expect(drawn.Marked.Count == (way.IsAtSea && ends.Count == 2 ? 1 : 0) && drawn.Marked.All(x => ends.Contains(x.From) && ends.Contains(x.To) && x.From != x.To), $"{name}: marks the convoy's route while it is at sea");
+            Expect(drawn.Drawn.Marked.Count == (way.IsAtSea && ends.Count == 2 ? 1 : 0) && drawn.Drawn.Marked.All(x => ends.Contains(x.From) && ends.Contains(x.To) && x.From != x.To), $"{name}: marks the convoy's route while it is at sea");
         }
         if (Desk is { } desk && Convoy.Find<Act>(scene, "convoy") is { } marker && desk.Map.Convoy is { IsAtSea: true } convoy && marker.GetParent() is Sea { Ports.IsOnWorld: false } sea)
         {

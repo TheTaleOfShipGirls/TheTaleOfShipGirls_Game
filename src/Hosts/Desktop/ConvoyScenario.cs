@@ -74,7 +74,7 @@ public partial class Convoy
         var bar = Watch!.Top;
         return new PanelContainer { ThemeTypeVariation = "Bar", CustomMinimumSize = new(0, BarHeight) }.Keyed("bar").With(new VBoxContainer().With(
             Row([.. ClockPart(bar), new Control().Wide()]),
-            Row(Press("world-button", "World (M)", ToggleWorld, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null),
+            Row(WorldButton(),
                 Say("You look on. Nothing can be ordered in this run, and it is not saved.", "OnDark", wraps: false),
                 Press("menu", "Menu", LeaveRun, "Dark"))));
     }

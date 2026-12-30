@@ -165,10 +165,7 @@ public partial class WorldMap : MapHand
         var chart = Globe.Chart;
         Drawn = new(Drawn.Number + 1);
         DrawRect(new(Vector2.Zero, Size), Look.Water);
-        DrawSetTransform(Globe.Pixel(new(0, 0)), 0, new Vector2(Globe.Scale, Globe.Scale));
-        foreach (var shapes in new[] { Globe.Colours.Sea, Globe.Colours.Land }) if (shapes.GetSurfaceCount() > 0) DrawMesh(shapes, Globe.Colours.Holders);
-        if (Globe.Colours.Land.GetSurfaceCount() > 0) Drawn.LandCorners = Globe.Colours.Land.SurfaceGetArrayLen(0);
-        DrawSetTransform(Vector2.Zero);
+        Drawn.LandCorners = Globe.Colours.Draw(this, Globe.Pixel(new(0, 0)), Globe.Scale, Size);
         var middle = (int)Math.Floor(Globe.Center.X / WorldChart.Turn);
         // Outlines may lie more than a turn away from where they are seen.
         for (var turn = middle - 2; turn <= middle + 2; turn++)
@@ -178,10 +175,6 @@ public partial class WorldMap : MapHand
             if (Globe.Zone is { } chosen && Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Light, 3)) Drawn.ChosenZones++;
             if (Convoy is not null && Line(Convoy.Way, turn, Look.Amber, 2)) Drawn.Ways++;
         }
-        // What lies beyond the edges of the view is not part of the map.
-        var (top, bottom) = (Globe.Pixel(new(0, 0)).Y, Globe.Pixel(new(0, chart.Height)).Y);
-        if (top > 0) DrawRect(new(0, 0, Size.X, top), Look.Shore);
-        if (bottom < Size.Y) DrawRect(new(0, bottom, Size.X, Size.Y - bottom), Look.Shore);
 
         var taken = new List<Rect2>();
         foreach (var station in chart.Stations)
@@ -193,9 +186,8 @@ public partial class WorldMap : MapHand
                 DrawCircle(at, 11, Look.Light, antialiased: true);
                 Drawn.ChosenStation = station.Id;
             }
-            DrawCircle(at, 7, Look.Shore, antialiased: true);
             var color = Globe.ColorOf(station);
-            DrawCircle(at, 5.5f, color, antialiased: true);
+            PortSign.Shape(this, at, 7, station.Nation, color, Look.Shore);
             Drawn.Stations[station.Id] = color;
         }
         if (Convoy is not null)
@@ -212,7 +204,9 @@ public partial class WorldMap : MapHand
             if (!Label(chart.Nations[nation], Globe.On(at), Look.Paper, taken, isCentered: true)) Label(chart.Nations[nation], Globe.On(at), Look.Paper, taken);
         foreach (var station in chart.Stations) if (station != Globe.Station) Label(station.Name, Globe.On(station.Point), Look.Light, taken);
         foreach (var zone in chart.Zones) Label(zone.Name, Globe.On(zone.Anchor), Look.Haze, taken, isCentered: true);
-        if (HasFocus()) DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+        if (!HasFocus()) return;
+        DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+        DrawCross(this);
     }
 
     /// <returns>Whether any of it is in sight.</returns>
@@ -254,7 +248,6 @@ public partial class NationSign : Control
     {
         DrawRect(new(0, 0, 18, Size.Y), WorldColours.OfLand(Nation));
         DrawRect(new(18, 0, 16, Size.Y), WorldColours.OfHomeWaters(Nation));
-        DrawCircle(new(9, Size.Y / 2), 7, Look.Shore, antialiased: true);
-        DrawCircle(new(9, Size.Y / 2), 5.5f, Globe.ColorOf(Nation), antialiased: true);
+        PortSign.Shape(this, new(9, Size.Y / 2), 6, Nation, Globe.ColorOf(Nation), Look.Shore);
     }
 }

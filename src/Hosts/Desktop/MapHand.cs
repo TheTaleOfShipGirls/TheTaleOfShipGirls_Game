@@ -2,7 +2,7 @@ using Godot;
 
 namespace Maritime.Desktop;
 
-/// <summary>A map that the wheel, a drag, a pinch, the arrow keys, + and - move.</summary>
+/// <summary>A map that the wheel, a drag, a pinch, the arrow keys, + and - move. A click or Enter asks what is there.</summary>
 public abstract partial class MapHand : Control
 {
     private const float StillClick = 5, Step = 60, Notch = 1.25f;
@@ -20,6 +20,18 @@ public abstract partial class MapHand : Control
 
     /// <summary>A click that was no drag.</summary>
     protected virtual void Pick(Vector2 at) { }
+
+    /// <summary>Enter asks what lies in the middle, where the cross is, because without a mouse nothing can be pointed at.</summary>
+    protected virtual void Ask() => Pick(Size / 2);
+
+    protected void DrawCross(Control on)
+    {
+        foreach (var arm in new[] { new Vector2(9, 0), new Vector2(0, 9) })
+        {
+            on.DrawLine(Size / 2 - arm, Size / 2 + arm, Look.Shore, 5);
+            on.DrawLine(Size / 2 - arm, Size / 2 + arm, Look.Amber, 2);
+        }
+    }
 
     public override void _GuiInput(InputEvent input)
     {
@@ -68,6 +80,7 @@ public abstract partial class MapHand : Control
             case Key.Right: Pan(new(-Step, 0)); return true;
             case Key.Up: Pan(new(0, Step)); return true;
             case Key.Down: Pan(new(0, -Step)); return true;
+            case Key.Enter or Key.KpEnter when !key.Echo: Ask(); return true;
         }
         // By the sign, because its key lies elsewhere on other keyboards.
         if (key.Unicode is '+' or '=') Zoom(Notch, Size / 2);

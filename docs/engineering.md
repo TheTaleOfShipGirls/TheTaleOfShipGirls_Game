@@ -48,6 +48,16 @@ Part B of the plan for [moving fleets](plans/fleet-moves.md), see [ADR-0015](adr
 - **Added to the plan:** who goes first when fuel is short. The port's own fleets do, and a draw decides among guests.
 - **One source test** now holds that only the rules of supply write stocks.
 
+## 2026-12-29 · One map with the land under the ports
+
+The owner ran a scenario of their own and saw ports without a world, large signs, and nothing that moved. See the [plan](plans/one-map.md).
+
+- **The land was on another map behind a key.** A run on the player's own world now has one map: land, coasts, holders, home waters, ports, routes and cargo. `M` opens the list of colours on it.
+- **A cargo is shown where its plan has it,** between the minute it sailed and the minute it is due, both of which the leader was told. An earlier design gave cargo at sea no place.
+- **The coast was drawn where no land is seen.** The file lays water over land, and each outline got its line, also under water. Now a line is drawn only where land meets water.
+- **Names were laid out anew with every cargo.** They stay now until something that is written on the map changes. The land is drawn again only when the view changes.
+- **Next:** this is the first part of a new window frame, in which the map lies under everything and lists and pages float on it.
+
 ## 2026-12-29 · A finished hull becomes a ship
 
 Part C of the [station orders](plans/yard-orders.md), see the plan for [new ships](plans/new-ships.md) and [ADR-0014](adr/0014-ships-that-a-yard-builds.md).
