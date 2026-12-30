@@ -4,7 +4,7 @@ using static Maritime.Desktop.Look;
 
 namespace Maritime.Desktop;
 
-/// <summary>A scenario of the player's own in the same window: its map, clock, lists and pages, and nothing that gives an order.</summary>
+/// <summary>A scenario of the player's own in the same window: how it is read and opened. It gives no order yet.</summary>
 public partial class Convoy
 {
     /// <summary>A scenario, by its full path, and who is led in it. The variables are for a program that is started without a command line.</summary>
@@ -68,14 +68,4 @@ public partial class Convoy
     [
         Row(Press("scenario-open", "Your scenario", BeginWatch, isOff: openScenario is null), Say(scenarioNote))
     ];
-
-    private Control WatchBar()
-    {
-        var bar = Watch!.Top;
-        return new PanelContainer { ThemeTypeVariation = "Bar", CustomMinimumSize = new(0, BarHeight) }.Keyed("bar").With(new VBoxContainer().With(
-            Row([.. ClockPart(bar), new Control().Wide()]),
-            Row(WorldButton(),
-                Say("You look on. Nothing can be ordered in this run, and it is not saved.", "OnDark", wraps: false),
-                Press("menu", "Menu", LeaveRun, "Dark"))));
-    }
 }

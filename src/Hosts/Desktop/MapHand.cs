@@ -22,14 +22,17 @@ public abstract partial class MapHand : Control
     protected virtual void Pick(Vector2 at) { }
 
     /// <summary>Enter asks what lies in the middle, where the cross is, because without a mouse nothing can be pointed at.</summary>
-    protected virtual void Ask() => Pick(Size / 2);
+    protected virtual void Ask() => Pick(Middle);
+
+    /// <summary>Where the cross stands, and what + and - bring nearer.</summary>
+    protected virtual Vector2 Middle => Size / 2;
 
     protected void DrawCross(Control on)
     {
         foreach (var arm in new[] { new Vector2(9, 0), new Vector2(0, 9) })
         {
-            on.DrawLine(Size / 2 - arm, Size / 2 + arm, Look.Shore, 5);
-            on.DrawLine(Size / 2 - arm, Size / 2 + arm, Look.Amber, 2);
+            on.DrawLine(Middle - arm, Middle + arm, Look.Shore, 5);
+            on.DrawLine(Middle - arm, Middle + arm, Look.Amber, 2);
         }
     }
 
@@ -83,8 +86,8 @@ public abstract partial class MapHand : Control
             case Key.Enter or Key.KpEnter when !key.Echo: Ask(); return true;
         }
         // By the sign, because its key lies elsewhere on other keyboards.
-        if (key.Unicode is '+' or '=') Zoom(Notch, Size / 2);
-        else if (key.Unicode is '-') Zoom(1 / Notch, Size / 2);
+        if (key.Unicode is '+' or '=') Zoom(Notch, Middle);
+        else if (key.Unicode is '-') Zoom(1 / Notch, Middle);
         else return false;
         return true;
     }

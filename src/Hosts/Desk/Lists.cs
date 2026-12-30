@@ -28,6 +28,12 @@ internal sealed class Lists(LeaderFacts facts, Story story, bool isOver)
     /// <summary>Where the leader is, in words.</summary>
     public string Here => story.LeadersPort is { } port ? $"You are at {story.NameOf(port)}" : "You are at sea";
 
+    /// <summary>The same for the bar.</summary>
+    public string Port => story.LeadersPort is { } port ? $"At {story.NameOf(port)}" : "At sea";
+
+    /// <summary>Her ships, and those of which she heard that they sailed.</summary>
+    public BarFigures Ships => new(facts.ShipsOfHers.Count(), facts.ShipsOfHers.Count(x => story.PortOf(x) is null));
+
     private ListRow Mine()
     {
         var (stations, fleets) = (facts.World.Stations.Count(x => facts.IsOwnStation(x.Id)), facts.World.Fleets.Count(x => x.Government == facts.Government));

@@ -10,7 +10,7 @@ namespace Maritime.Desktop;
 /// </summary>
 public partial class Convoy : Control
 {
-    internal const float BarHeight = 76, PanelWidth = 380, InboxWidth = 418, RailWidth = 98, NewsHeight = 38;
+    internal const float NewsHeight = 38;
     private const double NewsSeconds = 6;
     private static readonly (string Name, int Rate)[] Speeds = [("Pause", 0), ("Slow", 5), ("Normal", 30), ("Fast", 120), ("Fastest", 2 * (int)SimTime.MinutesPerDay)];
 
@@ -113,6 +113,7 @@ public partial class Convoy : Control
         }
         AskedFor += delta;
         if (screen != Screen.Run || Run is null) return;
+        if (HasNewCovers()) Refresh();
         if (news is not null && (newsLeft -= delta) <= 0)
         {
             news = null;
@@ -195,11 +196,11 @@ public partial class Convoy : Control
             case Key.R when Desk is not null: Toggle(Window.Promises); break;
             case Key.J when Desk is not null: Toggle(Window.Journal); break;
             case Key.N: ToggleList(ListKind.Nation); break;
-            case Key.F: ToggleList(ListKind.Fleets); break;
-            case Key.H: ToggleList(ListKind.Ships); break;
-            case Key.T: ToggleList(ListKind.Stations); break;
+            case Key.Q: ToggleYours(); break;
+            case Key.F or Key.H or Key.T: OpenYours(key.Keycode switch { Key.F => ListKind.Fleets, Key.H => ListKind.Ships, _ => ListKind.Stations }); break;
             case Key.C when Run!.HasCargo: ToggleList(ListKind.Cargo); break;
-            case Key.M: ToggleWorld(); break;
+            case Key.M: ShowWhole(); break;
+            case Key.V when LiesOnWorld: ToggleColours(); break;
             case Key.G: OpenNews(); break;
         }
     }
@@ -208,7 +209,7 @@ public partial class Convoy : Control
     {
         // The next run may not have this speed.
         if (Watch is not null) lastSpeed = Math.Min(lastSpeed, SpeedCount - 2);
-        (showsWorld, showsColours, chosen, liesOnWorld, look, opened) = (false, false, null, null, null, null);
+        (showsWorld, showsColours, showsYours, chosen, liesOnWorld, look, opened, yours) = (false, false, true, null, null, null, null, null);
         (screen, Desk, Watch, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
         urgent.Clear();
@@ -446,7 +447,7 @@ public partial class Convoy : Control
     {
         if (next == view) return;
         // From one panel to the next there is nothing to come back to.
-        if (view.HasSide || view.Window is not null || next.HasSide || next.Window is not null) earlier.Push((view, FocusKey()));
+        if (earlier.Count > 0 || view.HasSide || view.Window is not null || next.HasSide || next.Window is not null) earlier.Push((view, FocusKey()));
         else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Control>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
         // A panel that opens beside a list is what was opened last.
         var isBeside = next is { List: not null, Panel: not null, Window: null } && next.Panel != view.Panel;
@@ -474,9 +475,10 @@ public partial class Convoy : Control
             return;
         }
         if (screen != Screen.Run) return;
-        if (view == Nothing)
+        if (view == Nothing && earlier.Count == 0)
         {
-            if (showsWorld || showsColours) ToggleWorld();
+            if (showsColours) ToggleColours();
+            else if (showsWorld) ShowWhole();
             return;
         }
         if (!earlier.TryPop(out var before)) before = (Nothing, panelOpener);
@@ -485,7 +487,6 @@ public partial class Convoy : Control
         view = before.View;
         // The convoy can have sailed meanwhile.
         if (view is { Window: Window.Decision, Id: "" } && Desk!.Decision.Choices.Count == 0) view = view with { Id = AnyShip };
-        if (view == Nothing) earlier.Clear();
         Refresh();
         Focus(before.Focus);
     }

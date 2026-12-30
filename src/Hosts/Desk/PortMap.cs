@@ -7,14 +7,12 @@ namespace Maritime.Desk;
 /// </summary>
 public sealed class PortMap
 {
-    /// <summary>How much nearer than the whole map, at least, a place is shown that the player asks for.</summary>
+    /// <summary>How much nearer than the whole world, at least, a place is shown that the player asks for.</summary>
     private const double Nearer = 4;
-    /// <summary>Room for names and the legend around the ports, in pixels.</summary>
-    private const double Side = 48, Above = 96, Below = 104;
-    /// <summary>Half of a sign, and the pixels for a degree at which a window shows the whole world.</summary>
+    /// <summary>Half of a sign, and the pixels for a degree at which a sign is at its smallest.</summary>
     private const int Smallest = 5, Largest = 9;
-    private const double WholeWorld = 3.2;
-    /// <summary>Pixels for a degree at most, so that ports at one place do not blow the map up.</summary>
+    private const double Farthest = 3.2;
+    /// <summary>Pixels for a degree at most, unless the whole world is already nearer.</summary>
     private const double Closest = 200;
 
     private static readonly Dictionary<string, ChartPoint> Sample = new()
@@ -30,12 +28,13 @@ public sealed class PortMap
     private readonly WorldChart? world;
     private readonly Dictionary<string, ChartPoint> laid = [], raw = [];
     private readonly Dictionary<string, int> nations = [];
-    private readonly double edge, left, top, west, east, scale = 1, whole = 1;
+    private readonly double left, top, scale = 1, whole = 1;
 
     /// <param name="own">The world that the player loaded. Null for the program's own sample.</param>
-    /// <param name="width">Of the drawing, in pixels, like the height.</param>
-    /// <param name="look">What the player looks at. Null for the whole map. The sample's drawing is always shown whole.</param>
-    public PortMap(MapScreen map, WorldChart? own, double width, double height, MapLook? look = null)
+    /// <param name="width">Of the drawing, in pixels, like the height. A world fills all of it.</param>
+    /// <param name="look">What the player looks at. Null at first. The sample's drawing is always shown whole.</param>
+    /// <param name="start">Without a look, the middle of the leader's own ports lies at this pixel from the left. Null for the middle.</param>
+    public PortMap(MapScreen map, WorldChart? own, double width, double height, MapLook? look = null, double? start = null)
     {
         (Width, Height) = (width, height);
         var here = map.Stations.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
@@ -43,31 +42,16 @@ public sealed class PortMap
         if (raw.Count > 0)
         {
             world = own;
-            // The world is cut in the middle of the widest gap between two ports.
-            (var start, edge) = Cut([.. raw.Values.Select(x => Turned(x.X, 0)).Order()]);
-            foreach (var (id, point) in raw) laid[id] = point with { X = Turned(point.X, start) };
-            var seen = laid.Values.ToList();
-            foreach (var ways in map.Routes.Select(x => (x.From, x.To)).Concat(map.Convoy is { } sails ? [(sails.From, sails.To)] : []).Select(x => Ways(x.From, x.To)))
-            {
-                if (ways is [var whole]) seen.AddRange(whole);
-                // Whoever sails over the edge needs the whole turn on the map, or she would leave it.
-                else if (ways.Count > 0) seen.AddRange([.. ways[0].Select(x => x with { X = Turned(x.X, edge) }), new(edge, ways[0][0].Y), new(edge + WorldChart.Turn, ways[0][0].Y)]);
-            }
-            (west, east) = (seen.Min(x => x.X), seen.Max(x => x.X));
-            var (north, south) = (seen.Min(x => x.Y), seen.Max(x => x.Y));
             var holders = own!.Stations.ToDictionary(x => x.Id, x => x.Nation);
             foreach (var government in map.Stations.Where(x => raw.ContainsKey(x.Id)).GroupBy(x => x.Government))
                 nations[government.Key] = government.GroupBy(x => holders[x.Id]).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).First().Key;
-            scale = whole = Math.Min(Closest, Math.Min(Fit(width - 2 * Side, east - west), Fit(height - Above - Below, south - north)));
-            left = (west + east) / 2 - width / 2 / scale;
-            top = (north + south) / 2 - (Above + (height - Above - Below) / 2) / scale;
-            if (look is not null && IsNearer(look.Scale))
-            {
-                scale = Math.Min(look.Scale, Closest);
-                // No farther than the edges of the whole map.
-                left = Math.Clamp(look.Middle.X - width / 2 / scale, left, left + width / whole - width / scale);
-                top = Math.Clamp(look.Middle.Y - height / 2 / scale, top, top + height / whole - height / scale);
-            }
+            // No band without a world is left at any side, and nothing is there twice.
+            whole = Math.Max(height / own.Height, width / WorldChart.Turn);
+            scale = look is null ? whole : Math.Clamp(look.Scale, whole, Math.Max(whole, Closest));
+            var middle = look?.Middle ?? Middle([.. map.Stations.Where(x => x.IsYours && raw.ContainsKey(x.Id)).Select(x => raw[x.Id])]);
+            left = middle.X - (look is null ? start ?? width / 2 : width / 2) / scale;
+            top = Math.Clamp(middle.Y - height / 2 / scale, 0, Math.Max(0, own.Height - height / scale));
+            foreach (var (id, point) in raw) laid[id] = point with { X = InView(point.X) };
         }
         else
         {
@@ -91,7 +75,7 @@ public sealed class PortMap
     /// Half the size of a port's sign, in pixels. On a whole world it is small, so that land and coasts are seen, and it
     /// grows until the sign has room for a letter. The sample's drawing has room anyway.
     /// </summary>
-    public int Radius => world is null ? Largest : (int)Math.Round(Math.Clamp(Smallest + 2 * Math.Log2(scale / WholeWorld), Smallest, Largest));
+    public int Radius => world is null ? Largest : (int)Math.Round(Math.Clamp(Smallest + 2 * Math.Log2(scale / Farthest), Smallest, Largest));
 
     /// <summary>Near enough for all there is to say at a port, and for the miles of a route.</summary>
     public bool IsNear => Radius == Largest;
@@ -100,14 +84,12 @@ public sealed class PortMap
     public ChartPoint At(double x, double y) => new(left + x / scale, top + y / scale);
 
     /// <summary>The pixel of a place, in the turn of the globe that the map shows. Only on a world.</summary>
-    public ChartPoint Pixel(ChartPoint place) => new((Turned(place.X, edge) - left) * scale, (place.Y - top) * scale);
+    public ChartPoint Pixel(ChartPoint place) => new((InView(place.X) - left) * scale, (place.Y - top) * scale);
 
     /// <summary>A closed line around a part of the world, in pixels, once for each turn of the globe in which some of it is in sight. Only on a world.</summary>
     public IEnumerable<IReadOnlyList<ChartPoint>> Outlines(IReadOnlyList<ChartPoint> outline)
     {
-        var (west, east) = (outline.Min(x => x.X), outline.Max(x => x.X));
-        for (var turn = Math.Ceiling((left - east) / WorldChart.Turn); west + turn * WorldChart.Turn <= left + Width / scale; turn++)
-            yield return [.. outline.Append(outline[0]).Select(x => new ChartPoint((x.X + turn * WorldChart.Turn - left) * scale, (x.Y - top) * scale))];
+        foreach (var by in Turns(outline)) yield return [.. outline.Append(outline[0]).Select(x => new ChartPoint((x.X + by - left) * scale, (x.Y - top) * scale))];
     }
 
     /// <summary>
@@ -119,42 +101,45 @@ public sealed class PortMap
     /// <summary>The pixel after a share of a way, and one farther on in its direction. Null if the way starts at a port without a place.</summary>
     public (ChartPoint At, ChartPoint Ahead)? On(Track track, string from, double share)
     {
-        if (!raw.TryGetValue(from, out var start)) return null;
+        if (!raw.ContainsKey(from)) return null;
         var (at, ahead) = track.After(share);
-        var x = at.X + laid[from].X - start.X;
-        // Beyond one edge it is at the other.
-        if (x < west - 1e-6 || x > east + 1e-6) x = Turned(x, edge);
+        var x = InView(at.X);
         return (new((x - left) * scale, (at.Y - top) * scale), new((x + ahead.X - at.X - left) * scale, (ahead.Y - top) * scale));
     }
-
-    /// <summary>The pixels at which the world is cut. The map goes on beyond them if the ports leave room.</summary>
-    public (double Left, double Right) Ends => ((edge - left) * scale, (edge + WorldChart.Turn - left) * scale);
 
     /// <summary>Of the drawing, in pixels.</summary>
     public double Width { get; }
     public double Height { get; }
 
-    /// <summary>What is shown, within the limits. Null for the whole map.</summary>
-    public MapLook? Look => IsNearer(scale) ? new(scale, new(left + Width / 2 / scale, top + Height / 2 / scale)) : null;
+    /// <summary>What is shown, within the limits. Null on the sample's drawing.</summary>
+    public MapLook? Look => IsOnWorld ? Seen(scale, new(left + Width / 2 / scale, top + Height / 2 / scale)) : null;
+
+    /// <summary>Whether the map is as far away as it goes.</summary>
+    public bool IsWhole => !IsNearer(scale);
+
+    /// <summary>The whole world, with the same place in the middle.</summary>
+    public MapLook? Whole => Look is { } look ? look with { Scale = 0 } : null;
 
     /// <summary>Nearer, or farther with a factor below 1. The place at this pixel stays there.</summary>
     public MapLook? Zoomed(double factor, double x, double y)
     {
-        var next = Math.Clamp(scale * factor, whole, Closest);
-        return IsNearer(next) ? new(next, new(left + x / scale + (Width / 2 - x) / next, top + y / scale + (Height / 2 - y) / next)) : null;
+        var next = Math.Clamp(scale * factor, whole, Math.Max(whole, Closest));
+        return IsOnWorld ? Seen(next, new(left + x / scale + (Width / 2 - x) / next, top + y / scale + (Height / 2 - y) / next)) : null;
     }
 
-    /// <summary>The map moves by so many pixels, like a sheet of paper.</summary>
+    /// <summary>The map moves by so many pixels, like a sheet of paper. To the left and right it goes round the world.</summary>
     public MapLook? Moved(double x, double y) => Look is { } look ? look with { Middle = new(look.Middle.X - x / scale, look.Middle.Y - y / scale) } : null;
 
     /// <summary>This place comes to the middle between two pixels from the left, as near as the player looks now.</summary>
-    public MapLook? To(ChartPoint share, double from, double to) => Look is null ? null : Around(share, scale, (from + to) / 2);
+    public MapLook? To(ChartPoint share, double from, double to) => IsOnWorld ? Around(share, scale, (from + to) / 2) : null;
 
-    /// <summary>This place comes to the middle, near enough to tell its surroundings apart.</summary>
-    public MapLook? Near(ChartPoint share) => IsOnWorld ? Around(share, Math.Min(Closest, Math.Max(scale, whole * Nearer)), Width / 2) : null;
+    /// <summary>This place comes to the middle between two pixels from the left, near enough to tell its surroundings apart.</summary>
+    public MapLook? Near(ChartPoint share, double from, double to) => IsOnWorld ? Around(share, Math.Min(Math.Max(whole, Closest), Math.Max(scale, whole * Nearer)), (from + to) / 2) : null;
 
     private MapLook Around(ChartPoint share, double next, double x) =>
-        new(next, new(left + share.X * Width / scale + (Width / 2 - x) / next, top + share.Y * Height / scale));
+        Seen(next, new(left + share.X * Width / scale + (Width / 2 - x) / next, top + share.Y * Height / scale));
+
+    private MapLook Seen(double next, ChartPoint middle) => new(IsNearer(next) ? next : 0, middle);
 
     /// <summary>By identifier. Only the ports that have a place. A place outside of 0 to 1 is out of sight.</summary>
     public IReadOnlyDictionary<string, ChartPoint> Ports { get; }
@@ -168,55 +153,54 @@ public sealed class PortMap
     /// </summary>
     public ChartPoint? Convoy { get; }
 
-    /// <summary>The way between two ports, as it is drawn. One that leaves the map at an edge comes back at the other, in two pieces. Empty if a port has no place.</summary>
+    /// <summary>The way between two ports, as it is drawn: once for each turn of the globe in which some of it can be in sight. Empty if a port has no place.</summary>
     public IReadOnlyList<IReadOnlyList<ChartPoint>> Way(string from, string to) => [.. Ways(from, to).Select(way => way.Select(Share).ToList())];
 
     private List<List<ChartPoint>> Ways(string from, string to)
     {
         if (!laid.TryGetValue(from, out var start) || !laid.TryGetValue(to, out var end)) return [];
-        if (world?.Way(from, to) is not { } way) return [[start, end]];
-        List<List<ChartPoint>> ways = [Moved(start.X - way[0].X)];
-        if (Math.Abs(ways[0][^1].X - end.X) > 0.001) ways.Add(Moved(end.X - way[^1].X));
-        return ways;
+        return world?.Way(from, to) is { } way ? [.. Turns(way).Select(by => way.Select(x => x with { X = x.X + by }).ToList())] : [[start, end]];
+    }
 
-        List<ChartPoint> Moved(double by) => [.. way.Select(x => x with { X = x.X + by })];
+    /// <summary>By how many degrees a line is moved so that some of it can be in sight.</summary>
+    private IEnumerable<double> Turns(IReadOnlyList<ChartPoint> line)
+    {
+        var (west, east) = (line.Min(x => x.X), line.Max(x => x.X));
+        for (var turn = Math.Ceiling((left - east) / WorldChart.Turn); west + turn * WorldChart.Turn <= left + Width / scale; turn++) yield return turn * WorldChart.Turn;
     }
 
     private ChartPoint? AtSea(ConvoyMark convoy)
     {
         if (!laid.TryGetValue(convoy.From, out var from) || !laid.TryGetValue(convoy.To, out var to)) return null;
         if (world?.Along(convoy.From, convoy.To, convoy.Share) is not { } on) return Share(new((from.X + to.X) / 2, (from.Y + to.Y) / 2));
-        var x = on.X + from.X - raw[convoy.From].X;
-        // Beyond one edge it is at the other.
-        return Share(on with { X = Ways(convoy.From, convoy.To).Count == 1 ? x : Turned(x, edge) });
+        return Share(on with { X = InView(on.X) });
     }
 
     private ChartPoint Share(ChartPoint at) => world is null ? at : new((at.X - left) * scale / Width, (at.Y - top) * scale / Height);
 
-    /// <summary>As many steps back as there were nearer end at the whole map, whatever the rounding.</summary>
+    /// <summary>As many steps back as there were nearer end at the whole world, whatever the rounding.</summary>
     private bool IsNearer(double wanted) => wanted > whole * (1 + 1e-6);
 
-    private static double Fit(double room, double size) => size <= 0 ? Closest : Math.Max(room, 1) / size;
-
-    /// <summary>The same place, between a start and one turn after it.</summary>
-    private static double Turned(double x, double start)
+    /// <summary>The same place in the turn of the globe that is nearest to the middle of the view.</summary>
+    private double InView(double x)
     {
-        var after = ((x - start) % WorldChart.Turn + WorldChart.Turn) % WorldChart.Turn;
-        // A place at the start itself may miss it by a rounding error, and must not lie a whole turn away.
-        return WorldChart.Turn - after < 1e-6 ? start : start + after;
+        var middle = left + Width / 2 / scale;
+        return x - WorldChart.Turn * Math.Round((x - middle) / WorldChart.Turn);
     }
 
-    /// <summary>The first port after the widest gap, and the middle of that gap.</summary>
-    private static (double Start, double Edge) Cut(double[] sorted)
+    /// <summary>The middle of these places, going round the world where the gap between them is widest.</summary>
+    private ChartPoint Middle(IReadOnlyList<ChartPoint> places)
     {
+        if (places.Count == 0) places = [.. raw.Values];
+        var sorted = places.Select(x => (x.X % WorldChart.Turn + WorldChart.Turn) % WorldChart.Turn).Order().ToList();
         var (start, widest) = (sorted[0], sorted[0] + WorldChart.Turn - sorted[^1]);
-        for (var index = 1; index < sorted.Length; index++)
+        for (var index = 1; index < sorted.Count; index++)
             if (sorted[index] - sorted[index - 1] > widest) (start, widest) = (sorted[index], sorted[index] - sorted[index - 1]);
-        return (start, start - widest / 2);
+        return new(start + (WorldChart.Turn - widest) / 2, (places.Min(x => x.Y) + places.Max(x => x.Y)) / 2);
     }
 }
 
 /// <summary>A part of the map that the player looks at.</summary>
-/// <param name="Scale">Pixels for a degree.</param>
+/// <param name="Scale">Pixels for a degree. 0 for the whole world, which has another scale in a window of another size.</param>
 /// <param name="Middle">In the map's own degrees, so that it stays when the window gets another size.</param>
 public sealed record MapLook(double Scale, ChartPoint Middle);

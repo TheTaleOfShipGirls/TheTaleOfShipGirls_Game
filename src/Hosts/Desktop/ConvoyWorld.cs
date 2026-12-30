@@ -88,18 +88,24 @@ public partial class Convoy
     /// <summary>The run's own map has the world under it, so there is no second one to turn to.</summary>
     private bool LiesOnWorld => liesOnWorld ??= ownChart is { } chart && Run!.Map.Stations.Any(x => chart.HasStation(x.Id));
 
-    private Act WorldButton() => LiesOnWorld ? Press("world-button", "Colours (M)", ToggleWorld, showsColours ? "DarkChosen" : "Dark")
-        : Press("world-button", "World (M)", ToggleWorld, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null);
+    /// <summary>Only the convoy sample has a second map, because its ports lie in no world.</summary>
+    private Act WorldButton() => Press("world-button", "World (M)", ShowWhole, showsWorld ? "DarkChosen" : "Dark", isOff: globe is null);
 
-    private void ToggleWorld()
+    private void ToggleColours()
     {
-        if (globe is null) return;
+        (showsColours, chosen) = (!showsColours, null);
+        Refresh();
+    }
+
+    /// <summary>The whole world: on the map itself, or in place of the sample's drawing.</summary>
+    private void ShowWhole()
+    {
         if (LiesOnWorld)
         {
-            (showsColours, chosen) = (!showsColours, null);
-            Refresh();
+            LookAt(shownPorts?.Whole);
             return;
         }
+        if (globe is null) return;
         showsWorld = !showsWorld;
         if (showsWorld && Pin() is { } pin) globe.GoTo(pin.At);
         Refresh();
@@ -130,15 +136,17 @@ public partial class Convoy
         var map = new WorldMap { Globe = globe!, Convoy = pin, Changed = Refresh }.Keyed("world").At(0, 0, 1, 1);
         if (pin is not null) map.OpenConvoy = () => Follow(new(Place.Convoy, Desk!.Map.Convoy!.Id, Desk.Map.Convoy.Name));
         var tools = Row(
+            Run is null ? null : WorldButton(),
             Press("world-in", "+", () => View(x => x.Zoom(1.5f, x.Size / 2)), "Dark"),
             Press("world-out", "−", () => View(x => x.Zoom(1 / 1.5f, x.Size / 2)), "Dark"),
             Press("world-all", "Whole world", () => View(x => x.ShowAll()), "Dark"),
             Press("world-next", "Next station", () => View(x => x.Next()), "Dark"),
             pin is null ? null : Press("world-convoy", "Show the convoy", () => View(x => x.GoTo(pin.At)), "Dark")).Keyed("world-tools").At(0, 1, 0, 1, 12, -12, 12, -12);
         tools.GrowVertical = GrowDirection.Begin;
-        var box = InfoBox(globe!.Station, globe.Zone, globe.IsLand, globe.Owner, -12, pin is null ? "This world does not have the convoy's stations." : null);
-        var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1, Run is null ? 0 : RailWidth, toX: view.Panel is null ? 0 : -PanelWidth).With(map, tools, box);
-        if (view.Window is not null || view.HasSide) whole.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        var box = InfoBox(globe!.Station, globe.Zone, globe.IsLand, globe.Owner, -2 * Gap - Target, pin is null ? "This world does not have the convoy's stations." : null);
+        var whole = new Control { MouseFilter = MouseFilterEnum.Pass }.Keyed("sea").At(0, 0, 1, 1).With(map, tools, box);
+        if (Run is not null) whole.At(0, 0, 0, 0, Region.Position.X, Region.Position.Y, Region.End.X, Region.End.Y);
+        if (view.Window is not null) whole.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return whole;
 
         void View(Action<Globe> change)
@@ -158,9 +166,9 @@ public partial class Convoy
     private Control ColoursBox()
     {
         var chart = ownChart!;
-        var box = InfoBox(null, chosen is { } at ? chart.ZoneAt(at) : null, chosen is { } on && chart.IsLand(on), chosen is { } place ? chart.Holders.LandAt(place) : null, -Sea.NotesHeight - 12, null);
-        (box.OffsetLeft, box.OffsetRight) = view.Panel is null ? (box.OffsetLeft, box.OffsetRight) : (box.OffsetLeft - PanelWidth, box.OffsetRight - PanelWidth);
-        if (view.Window is not null || view.HasSide) box.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        var box = InfoBox(null, chosen is { } at ? chart.ZoneAt(at) : null, chosen is { } on && chart.IsLand(on), chosen is { } place ? chart.Holders.LandAt(place) : null, -2 * Gap - Target, null);
+        (box.OffsetLeft, box.OffsetRight) = (FreePart.End.X - Size.X - InfoWidth, FreePart.End.X - Size.X);
+        if (view.Window is not null) box.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return box;
     }
 
