@@ -142,6 +142,7 @@ internal sealed partial class ConvoyCheck
             await Use("menu");
             Expect(Has("scenario-open") && scene.Run is null, "the menu ends the run without a question, because nothing can be lost");
         }
+        await OwnFile(folder);
         // The sample is as it was.
         await Use("calm");
         await Press(Key.Key4);

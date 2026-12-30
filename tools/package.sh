@@ -14,6 +14,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 sources() { git status --porcelain; git diff; }
 before=$(sources)
+# The editor loads the scripts that start with the app. In a fresh clone it has none until they are built, and the export would fail.
+dotnet build src/Hosts/Desktop/Desktop.csproj >"$work/build.log" 2>&1 || { cat "$work/build.log" >&2; exit 1; }
 "$GODOT" --headless --path src/Hosts/Desktop --import >"$work/import.log" 2>&1 || { cat "$work/import.log" >&2; exit 1; }
 "$GODOT" --headless --path src/Hosts/Desktop --export-release macOS "$work/Harbor Check.app" >"$work/export.log" 2>&1 \
     && ! grep -Eq '^(SCRIPT |USER )?ERROR:' "$work/export.log" \

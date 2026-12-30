@@ -73,6 +73,9 @@ internal static partial class Look
         outline.SetExpandMarginAll(6);
         theme.SetStylebox("focus", "Label", outline);
         theme.SetStylebox("focus", "ScrollContainer", Flat(Colors.Transparent, Blue, 3, 0, 0));
+        theme.SetStylebox("read_only", "TextEdit", Flat(new("fffdf8"), Edge, 1, 10, 8));
+        theme.SetStylebox("focus", "TextEdit", Flat(Colors.Transparent, Blue, 3, 0, 0));
+        theme.SetColor("font_readonly_color", "TextEdit", Ink);
         theme.SetConstant("separation", "VBoxContainer", 6);
         theme.SetConstant("separation", "HBoxContainer", 8);
         theme.SetConstant("h_separation", "HFlowContainer", 8);
