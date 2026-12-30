@@ -66,12 +66,13 @@ bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 
 | | Do | You should see |
 | --- | --- | --- |
-| ☐ A | Press **Your scenario** | The nation you lead and where you are in the top bar. No inbox, no orders and no **Save** |
+| ☐ A | Press **Your scenario** | The nation you lead, where you are and how many ships you have in the top bar. **Yours** is open at the left. No inbox, no orders and no **Save** |
 | ☐ B | Press `T`, one of your stations, then **Open**. Press `3` and wait for two days, then `P` | Its stocks change at the end of each day, and the clock runs without stutter |
 | ☐ C | Go on until a line of news says that something is short, then press `G` | The page of that station. What is short stands first, with a `!` and the day |
 | ☐ D | Press `4`, wait for ten seconds, then `P` | About 20 days pass, without stutter. The clock stops at once |
 | ☐ E | Press `C`, then a day and **Open**. Needs a file with standing shipments | A line for each route, with its goods and when they are due. Every line can be read |
-| ☐ F | Needs a world file of your own that names the scenario's ports. Look at the map, then press `3` for a few seconds | Land in the colours of its nations under the ports, without pressing anything. Small light ships move along the routes. The line at the lower left goes on with the day |
+| ☐ F | Needs a world file of your own that names the scenario's ports. Look at the map, then press `3` for a few seconds | Land in the colours of its nations under the ports, without pressing anything. Small light ships move along the routes. The line at the lower right goes on with the day |
+| ☐ F2 | Drag the map to the left for more than a whole world, then open and close **Yours**, **Nations** and a station | The world comes round again without an edge. No list or page moves the map or makes it smaller |
 | ☐ G | Zoom in with the wheel over your own ports, then press land, then `Esc` | The signs grow and get a letter. A box says whose the land is and lists the colours, and `Esc` closes it |
 | ☐ H | Press **Menu** | The first page at once, without a question |
 

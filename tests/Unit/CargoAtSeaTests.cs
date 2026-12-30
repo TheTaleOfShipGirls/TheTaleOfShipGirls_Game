@@ -86,14 +86,14 @@ public class CargoAtSeaTests
     }
 
     [Fact]
-    public void A_cargo_over_the_cut_of_the_map_stays_on_it()
+    public void A_cargo_stays_in_sight_on_the_whole_world()
     {
-        // Ports all around the world, so the map is cut between a and d.
+        // The window is wide enough for a whole turn. Ports lie all around the world, so the way from a to d can leave the map at one side and come back at the other.
         var (world, run) = World(("a", 0, 0), ("b", 0, 90), ("c", 0, 180), ("d", 0, -91));
-        var map = new PortMap(run with { Routes = [new("a", "d", 100, false)] }, world, 1200, 640);
+        var map = new PortMap(run with { Routes = [new("a", "d", 100, false)] }, world, 1800, 640);
         var track = world.Track(["a", "d"])!;
-        Assert.All(Enumerable.Range(0, 101), x => Assert.InRange(map.On(track, "a", x / 100.0)!.Value.At.X, map.Ends.Left - 0.001, map.Ends.Right + 0.001));
-        Assert.Equal(map.Ports["d"].X * 1200, map.On(track, "a", 1)!.Value.At.X, 4);
+        Assert.All(Enumerable.Range(0, 101), x => Assert.InRange(map.On(track, "a", x / 100.0)!.Value.At.X, -0.001, 1800.001));
+        Assert.Equal(map.Ports["d"].X * 1800, map.On(track, "a", 1)!.Value.At.X, 4);
     }
 
     [Fact]

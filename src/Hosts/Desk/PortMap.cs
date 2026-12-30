@@ -9,9 +9,8 @@ public sealed class PortMap
 {
     /// <summary>How much nearer than the whole world, at least, a place is shown that the player asks for.</summary>
     private const double Nearer = 4;
-    /// <summary>Half of a sign, and the pixels for a degree at which a sign is at its smallest.</summary>
+    /// <summary>Half of a sign.</summary>
     private const int Smallest = 5, Largest = 9;
-    private const double Farthest = 3.2;
     /// <summary>Pixels for a degree at most, unless the whole world is already nearer.</summary>
     private const double Closest = 200;
 
@@ -75,7 +74,7 @@ public sealed class PortMap
     /// Half the size of a port's sign, in pixels. On a whole world it is small, so that land and coasts are seen, and it
     /// grows until the sign has room for a letter. The sample's drawing has room anyway.
     /// </summary>
-    public int Radius => world is null ? Largest : (int)Math.Round(Math.Clamp(Smallest + 2 * Math.Log2(scale / Farthest), Smallest, Largest));
+    public int Radius => world is null ? Largest : (int)Math.Round(Math.Clamp(Smallest + 2 * Math.Log2(scale / whole), Smallest, Largest));
 
     /// <summary>Near enough for all there is to say at a port, and for the miles of a route.</summary>
     public bool IsNear => Radius == Largest;

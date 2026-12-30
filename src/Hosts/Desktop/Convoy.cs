@@ -475,8 +475,9 @@ public partial class Convoy : Control
             return;
         }
         if (screen != Screen.Run) return;
-        if (view == Nothing && earlier.Count == 0)
+        if (view == Nothing && (showsColours || showsWorld || earlier.Count == 0))
         {
+            // What is seen goes before what was open earlier.
             if (showsColours) ToggleColours();
             else if (showsWorld) ShowWhole();
             return;

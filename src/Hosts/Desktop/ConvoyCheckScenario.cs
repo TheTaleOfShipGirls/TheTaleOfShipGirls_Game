@@ -104,9 +104,12 @@ internal sealed partial class ConvoyCheck
             await Use("act-gov-4-0");
             Expect(Has("panel") && Says("Its commander, its stores and its ships"), "a port of another nation says what is not known");
             await Look("scenario-7-foreign");
-            await CloseTop();
-            if (Has("list")) await CloseTop();
-            if (Has("panel")) await CloseTop();
+            // With keys, Esc goes back through all that was open.
+            for (var i = 0; Has("list") || Has("panel"); i++)
+            {
+                Expect(i < 8, "all sheets close");
+                await CloseTop();
+            }
             await Colours();
             // What merchant ships carried. Two ports abroad send something to two of hers.
             await (keyboard ? Press(Key.C) : Use("list-Cargo"));
@@ -184,14 +187,15 @@ internal sealed partial class ConvoyCheck
             await Press(Key.Enter);
             var at = Map.View.Free.GetCenter();
             var middle = Map.Ports.At(at.X, at.Y);
-            Expect(!Has("panel") && Says(chart.ZoneAt(middle)?.Name ?? "Land of"), "Enter says what lies in the middle of the map");
+            var there = chart.ZoneAt(middle)?.Name ?? (chart.Holders.LandAt(middle) is null ? chart.IsLand(middle) ? "Land of nobody" : "Press a station, land" : "Land of");
+            Expect(!Has("panel") && Says(there), $"Enter says what lies in the middle of the free map: {there}");
         }
         await Bring(Inland);
         await SeenOnMap((Inland, WorldColours.OfLand(0), "land"));
         await Bring(AtSea);
         await SeenOnMap((AtSea, WorldColours.OfHomeWaters(0), "home waters"));
         await Press(Key.Escape);
-        Expect(!Has("world-info") && Has("station-st-3"), "Esc closes the colours alone");
+        Expect(!Has("world-info") && Has("yours"), "Esc closes the colours alone");
         // Nearer, the land goes with its ports.
         var far = Map.Ports.Radius;
         await Use("map-in");
