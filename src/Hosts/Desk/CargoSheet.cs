@@ -69,12 +69,15 @@ internal sealed class CargoDesk(LeaderFacts facts, Story story)
         var would = facts.ForecastCargo([Plan(draft)])?[0];
         var refusal = facts.RefusalOfCargo(Command(draft)) ?? would?.Code;
         var now = Standing(draft);
+        var standing = now == 0 ? null : draft.IsDaily ? $"{now} {name.Unit} go there every day now. This takes their place." : $"{now} {name.Unit} go there every day already.";
+        var before = facts.Orders.Where(x => x.Entry is null && x.Order.Command is SendCargo or SetShipment && WayOf(x.Order.Command) == WayOf(Command(draft))).Select(x => x.Order.Command).LastOrDefault();
+        var replaces = before is null ? null : $"Still waiting: {What(before)}. This takes its place.";
         return new(draft,
             [.. senders.Select(x => new CargoOption(x.Id, story.NameOf(x.Id), $"{x.Miles} nmi. {Spare(x.Id, good)}{(facts.RefusalOfCargo(Command(draft with { From = x.Id })) is { } code ? $" {Refusal(code)}" : "")}", x.Id == draft.From, draft with { From = x.Id }))],
             [.. Receivers(draft.From).Select(x => new CargoOption(x.Id, story.NameOf(x.Id), $"{x.Miles} nmi. {(facts.IsOwnStation(x.Id) ? "Yours" : story.NameOf(facts.World.Stations.Single(y => y.Id == x.Id).Government))}.", x.Id == to, draft with { To = x.Id }))],
             [.. from.Goods.Where(x => x.Stock > 0 || x.Good == good).OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => new CargoOption(x.Good, x.Name, Spare(draft.From, x.Good), x.Good == good, draft with { Good = x.Good }))],
             $"{draft.Amount} {name.Unit}",
-            now == 0 ? null : draft.IsDaily ? $"{now} {name.Unit} go there every day now. This takes their place." : $"{now} {name.Unit} go there every day already.",
+            standing is null || replaces is null ? standing ?? replaces : $"{standing} {replaces}",
             refusal is null && would is not null ? [.. Results(draft, would)] : [],
             refusal is null ? null : Refusal(refusal));
     }
@@ -83,9 +86,12 @@ internal sealed class CargoDesk(LeaderFacts facts, Story story)
     {
         var all = facts.Orders.Where(x => x.Order.Command is SendCargo or SetShipment).ToList();
         var waiting = all.Where(x => x.Entry is null).Select(x => x.Order.Command).ToList();
+        // The last one for the same way and good counts. Until its minute no entry says so.
+        var last = all.Where(x => x.Entry is null).GroupBy(x => WayOf(x.Order.Command)).Select(x => x.Last().Order).ToList();
+        bool IsReplaced(Order order) => !last.Contains(order);
         var given = all.AsEnumerable().Reverse().Take(NewestOrders).Select(x => new CargoOrder($"{x.Order.Issuer}-{x.Order.Number}",
-            x.Entry switch { null => "Waiting", OrderCarriedOut => "Done", OrderRefused => "Refused", _ => "Replaced" }, What(x.Order.Command),
-            x.Entry is null ? "Acts in the next minute" : At(x.Entry.Time), x.Entry is OrderRefused no ? Refusal(no.Code) : null));
+            x.Entry switch { null => IsReplaced(x.Order) ? "Replaced" : "Waiting", OrderCarriedOut => "Done", OrderRefused => "Refused", _ => "Replaced" }, What(x.Order.Command),
+            x.Entry is null ? IsReplaced(x.Order) ? "A newer order takes its place" : "Acts in the next minute" : At(x.Entry.Time), x.Entry is OrderRefused no ? Refusal(no.Code) : null));
         var daily = facts.World.Stations.Where(x => facts.IsOwnStation(x.Id)).SelectMany(x => facts.Read(x.Id)!.Shipments.Where(y => y.From == x.Id)).Select(x =>
         {
             var next = waiting.OfType<SetShipment>().LastOrDefault(y => (y.From.Value, y.To.Value, y.Good) == (x.From, x.To, x.Good));
@@ -95,6 +101,14 @@ internal sealed class CargoDesk(LeaderFacts facts, Story story)
         });
         return new([.. given], [.. daily]);
     }
+
+    /// <summary>Two orders with the same one that act in one minute are one order for the core: the newer takes the place of the older.</summary>
+    private static (StationId, StationId, string?) WayOf(Command command) => command switch
+    {
+        SendCargo send => (send.From, send.To, null),
+        SetShipment set => (set.From, set.To, set.Good),
+        _ => default
+    };
 
     public string What(Command command) => command switch
     {

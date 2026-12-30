@@ -84,6 +84,51 @@ public class CargoSheetTests
     }
 
     [Fact]
+    public void F4_the_last_of_two_orders_for_one_way_in_the_same_minute_counts()
+    {
+        var run = Open();
+        Assert.True(run.Give(Supplies(10, true)).IsQueued);
+        Assert.True(run.Give(Supplies(20, true)).IsQueued);
+        Assert.Equal(["Waiting", "Replaced"], run.CargoOrders.Given.Select(x => x.State));
+        run.Advance(1);
+        Assert.Equal(["Done", "Replaced"], run.CargoOrders.Given.Select(x => x.State));
+        Assert.Equal("Supplies 20 t to Saltmere", run.CargoOrders.Daily.Single().What);
+    }
+
+    /// <summary>For the core two single cargoes for one port in one minute are one order. The player hears that before she gives the second.</summary>
+    [Fact]
+    public void A_second_cargo_for_the_same_port_in_one_minute_says_that_it_replaces_the_first()
+    {
+        var run = Open();
+        CargoDraft fuel = new(Quay, Salt, "fuel", 5, false);
+        Assert.Null(run.SheetOf(fuel).Standing);
+        // All that may leave in a day. The second needs none of it beside the first.
+        run.Give(Supplies(60));
+        Assert.Equal("Still waiting: Supplies 60 t from Amber Quay to Saltmere, once. This takes its place.", run.SheetOf(fuel).Standing);
+        Assert.Null(run.SheetOf(fuel with { To = Haven }).Standing);
+        Assert.Null(run.SheetOf(fuel with { IsDaily = true }).Standing);
+        Assert.True(run.Give(fuel).IsQueued);
+        Assert.Equal(["Waiting", "Replaced"], run.CargoOrders.Given.Select(x => x.State));
+        run.Advance(1);
+        Assert.Equal(["Done", "Replaced"], run.CargoOrders.Given.Select(x => x.State));
+        Assert.Single(run.Map.Cargo);
+    }
+
+    /// <summary>What waits at one port takes no room from another.</summary>
+    [Fact]
+    public void Two_ports_can_each_have_an_order_that_waits()
+    {
+        var run = Open();
+        CargoDraft back = new(Salt, Quay, "fuel", 60, false);
+        Assert.True(run.Give(Supplies(60)).IsQueued);
+        Assert.StartsWith("More than may still leave", run.SheetOf(new(Quay, Haven, "supplies", 1, false)).Refusal, StringComparison.Ordinal);
+        Assert.Null(run.SheetOf(back).Refusal);
+        Assert.True(run.Give(back).IsQueued);
+        Assert.DoesNotContain(run.Advance(1), x => x.IsUrgent);
+        Assert.Equal(["Done", "Done"], run.CargoOrders.Given.Select(x => x.State));
+    }
+
+    [Fact]
     public void F6_an_order_that_is_refused_in_its_minute_is_told_and_stays_in_the_list()
     {
         // The day closes in between, and a standing shipment serves the port first.
