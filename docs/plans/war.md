@@ -1,6 +1,6 @@
 # War: battles for a sea zone, and the landing that takes a station
 
-Status: planned, 2026-12-30, nothing built yet. Read again on the same day against all that had landed since. Step 5 of the plan for a thin and complete game.
+Status: planned 2026-12-30. **A is built,** see [what became different](#what-became-different-in-a). Nothing of B to E is. Step 5 of the plan for a thin and complete game.
 
 **Goal.** Two governments go to war. A fleet that was ordered to stay in enemy waters fights whoever stays there. The one that is left holds the sea zone, stops the enemy's cargo in it, and can land and take a station. Every order is carried out or refused with its reason, everything survives a reload, and each office hears only what it can know.
 
@@ -136,7 +136,7 @@ The number of the form stays 6 and the rules stay 7, as long as a world without 
 
 | PR | Fields |
 | --- | --- |
-| A | Nothing. Wars come from the scenario and the clock |
+| A | One field in the facts of an event: the other side of a war. Wars themselves come from the scenario and the clock |
 | B | Hull points of a damaged ship. Battles that run: the whole request, as the battle needs it. For each zone its holder. Silenced guns. Since when a ship is there is in her stay already |
 | C | For cargo at sea, which government held each of the two ports when it sailed |
 | D | Who holds a station, only where it is not the one in the scenario |
@@ -162,6 +162,21 @@ Each comes with the PR that makes it true, as a question an office asks and is a
 | Landings | Our own, with their day. Those on our stations that we heard of | E |
 | What needs the leader now | New lines: a battle was lost, a port is closed, a landing on our station, a station fell | B, C, E |
 
+## What became different in A
+
+| Planned | Built |
+| --- | --- |
+| A save gains nothing | The event that tells of a war names two governments, and no event had room for the second. It has a field `against` now |
+| Any day | From day 2. On day 1 there is no close of a day before it, and the record begins in minute 1 |
+| The key of a ship's class is one of `battle.classes` | There is no `battle` block before B, so a class is any name until then. B will refuse names that the block does not have |
+| The check of a world with a map compares the zones | Comes with B, the first PR that reads a zone |
+| Everyone hears of a war | Every office of a station, a fleet and a leader, with whoever holds it. An officer without a post has no such report |
+
+Two things the plan did not say:
+
+- **A war to come is no secret of the rules, but no answer tells of it.** Forecasts and checks count a port as open until the war begins, also in the minute before.
+- **A ship that leaves an enemy's port has an order,** of her fleet's own office and marked as decided by the computer. If the post is vacant it is the leader's instruction. So every rule about a voyage holds for her, and her fleet's office counts on with the next number.
+
 ## Worked examples
 
 All names and figures are invented. East and west are at war from day 2. News take 360 minutes. P and Q are ports of west in the zone "sound", P has guns, and R is a port of west in another zone. The battle figures are those of the tests of the battle, where a battle lasts 45 minutes.
@@ -185,7 +200,7 @@ All names and figures are invented. East and west are at war from day 2. News ta
 
 ## Tests
 
-- A war with a leader aboard is refused at loading, and one with every leader ashore is not. The convoy sample, which has a leader aboard and no war, still loads.
+- A war with a leader aboard is refused at loading, and one with every leader ashore is not. A leader aboard without a war still loads.
 - W1 to W14 in the PR that builds each, and every refusal in its order.
 - Random campaigns with a war: a reload at any minute changes nothing. Every ship is in exactly one place or sunk. Two enemies never lie in one zone after a battle. No zone has two holders. Goods are only made, used, lost or in one place.
 - **Secrecy:** two campaigns that differ only in what an office has not heard give it the same pages, checks and forecasts.

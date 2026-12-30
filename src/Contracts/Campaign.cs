@@ -155,6 +155,10 @@ public static class OrderCodes
     public const string Elsewhere = "ESCORT_ELSEWHERE";
     public const string FuelReserve = "FUEL_RESERVE";
     public const string ForeignDestination = "FOREIGN_DESTINATION";
+    /// <summary>The two governments are at war.</summary>
+    public const string AtWar = "AT_WAR";
+    /// <summary>She lies in a port that became an enemy's, and no way leads from there to a station of her own government.</summary>
+    public const string NoStation = "NO_STATION";
     public const string Vacant = "OFFICE_VACANT";
     public const string UnknownOfficer = "UNKNOWN_OFFICER";
     public const string UnknownPost = "UNKNOWN_POST";
@@ -204,7 +208,9 @@ public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voy
 /// <param name="Hull">The class of a ship that a yard finished in play. Null for one of the scenario, and so are the next two.</param>
 /// <param name="BuiltAt">The yard's station.</param>
 /// <param name="Day">The day whose close finished her.</param>
-public sealed record ShipReading(EscortId Id, FleetId Fleet, int SpeedKnots, int BurnMilliPerNm, string? Hull = null, StationId? BuiltAt = null, long? Day = null);
+/// <param name="Class">What she is in a battle. Null if the scenario does not say.</param>
+/// <param name="Name">For a ship that a yard finished, the next one on her government's list. Null once they have run out, and for a ship of the scenario, whose name is in its table.</param>
+public sealed record ShipReading(EscortId Id, FleetId Fleet, int SpeedKnots, int BurnMilliPerNm, string? Hull = null, StationId? BuiltAt = null, long? Day = null, string? Class = null, string? Name = null);
 
 /// <summary>What it would take to move a fleet, for all that an office has heard.</summary>
 /// <param name="Ships">Those of the fleet that would sail: all that lie there.</param>
@@ -239,6 +245,9 @@ public sealed record StayPlan(SimTime There, SimTime Leaves, SimTime Home, long 
 /// <param name="WeOwe">The fuel that our warships took there, in whole tonnes.</param>
 /// <param name="TheyOwe">The fuel that its warships took from us.</param>
 public sealed record AccessReading(string Government, bool AdmitsOurs, bool AdmitsTheirs, long WeOwe, long TheyOwe);
+
+/// <param name="SinceDay">The first day of the war, as the clock shows it.</param>
+public sealed record EnemyReading(string Government, long SinceDay);
 
 /// <summary>The way that a voyage takes from one station to another.</summary>
 /// <param name="Past">The stations between, in their order. Empty for a direct route.</param>

@@ -86,9 +86,22 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
     /// <summary>Whether each order of a scenario could be carried out on some day. One that never can is a mistake in the file.</summary>
     public static bool AreValid(ScenarioV2 file, WorldMap map, EconomyRules economy)
     {
+        var wars = Wars.At(file, SimTime.Limit);
         return (file.Orders ?? []).All(x => x is { FromDay: >= 1, Office: not null, Effect: { Module: not null, Command: not null, Values: { } values } } && !(x.UntilDay < x.FromDay)
             && values.Values.All(value => value is not null) && file.Governments.FirstOrDefault(y => y.Leader is not null && Offices.LeaderOf(y.Id) == x.Office)?.Id is { } own
-            && CommandOf(x.Effect.AsWritten()) is { } command && IsPossible(command, own));
+            && CommandOf(x.Effect.AsWritten()) is { } command && IsPossible(command, own)
+            // The war has begun before the first try.
+            && !(Other(command) is { } other && wars.AreEnemies(own, other, new(Math.Min(x.FromDay * (long)SimTime.MinutesPerDay, SimTime.Limit.Minutes)))));
+
+        string? Other(Command command) => command switch
+        {
+            SetAccess access => access.Guest,
+            MoveFleet { To: var to } => GovernmentOf(to),
+            SendCargo { To: var to } => GovernmentOf(to),
+            SetShipment { To: var to } => GovernmentOf(to),
+            _ => null
+        };
+        string? GovernmentOf(StationId station) => file.Stations.FirstOrDefault(x => x.Id == station.Value)?.Government;
 
         bool IsPossible(Command command, string own) => command switch
         {

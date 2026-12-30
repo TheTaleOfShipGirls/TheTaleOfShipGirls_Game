@@ -18,6 +18,7 @@ public sealed class Campaign
     private readonly Offices offices;
     private readonly OrderRules rules;
     private readonly WrittenOrders written;
+    private readonly WarRules war;
     private readonly PeopleRules people;
     private readonly NewsRules news;
     private readonly HistoryRules history;
@@ -32,7 +33,7 @@ public sealed class Campaign
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
     private readonly string fingerprint;
     private CampaignState state;
-    /// <summary>Whoever thinks of an order cannot know what a leader will order by herself, not even her own government.</summary>
+    /// <summary>Whoever thinks of an order cannot know what a leader will order by herself, not even her own government, nor that a war will begin.</summary>
     private bool isTrial;
 
     private Campaign(Scenario scenario, WorldMap map, string fingerprint, CampaignState state)
@@ -47,6 +48,7 @@ public sealed class Campaign
         stays = new(scenario, people);
         rules = new(map, offices, people, supply, cargo, stays, duty);
         written = new(scenario, offices, rules, supply);
+        war = new(scenario, offices, people, rules);
         leading = new(scenario, offices, people, news, supply);
         forecasts = new(offices, rules, cargo, supply);
         (this.scenario, this.map) = (scenario, map);
@@ -77,7 +79,8 @@ public sealed class Campaign
             new(),
             new(),
             new(),
-            ImmutableSortedSet.Create<string>(StringComparer.Ordinal)));
+            ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
+            new()));
         campaign.state = campaign.supply.Begin(campaign.people.Begin(campaign.state));
         return campaign;
     }
@@ -175,7 +178,7 @@ public sealed class Campaign
     {
         var next = Now.Plus(1);
         if (landed is not { } known || known.Next != next || !ReferenceEquals(known.Before, start.Fleet))
-            landed = known = new(start.Fleet, next, start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next)));
+            landed = known = new(start.Fleet, next, start.Fleet.Escorts.Where(x => x.Value.Voyage is { } voyage && voyage.Arrives == next && !rules.LeavesAtOnce(start, x.Key, voyage.To)).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next)));
         return supply.At(start with { Fleet = known.After }, next);
     }
 
@@ -387,9 +390,12 @@ public sealed class Campaign
     {
         if (offices.Find(office) is not { } asking) return [];
         var unheard = news.UnheardShips(state, people.HolderOf(state, office), office).ToHashSet();
+        var names = scenario.Details!.Governments.First(x => x.Id == asking.Government).ShipNames is not { Length: > 0 } list ? [] : state.Fleet.Built
+            .Where(x => offices.GovernmentOf(new FleetId(x.Value.Fleet)) == asking.Government).OrderBy(x => x.Value.Day).ThenBy(x => x.Value.Station, StringComparer.Ordinal)
+            .Zip(list).ToDictionary(x => x.First.Key, x => x.Second);
         return [.. state.Fleet.Escorts.Keys.Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x)) == asking.Government && !unheard.Contains(x)).Select(x =>
             state.Fleet.Built.GetValueOrDefault(x) is var built ? new ShipReading(x, state.Fleet.FleetOf(x), state.Fleet.Speed(x), state.Fleet.Burn(x),
-                built?.Hull, built is null ? null : new StationId(built.Station), built?.Day) : null!)];
+                built?.Hull, built is null ? null : new StationId(built.Station), built?.Day, state.Fleet.ClassOf(x), names.GetValueOrDefault(x)) : null!)];
     }
 
     /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
@@ -406,6 +412,10 @@ public sealed class Campaign
         return [.. scenario.Details!.Governments.Select(x => x.Id).Where(x => x != own).Order(StringComparer.Ordinal).Select(x =>
             new AccessReading(x, told.Admits(x, own), told.Admits(own, x), news.OwedAsTold(state, office, x, own), news.OwedAsTold(state, office, own, x)))];
     }
+
+    /// <summary>The governments with which that of an office is at war, by identifier. Everyone knows of a war from the minute it begins. Empty for an unknown office.</summary>
+    public IReadOnlyList<EnemyReading> Enemies(string office) => offices.Find(office) is not { Government: var own } ? []
+        : [.. scenario.Details!.Governments.Select(x => x.Id).Where(x => state.Wars.AreEnemies(own, x)).Order(StringComparer.Ordinal).Select(x => new EnemyReading(x, state.Wars.SinceDay(own, x)))];
 
     /// <summary>Who holds a post, for all that a leader's office has been told. Null for a vacant post and for one of another government.</summary>
     public string? HolderAsTold(string leadersOffice, string post) => offices.Find(leadersOffice) is { Kind: OfficeKind.Leader } leader
@@ -481,11 +491,11 @@ public sealed class Campaign
             case EscortDue { Escort: var escort }:
                 var docked = before.Fleet.Arrive(escort, now);
                 var station = docked.Escorts[escort].Station!.Value;
-                return people.Arrived(before with
+                return rules.LeaveEnemies(people.Arrived(before with
                 {
                     Fleet = docked,
                     Log = before.Log.Add(new EscortArrived(now, escort, station))
-                }, now, [escort], station.Value, null);
+                }, now, [escort], station.Value, null), now, [escort]);
             case ConvoyDue { Convoy: var convoy }:
                 var ended = before.Convoys.Voyages[convoy];
                 var (ships, port) = (ended.Escorts, before.Convoys.Plans[convoy].To);
@@ -517,7 +527,7 @@ public sealed class Campaign
                 return people.EndMinute(before, now);
             case DayDue:
                 var closed = supply.Close(before, now);
-                return isTrial ? closed : written.Try(closed, now);
+                return isTrial ? closed : written.Try(war.Begin(closed, now), now);
             case CargoDue due:
                 return cargo.Arrive(before, now, due.Cargo);
             case ShipmentsDue:

@@ -88,11 +88,14 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
                 if (item.Facts is not { Office: { } office, Subject: { } other } || offices.Find(office) is not { Kind: OfficeKind.Leader } leader || !offices.HasGovernment(other) || other == leader.Government) return false;
                 changes[(leader.Government, other)] = item.Kind == EventKind.AccessGranted;
             }
+            // Then neither admits the other any more.
+            else if (item is { Kind: EventKind.WarBegan, Facts: { Subject: { } one, Against: { } against } }) changes[(one, against)] = changes[(against, one)] = false;
             else if (item is { Kind: EventKind.Departed, Facts: { From: { } from, Ship: { } ship, Fuel: { } fuel } } && state.Stores.Stations.ContainsKey(new(from)) && state.Fleet.Escorts.ContainsKey(new(ship))
                 && (offices.GovernmentOf(new StationId(from)), offices.GovernmentOf(state.Fleet.FleetOf(new(ship)))) is var (host, guest) && host != guest)
                 taken[(host, guest)] = taken.GetValueOrDefault((host, guest)) + fuel;
         }
         return state.Agreements.All.Values.All(x => x.Owed is >= 0 and <= long.MaxValue / 4 && (x.IsAllowed || x.Owed > 0) && x.Host != x.Guest && offices.HasGovernment(x.Host) && offices.HasGovernment(x.Guest))
+            && !state.Agreements.All.Values.Any(x => x.IsAllowed && state.Wars.AreEnemies(x.Host, x.Guest))
             && changes.All(x => state.Agreements.Between(x.Key.Host, x.Key.Guest).IsAllowed == x.Value)
             && taken.All(x => state.Agreements.Between(x.Key.Host, x.Key.Guest).Owed >= x.Value)
             // Before anything is cut the record tells all of it.

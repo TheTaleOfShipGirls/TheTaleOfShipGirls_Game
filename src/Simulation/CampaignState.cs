@@ -62,4 +62,6 @@ internal sealed record CampaignState(
     /// <summary>Who was told of these events.</summary>
     Knowledge Knowledge,
     /// <summary>The dated orders of the scenario that were carried out.</summary>
-    ImmutableSortedSet<string> Written);
+    ImmutableSortedSet<string> Written,
+    /// <summary>Those that have begun. Never saved, because the scenario and the clock say it.</summary>
+    Wars Wars);

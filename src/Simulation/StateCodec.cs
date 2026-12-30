@@ -176,7 +176,8 @@ internal static partial class StateCodec
         Names = ImmutableDictionary<string, string>.Empty,
         // Without an effect no rule reads the weights, so they may be tuned under a saved campaign.
         Fitness = file.Fitness?.Effect is null ? null : file.Fitness,
-        Governments = Sorted(file.Governments, x => x.Id),
+        // Names of ships are names like all others.
+        Governments = Sorted(file.Governments.Select(x => x with { ShipNames = null }), x => x.Id),
         Factions = Sorted(file.Factions, x => x.Id),
         Stations = Sorted(file.Stations, x => x.Id),
         Routes = Sorted(file.Routes),
@@ -198,6 +199,7 @@ internal static partial class StateCodec
             Sorted(script.Promises, x => x.Id),
             Sorted(script.Meetings, x => x.Id),
             Sorted(script.Disruptions, x => x.Id)),
+        Wars = file.Wars is not { Length: > 0 } ? null : [.. Government.Wars.Of(file).Select(x => new War([x.One, x.Other], (int)(x.Since / SimTime.MinutesPerDay) + 1))],
         Orders = file.Orders is not { Length: > 0 } orders ? null : Sorted(orders.Select(x => x with { Effect = x.Effect with { Values = x.Effect.Values.ToImmutableSortedDictionary(StringComparer.Ordinal) } }), x => x.Id)
     }, Options);
 

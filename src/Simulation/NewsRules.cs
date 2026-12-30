@@ -71,7 +71,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     private bool HearsAtOnce(CampaignState state, EventRecord item, Observer reader, Order? own)
     {
         if (own is not null && (reader.Id == own.Issuer || reader.Id == own.DecidingOffice)) return true;
-        if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced or EventKind.Recalled) return true;
+        if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced or EventKind.Recalled or EventKind.WarBegan) return true;
         // A meeting is judged by the clock, and both know the hour. That someone kept her word by sailing has to be told.
         if (item.Kind == EventKind.CommitmentJudged && reader.Reason != Reasons.SailedInConvoy) return true;
         // Both see the deadline of a letter pass. An answer has to travel.
@@ -310,6 +310,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// </summary>
     public Agreements AgreementsAsTold(CampaignState state, string government) => state.Knowledge.OnTheWay.Keys.Reverse().Select(x => state.Events[x])
         .Where(x => x.Kind is EventKind.AccessGranted or EventKind.AccessEnded && x.Facts.Subject == government)
+        // A war ended it, and of that everyone knows.
+        .Where(x => !state.Wars.AreEnemies(offices.Find(x.Facts.Office!)!.Government, government))
         // An event is only written when something changed, so before it the opposite was true.
         .Aggregate(state.Agreements, (all, x) => all.Allow(offices.Find(x.Facts.Office!)!.Government, government, x.Kind == EventKind.AccessEnded));
 

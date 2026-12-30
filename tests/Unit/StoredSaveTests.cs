@@ -41,10 +41,12 @@ public class StoredSaveTests
     private static readonly Scenario Staying = Scenario.From(StayTests.Saved());
     /// <summary>With orders by date, one of which was carried out.</summary>
     private static readonly Scenario Dated = Scenario.From(DatedOrderTests.Saved());
+    /// <summary>With a war that begins on day 3.</summary>
+    private static readonly Scenario Fighting = Scenario.From(WarTests.Saved());
     /// <summary>Its ports keep fuel for their own fleets. That is never saved.</summary>
     private static readonly Scenario Marked = Scenario.From(AccessTests.Keeping(AccessTests.World(), 100, null));
 
-    private static Scenario WorldOf(string name) => name switch { "marked" => Marked, "save-unsent" => Waiting, "save-short" => Partly, "save-access" => Visiting, "save-dated" => Dated, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
+    private static Scenario WorldOf(string name) => name switch { "marked" => Marked, "save-unsent" => Waiting, "save-short" => Partly, "save-access" => Visiting, "save-dated" => Dated, "save-war" => Fighting, "save-stays" => Staying, "save-supply" or "save-reserve" => Supplied, "save-yard" => Building, "save-cargo" => Trading, "save-shipments" => Shipping, "save-moves" => Moving, "save-ships" => Launching, "save-news" => Slow, "save-cut" => Brief, _ => World };
 
     private static byte[] Stored(string name) => File.ReadAllBytes(Repo.PathTo($"tests/fixtures/{name}.json"));
 
@@ -176,6 +178,9 @@ public class StoredSaveTests
 
         // Some ships were called back from the waters of a port, others are on their way to some, and orders to stay and to come back wait.
         yield return ("save-stays", StayTests.Busy());
+
+        // A war has begun. One ship lay in the port of a friend who is an enemy now, and left it at once. Another is still on her way there, and a shipment waits.
+        yield return ("save-war", WarTests.Busy());
     }
 
     /// <summary>Days were cut: a refused order, a convoy's order and its delay among them.</summary>
@@ -218,6 +223,7 @@ public class StoredSaveTests
     [InlineData("save-access", "e9714d0f8e4d9affa628bd8b56f0d2dd94c8c77f8296078b8b5f1ada6ca815a0")]
     [InlineData("save-stays", "c86f018fa63c56d73af7784c07dbe3538f55012765fc21b6da0f9886d82240fc")]
     [InlineData("save-dated", "8899d11128ff22a81443006110459eef6175d7296b04042d37c4039add3cf813")]
+    [InlineData("save-war", "5caafe2c74d277b47f89d848f3cf4efb218ae126e10f2415dd1bf20566898d8d")]
     [InlineData("save-news", "855f0426039c1a0a662dc3ae727b498a61a2e7c9a396bbb04e38ca033d268994")]
     public void A_stored_save_loads_unchanged_and_goes_on_as_before(string name, string end)
     {
@@ -300,7 +306,7 @@ public class StoredSaveTests
         // A passage repeats what the departure says, without the fuel. These are not in it. Who holds an office is asked when news arrive.
         // A shortage is held after a cut only if its news arrive a day later. HistoryTests has that, and held facts are saved like kept ones.
         // The same holds for what is told of a yard and of cargo.
-        string[] shortage = ["Days", "Fleet", "Good", "Goods", "Left", "Missing"];
+        string[] shortage = ["Against", "Days", "Fleet", "Good", "Goods", "Left", "Missing"];
         string[] never = [.. shortage.Select(x => $"Events.Held[].value.Facts.{x}"), "Knowledge.OnTheWay[].value.Readers[].Holder",
             .. shortage.Concat(["Fuel", "FuelLeft", "Outcome", "Station", "Subject"]).Order(StringComparer.Ordinal).Select(x => $"Passages.Ships[].value.Facts.{x}")];
         // Nor such an order that was replaced or refused: sh-a4 is at st-a2 already.

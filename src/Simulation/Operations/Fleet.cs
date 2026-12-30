@@ -164,7 +164,7 @@ public sealed record Fleet
         return this with
         {
             Built = Built.Add(id, built),
-            Ships = Ships.Add(id, new(id.Value, built.Fleet, built.Station, speed, hull.BurnMilliPerNm!.Value)),
+            Ships = Ships.Add(id, new(id.Value, built.Fleet, built.Station, speed, hull.BurnMilliPerNm!.Value, hull.Battle)),
             SpeedKnots = SpeedKnots.Add(id, speed),
             Escorts = Escorts.Add(id, EscortState.DockedAt(new(built.Station)))
         };
@@ -192,6 +192,7 @@ public sealed record Fleet
     public bool HasFleet(FleetId fleet) => Fleets.Contains(fleet);
     public int Speed(EscortId id) => SpeedKnots[id];
     public int Burn(EscortId id) => Ships[id].BurnMilliPerNm;
+    public string? ClassOf(EscortId id) => Ships[id].Class;
     public FleetId FleetOf(EscortId id) => new(Ships[id].Fleet);
 
     /// <summary>
