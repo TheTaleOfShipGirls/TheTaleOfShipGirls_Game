@@ -20,8 +20,8 @@ internal sealed class LeaderRules(Scenario scenario, Offices offices, PeopleRule
             .. InOrder(shorts),
             .. InOrder(supply.ShortDays(state, office).SelectMany(x => x.Value.Where(y => y.Day - state.Stores.Day <= days && !known.Contains((x.Key, y.Good)))
                 .Select(y => new Alert(AlertKind.ShortSoon, x.Key, y.Day, y.Good)))),
-            .. readings.SelectMany(x => x.Unsent.Select(y => new Alert(AlertKind.NotSailed, x.Station, y.Day, y.Good, y.To, y.Code)))
-                .OrderBy(x => x.Station).ThenBy(x => x.To).ThenBy(x => x.Good, StringComparer.Ordinal),
+            .. readings.SelectMany(x => x.Unsent.Select(y => new Alert(y.Sent == 0 ? AlertKind.NotSailed : AlertKind.SailedShort, x.Station, y.Day, y.Good, y.To, y.Code, Amount: y.Amount, Sent: y.Sent)))
+                .OrderBy(x => x.Kind).ThenBy(x => x.Station).ThenBy(x => x.To).ThenBy(x => x.Good, StringComparer.Ordinal),
             .. Finished(state, office)
         ];
     }
@@ -33,7 +33,7 @@ internal sealed class LeaderRules(Scenario scenario, Offices offices, PeopleRule
         var unheard = news.UnheardShips(state, people.HolderOf(state, office), office).ToHashSet();
         List<EscortId> ships = [.. state.Fleet.Escorts.Keys.Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x)) == leader.Government && !unheard.Contains(x))];
         var sailed = Sailed(state, readings);
-        return new(readings.Count, readings.Count(x => x.Troubles.Any(y => y.Code == EconomyCodes.Short)), sailed + readings.Sum(x => x.Unsent.Count), sailed,
+        return new(readings.Count, readings.Count(x => x.Troubles.Any(y => y.Code == EconomyCodes.Short)), sailed + readings.Sum(x => x.Unsent.Count(y => y.Sent == 0)), sailed,
             ships.Count, news.ShipsAtSea(state, office, ships),
             [.. readings.SelectMany(x => x.Goods).GroupBy(x => x.Good).Select(x => new GoodTotal(x.Key, x.First().Name, x.First().Unit,
                 x.Sum(y => y.Stock), x.Sum(y => y.Makes), x.Sum(y => y.Uses), x.Sum(y => y.WorksTake), x.Sum(y => y.WorksPut), x.Min(y => y.Day)))]);

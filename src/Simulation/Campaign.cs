@@ -23,6 +23,7 @@ public sealed class Campaign
     private readonly SupplyRules supply;
     private readonly CargoRules cargo;
     private readonly LeaderRules leading;
+    private readonly ForecastRules forecasts;
     private readonly StayRules stays;
     private readonly Scenario scenario;
     private readonly WorldMap map;
@@ -41,6 +42,7 @@ public sealed class Campaign
         stays = new(scenario, people);
         rules = new(map, offices, people, supply, cargo, stays);
         leading = new(scenario, offices, people, news, supply);
+        forecasts = new(offices, rules, cargo, supply);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
         (this.fingerprint, this.state) = (fingerprint, state);
@@ -210,6 +212,17 @@ public sealed class Campaign
         if (asking.Id != offices.PostOf(from.Value) && asking.Id != Offices.LeaderOf(offices.GovernmentOf(from))) return null;
         if (people.HolderOf(state, office) is not { } person) return null;
         return rules.Shipping(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), Now.Plus(1), offices.PostOf(from.Value), from, goods, asking.Kind == OfficeKind.Leader);
+    }
+
+    /// <summary>
+    /// What each of these orders for cargo would do to the stores of both ports within a year, if it alone were given now and nothing else
+    /// changed. Whoever may ask for <see cref="Shipping"/> may ask this. Null for anyone else, for a vacant office, and where no days close or
+    /// no merchant ships sail. It plays a year for each order and once more, so ask for all at once, and not for each picture.
+    /// </summary>
+    public IReadOnlyList<CargoForecast>? ForecastCargo(string office, params IReadOnlyList<CargoPlan> plans)
+    {
+        if (offices.Find(office) is not { Kind: OfficeKind.Leader or OfficeKind.Station } asking || state.Stores.Rules.Shipping is null || people.HolderOf(state, office) is not { } person) return null;
+        return forecasts.Of(state, WhenOrdersAct(ForTrial(AsHeard(person), person, office)), Now.Plus(1), asking, plans);
     }
 
     /// <summary>

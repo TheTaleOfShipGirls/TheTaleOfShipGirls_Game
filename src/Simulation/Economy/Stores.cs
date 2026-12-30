@@ -280,22 +280,24 @@ public sealed record Stores
 
     /// <summary>What the shipments to one station can take now, after those that had their turn before. Goods are null if nothing sails.</summary>
     /// <param name="fuel">What the sailing burns. It is taken before any goods.</param>
-    /// <returns>With the goods of which nothing sails, each with the code that would refuse an order for one unit more.</returns>
-    internal (GoodAmounts? Goods, ImmutableArray<(string Good, string Code)> Left) Due(StationId from, StationId to, long fuel)
+    /// <returns>With the shipments of which less sails than was set, each with the code that would refuse an order for one unit more.</returns>
+    internal (GoodAmounts? Goods, ImmutableArray<(Shipment Set, long? Sent, string Code)> Left) Due(StationId from, StationId to, long fuel)
     {
         var room = Rules.ShippingFrom(from) - Sent.Where(x => x.Key.From == from).Sum(x => x.Value.Amount);
         var stop = Sent.ContainsKey((from, to)) ? EconomyCodes.ShippingBusy : Stations[from].Free(ShipGood) < fuel ? OrderCodes.FuelReserve : null;
         var goods = new Dictionary<string, long>();
-        var left = ImmutableArray.CreateBuilder<(string, string)>();
+        var left = ImmutableArray.CreateBuilder<(Shipment, long?, string)>();
         foreach (var shipment in ShipmentsFrom(from).Where(x => x.To == to.Value))
         {
-            var amount = Math.Min(Math.Min(shipment.Amount, room), Stations[from].Free(shipment.Good) - (shipment.Good == ShipGood ? fuel : 0));
+            var free = Stations[from].Free(shipment.Good) - (shipment.Good == ShipGood ? fuel : 0);
+            var amount = Math.Min(Math.Min(shipment.Amount, room), free);
             if (room <= 0 || stop is not null || amount <= 0)
             {
-                left.Add((shipment.Good, room <= 0 ? EconomyCodes.ShippingCapacity : stop ?? EconomyCodes.CargoReserve));
+                left.Add((shipment, null, room <= 0 ? EconomyCodes.ShippingCapacity : stop ?? EconomyCodes.CargoReserve));
                 continue;
             }
             goods.Add(shipment.Good, amount);
+            if (amount < shipment.Amount) left.Add((shipment, amount, room <= free ? EconomyCodes.ShippingCapacity : EconomyCodes.CargoReserve));
             room -= amount;
         }
         return (goods.Count == 0 ? null : new(goods), left.ToImmutable());

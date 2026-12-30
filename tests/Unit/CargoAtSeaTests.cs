@@ -114,17 +114,27 @@ public class CargoAtSeaTests
         }
     }
 
-    [Fact]
-    public void A_sign_is_small_on_a_whole_world_and_grows_to_have_a_letter()
+    [Theory]
+    [InlineData(1200, 640)]
+    [InlineData(2560, 1400)]
+    public void A_sign_has_one_size_at_each_of_three_steps_and_never_more(double width, double height)
     {
         var (world, run) = World(("a", 60, 0), ("b", 0, 120), ("c", -50, -120));
-        var map = new PortMap(run, world, 1200, 640);
-        List<int> sizes = [map.Radius];
-        while (map.Zoomed(1.5, 600, 300) is var next && next != map.Look) sizes.Add((map = new(run, world, 1200, 640, next)).Radius);
-        Assert.Equal((5, 9), (sizes[0], sizes[^1]));
-        Assert.Equal(sizes.Order(), sizes);
+        var (hers, yard, other) = (run.Stations[0] with { IsYours = true }, run.Stations[0] with { IsYours = true, HasYard = true }, run.Stations[0] with { IsYours = false, HasYard = true });
+        var map = new PortMap(run, world, width, height);
+        var whole = map.Scale;
+        while (true)
+        {
+            // From the design: how wide each is, in points.
+            var (step, size, build, small) = (map.Scale / whole) switch { < 1.6 => (MapStep.World, 7, 9, 4), <= 4.5 => (MapStep.Region, 10, 12, 6), _ => (MapStep.Close, 14, 16, 10) };
+            Assert.Equal((step, size, build, small), (map.Step, 2 * map.RadiusOf(hers), 2 * map.RadiusOf(yard), 2 * map.RadiusOf(other)));
+            var next = map.Zoomed(1.3, width / 2, height / 2);
+            if (map.Scale / whole > 13.49) break;
+            map = new(run, world, width, height, next);
+        }
         Assert.True(map.IsNear);
-        Assert.Equal(9, new PortMap(run, null, 1200, 640).Radius);
+        Assert.Equal(13.5, map.Scale / whole, 6);
+        Assert.Equal(9, new PortMap(run, null, width, height).RadiusOf(other));
     }
 
     [Fact]

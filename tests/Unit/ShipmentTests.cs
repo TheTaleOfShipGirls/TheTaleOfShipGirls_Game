@@ -115,7 +115,7 @@ public class ShipmentTests
     {
         var campaign = At(Give(Start(With(CargoTests.Sample(delay, "st-a2"), To(Away, 5))), Yard, new SetReserve(Home, "fuel", 5000)), Day - 1);
         Assert.Empty(campaign.Read(Yard, Home)!.Unsent);
-        UnsentReading expected = new(Away, "supplies", 1, OrderCodes.FuelReserve);
+        UnsentReading expected = new(Away, "supplies", 1, OrderCodes.FuelReserve, 5, 0);
         Assert.Equal([expected], At(campaign, Day).Read(Yard, Home)!.Unsent);
         Assert.DoesNotContain(campaign.State.Events.All, x => x.Time.Minutes == Day);
         if (delay > 0) Assert.Empty(At(campaign, Day + delay - 1).Read(Leader, Home)!.Unsent);
@@ -134,7 +134,7 @@ public class ShipmentTests
     {
         var campaign = At(Give(Start(With(CargoTests.Sample(), To(Away, 5), To(Away, 5, "steel"))), Yard, new SetReserve(Home, "steel", 5000)), Day);
         Assert.Equal("st-a2: 5 supplies", Sailed(campaign, Day));
-        Assert.Equal([new(Away, "steel", 1, EconomyCodes.CargoReserve)], campaign.Read(Yard, Home)!.Unsent);
+        Assert.Equal([new(Away, "steel", 1, EconomyCodes.CargoReserve, 5, 0)], campaign.Read(Yard, Home)!.Unsent);
         // Once the shipment has ended there is nothing left to explain.
         Assert.Empty(At(Give(campaign, Yard, Set(0, good: "steel")), Day + 1).Read(Yard, Home)!.Unsent);
     }
@@ -162,7 +162,7 @@ public class ShipmentTests
         At(Give(campaign, Yard, new SetReserve(Home, "fuel", kept == 0 ? 0 : kept + spare - 10)), Day - 1);
         At(Give(campaign, Yard, Send(sent)), Day);
         Assert.Equal($"st-a2: {sent} supplies", Sailed(campaign, Day));
-        Assert.Equal([new(Away, "supplies", 1, code)], campaign.Read(Yard, Home)!.Unsent);
+        Assert.Equal([new(Away, "supplies", 1, code, 5, 0)], campaign.Read(Yard, Home)!.Unsent);
         if (kept > 0) Assert.Equal(0, campaign.State.Stores.Stations[Home].Free("fuel"));
         Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(world), campaign.Save()).Checksum());
     }
@@ -179,6 +179,43 @@ public class ShipmentTests
         campaign = At(Give(At(Start(With(CargoTests.Sample(0), To(Away, 5, "steel"))), 1), Yard, new SetReserve(Home, "steel", 5000)), Day);
         Assert.Single(campaign.State.Daybook.Unsent);
         Assert.Empty(At(Give(campaign, Yard, Set(0, good: "steel")), 2 * Day).State.Daybook.Unsent);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(360)]
+    public void F1_a_shipment_that_sent_a_part_says_how_much(int delay)
+    {
+        var campaign = At(Partly(delay), Day + delay);
+        UnsentReading expected = new(Away, "supplies", 1, EconomyCodes.CargoReserve, 8, 5);
+        Assert.Equal("st-a2: 5 supplies", Sailed(campaign, Day));
+        Assert.All(new[] { Yard, Leader }, x => Assert.Equal([expected], campaign.Read(x, Home)!.Unsent));
+        Assert.Equal([new(AlertKind.SailedShort, Home, 1, "supplies", Away, EconomyCodes.CargoReserve, Amount: 8, Sent: 5)], campaign.Alerts(Leader, 0).Where(x => x.To is not null));
+        Assert.Equal((1, 1), (campaign.Overview(Leader)!.Shipments, campaign.Overview(Leader)!.Sailed));
+        // What was set then is what it says, whatever stands now. It is gone after a midnight with all of it.
+        At(Give(campaign, Yard, Set(6)), Day + delay + 1);
+        Assert.Equal([expected], campaign.Read(Yard, Home)!.Unsent);
+        At(Give(campaign, Yard, new SetReserve(Home, "supplies", 0)), 2 * Day + delay);
+        Assert.Empty(campaign.Read(Yard, Home)!.Unsent);
+        Assert.DoesNotContain(campaign.Alerts(Leader, 0), x => x.To is not null);
+    }
+
+    [Fact]
+    public void F2_the_loading_of_the_day_can_leave_a_part_behind()
+    {
+        // 60 can be loaded a day.
+        var campaign = At(Start(With(CargoTests.ThreePorts(), To(Away, 40), To(Third, 40))), Day);
+        Assert.Equal([new(Third, "supplies", 1, EconomyCodes.ShippingCapacity, 40, 20)], campaign.Read(Yard, Home)!.Unsent);
+    }
+
+    internal static ScenarioV2 PartlyWorld(int delay = 0) => With(CargoTests.Sample(delay, "st-a2"), To(Away, 8));
+
+    /// <summary>8 supplies a day are set, and 5 are above the reserve after the first day.</summary>
+    internal static Campaign Partly(int delay = 0)
+    {
+        var world = PartlyWorld(delay);
+        var there = Stock(At(Start(CargoTests.Sample()), Day), Home, "supplies");
+        return At(Give(Start(world), Yard, new SetReserve(Home, "supplies", there - 5)), 1);
     }
 
     // How a day is divided
@@ -201,7 +238,7 @@ public class ShipmentTests
         var campaign = At(Start(With(CargoTests.ThreePorts(), To(Away, 40), To(Third, 40))), Day - 1);
         At(Give(campaign, Yard, Send(11)), Day);
         Assert.Equal("st-a2: 11 supplies st-a3: 40 supplies", Sailed(campaign, Day));
-        Assert.Equal([new(Away, "supplies", 1, EconomyCodes.ShippingBusy)], campaign.Read(Yard, Home)!.Unsent);
+        Assert.Equal([new(Away, "supplies", 1, EconomyCodes.ShippingBusy, 40, 0)], campaign.Read(Yard, Home)!.Unsent);
         Assert.Equal("st-a2: 40 supplies st-a3: 9 supplies", Sailed(At(campaign, 2 * Day), 2 * Day));
     }
 
@@ -243,7 +280,7 @@ public class ShipmentTests
                 if (sheet["fuel"] < burnt)
                 {
                     dry++;
-                    why.AddRange(shipments.Where(x => x.To == first.To).Select(x => $"{x.To} {x.Good} {(capacity == 0 ? "SHIPPING_CAPACITY" : "FUEL_RESERVE")}"));
+                    why.AddRange(shipments.Where(x => x.To == first.To).Select(x => $"{x.To} {x.Good} {(capacity == 0 ? "SHIPPING_CAPACITY" : "FUEL_RESERVE")} 0 of {x.Amount}"));
                     continue;
                 }
                 sheet["fuel"] -= burnt;
@@ -253,7 +290,7 @@ public class ShipmentTests
                     long loaded = 0;
                     while (loaded < line.Amount && capacity > 0 && sheet[line.Good] > 0) { loaded++; capacity--; sheet[line.Good]--; }
                     if (loaded < line.Amount) cut++;
-                    if (loaded == 0) why.Add($"{line.To} {line.Good} {(capacity == 0 ? "SHIPPING_CAPACITY" : "CARGO_RESERVE")}");
+                    if (loaded < line.Amount) why.Add($"{line.To} {line.Good} {(capacity == 0 ? "SHIPPING_CAPACITY" : "CARGO_RESERVE")} {loaded} of {line.Amount}");
                     if (loaded > 0) aboard[line.Good] = loaded;
                 }
                 if (aboard.Count == 0) { sheet["fuel"] += burnt; none++; }
@@ -261,7 +298,7 @@ public class ShipmentTests
             }
             var campaign = At(Start(file), Day);
             Assert.Equal(string.Join(" ", expected), Sailed(campaign, Day));
-            Assert.Equal(why, campaign.Read(Yard, Home)!.Unsent.Select(x => $"{x.To} {x.Good} {x.Code}"));
+            Assert.Equal(why, campaign.Read(Yard, Home)!.Unsent.Select(x => $"{x.To} {x.Good} {x.Code} {x.Sent} of {x.Amount}"));
         }
         Assert.True(cut > 50 && dry > 50 && none > 50, $"{cut} {dry} {none}");
     }
@@ -774,6 +811,33 @@ public class ShipmentTests
         Refused(Held, Waiting().Save(), "unsent/3", "code", "\"CARGO_RESERVE\"");
         var sailed = At(Give(Start(Held), Yard, new SetReserve(Home, "steel", 5000)), Day + 10).Save();
         Refused(Held, sailed, "", "unsent", """[{"from":"st-a1","to":"st-a2","good":"supplies","day":1,"code":"SHIPPING_CAPACITY"}]""");
+    }
+
+    /// <summary>What a shipment sent is in the record too, and it is less than was set.</summary>
+    [Theory]
+    [InlineData("sent", "4")]
+    [InlineData("sent", "0")]
+    [InlineData("sent", "8")]
+    [InlineData("sent", "null")]
+    [InlineData("amount", "5")]
+    [InlineData("amount", "0")]
+    [InlineData("amount", "null")]
+    [InlineData("code", "\"FUEL_RESERVE\"")]
+    [InlineData("code", "\"SHIPPING_BUSY\"")]
+    public void A_damaged_part_is_refused(string field, string value) =>
+        Refused(PartlyWorld(), At(Partly(), Day + 10).Save(), "unsent/0", field, value);
+
+    /// <summary>Until the next midnight it says why nothing sailed, and not how much was set.</summary>
+    [Fact]
+    public void A_save_from_before_the_amounts_loads()
+    {
+        var file = JsonNode.Parse(Waiting().Save())!;
+        foreach (var item in file["state"]!["unsent"]!.AsArray()) Assert.True(item!.AsObject().Remove("amount"));
+        file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
+        var campaign = Campaign.Load(Scenario.From(Held), Encoding.UTF8.GetBytes(file.ToJsonString()));
+        Assert.All(campaign.Read(Yard, Home)!.Unsent, x => Assert.Equal((null, 0), (x.Amount, x.Sent)));
+        Assert.Equal(3, campaign.Read(Yard, Home)!.Unsent.Count);
+        Assert.Equal(At(Waiting(), 4 * Day).Checksum(), At(campaign, 4 * Day).Checksum());
     }
 
     /// <summary>Of a midnight that nobody waits to hear of nothing is kept, and the first one closes day 1.</summary>
