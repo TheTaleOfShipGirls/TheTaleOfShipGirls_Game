@@ -245,16 +245,19 @@ public class HistoryTests
     {
         var ship = $"sh-a{random.Next(1, 6)}";
         var fleet = ship is "sh-a3" or "sh-a5" ? Other : Fleet;
-        var (office, command) = random.Next(hasEconomy ? 20 : 10) switch
+        var (office, command) = random.Next(hasEconomy ? 22 : 12) switch
         {
             5 => ("leader:gov-b", new SetAccess("gov-a", random.Next(2) == 0)),
             6 => (fleet, Send(ship, "st-b1")),
             0 => (Fleet, Sail("cv-1", random.Next(2) == 0 ? ["sh-a1", "sh-a2"] : ["sh-a2"])),
             1 => (Other, Sail("cv-2", random.Next(2) == 0 ? ["sh-a3", "sh-a5"] : ["sh-a3"])),
             8 => ("leader:gov-b", Sail("cv-1", "sh-a1")),
-            2 or 9 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", Fleet, Other], 1)[0])),
+            2 or 9 or 21 => (Leader, new AppointOfficer($"ch-a{random.Next(1, 5)}", random.GetItems(["po-a1", "po-a2", Fleet, Other], 1)[0])),
             3 => (Chief, new AnswerLetter($"letter:me-{random.Next(1, 3)}", (LetterAnswer)random.Next(1, 3))),
             4 => (Leader, new SetFleetDelegation(new("fl-d"), random.Next(2) == 0)),
+            7 => (fleet, new StayAt(new(fleet == Other ? "fl-d" : "fl-a"), new(random.Next(2) == 0 ? "st-a1" : "st-a2"), new(random.Next(2) == 0 ? "st-a1" : "st-a2"), random.Next(1, 4))),
+            20 => (fleet, new RecallFleet(new(fleet == Other ? "fl-d" : "fl-a"), new(random.Next(2) == 0 ? "st-a1" : "st-a2"))),
+            10 or 11 when !hasEconomy => (fleet, new RecallFleet(new(fleet == Other ? "fl-d" : "fl-a"), new(random.Next(2) == 0 ? "st-a1" : "st-a2"))),
             10 => ("po-a1", new LayDownHull(new("st-a1"), "escort", new(random.Next(2) == 0 ? "fl-a" : "fl-d"))),
             19 => (random.Next(2) == 0 ? Fleet : Other, Send($"ship:st-a1:{random.Next(3, 12)}", random.Next(2) == 0 ? "st-a1" : "st-a2")),
             11 => ("po-a2", new SetReserve(new("st-a2"), random.Next(2) == 0 ? "supplies" : "fuel", random.Next(40))),

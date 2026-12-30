@@ -88,7 +88,7 @@ public sealed record Observed(
 
     /// <summary>A station, or both ends of the voyage of a ship at sea.</summary>
     internal static IReadOnlyDictionary<string, string> PlacesIn(CampaignView view) => view.Escorts.ToImmutableSortedDictionary(
-        x => x.Id.Value, x => x.Station?.Value ?? $"{x.Voyage!.From}>{x.Voyage.To}", StringComparer.Ordinal);
+        x => x.Id.Value, x => x.Station?.Value ?? $"{x.Voyage!.From}>{(x.Voyage.Stay is { } stay ? $"{stay.Waters}>" : "")}{x.Voyage.To}", StringComparer.Ordinal);
 
     private static SeenOrder? Order(CampaignEntry entry) => entry switch
     {

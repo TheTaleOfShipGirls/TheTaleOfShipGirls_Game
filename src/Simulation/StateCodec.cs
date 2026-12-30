@@ -38,7 +38,7 @@ internal static partial class StateCodec
             state.Random.Seed,
             [.. state.Random.Positions.Select(pair => new SavedStream(pair.Key, pair.Value))],
             [.. state.Fleet.Escorts.Select(pair => new SavedEscort(pair.Key.Value, pair.Value.Station?.Value,
-                pair.Value.Voyage is { } v ? new(v.From.Value, v.To.Value, v.Departed.Minutes, v.Arrives.Minutes, v.Convoy?.Value, v.Pace) : null))],
+                pair.Value.Voyage is { } v ? new(v.From.Value, v.To.Value, v.Departed.Minutes, v.Arrives.Minutes, v.Convoy?.Value, v.Pace, v.Stay?.Waters.Value, v.Stay?.There.Minutes, v.Stay?.Leaves.Minutes) : null))],
             [.. state.Schedule.Pending.Select(pair => Save(pair.Key, pair.Value))],
             [.. state.LastOrders.Values.Select(Save)],
             [.. state.Log.Select(Save)],
@@ -216,6 +216,8 @@ internal static partial class StateCodec
         DispatchEscort dispatch => new SavedOrder(order.Issuer, order.Number, dispatch.Escort.Value, dispatch.Destination.Value),
         SailConvoy sail => new(order.Issuer, order.Number, Convoy: sail.Convoy.Value, Escorts: [.. sail.Escorts.Select(ship => ship.Value)]),
         MoveFleet move => new(order.Issuer, order.Number, Destination: move.To.Value, Station: move.From.Value, Fleet: move.Fleet.Value),
+        StayAt stay => new(order.Issuer, order.Number, Station: stay.From.Value, Fleet: stay.Fleet.Value, Waters: stay.Waters.Value, Days: stay.Days),
+        RecallFleet recall => new(order.Issuer, order.Number, Fleet: recall.Fleet.Value, Waters: recall.Waters.Value),
         SetFuelReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Reserve: reserve.Tonnes),
         SetReserve reserve => new(order.Issuer, order.Number, Station: reserve.Station.Value, Good: reserve.Good, Amount: reserve.Amount),
         LayDownHull lay => new(order.Issuer, order.Number, Station: lay.Station.Value, Hull: lay.Hull, Fleet: lay.Fleet.Value),
@@ -242,7 +244,7 @@ internal static partial class StateCodec
         OrderReplaced replaced => new(entry.Time.Minutes, Save(replaced.Order), By: replaced.By),
         EscortArrived arrived => new(entry.Time.Minutes, Escort: arrived.Escort.Value, Station: arrived.Station.Value),
         EscortDeparted gone => new(entry.Time.Minutes, Escort: gone.Escort.Value, Station: gone.From.Value, To: gone.To.Value,
-            Arrives: gone.Planned.Minutes, Fuel: gone.Fuel, Convoy: gone.Convoy?.Value),
+            Arrives: gone.Planned.Minutes, Fuel: gone.Fuel, Convoy: gone.Convoy?.Value, Waters: gone.Waters?.Value),
         ConvoyDelayed delayed => new(entry.Time.Minutes, Arrives: delayed.Arrives.Minutes, Convoy: delayed.Convoy.Value, Disruption: delayed.Disruption),
         DisruptionIgnored ignored => new(entry.Time.Minutes, Disruption: ignored.Disruption),
         LotsDrawn lots => new(entry.Time.Minutes, Lots: [.. lots.Offices]),
@@ -268,7 +270,7 @@ internal sealed record SavedCount(string Office, long Count);
 internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);
 internal sealed record SavedStream(string Name, ulong Position);
 internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
-internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null, int? Pace = null);
+internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null, int? Pace = null, string? Waters = null, long? There = null, long? Leaves = null);
 internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, long Arrives, long Delay, string By);
 internal sealed record SavedPost(string Id, string? Holder = null, string? Appointed = null, long? Appointment = null);
 /// <summary>One entry of the first three for each event. Numbers are those of the first reports, up to the last gap. Count is of all reports, if some were cut. As adds 1 for the office that gave the order and 2 for a leader's office.</summary>
@@ -292,7 +294,7 @@ internal sealed record SavedOrder(string Issuer, long Number, string? Escort = n
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,
     string? Letter = null, int? Answer = null, string? InstructedBy = null, int? DecidedBy = null, string? AskedLeader = null, bool? Delegated = null,
-    string? Good = null, long? Amount = null, string? Hull = null, string? Project = null, GoodAmounts? Goods = null, string? Guest = null, bool? Access = null);
+    string? Good = null, long? Amount = null, string? Hull = null, string? Project = null, GoodAmounts? Goods = null, string? Guest = null, bool? Access = null, string? Waters = null, int? Days = null);
 internal sealed record SavedEntry(long Time, SavedOrder? Order = null, string? Refusal = null, string? Escort = null, string? Station = null,
     long? By = null, string? To = null, long? Arrives = null, long? Fuel = null, string? Convoy = null,
-    string? Disruption = null, string[]? Lots = null);
+    string? Disruption = null, string[]? Lots = null, string? Waters = null);

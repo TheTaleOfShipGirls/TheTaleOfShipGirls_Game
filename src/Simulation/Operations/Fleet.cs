@@ -3,7 +3,26 @@ using System.Collections.Immutable;
 namespace Maritime.Simulation.Operations;
 
 /// <param name="Pace">In knots, for a ship that sails with a slower one of her fleet.</param>
-public sealed record Voyage(StationId From, StationId To, SimTime Departed, SimTime Arrives, ConvoyId? Convoy = null, int? Pace = null);
+/// <param name="Stay">Null for a voyage from one port to another.</param>
+public sealed record Voyage(StationId From, StationId To, SimTime Departed, SimTime Arrives, ConvoyId? Convoy = null, int? Pace = null, Stay? Stay = null)
+{
+    /// <summary>The next minute in which something happens to her: she is in the waters where she stays, leaves them, or lands.</summary>
+    public SimTime Next(SimTime now) => Stay is { } stay && stay.Leaves > now ? stay.There > now ? stay.There : stay.Leaves : Arrives;
+}
+
+/// <summary>A voyage that ends where it began, with some days in the waters of a station between. Those of the port itself are 0 miles away.</summary>
+/// <param name="There">When she is there.</param>
+/// <param name="Leaves">Always the end of a day, unless she is called back.</param>
+public sealed record Stay(StationId Waters, SimTime There, SimTime Leaves)
+{
+    public const int MostDays = 365;
+
+    /// <summary>A day counts if she is there for the whole of it, so the first begins at the midnight after she arrives.</summary>
+    public static SimTime EndOf(SimTime there, int days) => new((there.Minutes / SimTime.MinutesPerDay + 1 + days) * SimTime.MinutesPerDay);
+
+    /// <summary>The whole days there.</summary>
+    public long Days => Math.Max(0, Leaves.Minutes / SimTime.MinutesPerDay - There.Minutes / SimTime.MinutesPerDay - 1);
+}
 
 /// <summary>Where one escort is. Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortState
@@ -73,10 +92,11 @@ public sealed record Fleet
         return fleet with { Escorts = escorts };
 
         bool Fits(EscortId id, EscortState escort) => escort.Voyage is { } voyage
-            ? voyage.Departed.Minutes >= (fleet.Built.GetValueOrDefault(id)?.Day ?? 0) * SimTime.MinutesPerDay && map.Distance(voyage.From, voyage.To) is { } miles
+            ? voyage.Departed.Minutes >= (fleet.Built.GetValueOrDefault(id)?.Day ?? 0) * SimTime.MinutesPerDay && (voyage.Stay is null ? map.Distance(voyage.From, voyage.To) : StayDistance(map, voyage.From, voyage.Stay.Waters)) is { } miles
                 && voyage.Departed.Minutes >= 0 && voyage.Departed <= now && voyage.Arrives > now
                 // The voyage of a convoy is checked with the convoy.
-                && (voyage.Convoy is not null ? voyage.Pace is null : voyage.Pace is null or > 0 && voyage.Arrives == voyage.Departed.Plus(TravelMinutes(miles, voyage.Pace ?? fleet.SpeedKnots[id])))
+                && (voyage.Convoy is not null ? voyage.Pace is null : voyage.Pace is null or > 0 && TravelMinutes(miles, voyage.Pace ?? fleet.SpeedKnots[id]) is var travel
+                    && (voyage.Stay is { } stay ? FitsStay(voyage, stay, travel, now) : voyage.Arrives == voyage.Departed.Plus(travel)))
             : escort.Station is { } station && map.Contains(station);
     }
 
@@ -94,10 +114,47 @@ public sealed record Fleet
     public (Fleet Next, Voyage Voyage) Depart(ISeaRoutes map, ImmutableArray<EscortId> ships, StationId destination, SimTime now)
     {
         if (ships.Select(id => Refusal(map, id, destination)).FirstOrDefault(x => x is not null) is { } code) throw new InvalidOperationException(code);
-        var (origin, pace) = (Escorts[ships[0]].Station!.Value, ships.Min(Speed));
-        var voyage = new Voyage(origin, destination, now, now.Plus(TravelMinutes(map.Distance(origin, destination)!.Value, pace)));
-        return (this with { Escorts = Escorts.SetItems(ships.Select(id => KeyValuePair.Create(id, EscortState.On(Speed(id) == pace ? voyage : voyage with { Pace = pace })))) }, voyage);
+        var origin = Escorts[ships[0]].Station!.Value;
+        var voyage = new Voyage(origin, destination, now, now.Plus(TravelMinutes(map.Distance(origin, destination)!.Value, ships.Min(Speed))));
+        return (Together(ships, voyage), voyage);
     }
+
+    /// <summary>These ships of one port sail together to some waters, stay there for some days and come back.</summary>
+    public (Fleet Next, Voyage Voyage) Depart(ISeaRoutes map, ImmutableArray<EscortId> ships, StationId waters, int days, SimTime now)
+    {
+        var origin = Escorts[ships[0]].Station!.Value;
+        var travel = TravelMinutes(StayDistance(map, origin, waters)!.Value, ships.Min(Speed));
+        var leaves = Stay.EndOf(now.Plus(travel), days);
+        var voyage = new Voyage(origin, origin, now, leaves.Plus(travel), Stay: new(waters, now.Plus(travel), leaves));
+        return (Together(ships, voyage), voyage);
+    }
+
+    private Fleet Together(ImmutableArray<EscortId> ships, Voyage voyage) => ships.Min(Speed) is var pace
+        ? this with { Escorts = Escorts.SetItems(ships.Select(id => KeyValuePair.Create(id, EscortState.On(Speed(id) == pace ? voyage : voyage with { Pace = pace })))) } : this;
+
+    /// <summary>Miles to the waters of a station. A port lies in its own.</summary>
+    public static int? StayDistance(ISeaRoutes map, StationId from, StationId waters) => from == waters ? 0 : map.Distance(from, waters);
+
+    /// <summary>Whether a loaded stay could be one: as ordered, or with a recall that ended it already or will when she gets there.</summary>
+    private static bool FitsStay(Voyage voyage, Stay stay, long travel, SimTime now) => voyage.From == voyage.To && stay.There == voyage.Departed.Plus(travel)
+        && voyage.Arrives == stay.Leaves.Plus(travel) && stay.Leaves >= stay.There && stay.Leaves <= Stay.EndOf(stay.There, Stay.MostDays)
+        && (stay.Leaves == stay.There || stay.Leaves <= now || stay.Days > 0 && stay.Leaves.Minutes % SimTime.MinutesPerDay == 0);
+
+    /// <summary>The ships of a fleet that stay in these waters or are on their way to it, and have not been called back.</summary>
+    public ImmutableArray<EscortId> Staying(FleetId fleet, StationId waters, SimTime now) =>
+        [.. Escorts.Where(x => x.Value.Voyage?.Stay is { } stay && stay.Waters == waters && stay.Leaves > now && stay.Leaves > stay.There && Ships[x.Key].Fleet == fleet.Value).Select(x => x.Key)];
+
+    /// <summary>These ships leave now, or as soon as they are there. In the waters of their port they dock at once.</summary>
+    public Fleet Recall(ImmutableArray<EscortId> ships, SimTime now) => this with
+    {
+        Escorts = Escorts.SetItems(ships.Select(id =>
+        {
+            var (voyage, stay) = (Escorts[id].Voyage!, Escorts[id].Voyage!.Stay!);
+            var leaves = stay.There > now ? stay.There : now;
+            var home = leaves.Plus(stay.There.Minutes - voyage.Departed.Minutes);
+            return KeyValuePair.Create(id, home > now ? EscortState.On(voyage with { Arrives = home, Stay = stay with { Leaves = leaves } }) : EscortState.DockedAt(voyage.To));
+        }))
+    };
 
     /// <summary>A yard has finished this ship, and she lies there.</summary>
     /// <param name="hull">Her class, which says how she sails.</param>
