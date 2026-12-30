@@ -34,12 +34,15 @@ public sealed class Replay
     }
 
     /// <summary>Save, and carry on with what the store returns.</summary>
+    /// <param name="archive">For the days that were cut. Null if nobody will ask for them.</param>
     /// <returns>The bytes that were read back.</returns>
-    public byte[] Reload(Scenario scenario, ICampaignStore store, string slot)
+    public byte[] Reload(Scenario scenario, ICampaignStore store, string slot, IHistoryArchive? archive = null)
     {
-        store.Write(slot, Campaign.Save());
+        var keeps = Campaign.KeepsHistory;
+        store.Write(slot, archive is null ? Campaign.Save() : Campaign.Save(archive));
         var stored = store.Read(slot);
         ContinueWith(Campaign.Load(scenario, stored));
+        Campaign.KeepsHistory = keeps;
         return stored;
     }
 

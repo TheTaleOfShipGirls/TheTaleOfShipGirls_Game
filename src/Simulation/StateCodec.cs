@@ -87,13 +87,27 @@ internal static partial class StateCodec
             List(log.Select(x => Save(withDeciders ? x : Clear(x)))),
             List(learned.Select(x => Save(x) with { Count = null, Silences = null, Numbers = [.. x.Known.Select(known => known.Number)] }))), Options);
 
+    /// <returns>Null if these bytes are no such day.</returns>
+    public static SavedDay? ReadDay(byte[] part)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<SavedDay>(part, Options) is { } day && Array.TrueForAll(day.Learned ?? [],
+                x => x.Numbers?.Length == x.Events.Length && x.Reasons.Length == x.Events.Length && x.As.Length == x.Events.Length) ? day : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static SavedReader Save(Reader reader)
     {
         // The last ones are numbered without a gap up to the count, so only those before the last gap need a number.
         var (known, before) = (reader.Known, reader.Known.Count);
         while (before > 0 && known[before - 1].Number == reader.Count - known.Count + before) before--;
         return new(reader.Id, [.. known.Select(x => x.Event)], [.. known.Select(x => x.Reason)],
-            [.. known.Select(x => (x.IsIssuer ? 1 : 0) + (x.IsLeader ? 2 : 0) + (x.IsLate ? 4 : 0))], List(reader.Silences),
+            [.. known.Select(x => x.Flags)], List(reader.Silences),
             List(known.Take(before).Select(x => x.Number)), reader.Count == known.Count ? null : reader.Count);
     }
 
@@ -267,7 +281,8 @@ internal sealed record SavedState(
     Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null, Access[]? Agreements = null, UnsentShipment[]? Unsent = null);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
-internal sealed record SavedDay(long Day, string? Previous, EventRecord[]? Events, SavedEntry[]? Log, SavedReader[]? Learned);
+/// <summary>A day that was cut. What it has none of is left out, and the oldest has none before it.</summary>
+internal sealed record SavedDay(long Day, string? Previous = null, EventRecord[]? Events = null, SavedEntry[]? Log = null, SavedReader[]? Learned = null);
 internal sealed record SavedStream(string Name, ulong Position);
 internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
 internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null, int? Pace = null, string? Waters = null, long? There = null, long? Leaves = null);
