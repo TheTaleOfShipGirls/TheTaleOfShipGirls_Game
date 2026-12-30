@@ -120,9 +120,11 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>
     /// Fleets can want the same fuel. In a port of their own government they go before any guest, and priority decides, then a draw.
     /// Among the guests of a port only a draw decides. All other fleets cannot affect each other, so their identifiers may order them.
+    /// Recalls act before every sailing: they want no fuel, can bring ships into port, and are for those that sailed before.
     /// </summary>
     private (CampaignState, List<Order>) RankFleets(CampaignState state, SimTime now, List<Order> given, IEnumerable<Order> acting)
     {
+        given = [.. given.OrderBy(order => order.Command is not RecallFleet)];
         var wanted = given.Intersect(acting).GroupBy(order => order.Issuer).SelectMany(orders => Wanted(state, now, [.. orders])).ToList();
         // With enough for everyone, the sequence cannot matter.
         var scarce = wanted.GroupBy(want => want.Need.Origin)
@@ -156,7 +158,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             }
             ranked.AddRange(fleets.Select(id => (isGuest, id)));
         }
-        return (state, [.. given.OrderBy(order => ranked.IndexOf((abroad.Contains(order), order.Issuer)))]);
+        return (state, [.. given.OrderBy(order => order.Command is not RecallFleet).ThenBy(order => ranked.IndexOf((abroad.Contains(order), order.Issuer)))]);
     }
 
     /// <summary>
@@ -184,8 +186,6 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     {
         MoveFleet move => move.From,
         StayAt stay => stay.From,
-        // She docks there at once if it is the port that she sailed from.
-        RecallFleet recall => recall.Waters,
         DispatchEscort dispatch => state.Fleet.Escorts.GetValueOrDefault(dispatch.Escort)?.Station,
         _ => null
     };

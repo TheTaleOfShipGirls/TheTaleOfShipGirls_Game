@@ -90,7 +90,7 @@ A developer format for tests and comparisons, not for published data. It has no 
 | Dispatch one ship | `issuer`, `escort`, `destination` | The post of her fleet |
 | Move a fleet | `issuer`, `fleet`, `station`, `destination`: all its ships in `station` sail together, as fast as the slowest | The post of that fleet |
 | Let a fleet stay | `issuer`, `fleet`, `station`, `waters`, `days`, from 1 to 365: all its ships in `station` sail to the waters of the station `waters`, which can be the same one, stay for whole days and come back to `station` | The post of that fleet |
-| Call a fleet back | `issuer`, `fleet`, `waters`: all its ships that stay there or are on their way to it | The post of that fleet |
+| Call a fleet back | `issuer`, `fleet`, `waters`: all its ships that stay there or are on their way to it. It acts before every sailing of its minute | The post of that fleet |
 | Sail a convoy | `issuer`, `convoy`, `escorts`: exactly the ships that go | The post of its fleet |
 | Keep fuel back | `issuer`, `station`, `fuelReserve`: whole tonnes | The post of that station |
 | Keep any good back | `issuer`, `station`, `good`, `amount` | The post of that station. For what ships burn it is the same order as the one above |

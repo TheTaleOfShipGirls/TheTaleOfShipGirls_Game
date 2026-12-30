@@ -270,13 +270,42 @@ public class StayTests
         campaign = At(Give(Give(Start(Alone()), FleetPost, new DispatchEscort(Ship, B)), FleetPost, In(C)), 1);
         Assert.Equal(OrderCodes.Committed, Refusal(campaign));
 
-        // A stay and a recall act in the sequence they were given: first there, then called back.
-        campaign = At(Give(Give(Start(Alone()), FleetPost, In(B)), FleetPost, Back(B)), 1);
-        Assert.Equal((1201, 1201, 2401), Times(campaign));
-        Campaign.Load(Scenario.From(Alone()), campaign.Save());
+        // A recall is for those that sailed before, so it does not touch a stay of its own minute.
         campaign = At(Give(Give(Start(Alone()), FleetPost, In(A)), FleetPost, Back(A)), 1);
-        Assert.Equal(A, campaign.State.Fleet.Escorts[Ship].Station);
-        Campaign.Load(Scenario.From(Alone()), campaign.Save());
+        Assert.Equal((OrderCodes.NotStaying, 5760), (Refusal(campaign), Times(campaign).Leaves));
+    }
+
+    /// <summary>In either sequence, and in the waters of anyone, those who lie there come home and the new ones go for all their days.</summary>
+    [Theory]
+    [InlineData("st-b1", true)]
+    [InlineData("st-b1", false)]
+    [InlineData("st-a3", true)]
+    [InlineData("st-a3", false)]
+    public void A_recall_and_a_new_stay_in_the_same_waters(string waters, bool isRecallFirst)
+    {
+        var sea = new StationId(waters);
+        var campaign = At(Give(Start(World(0)), FleetPost, In(sea, 20)), 5000);
+        Command[] orders = [Back(sea), In(sea, 5, B)];
+        var plan = campaign.Stay(FleetPost, Own, B, sea, 5)!.Plan!;
+        foreach (var order in isRecallFirst ? orders : orders.Reverse()) Give(campaign, FleetPost, order);
+        At(campaign, 5001);
+        Assert.Equal((null, 5001), (Refusal(campaign), Times(campaign).Leaves));
+        Assert.Equal((plan.There.Minutes, plan.Leaves.Minutes, plan.Home.Minutes), Times(campaign, "sh-a4"));
+    }
+
+    /// <summary>A record that is full can lose even what happened yesterday. Who was told of a recall still knows of it.</summary>
+    [Fact]
+    public void A_full_record_does_not_forget_a_recall()
+    {
+        var (cut, whole) = (Start(World(1440)), Start(World(1440)));
+        cut.MostRecords = 0;
+        foreach (var campaign in new[] { cut, whole })
+        {
+            At(Give(At(campaign, 2400), FleetPost, In(C, 3, B)), 2401);
+            At(Give(campaign, FleetPost, Back(C)), 2932);
+            Assert.Empty(campaign.Stay(Leader, Own, B, C, 3)!.Ships);
+        }
+        Assert.True(cut.State.Events.First > 1);
     }
 
     /// <summary>A stay asks for fuel for every part of it, so two fleets that both fit by the way alone draw lots.</summary>
@@ -336,7 +365,7 @@ public class StayTests
 
     // Abroad
 
-    /// <summary>A guest who wants to stay asks after the host's own fleets, and her two orders keep their sequence.</summary>
+    /// <summary>A guest who wants to stay asks after the host's own fleets.</summary>
     [Fact]
     public void A_guest_who_stays_waits_for_the_fleets_of_the_host()
     {
@@ -347,10 +376,6 @@ public class StayTests
         At(Give(Give(campaign, FleetPost, In(X, 1, X)), "po-bf", new StayAt(new("fl-b"), X, X, 1)), 2502);
         Assert.Equal((OrderCodes.FuelReserve, X), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Station));
         Assert.All(fleet.Ships, x => Assert.NotNull(campaign.State.Fleet.Escorts[x].Voyage));
-
-        campaign = At(Give(Start(file), FleetPost, new DispatchEscort(Ship, X)), 2500);
-        At(Give(Give(campaign, FleetPost, In(X, 1, X)), FleetPost, Back(X)), 2501);
-        Assert.Equal((null, X), (Refusal(campaign), campaign.State.Fleet.Escorts[Ship].Station));
     }
 
     [Fact]
