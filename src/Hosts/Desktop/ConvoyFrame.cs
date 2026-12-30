@@ -65,7 +65,7 @@ public partial class Convoy
         List<Control?> right =
         [
             Fixed(Say(bar.Clock, "Clock", wraps: false).Keyed("clock"), 124), SpeedStrip(),
-            Desk is null ? null : Hint(Press("save", "Save", Save, "Dark"), $"Save ({(OS.GetName() == "macOS" ? "Cmd" : "Ctrl")}+S)"),
+            !CanSave ? null : Hint(Press("save", "Save", () => Save(), "Dark"), $"Save ({(OS.GetName() == "macOS" ? "Cmd" : "Ctrl")}+S)"),
             Press("menu", "Menu", LeaveRun, "Dark")
         ];
         List<Act?> figures =
@@ -128,7 +128,7 @@ public partial class Convoy
             Sign("yours-button", "Yours", "Q", RailSign.Yours, ToggleYours, HasYours),
             Run.HasCargo ? Sign("list-Cargo", "Reports", "C", RailSign.Reports, () => ToggleList(ListKind.Cargo), view.List == ListKind.Cargo) : null,
             Desk is null ? null : Sign("inbox-button", top.NewItems > 0 ? $"Inbox {top.NewItems}" : "Inbox", "I", RailSign.Inbox, ToggleInbox, view.HasInbox),
-            Desk is null ? null : Sign("orders-button", "Orders", "O", RailSign.Orders, () => Toggle(Window.Orders), view.Window == Window.Orders),
+            Desk is null && !Run.HasCargo ? null : Sign("orders-button", "Orders", "O", RailSign.Orders, () => Toggle(Window.Orders), view.Window == Window.Orders),
             Desk is null ? null : Sign("promises-button", "Promises", "R", RailSign.Promises, () => Toggle(Window.Promises), view.Window == Window.Promises),
             Desk is null ? null : Sign("journal-button", "Journal", "J", RailSign.Journal, () => Toggle(Window.Journal), view.Window == Window.Journal),
             Sign("list-Nation", "Nations", "N", RailSign.Nations, () => ToggleList(ListKind.Nation), view.List == ListKind.Nation));

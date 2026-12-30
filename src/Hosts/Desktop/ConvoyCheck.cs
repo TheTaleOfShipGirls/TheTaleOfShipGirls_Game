@@ -31,6 +31,8 @@ internal sealed partial class ConvoyCheck
 
     private readonly Convoy scene;
     private readonly string? pictures;
+    /// <summary>Where the saves of the check are.</summary>
+    private string folder = "";
     private bool byKeyboard;
     private int measured, quits;
 
@@ -52,10 +54,11 @@ internal sealed partial class ConvoyCheck
         {
             Expect(scene.FocusKey() == "title", "the program itself starts with the focus on nothing that starts a run");
             scene.Store = new CheckStore(new FileCampaignStore(folder.FullName));
+            scene.Archive = new FileHistoryArchive(Path.Combine(folder.FullName, "history"));
             // A folder that the developer uses for playing says nothing here.
             scene.Pictures = new(null);
             scene.GoToStart();
-            var check = new ConvoyCheck(scene, pictures);
+            var check = new ConvoyCheck(scene, pictures) { folder = folder.FullName };
             scene.QuitInstead = () => check.quits++;
             await check.Frames(5);
             await (world ? check.LookAround() : check.PlayAll());

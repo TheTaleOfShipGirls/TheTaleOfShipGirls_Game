@@ -26,14 +26,15 @@ public static class WatchCodes
 }
 
 /// <summary>
-/// A run of any scenario that only looks on: its leader reads what she is told while days pass, and nobody gives orders.
-/// It cannot be saved. See docs/plans/scenario-window.md.
+/// A run of any scenario: its leader reads what she is told while days pass, and sends cargo. It can be saved if it was given a place
+/// for that. See docs/plans/scenario-window.md and docs/plans/first-order.md.
 /// </summary>
 public sealed class Watch : IRun
 {
     /// <summary>Nothing in such a run is drawn by lot yet.</summary>
     private const ulong Seed = 1;
     private readonly LeaderFacts facts;
+    private readonly OwnSaves? saves;
     private readonly CargoAtSea atSea;
     /// <summary>Of each station that was looked at, until something changes, because each asks the game to play a year.</summary>
     private readonly Dictionary<string, IReadOnlyList<ShortDay>> shorts = new(StringComparer.Ordinal);
@@ -41,12 +42,23 @@ public sealed class Watch : IRun
     private MapScreen? map;
     private CargoDays? cargo;
     private BarFigures? figures;
+    /// <summary>What was last asked of the sheet, because the game plays years for it.</summary>
+    private (CargoDraft Draft, MapScreen Map, CargoSheet Sheet)? sheet;
+    private CargoOrders? orders;
+    /// <summary>Some order acts in the next minute.</summary>
+    private bool hasWaiting;
 
-    private Watch(Campaign campaign, LeaderFacts facts) => (Campaign, this.facts, atSea, story) = (campaign, facts, new(facts), new(facts, campaign.Now));
+    private Watch(Campaign campaign, LeaderFacts facts, OwnSaves? saves)
+    {
+        (Campaign, this.facts, this.saves, atSea, story) = (campaign, facts, saves, new(facts), new(facts, campaign.Now));
+        // Days that are cut go to the archive with the next save. Without a place for saves they would only pile up.
+        campaign.KeepsHistory = saves is not null;
+        hasWaiting = facts.HasWaiting;
+    }
 
     /// <param name="government">Who is led. Null for the first government of the file that has a leader.</param>
     /// <exception cref="InvalidDataException">The message is a code, which <see cref="WatchCodes.Explain"/> puts into words.</exception>
-    public static Watch Open(Scenario scenario, string? government = null)
+    public static Watch Open(Scenario scenario, string? government = null, OwnSaves? saves = null)
     {
         // The game's own check goes first, so that nothing below meets a broken file.
         var campaign = Campaign.Start(scenario, Seed);
@@ -55,9 +67,73 @@ public sealed class Watch : IRun
         if (file.NewsDelay > 0) throw new InvalidDataException(WatchCodes.NewsDelay);
         if (government is not null && file.Governments.All(x => x.Id != government)) throw new InvalidDataException(WatchCodes.UnknownGovernment);
         var led = file.Governments.FirstOrDefault(x => x.Leader is not null && (government is null || x.Id == government)) ?? throw new InvalidDataException(WatchCodes.NoLeader);
-        // No decision, no interruption and no end.
-        return new(campaign, new(campaign, new(scenario, ReadOnlyMemory<byte>.Empty, led.Id, long.MaxValue, "", long.MaxValue, long.MaxValue)));
+        return Of(campaign, scenario, led.Id, saves);
     }
+
+    /// <param name="previous">The save before the last one.</param>
+    /// <exception cref="InvalidDataException">The message is a code. Nothing is changed.</exception>
+    public static Watch Resume(Scenario scenario, string? government, OwnSaves saves, bool previous = false)
+    {
+        var led = Open(scenario, government).facts.Government;
+        return Of(Campaign.Load(scenario, saves.Read(led, previous).Save), scenario, led, saves);
+    }
+
+    // No decision, no interruption and no end.
+    private static Watch Of(Campaign campaign, Scenario scenario, string government, OwnSaves? saves) =>
+        new(campaign, new(campaign, new(scenario, ReadOnlyMemory<byte>.Empty, government, long.MaxValue, "", long.MaxValue, long.MaxValue)), saves);
+
+    /// <summary>The time of the last save of this scenario and nation, or of the one before it. The campaign in it is not loaded, because that takes long.</summary>
+    /// <exception cref="InvalidDataException">The message is a code.</exception>
+    public string SavedAt(bool previous) => At((saves ?? throw new InvalidOperationException("This run has no place for a save.")).Read(facts.Government, previous).At);
+
+    public bool CanSave => saves is not null;
+    /// <summary>Time has passed or an order was given since it was opened or saved.</summary>
+    public bool HasUnsaved { get; private set; }
+
+    /// <summary>The days that were cut go to the archive first. If that fails, nothing is saved.</summary>
+    public void Save()
+    {
+        if (saves is null) throw new InvalidOperationException("This run has no place for a save.");
+        saves.Write(facts.Government, Now, Campaign.Save(saves.Archive));
+        HasUnsaved = false;
+    }
+
+    // Cargo
+
+    /// <summary>The sheet for cargo to this port, filled in. Null if no port of hers can send there.</summary>
+    public CargoDraft? CargoTo(string station) => HasStation(station) && HasMerchants ? Cargoes.Bring(station) : null;
+    /// <summary>The same for cargo from a port of hers.</summary>
+    public CargoDraft? CargoFrom(string station) => HasStation(station) && facts.IsOwnStation(station) && HasMerchants ? Cargoes.Send(station) : null;
+
+    /// <summary>What the order would do. Asked again when the choice, the day or the news change.</summary>
+    public CargoSheet SheetOf(CargoDraft draft)
+    {
+        if (sheet is { } known && known.Draft == draft && ReferenceEquals(known.Map, Map)) return known.Sheet;
+        var next = Cargoes.Sheet(draft);
+        sheet = (draft, Map, next);
+        return next;
+    }
+
+    public CargoOrders CargoOrders => orders ??= HasMerchants ? Cargoes.Orders() : new([], []);
+
+    /// <summary>Give the order. It acts in the next minute. One that would be refused is not given.</summary>
+    public Submission Give(CargoDraft draft) => draft.Amount < 1 ? new(OrderCodes.Amount) : Give(CargoDesk.Command(draft));
+
+    /// <summary>End what sails there every day. What is at sea still lands.</summary>
+    public Submission End(CargoDraft daily) => Give(new SetShipment(new(daily.From), new(daily.To), daily.Good, 0));
+
+    private Submission Give(Command command)
+    {
+        if (facts.RefusalOfCargo(command) is { } code) return new(code);
+        var result = Campaign.Submit(facts.InstructStation(command)!);
+        if (!result.IsQueued) return result;
+        (hasWaiting, HasUnsaved, orders, sheet) = (true, true, null, null);
+        return result;
+    }
+
+    private CargoDesk Cargoes => new(facts, story);
+    private bool HasMerchants => CargoDesk.HasShips(facts);
+    private bool HasStation(string id) => facts.World.Stations.Any(x => x.Id == id);
 
     internal Campaign Campaign { get; }
 
@@ -65,7 +141,7 @@ public sealed class Watch : IRun
     public bool IsFinished => false;
 
     /// <summary>Who is led, for the first page.</summary>
-    public string Introduction => $"You lead the {story.NameOf(facts.Government)}, one of {Count(facts.World.Governments.Length, "nation")} with {facts.World.Stations.Count(x => facts.IsOwnStation(x.Id))} of {Count(facts.World.Stations.Length, "station")} and {Count(facts.ShipsOfHers.Count(), "ship")}. You look on: nothing can be ordered, and the run cannot be saved.";
+    public string Introduction => $"You lead the {story.NameOf(facts.Government)}, one of {Count(facts.World.Governments.Length, "nation")} with {facts.World.Stations.Count(x => facts.IsOwnStation(x.Id))} of {Count(facts.World.Stations.Length, "station")} and {Count(facts.ShipsOfHers.Count(), "ship")}. {(HasMerchants ? "You can send cargo between ports." : "Nothing can be ordered in it.")}";
 
     /// <summary>For a log: without the names of a player's own file.</summary>
     public string Summary => $"Governments={facts.World.Governments.Length} Stations={facts.World.Stations.Length} Ships={facts.World.Escorts.Length}";
@@ -98,17 +174,31 @@ public sealed class Watch : IRun
         if (minutes <= 0) return [];
         var before = Now;
         Campaign.AdvanceTo(before.Plus(minutes));
+        HasUnsaved = true;
         // Nobody orders a ship away, so every ship is where she was.
         story = new(facts, Now, story);
         // A cargo changes a stock during a day, and with news that take no time she has heard of it.
         if (DayOf(before) != DayOf(Now) || story.Told.Any(x => x.Told > before))
         {
-            map = null;
+            ForgetFigures();
             cargo = null;
-            figures = null;
-            shorts.Clear();
         }
-        return [.. story.Told.Where(x => x.Told > before && x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).Select(x => new Notice(Shortage(x), false, new(Place.Station, x.Facts.Station!, "")))];
+        IReadOnlyList<Notice> refused = [];
+        if (hasWaiting)
+        {
+            // They have acted. A shipment that was set is told in no report, but the pages and the map know it.
+            ForgetFigures();
+            refused = [.. facts.Orders.Where(x => x.Entry is OrderRefused && x.Entry.Time > before && x.Order.Command is SendCargo or SetShipment)
+                .Select(x => new Notice($"Order refused: {Cargoes.What(x.Order.Command)}. {Refusal(((OrderRefused)x.Entry!).Code)}", true, null))];
+            hasWaiting = false;
+        }
+        return [.. refused, .. story.Told.Where(x => x.Told > before && x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).Select(x => new Notice(Shortage(x), false, new(Place.Station, x.Facts.Station!, "")))];
+    }
+
+    private void ForgetFigures()
+    {
+        (map, figures, orders, sheet) = (null, null, null, null);
+        shorts.Clear();
     }
 
     private IReadOnlyList<ShortDay> ShortDays(string station)

@@ -1,7 +1,7 @@
 namespace Maritime.Desk;
 
 /// <summary>Where a link or an inbox item leads.</summary>
-public enum Place { Decision, Reading, Station, Convoy, Person, Fleet, Promises, Journal, Cargo }
+public enum Place { Decision, Reading, Station, Convoy, Person, Fleet, Promises, Journal, Cargo, BringCargo, SendCargo, CargoOrder }
 public sealed record Link(Place Place, string Id, string Text);
 
 /// <summary>A label and its text, or a plain line if the label is empty.</summary>
@@ -84,7 +84,11 @@ public sealed record CargoMark(string Id, IReadOnlyList<string> Way, SimTime Sai
 }
 
 /// <param name="Portrait">Only on an officer's page. The first three lines stand beside it.</param>
-public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false, Portrait? Portrait = null);
+public sealed record Panel(string Title, IReadOnlyList<Line> Lines, IReadOnlyList<Link> Links, bool CanInstruct = false, Portrait? Portrait = null)
+{
+    /// <summary>What can be ordered here. It stands above everything else on the page.</summary>
+    public IReadOnlyList<Link> Orders { get; init; } = [];
+}
 
 /// <param name="Picture">The name of a picture that the player may have, or null. Nobody has checked that there is one.</param>
 public sealed record Portrait(string Initials, string? Picture);

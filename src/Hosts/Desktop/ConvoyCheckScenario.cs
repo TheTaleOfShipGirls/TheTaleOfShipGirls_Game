@@ -14,10 +14,10 @@ internal sealed partial class ConvoyCheck
 
     private async Task OwnScenario()
     {
-        var folder = Directory.CreateTempSubdirectory("scenario-check-").FullName;
+        var files = Directory.CreateTempSubdirectory("scenario-check-").FullName;
         string Write(string name, string text)
         {
-            var path = Path.Combine(folder, name);
+            var path = Path.Combine(files, name);
             File.WriteAllText(path, text);
             return path;
         }
@@ -26,7 +26,7 @@ internal sealed partial class ConvoyCheck
         byKeyboard = false;
         foreach (var (path, government, says) in new[]
             {
-                (Write("late.json", TenNations(60)), null, "News take time in this scenario"), (Path.Combine(folder, "none.json"), null, "The file could not be read."),
+                (Write("late.json", TenNations(60)), null, "News take time in this scenario"), (Path.Combine(files, "none.json"), null, "The file could not be read."),
                 ("scenario.json", null, "The path must be a full one."), (scenario, "gov-z", "no government with the identifier"), (null, "gov-0", "but no scenario")
             })
         {
@@ -46,11 +46,9 @@ internal sealed partial class ConvoyCheck
             Expect(scene is { Desk: null, Watch: not null } && scene.Pacer.Rate == 0 && scene.FocusKey() == "speed-0", "opens the scenario, paused");
             Expect(TextOf("you") == "Third Nation of the Long Coast" && TextOf("here") == $"At {LongName}", "the bar says who is led and where");
             Expect((TextOf("supplied"), TextOf("sailed"), TextOf("ships")) == ("Supplied 10 of 10", "No shipments due today", "Ships 11, 0 at sea"), $"and how she stands, not {TextOf("supplied")}, {TextOf("sailed")}, {TextOf("ships")}");
-            Expect(!new[] { "inbox-button", "orders-button", "promises-button", "journal-button", "save", "convoy", "map-convoy" }.Any(Has), "has nothing of the convoy sample");
+            Expect(!new[] { "inbox-button", "promises-button", "journal-button", "convoy", "map-convoy" }.Any(Has), "has nothing of the convoy sample");
             await Look("scenario-2-map");
-            foreach (var key in new[] { Key.I, Key.O, Key.R, Key.J }) await Press(key);
-            Push(new InputEventKey { Keycode = Key.S, Pressed = true, MetaPressed = OS.GetName() == "macOS", CtrlPressed = OS.GetName() != "macOS" });
-            await Frames(1);
+            foreach (var key in new[] { Key.I, Key.R, Key.J, Key.B, Key.S }) await Press(key);
             Expect(!Has("inbox") && !Has("window") && !Has("news"), "keys of the convoy sample do nothing");
             foreach (var (key, name) in new[] { (Key.N, "nation"), (Key.F, "fleets"), (Key.H, "ships"), (Key.T, "stations") })
             {
@@ -140,7 +138,9 @@ internal sealed partial class ConvoyCheck
             Expect(scene.Pacer.Rate == 2880, "P goes on at the fastest speed");
             await Use("speed-0");
             await Use("menu");
-            Expect(Has("scenario-open") && scene.Run is null, "the menu ends the run without a question, because nothing can be lost");
+            await Use("leave");
+            Expect(Has("scenario-open") && scene.Run is null, "and the run can be left without saving");
+            await Cargo();
         }
         // The sample is as it was.
         await Use("calm");
@@ -156,7 +156,7 @@ internal sealed partial class ConvoyCheck
         Expect(!Has("list") && !Has("list-Cargo"), "the sample has no list of cargo");
         Expect(scene is { Desk: not null, Watch: null } && Has("save") && Has("inbox-button"), "the convoy sample opens beside it");
         await Leave();
-        Directory.Delete(folder, recursive: true);
+        Directory.Delete(files, recursive: true);
         scene.LoadScenario(null, null);
         scene.LoadWorld(null);
         scene.GoToStart();

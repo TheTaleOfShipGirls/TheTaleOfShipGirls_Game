@@ -1,6 +1,6 @@
 # The first order in a scenario of the player's own
 
-Status: planned, 2026-12-30. Nothing is built.
+Status: the first pull request is built (F1 to F10), 2026-12-30. The older reports (F11 to F13) are not.
 
 **Goal.** A player whose port runs short mends it herself: she finds the port, sends cargo, sees it land, and can close the window without losing the run. Until now this mode only looked on, because days that were cut would have been lost. The [archive](bounded-history.md) ended that.
 
@@ -28,25 +28,30 @@ It opens from a station's page, at the right, in the place of the page. The figu
 | Another nation's | **Send cargo here** | This port receives |
 
 ```
-Cargo for Saltmere                                Close (Esc)
-  From      Amber Quay, 240 nmi            [Change]
-  Good      Supplies                       [Change]
-  Amount    [-]  10 t  [+]
-  How often (o) Every day   ( ) Once
+Cargo for Saltmere                        Back (Esc)
+  From    > Amber Quay   240 nmi. 90 t to spare.
+  To      > Saltmere     240 nmi. Yours.
+  Goods   > Supplies     90 t to spare.
+  Amount  [-10] [-1]  10 t  [+1] [+10]
+  (o) Every day   ( ) Once
 
   The first lands on Day 3.
-  At the port: 125 t, 30 t kept back.
+  Saltmere then has supplies for about 40 days
+  instead of 11 days.
+  Amber Quay can send all of it for 18 days.
+  Then it is down to what it keeps back.
 
-  [Give the order]
+  [Send this every day]
 ```
 
 - **The clock stands while it is open** and then goes on at the speed it had. That also holds for `Esc`.
-- **Filled in from the start.** The good is the one that is short or runs short first, else fuel. The amount is what is missing in a day, rounded up to ten: what the port uses and sends each day, less what it makes and what comes. The sender is the nearest of her ports that the core would not refuse.
+- **Filled in from the start.** The good is the one that is short or runs short first, else fuel. The amount is what is missing in a day, rounded up to ten: what the port uses and sends each day, less what it makes and what comes. The sender is the nearest of her ports that can keep it up for 60 days, or else the one that can for longest.
 - **From** lists her ports from which a way leads, the nearest first, each with its miles and what it has to spare. One that cannot send stays in the list with its reason.
-- **It asks the core and works out no result.** `Campaign.Shipping` gives the landing, the fuel and the refusal. It is asked when a field changes and never for each picture.
+- **It asks the core and works out no result.** `Campaign.ForecastCargo` plays a year for each sender and gives the landing and how long the stores last. `Campaign.Preview` gives the refusal, beside the orders that wait. Both are asked when a field changes and never for each picture.
+- **A press on the map** chooses the sender, or the receiver if the sheet was opened from the port that sends. `B` and `S` open the sheet on the page of a port, `+` and `-` change the amount.
 - **A refusal stands where the result would be,** and the button is off.
 - **A shipment that exists** is named: "7 t go there every day now. This takes their place."
-- **How long both stores then last** is said once `Campaign.ForecastCargo` is on `main`. Until then the sheet does not mention it, because a guess of the window could be wrong. Then the sender becomes the nearest that can keep it up for 60 days, and over 20 days the sheet says "about" and full tens.
+- **How long both stores then last** is an estimate and reads like one: over 20 days it says "about" and full tens, and it ends with "All this holds if nothing else changes." Where the receiver could not send its own shipments in full, the sheet says first from which day it can again, or that this is too little.
 
 **One good for each order.** The core takes several at once. The sheet does not offer it yet.
 
@@ -71,14 +76,14 @@ The core's codes in words, with what can be done.
 
 ## Orders (`O`)
 
-A button on the rail and a window in the left column, two parts:
+A button on the rail and a window at the left, two parts:
 
-1. **Given.** What waits for the next minute, and what was refused since, with the reason. An order that was refused is also a line of news that stays until it is dismissed.
-2. **Every day.** What stands, by sender, each with **Change**, which opens the sheet, and **End**. After it: "Ended. What is at sea still lands."
+1. **Every day.** What stands, by sender, each with **Change**, which opens the sheet, and **End**. After it: "What is at sea still lands."
+2. **Given.** What waits for the next minute, and what was refused since, with the reason. An order that was refused is also a line of news that stays until it is dismissed.
 
 ## Saving
 
-- **Save** in the menu and `Ctrl+S` or `Cmd+S`, as in the convoy. Leaving with something unsaved asks first.
+- **Save** in the top bar and `Ctrl+S` or `Cmd+S`, as in the convoy. Leaving with something unsaved asks first.
 - **One save for each scenario and each nation led.** Its name in the folder is made from the checksum of the scenario file and the nation, so playing one never overwrites the other. The save before it is kept too.
 - **A file that was changed is another scenario.** Its old save stays in the folder and is not offered. The first page then says that there is no save of this scenario, not that one is damaged.
 - **The first page** has **Resume** beside **Your scenario**, with the day it was saved on.
@@ -119,7 +124,7 @@ With `samples/supply.json`, whose figures are invented. Amber Quay and Saltmere 
 | What | Where |
 | --- | --- |
 | F1 to F13, and that the sheet's landing is the day on which it lands | Unit tests of the desk, without the engine |
-| A leader reads nothing of a foreign port's stock in the sheet, the list and the refusals | Unit test, for all leaders of an invented scenario |
+| A leader reads nothing of a foreign port's stock in the sheet, the list and the refusals | Unit test: other stocks abroad change no word of the sheet |
 | Each code that a cargo order can be refused with has a text of its own | Unit test over the codes of the core's refusals |
 | Every button works with mouse and keys, every text fits, the clock stands and goes on | The window check |
 | F8 through the window: give, save, close, resume | The window check |
@@ -133,4 +138,4 @@ With `samples/supply.json`, whose figures are invented. Amber Quay and Saltmere 
 
 ## Needed from the core's owner
 
-Lines in `LeaderFacts.cs`: what `Shipping` says for a port of hers, the refusal of an order to a station's office, and the forecast later. They only pass questions on.
+Lines in `LeaderFacts.cs`: the forecast, an order to a station's office with its refusal, and whether an order waits. They only pass questions on. `Campaign.Shipping` was not needed: the forecast has the landing, and `Way` the miles.

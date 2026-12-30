@@ -56,6 +56,8 @@ public partial class Convoy : Control
     private int unsettled;
 
     internal ICampaignStore Store { get; set; } = null!;
+    /// <summary>The older days of saves of a player's own scenario.</summary>
+    internal IHistoryArchive Archive { get; set; } = null!;
     internal Desk.Desk? Desk { get; private set; }
     internal Pacer Pacer { get; } = new();
     internal Pictures Pictures { get; set; } = new(null);
@@ -87,9 +89,10 @@ public partial class Convoy : Control
         Pictures = new(Named(Pictures.Option, Pictures.Variable));
         // A check has a world of its own.
         LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
+        Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
+        Archive = new FileHistoryArchive(ProjectSettings.GlobalizePath("user://saves/history"));
         LoadScenario(Named(ScenarioOption, ScenarioVariable), Named(GovernmentOption, GovernmentVariable));
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
-        Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
         (introduction, startClock) = (first.Introduction, first.Top.Clock);
         Theme = Look.Theme();
@@ -132,7 +135,7 @@ public partial class Convoy : Control
     {
         if (what != NotificationWMCloseRequest || !IsNodeReady()) return;
         var isAsked = dialog == Dialog.Leave && isQuitting;
-        if (Desk is null || IsKept || (isAsked && AskedFor >= QuestionTime))
+        if (HasNothingToLose || (isAsked && AskedFor >= QuestionTime))
         {
             Quit();
             return;
@@ -149,11 +152,13 @@ public partial class Convoy : Control
     }
 
     /// <summary>Nothing is lost by leaving a finished run that was stored.</summary>
-    private bool IsKept => Desk!.IsFinished && isStored;
+    private bool HasNothingToLose => Desk is not null ? Desk.IsFinished && isStored : Watch is not { CanSave: true, HasUnsaved: true };
+
+    private bool CanSave => Desk is not null || Watch is { CanSave: true };
 
     private void LeaveRun()
     {
-        if (Desk is null || IsKept) GoToStart();
+        if (HasNothingToLose) GoToStart();
         else Ask(Dialog.Leave);
     }
 
@@ -177,7 +182,7 @@ public partial class Convoy : Control
         if (screen != Screen.Run || dialog != Dialog.None) return;
         if (key.IsCommandOrControlPressed())
         {
-            if (key.Keycode == Key.S && Desk is not null) Save();
+            if (key.Keycode == Key.S && CanSave) Save();
             return;
         }
         if (key.AltPressed || key.CtrlPressed || key.MetaPressed) return;
@@ -190,9 +195,9 @@ public partial class Convoy : Control
         }
         switch (key.Keycode)
         {
-            case Key.P: SetSpeed(speed == 0 ? lastSpeed : 0); break;
+            case Key.P: SetSpeed((goesOnAt ?? speed) == 0 ? lastSpeed : 0); break;
             case Key.I when Desk is not null: ToggleInbox(); break;
-            case Key.O when Desk is not null: Toggle(Window.Orders); break;
+            case Key.O when Desk is not null || Run!.HasCargo: Toggle(Window.Orders); break;
             case Key.R when Desk is not null: Toggle(Window.Promises); break;
             case Key.J when Desk is not null: Toggle(Window.Journal); break;
             case Key.N: ToggleList(ListKind.Nation); break;
@@ -202,6 +207,10 @@ public partial class Convoy : Control
             case Key.M: ShowWhole(); break;
             case Key.V when LiesOnWorld: ToggleColours(); break;
             case Key.G: OpenNews(); break;
+            case Key.B: OrderCargo(Place.BringCargo); break;
+            case Key.S: OrderCargo(Place.SendCargo); break;
+            case Key.Plus or Key.Equal or Key.KpAdd when IsOrdering: Change(Step10); break;
+            case Key.Minus or Key.KpSubtract when IsOrdering: Change(-Step10); break;
         }
     }
 
@@ -213,7 +222,8 @@ public partial class Convoy : Control
         (screen, Desk, Watch, view, dialog, news, speed, Pacer.Rate) = (Screen.Start, null, null, Nothing, Dialog.None, null, 0, 0);
         earlier.Clear();
         urgent.Clear();
-        (message, canResume, canResumePrevious) = (null, false, false);
+        (message, canResume, canResumePrevious, cargo, picking, goesOnAt) = (null, false, false, null, null, null);
+        FindOwnSave();
         try
         {
             var saved = Maritime.Desk.Desk.Resume(demonstration, Store);
@@ -290,6 +300,13 @@ public partial class Convoy : Control
     {
         if (index >= SpeedCount) return;
         if (index > 0) lastSpeed = index;
+        if (IsOrdering)
+        {
+            goesOnAt = index;
+            Answer(index == 0 ? "The clock stays paused when this order is closed." : $"The clock goes on when this order is closed: {Speeds[index].Name}.");
+            Refresh();
+            return;
+        }
         if (index > 0 && Run!.IsFinished) return;
         if (index > 0 && Desk?.Question is not null)
         {
@@ -360,11 +377,14 @@ public partial class Convoy : Control
         (news, newsLeft) = (isFailure ? null : answer, NewsSeconds);
     }
 
-    private void Save()
+    private bool Save()
     {
+        var isSaved = false;
         try
         {
-            Desk!.Save();
+            if (Desk is not null) Desk.Save();
+            else Watch!.Save();
+            isSaved = true;
             Answer("Saved.");
         }
         catch (Exception error) when (IsFileProblem(error))
@@ -372,6 +392,16 @@ public partial class Convoy : Control
             Answer("Not saved. " + Explain(error), isFailure: true);
         }
         Refresh();
+        return isSaved;
+    }
+
+    private void EndDialogAndSave()
+    {
+        var quits = isQuitting;
+        EndDialog();
+        if (!Save()) return;
+        if (quits) Quit();
+        else GoToStart();
     }
 
     private static bool IsFileProblem(Exception error) => error is InvalidDataException or IOException or UnauthorizedAccessException;
@@ -447,7 +477,7 @@ public partial class Convoy : Control
     {
         if (next == view) return;
         // From one panel to the next there is nothing to come back to.
-        if (earlier.Count > 0 || view.HasSide || view.Window is not null || next.HasSide || next.Window is not null) earlier.Push((view, FocusKey()));
+        if (earlier.Count > 0 || view.HasSide || view.Window is not null || next.HasSide || next.Window is not null || next.Panel?.Place is Place.BringCargo or Place.SendCargo or Place.CargoOrder) earlier.Push((view, FocusKey()));
         else if (view.Panel is null || (GetViewport().GuiGetFocusOwner() is { } from && Find<Control>(this, "sea")!.IsAncestorOf(from))) panelOpener = FocusKey();
         // A panel that opens beside a list is what was opened last.
         var isBeside = next is { List: not null, Panel: not null, Window: null } && next.Panel != view.Panel;
@@ -586,7 +616,7 @@ public partial class Convoy : Control
         unsettled = 2;
     }
 
-    private static bool Decides(string? key) => key is "confirm" or "let-stand" || key?.StartsWith("answer-", StringComparison.Ordinal) == true;
+    private static bool Decides(string? key) => key is "confirm" or "let-stand" or "cargo-give" || key?.StartsWith("answer-", StringComparison.Ordinal) == true;
 
     private static bool CanFocus(Control control) => control.IsVisibleInTree() && control.GetFocusModeWithOverride() == FocusModeEnum.All && control is not Act { Disabled: true };
 
@@ -597,6 +627,7 @@ public partial class Convoy : Control
     internal void Refresh()
     {
         if (demonstration is null) return;
+        HoldClock();
         var focus = FocusKey();
         var had = GetViewport().GuiGetFocusOwner() is not null;
         Patch.Children(this, screen switch

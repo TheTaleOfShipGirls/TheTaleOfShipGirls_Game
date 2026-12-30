@@ -1,0 +1,217 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Maritime.Desk;
+using Maritime.Simulation;
+using Xunit;
+
+namespace Maritime.Tests;
+
+/// <summary>Cargo that a leader sends in a scenario of her own. The numbers F1 and so on are those of docs/plans/first-order.md.</summary>
+public class CargoSheetTests
+{
+    private const string Quay = "st-a1", Salt = "st-a2", Haven = "st-b1";
+
+    /// <summary>The invented sample without its script and with news that arrive at once. Fuel is no concern in it.</summary>
+    internal static Scenario Scenario(Action<JsonNode>? change = null)
+    {
+        var sample = JsonNode.Parse(File.ReadAllText(Repo.PathTo("samples/supply.json")))!;
+        sample.AsObject().Remove("fixture");
+        sample["newsDelay"] = 0;
+        change?.Invoke(sample);
+        return new JsonScenarioSource().Load(new MemoryStream(Encoding.UTF8.GetBytes(sample.ToJsonString())));
+    }
+
+    private static Watch Open(Action<JsonNode>? change = null) => Watch.Open(Scenario(change), "gov-a");
+    private static CargoDraft Supplies(long amount, bool isDaily = false) => new(Quay, Salt, "supplies", amount, isDaily);
+    private static IReadOnlyList<Notice> ToMinute(Watch run, long minute) => run.Advance(minute - run.Now.Minutes);
+    private static long? ShortDay(Watch run) => run.Campaign.ShortDays("leader:gov-a", new(Salt))!.SingleOrDefault(x => x.Good == "supplies")?.Day;
+
+    [Fact]
+    public void F1_cargo_that_is_sent_once_leaves_in_the_next_minute_and_ends_the_need()
+    {
+        var run = Open();
+        ToMinute(run, 1440);
+        Assert.Equal(12, ShortDay(run));
+        var sheet = run.SheetOf(Supplies(60));
+        Assert.Null(sheet.Refusal);
+        Assert.Equal("It lands on Day 3.", sheet.Results[0]);
+        Assert.Equal("Saltmere then has supplies for 19 days instead of 10 days.", sheet.Results[1]);
+        Assert.True(run.Give(sheet.Draft).IsQueued);
+        Assert.Equal(["Waiting"], run.CargoOrders.Given.Select(x => x.State));
+        Assert.DoesNotContain(run.Advance(1), x => x.IsUrgent);
+        Assert.Equal(["Done"], run.CargoOrders.Given.Select(x => x.State));
+        Assert.Single(run.Map.Cargo);
+        Assert.Equal(21, ShortDay(run));
+        ToMinute(run, 3 * 1440);
+        Assert.Empty(run.Map.Cargo);
+    }
+
+    [Fact]
+    public void F2_more_than_may_leave_is_refused_on_the_sheet_with_a_reason_and_no_result()
+    {
+        var run = Open();
+        var sheet = run.SheetOf(Supplies(61));
+        Assert.StartsWith("More than may still leave the port today.", sheet.Refusal, StringComparison.Ordinal);
+        Assert.Empty(sheet.Results);
+        Assert.Equal(EconomyCodes.ShippingCapacity, run.Give(sheet.Draft).Rejection);
+        Assert.Empty(run.CargoOrders.Given);
+    }
+
+    [Fact]
+    public void F3_to_F5_a_daily_shipment_is_set_changed_and_ended()
+    {
+        var run = Open();
+        Assert.True(run.Give(Supplies(10, true)).IsQueued);
+        run.Advance(1);
+        Assert.Equal("Supplies 10 t to Saltmere", run.CargoOrders.Daily.Single().What);
+        Assert.Empty(run.Map.Cargo);
+        ToMinute(run, 1441);
+        Assert.Single(run.Map.Cargo);
+
+        Assert.StartsWith("10 t go there every day now. This takes their place.", run.SheetOf(Supplies(20, true)).Standing, StringComparison.Ordinal);
+        Assert.True(run.Give(Supplies(20, true)).IsQueued);
+        Assert.Equal("Changes to Supplies 20 t in the next minute.", run.CargoOrders.Daily.Single().Waits);
+        run.Advance(1);
+        Assert.Equal("Supplies 20 t to Saltmere", run.CargoOrders.Daily.Single().What);
+
+        Assert.True(run.End(run.CargoOrders.Daily.Single().Change).IsQueued);
+        Assert.StartsWith("Ends in the next minute.", run.CargoOrders.Daily.Single().Waits, StringComparison.Ordinal);
+        run.Advance(1);
+        Assert.Empty(run.CargoOrders.Daily);
+        Assert.Single(run.Map.Cargo);
+        Assert.Equal(["Done", "Done", "Done"], run.CargoOrders.Given.Select(x => x.State));
+        Assert.StartsWith("No more Supplies every day", run.CargoOrders.Given[0].What, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void F6_an_order_that_is_refused_in_its_minute_is_told_and_stays_in_the_list()
+    {
+        // The day closes in between, and a standing shipment serves the port first.
+        var run = Open(x => x["economy"]!["shipments"] = JsonNode.Parse("""[{"from":"st-a1","to":"st-a2","good":"steel","amount":1}]"""));
+        ToMinute(run, 1441);
+        Assert.StartsWith("A cargo has left for that port today.", run.SheetOf(Supplies(5)).Refusal, StringComparison.Ordinal);
+        // What the check cannot know: another order for the same port that the office got in between.
+        run = Open();
+        Assert.True(run.Give(Supplies(5)).IsQueued);
+        var order = run.Campaign.View().Pending.Single();
+        Assert.True(run.Campaign.Submit(order with { Number = order.Number + 1, Command = new SetFuelReserve(new(Quay), 420) }).IsQueued);
+        var told = run.Advance(1);
+        Assert.Contains(told, x => x.IsUrgent && x.Text.StartsWith("Order refused: Supplies 5 t from Amber Quay to Saltmere, once. The station has too little fuel", StringComparison.Ordinal));
+        Assert.Equal("Refused", run.CargoOrders.Given.Single().State);
+        Assert.NotNull(run.CargoOrders.Given.Single().Why);
+    }
+
+    [Fact]
+    public void F7_of_a_port_of_another_nation_only_the_landing_is_said()
+    {
+        var run = Open();
+        var draft = run.CargoTo(Haven)!;
+        Assert.Equal(Haven, draft.To);
+        var sheet = run.SheetOf(draft);
+        Assert.Contains("What Birch Haven has is not known.", sheet.Results);
+        Assert.DoesNotContain(sheet.Results, x => x.StartsWith("Birch Haven then has", StringComparison.Ordinal) || x.StartsWith("Birch Haven is", StringComparison.Ordinal));
+    }
+
+    /// <summary>What a port abroad has is told to nobody, so nothing on the sheet may depend on it.</summary>
+    [Fact]
+    public void Other_stocks_abroad_change_no_word_of_the_sheet()
+    {
+        string[] Words(long opening)
+        {
+            var run = Open(x =>
+            {
+                foreach (var station in x["economy"]!["stations"]!.AsArray().Where(y => !((string)y!["id"]!).StartsWith("st-a", StringComparison.Ordinal)))
+                    station!["opening"] = JsonNode.Parse($$"""{"fuel":{{opening}},"supplies":{{opening}}}""");
+            });
+            ToMinute(run, 2 * 1440);
+            return [.. new[] { run.CargoTo(Haven)!, run.CargoTo(Salt)!, run.CargoFrom(Quay)!, new(Quay, Haven, "supplies", 20, false) }.Select(run.SheetOf)
+                .SelectMany(x => new[] { x.Draft.ToString(), x.Title, x.Refusal ?? "" }.Concat(x.Results).Concat(x.From.Concat(x.To).Concat(x.Goods).Select(y => y.Text)))];
+        }
+        Assert.Equal(Words(200), Words(0));
+    }
+
+    [Fact]
+    public void The_sheet_is_filled_in_with_what_is_missing_from_a_port_that_can_keep_it_up()
+    {
+        var run = Open();
+        // Seven a day are used and none comes. The only other port of hers sends.
+        Assert.Equal(new(Quay, Salt, "supplies", 10, true), run.CargoTo(Salt));
+        Assert.Equal((Quay, Salt), (run.CargoFrom(Quay)!.From, run.CargoFrom(Quay)!.To));
+        // A third port of hers lies nearer and has little. The farther one can keep it up.
+        run = Open(x =>
+        {
+            x["stations"]!.AsArray().Single(y => (string?)y!["id"] == "st-c2")!["government"] = "gov-a";
+            foreach (var (from, to) in new[] { ("st-c2", Salt), (Salt, "st-c2") }) x["routes"]!.AsArray().Add(JsonNode.Parse($$"""{"from":"{{from}}","to":"{{to}}","distanceNm":50}"""));
+            // Nobody of another nation may hold its post.
+            foreach (var post in x["posts"]!.AsArray().Where(y => (string?)y!["of"] == "st-c2")) post!["holder"] = null;
+            foreach (var ship in x["escorts"]!.AsArray().Where(y => (string?)y!["station"] == "st-c2")) ship!["station"] = "st-c1";
+            x["economy"]!["plan"]!["classes"]!.AsArray().Single(y => (string?)y!["id"] == "yard")!["makes"]!["supplies"] = 60;
+            x["economy"]!["plan"]!["classes"]!.AsArray().Single(y => (string?)y!["id"] == "yard")!["makes"]!["fuel"] = 60;
+        });
+        Assert.Equal(Quay, run.CargoTo(Salt)!.From);
+        Assert.Equal(["st-c2", Quay], run.SheetOf(run.CargoTo(Salt)!).From.Select(x => x.Id));
+    }
+
+    /// <summary>The sheet promises days. They are those that then come, if nothing else is ordered.</summary>
+    [Theory]
+    [InlineData(60, false)]
+    [InlineData(5, true)]
+    [InlineData(20, true)]
+    public void The_days_on_the_sheet_come_true(long amount, bool isDaily)
+    {
+        var run = Open();
+        var would = run.Campaign.ForecastCargo("leader:gov-a", new CargoPlan(new(Quay), new(Salt), new([new("supplies", amount)]), isDaily))![0];
+        var sheet = run.SheetOf(Supplies(amount, isDaily));
+        Assert.Contains($"on Day {would.Lands}.", sheet.Results[0], StringComparison.Ordinal);
+        run.Give(Supplies(amount, isDaily));
+        ToMinute(run, (would.Lands!.Value - 1) * 1440 - 1);
+        Assert.DoesNotContain(run.Campaign.Reports("ch-a0"), x => x.Kind == EventKind.CargoArrived);
+        ToMinute(run, would.Lands.Value * 1440);
+        Assert.Contains(run.Campaign.Reports("ch-a0"), x => x.Kind == EventKind.CargoArrived);
+        var first = would.Receiver.Single().With!.Value;
+        ToMinute(run, first * 1440 - 1);
+        Assert.DoesNotContain(run.Panel(Place.Station, Salt)!.Lines, x => x.Label == "Supplies" && x.Text.Contains("! Short", StringComparison.Ordinal));
+        run.Advance(1);
+        Assert.Contains(run.Panel(Place.Station, Salt)!.Lines, x => x.Label == "Supplies" && x.Text.Contains($"! Short since Day {first}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Each_reason_that_can_refuse_cargo_has_a_text_of_its_own()
+    {
+        string[] codes = [EconomyCodes.NoShipping, OrderCodes.NoRoute, OrderCodes.AlreadyThere, EconomyCodes.UnknownGood, OrderCodes.Amount, EconomyCodes.ShippingCapacity,
+            EconomyCodes.ShippingBusy, OrderCodes.FuelReserve, EconomyCodes.CargoReserve];
+        Assert.Equal(codes.Length, codes.Select(Words.Refusal).Append(Words.Refusal("something else")).Distinct().Count() - 1);
+    }
+
+    [Theory]
+    [InlineData(1, "1 day")]
+    [InlineData(20, "20 days")]
+    [InlineData(21, "about 20 days")]
+    [InlineData(127, "about 130 days")]
+    public void Days_far_ahead_read_as_an_estimate(long days, string text) => Assert.Equal(text, CargoDesk.Days(days));
+
+    [Fact]
+    public void A_page_offers_cargo_only_where_merchant_ships_can_go()
+    {
+        string[] Of(Watch run, string station) => [.. run.Panel(Place.Station, station)!.Orders.Select(x => x.Text)];
+        var run = Open();
+        Assert.Equal(["Bring cargo here", "Send cargo from here"], Of(run, Salt));
+        Assert.Equal(["Send cargo here"], Of(run, Haven));
+        run = Open(x =>
+        {
+            x["economy"]!["plan"]!.AsObject().Remove("shipping");
+            foreach (var kind in x["economy"]!["plan"]!["classes"]!.AsArray()) kind!.AsObject().Remove("shippingPerDay");
+        });
+        Assert.Empty(Of(run, Salt));
+    }
+
+    [Fact]
+    public void The_page_says_what_is_on_its_way_and_what_leaves_every_day()
+    {
+        var run = Open();
+        run.Give(Supplies(10, true));
+        ToMinute(run, 2 * 1440 + 1);
+        Assert.Contains(new("On its way", "2 cargoes from Amber Quay: Supplies 20 t. The next is due Day 3 · 06:00"), run.Panel(Place.Station, Salt)!.Lines);
+        Assert.Contains(new("Every day", "Supplies 10 t to Saltmere"), run.Panel(Place.Station, Quay)!.Lines);
+    }
+}
