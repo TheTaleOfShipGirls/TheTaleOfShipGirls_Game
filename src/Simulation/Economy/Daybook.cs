@@ -20,9 +20,11 @@ public sealed record ReserveChange(string Station, string Good, long Time, long 
 /// <param name="By">The office that decided it.</param>
 public sealed record ShipmentChange(Shipment Set, long Time, Shipment[] Before, string By);
 
-/// <summary>A standing shipment of which nothing sailed after a day had closed.</summary>
-/// <param name="Code">What an order for one unit would have been refused with then.</param>
-public sealed record UnsentShipment(string From, string To, string Good, long Day, string Code);
+/// <summary>A standing shipment that sent less than it was set to after a day had closed.</summary>
+/// <param name="Code">What an order for one unit more would have been refused with then.</param>
+/// <param name="Amount">What it was set to. Null in a save from before this was written.</param>
+/// <param name="Sent">Null if nothing sailed.</param>
+public sealed record UnsentShipment(string From, string To, string Good, long Day, string Code, long? Amount = null, long? Sent = null);
 
 /// <summary>What the days leave behind: which troubles are open, and the last closings for whoever has not heard of the present.</summary>
 public sealed record Daybook

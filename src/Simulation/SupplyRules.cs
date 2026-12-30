@@ -336,8 +336,8 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
                 .Concat(isPresent ? [] : Overdue(state, [reader], station).Select(x => new CargoReading(new(x.Facts.From!), x.Facts.Goods!, x.Time))).OrderBy(x => x.Due).ThenBy(x => x.From)],
             [.. shipments, .. StationsOf(office.Government).Concat(SendersAbroad(state, office.Government, [reader])).Where(x => x != station).Order()
                 .SelectMany(x => office.Kind == OfficeKind.Leader && ReadsPresent(state, office, reader, x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, office.Government, x, [reader])).Where(x => x.To == station.Value)],
-            // The reason why nothing sailed says what this station has, so it is never read at the other end.
-            [.. state.Daybook.Unsent.Where(x => x.From == station.Value && x.Day == day && shipments.Exists(y => (y.To, y.Good) == (x.To, x.Good))).Select(x => new UnsentReading(new(x.To), x.Good, x.Day, x.Code))]);
+            // The reason why less sailed says what this station has, so it is never read at the other end.
+            [.. state.Daybook.Unsent.Where(x => x.From == station.Value && x.Day == day && shipments.Exists(y => (y.To, y.Good) == (x.To, x.Good))).Select(x => new UnsentReading(new(x.To), x.Good, x.Day, x.Code, x.Amount, x.Sent ?? 0))]);
     }
 
     /// <summary>

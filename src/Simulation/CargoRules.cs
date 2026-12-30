@@ -36,7 +36,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
             foreach (var to in Turns(shipments))
             {
                 var (goods, left) = state.Stores.Due(from, to, FuelFor(state.Stores, Miles(from, to)));
-                unsent.AddRange(left.Select(x => new UnsentShipment(from.Value, to.Value, x.Good, state.Stores.Day, x.Code)));
+                unsent.AddRange(left.Select(x => new UnsentShipment(from.Value, to.Value, x.Set.Good, state.Stores.Day, x.Code, x.Set.Amount, x.Sent)));
                 if (goods is not null) state = Send(state, now, null, new(from, to, goods));
             }
         return state with { Daybook = state.Daybook with { Unsent = unsent.ToImmutable() } };
@@ -95,16 +95,19 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         var midnight = state.Stores.Day * SimTime.MinutesPerDay;
         var sailings = state.Events.All.Where(x => x is { Kind: EventKind.CargoSailed, Facts.Goods: not null } && x.Time.Minutes == midnight).ToLookup(x => (x.Facts.From, x.Facts.To));
         return unsent.All(x => x is { From: not null, To: not null, Code: not null }
-            && AreShipments(state.Stores, new(x.From), [new(x.From, x.To, x.Good, 1)])
+            && AreShipments(state.Stores, new(x.From), [new(x.From, x.To, x.Good, x.Amount ?? 1)]) && x.Sent is null or >= 1 && (x.Sent is null || x.Sent < x.Amount)
             && (x.Day == state.Stores.Day ? sailings[(x.From, x.To)].FirstOrDefault() : null) is var sailed
-            && x.Code switch
-            {
-                EconomyCodes.ShippingBusy => x.Day < state.Stores.Day || sailed?.Order is not null,
-                EconomyCodes.ShippingCapacity => sailed is null || sailed.Order is not null || !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
-                EconomyCodes.CargoReserve => sailed is null || sailed.Order is null && !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
-                OrderCodes.FuelReserve => sailed is null,
-                _ => false
-            });
+            // Fuel and a turn that is taken stop a whole sailing, so only the other two leave a part behind.
+            && (x.Sent is { } sent ? x.Code is EconomyCodes.ShippingCapacity or EconomyCodes.CargoReserve
+                    && (x.Day < state.Stores.Day || sailed is { Order: null } && sailed.Facts.Goods!.Amounts.GetValueOrDefault(x.Good) == sent)
+                : x.Code switch
+                {
+                    EconomyCodes.ShippingBusy => x.Day < state.Stores.Day || sailed?.Order is not null,
+                    EconomyCodes.ShippingCapacity => sailed is null || sailed.Order is not null || !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
+                    EconomyCodes.CargoReserve => sailed is null || sailed.Order is null && !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
+                    OrderCodes.FuelReserve => sailed is null,
+                    _ => false
+                }));
     }
 
     /// <param name="order">Null for a standing shipment.</param>

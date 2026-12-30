@@ -76,7 +76,7 @@ public class AlertTests
         var campaign = At(Give(Start(With(CargoTests.Sample(), Ship("supplies", 5))), Yard, new SetReserve(Home, "supplies", 5000)), Day - 1);
         Assert.Empty(Of(campaign, AlertKind.NotSailed));
         At(campaign, Day);
-        Assert.Equal([new(AlertKind.NotSailed, Home, 1, "supplies", Away, EconomyCodes.CargoReserve)], Of(campaign, AlertKind.NotSailed));
+        Assert.Equal([new(AlertKind.NotSailed, Home, 1, "supplies", Away, EconomyCodes.CargoReserve, Amount: 5, Sent: 0)], Of(campaign, AlertKind.NotSailed));
         // The port that waits reads no reason.
         Assert.Empty(Of(campaign, AlertKind.NotSailed, Harbor));
         Assert.Empty(Of(At(Give(campaign, Yard, Set(0)), Day + 1), AlertKind.NotSailed));
@@ -260,7 +260,7 @@ public class AlertTests
                 Check(campaign, file);
                 var (office, command) = random.Next(7) switch
                 {
-                    0 => (Yard, new SetReserve(Home, random.GetItems(["supplies", "steel", "fuel"], 1)[0], random.Next(3) * 200)),
+                    0 => (Yard, Reserve(campaign, random.GetItems(["supplies", "steel", "fuel"], 1)[0], random.Next(4))),
                     1 => (Yard, (Command)new LayDownHull(Home, "escort", new("fl-a"))),
                     2 => (Yard, Set(random.Next(3) * 6, random.Next(2) == 0 ? "supplies" : "steel")),
                     3 => (Yard, new SendCargo(Home, Away, CargoTests.Of(("supplies", random.Next(1, 20))))),
@@ -270,10 +270,14 @@ public class AlertTests
                 campaign.Submit(new(office, campaign.NextNumber(office), command) { DecidedBy = Decider.Player });
             }
         }
-        Assert.Equal(4, kinds.Count);
-        Assert.All(kinds.Values, x => Assert.True(x > 20, $"{x}"));
+        Assert.Equal(5, kinds.Count);
+        Assert.All(kinds.Values, x => Assert.True(x > 20, string.Join(", ", kinds)));
         Assert.True(atSea > 50 && sailings > 50, $"{atSea} {sailings}");
         if (delay > 0) Assert.True(unseen > 20 && older > 50, $"{unseen} {older}");
+
+        // Nothing, a little above it, or much. A little leaves a part of a shipment behind.
+        static SetReserve Reserve(Campaign campaign, string good, int choice) =>
+            new(Home, good, choice switch { 0 => 0, 3 => 400, _ => Math.Max(0, campaign.State.Stores.Stations[Home].Stock[good] - choice) });
 
         void Check(Campaign campaign, ScenarioV2 file)
         {
@@ -289,13 +293,13 @@ public class AlertTests
                 var missing = page.Troubles.Where(x => x.Code == EconomyCodes.Short).ToList();
                 expected.AddRange(missing.Select(x => $"ShortNow {page.Station} {x.Good} {x.Since}"));
                 expected.AddRange(campaign.ShortDays(Leader, page.Station)!.Where(x => x.Day <= today + 15 && missing.All(y => y.Good != x.Good)).Select(x => $"ShortSoon {page.Station} {x.Good} {x.Day}"));
-                expected.AddRange(page.Unsent.Select(x => $"NotSailed {page.Station} {x.Good} {x.Day} {x.To} {x.Code}"));
+                expected.AddRange(page.Unsent.Select(x => $"{(x.Sent > 0 ? "SailedShort" : "NotSailed")} {page.Station} {x.Good} {x.Day} {x.To} {x.Code} {x.Sent} of {x.Amount}"));
             }
             var reports = campaign.Reports(Leader);
             expected.AddRange(reports.Where(x => x.Kind == EventKind.HullFinished && x.Told.Minutes > now - Day).Select(x => $"ShipFinished {x.Facts.Station} {x.Facts.Ship} {x.Facts.Subject} {x.Time.Minutes / Day}"));
             Assert.Equal(expected.Order(), alerts.Select(x => x.Kind switch
             {
-                AlertKind.NotSailed => $"NotSailed {x.Station} {x.Good} {x.Day} {x.To} {x.Code}",
+                AlertKind.NotSailed or AlertKind.SailedShort => $"{x.Kind} {x.Station} {x.Good} {x.Day} {x.To} {x.Code} {x.Sent} of {x.Amount}",
                 AlertKind.ShipFinished => $"ShipFinished {x.Station} {x.Ship} {x.Hull} {x.Day}",
                 _ => $"{x.Kind} {x.Station} {x.Good} {x.Day}"
             }).Order());
@@ -307,7 +311,7 @@ public class AlertTests
                 ? campaign.Reports(page.Station == Home ? Yard : Harbor) : reports)
                 .Where(x => x.Kind == EventKind.CargoSailed && x.Reason == Reasons.Shipment && x.Facts.From == page.Station.Value && x.Time.Minutes == page.Day * Day).Sum(x => x.Facts.Goods!.Amounts.Count));
             sailings += sailed;
-            Assert.Equal((sailed, sailed + pages.Sum(x => x.Unsent.Count)), (seen.Sailed, seen.Shipments));
+            Assert.Equal((sailed, sailed + pages.Sum(x => x.Unsent.Count(y => y.Sent == 0))), (seen.Sailed, seen.Shipments));
             Assert.Equal((2, pages.Count(x => x.Troubles.Any(y => y.Code == EconomyCodes.Short))), (seen.Stations, seen.InNeed));
             Assert.All(seen.Goods, x => Assert.Equal((pages.Sum(y => y.Goods.Single(z => z.Good == x.Good).Stock), pages.Min(y => y.Goods.Single(z => z.Good == x.Good).Day)), (x.Stock, x.OldestDay)));
             if (seen.Goods.Any(x => x.OldestDay < today)) older++;

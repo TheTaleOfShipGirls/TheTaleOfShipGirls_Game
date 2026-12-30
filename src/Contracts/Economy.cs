@@ -93,14 +93,16 @@ public sealed record EconomyEntry(long Day, string Code, string Of, string? Good
 /// <param name="ShippingUsed">How much of that has left on the day that is open, as far as the office has heard. What it does not know of can still refuse an order.</param>
 /// <param name="Incoming">Cargo of which the office has heard that it sailed, and not yet that it arrived. The earliest first.</param>
 /// <param name="Shipments">Standing shipments of which the office has heard: first those that leave here in the order of their turns, then those that come here.</param>
-/// <param name="Unsent">Those from here of which nothing sailed after the day of these figures had closed. One that sent a part is not among them.</param>
+/// <param name="Unsent">Those from here that sent less than they were set to, or nothing, after the day of these figures had closed.</param>
 public sealed record StationReading(StationId Station, long? Day, bool IsPresent, IReadOnlyList<GoodReading> Goods, IReadOnlyList<TroubleReading> Troubles, bool HasYard, HullReading? Hull, long ShippingPerDay, long ShippingUsed, IReadOnlyList<CargoReading> Incoming, IReadOnlyList<Shipment> Shipments,
     IReadOnlyList<UnsentReading> Unsent);
 
-/// <summary>A standing shipment from this station of which nothing sailed.</summary>
-/// <param name="Day">Nothing sailed after the close of this day.</param>
-/// <param name="Code"><c>SHIPPING_CAPACITY</c>, <c>SHIPPING_BUSY</c> if an order had sent cargo there in that minute, <c>FUEL_RESERVE</c> or <c>CARGO_RESERVE</c>.</param>
-public sealed record UnsentReading(StationId To, string Good, long Day, string Code);
+/// <summary>A standing shipment from this station that sent less than it was set to.</summary>
+/// <param name="Day">It was due after the close of this day.</param>
+/// <param name="Code"><c>SHIPPING_CAPACITY</c>, <c>SHIPPING_BUSY</c> if an order had sent cargo there in that minute, <c>FUEL_RESERVE</c> for the fuel of the voyage, or <c>CARGO_RESERVE</c> for the good itself. Only the first and the last leave a part behind.</param>
+/// <param name="Amount">What it was set to at that time. Null after loading an older save, until the next midnight.</param>
+/// <param name="Sent">0 if nothing sailed.</param>
+public sealed record UnsentReading(StationId To, string Good, long Day, string Code, long? Amount, long Sent);
 
 /// <summary>Cargo on its way to a station.</summary>
 public sealed record CargoReading(StationId From, GoodAmounts Goods, SimTime Due);
@@ -131,16 +133,16 @@ public sealed record GoodReading(string Good, string Name, string Unit, long Sto
 public sealed record ShortDay(string Good, long Day);
 
 /// <summary>What a leader or the office of a station can act on now.</summary>
-public enum AlertKind { ShortNow = 1, ShortSoon = 2, NotSailed = 3, ShipFinished = 4 }
+public enum AlertKind { ShortNow = 1, ShortSoon = 2, NotSailed = 3, SailedShort = 4, ShipFinished = 5 }
 
 /// <param name="Station">Where it is: for a shipment the one that sends, for a ship her yard.</param>
-/// <param name="Day">Short since this day or from this day on, nothing sailed after this day, or the ship was finished on it.</param>
+/// <param name="Day">Short since this day or from this day on, less or nothing sailed after this day, or the ship was finished on it.</param>
 /// <param name="Good">Null for a ship.</param>
 /// <param name="To">Who waits for the shipment. Null for any other kind, and so is the next one.</param>
-/// <param name="Code">Why nothing sailed, as in an <see cref="UnsentReading"/>.</param>
+/// <param name="Code">Why no more sailed, as in an <see cref="UnsentReading"/>. So are the amount and what was sent.</param>
 /// <param name="Ship">Null for any other kind, and for a hull whose class gives no ship.</param>
 /// <param name="Hull">The class of the finished hull. Null for any other kind.</param>
-public sealed record Alert(AlertKind Kind, StationId Station, long Day, string? Good = null, StationId? To = null, string? Code = null, EscortId? Ship = null, string? Hull = null);
+public sealed record Alert(AlertKind Kind, StationId Station, long Day, string? Good = null, StationId? To = null, string? Code = null, EscortId? Ship = null, string? Hull = null, long? Amount = null, long? Sent = null);
 
 /// <summary>How a nation stands, for all that its leader's office has heard.</summary>
 /// <param name="InNeed">Stations that are short of something.</param>
