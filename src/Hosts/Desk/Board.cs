@@ -454,6 +454,8 @@ internal sealed class Board(LeaderFacts facts, Demonstration demonstration, SimT
         SetReserve reserve => $"Keep {reserve.Amount} of {reserve.Good} back at {story.NameOf(reserve.Station.Value)}",
         LayDownHull lay => $"Lay down a hull ({lay.Hull}) at {story.NameOf(lay.Station.Value)} for {story.NameOf(lay.Fleet.Value)}",
         MoveFleet move => $"Send {story.NameOf(move.Fleet.Value)} from {story.NameOf(move.From.Value)} to {story.NameOf(move.To.Value)}",
+        StayAt stay => $"Send {story.NameOf(stay.Fleet.Value)} from {story.NameOf(stay.From.Value)} to stay in the waters of {story.NameOf(stay.Waters.Value)} for {stay.Days} days",
+        RecallFleet recall => $"Call {story.NameOf(recall.Fleet.Value)} back from the waters of {story.NameOf(recall.Waters.Value)}",
         SetShipment { Amount: 0 } set => $"End the daily shipments of {set.Good} from {story.NameOf(set.From.Value)} to {story.NameOf(set.To.Value)}",
         SetShipment set => $"Send {set.Amount} {set.Good} from {story.NameOf(set.From.Value)} to {story.NameOf(set.To.Value)} every day",
         SendCargo send => $"Send {send.Goods} from {story.NameOf(send.From.Value)} to {story.NameOf(send.To.Value)}",

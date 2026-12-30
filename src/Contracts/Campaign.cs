@@ -61,6 +61,15 @@ public sealed record SailConvoy : Command
 /// <summary>Send all ships of a fleet that lie in one station to another. They sail together, as fast as the slowest.</summary>
 public sealed record MoveFleet(FleetId Fleet, StationId From, StationId To) : Command;
 
+/// <summary>Send all ships of a fleet that lie in one station to lie in the waters of a station, and then home again. They sail together.</summary>
+/// <param name="From">Where they lie, and where they come back to.</param>
+/// <param name="Waters">Those of this station. It can be From, and the station of anyone, because they do not dock there.</param>
+/// <param name="Days">Whole days there, from 1 to 365. The first is the one after they arrive.</param>
+public sealed record StayAt(FleetId Fleet, StationId From, StationId Waters, int Days) : Command;
+
+/// <summary>End the stay of all ships of a fleet in these waters. Whoever is still on the way there turns round when she arrives.</summary>
+public sealed record RecallFleet(FleetId Fleet, StationId Waters) : Command;
+
 /// <summary>Fuel the station keeps back from departing ships, in whole tonnes.</summary>
 public sealed record SetFuelReserve(StationId Station, int Tonnes) : Command;
 
@@ -141,6 +150,7 @@ public static class OrderCodes
     public const string ConvoySailed = "CONVOY_SAILED";
     public const string ConvoyEscorts = "CONVOY_ESCORTS";
     public const string NoShips = "NO_SHIPS";
+    public const string NotStaying = "NOT_STAYING";
     public const string Committed = "SHIP_COMMITTED";
     public const string Elsewhere = "ESCORT_ELSEWHERE";
     public const string FuelReserve = "FUEL_RESERVE";
@@ -163,8 +173,9 @@ public sealed record OrderRefused(SimTime Time, Order Order, string Code) : Camp
 public sealed record OrderReplaced(SimTime Time, Order Order, long By) : CampaignEntry(Time);
 
 /// <summary>Only in worlds that track fuel.</summary>
+/// <param name="Waters">Where she will lie before she comes back. Then From and To are the same.</param>
 public sealed record EscortDeparted(SimTime Time, EscortId Escort, StationId From, StationId To, SimTime Planned,
-    long Fuel, ConvoyId? Convoy) : CampaignEntry(Time);
+    long Fuel, ConvoyId? Convoy, StationId? Waters = null) : CampaignEntry(Time);
 public sealed record ConvoyDelayed(SimTime Time, ConvoyId Convoy, string Disruption, SimTime Arrives) : CampaignEntry(Time);
 
 /// <summary>The convoy was not at sea.</summary>
@@ -178,7 +189,13 @@ public sealed record LotsDrawn(SimTime Time, ImmutableArray<string> Offices) : C
 }
 public sealed record EscortArrived(SimTime Time, EscortId Escort, StationId Station) : CampaignEntry(Time);
 
-public sealed record VoyageView(StationId From, StationId To, SimTime Departed, SimTime Arrives);
+/// <param name="Stay">Only for a fleet that was ordered to stay in some waters. It comes back to where it sailed from.</param>
+public sealed record VoyageView(StationId From, StationId To, SimTime Departed, SimTime Arrives, StayView? Stay = null);
+
+/// <param name="Waters">Those of this station.</param>
+/// <param name="There">When she is there.</param>
+/// <param name="Leaves">When she sails home. The same minute if she was called back on her way there.</param>
+public sealed record StayView(StationId Waters, SimTime There, SimTime Leaves);
 
 /// <summary>Exactly one of Station and Voyage is present.</summary>
 public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voyage);
@@ -197,12 +214,24 @@ public sealed record FleetMoves(IReadOnlyList<EscortId> Ships, IReadOnlyList<Mov
 /// <summary>What it would take to send a fleet or a cargo to one station.</summary>
 /// <param name="Way">The way there, or null if no route leads there.</param>
 /// <param name="Refusal">The code that would refuse the order, or null.</param>
-public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal);
+/// <param name="IsReturnUnsure">The station belongs to another government, so nobody can say what fuel the ships would find there for their way home. Never set for cargo.</param>
+public sealed record MoveOffer(StationId To, MoveWay? Way, string? Refusal, bool IsReturnUnsure = false);
 
 /// <param name="Past">The stations between, in their order. They are passed without a stop.</param>
 /// <param name="Fuel">For the whole way and all ships together, in whole tonnes. All of it is taken when they sail.</param>
 /// <param name="FuelLeft">What the station then has, without fuel that sails as cargo, or would be short of if this is below 0. Null in a port of another government, which does not tell what it has.</param>
 public sealed record MoveWay(IReadOnlyList<StationId> Past, int Miles, long Minutes, long Fuel, long? FuelLeft);
+
+/// <summary>What it would take to let a fleet stay in some waters, for all that an office has heard.</summary>
+/// <param name="Ships">Those of the fleet that would sail: all that lie there.</param>
+/// <param name="Plan">Null if no ship lies there, no route leads to the waters or the number of days is not allowed.</param>
+/// <param name="Refusal">The code that would refuse the order, or null.</param>
+public sealed record StayOffer(IReadOnlyList<EscortId> Ships, StayPlan? Plan, string? Refusal);
+
+/// <param name="Home">When they are back.</param>
+/// <param name="Fuel">For the way there, the days, one day more and the way home, for all ships together. All of it is taken when they sail.</param>
+/// <param name="FuelLeft">As for <see cref="MoveWay"/>.</param>
+public sealed record StayPlan(SimTime There, SimTime Leaves, SimTime Home, long Fuel, long? FuelLeft);
 
 /// <summary>How a government stands with another one about the stations of both, for all that its leader's office has heard.</summary>
 /// <param name="AdmitsOurs">Whether our warships may use its stations.</param>
