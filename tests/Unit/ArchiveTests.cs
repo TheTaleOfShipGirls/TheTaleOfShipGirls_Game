@@ -247,6 +247,26 @@ public sealed class ArchiveTests : IDisposable
         Assert.Equal((5, 2), (campaign.Closed.Count, Directory.GetFiles(history).Length));
     }
 
+    /// <summary>A program that is killed while it writes cannot tidy up. Another one may still be writing, so what is new stays.</summary>
+    [Fact]
+    public void What_a_killed_save_left_is_deleted_by_a_later_one()
+    {
+        var (campaign, history) = (Week(), Path.Combine(folder, "history"));
+        Directory.CreateDirectory(history);
+        string Put(string name, int hours)
+        {
+            var path = Path.Combine(history, name);
+            File.WriteAllText(path, "{");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-hours));
+            return path;
+        }
+        var part = campaign.Closed[0].Name + ".json";
+        var (left, busy, foreign) = (Put($"{part}.{Guid.NewGuid():N}.tmp", 2), Put($"{part}.{Guid.NewGuid():N}.tmp", 0), Put("notes.tmp", 2));
+        campaign.Save(new FileHistoryArchive(history));
+        Assert.Equal((false, true, true), (File.Exists(left), File.Exists(busy), File.Exists(foreign)));
+        Assert.Equal(7, Directory.GetFiles(history).Length);
+    }
+
     [Fact]
     public void A_folder_keeps_each_part_once_and_repairs_a_damaged_one()
     {

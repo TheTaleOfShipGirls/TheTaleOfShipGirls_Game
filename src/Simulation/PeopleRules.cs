@@ -188,7 +188,7 @@ internal sealed class PeopleRules
         foreach (var ship in ships)
         {
             var sailed = state.Passages.Ships[ship.Value];
-            state = Add(state, new(Next(state), EventKind.Arrived, now, sailed.DecidedBy, sailed.Facts with { From = null, To = null, Station = station }, sailed.Order, sailed.Departure),
+            state = Add(state, new(Next(state), EventKind.Arrived, now, sailed.DecidedBy, StayRules.FactsNow(state, ship) with { From = null, To = null, Station = station }, sailed.Order, sailed.Departure),
                 [.. Told(PersonOf(ship.Value), reason), .. Movers(state, ship, reason), .. Desks(state, reason, offices.HostsOf(new(station), state.Fleet.FleetOf(ship)))]);
         }
         return AtEndOf(now, state);
