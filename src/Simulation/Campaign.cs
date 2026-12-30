@@ -17,6 +17,7 @@ public sealed class Campaign
 {
     private readonly Offices offices;
     private readonly OrderRules rules;
+    private readonly WrittenOrders written;
     private readonly PeopleRules people;
     private readonly NewsRules news;
     private readonly HistoryRules history;
@@ -30,6 +31,8 @@ public sealed class Campaign
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
     private readonly string fingerprint;
     private CampaignState state;
+    /// <summary>Whoever thinks of an order cannot know what a leader will order by herself, not even her own government.</summary>
+    private bool isTrial;
 
     private Campaign(Scenario scenario, WorldMap map, string fingerprint, CampaignState state)
     {
@@ -41,6 +44,7 @@ public sealed class Campaign
         supply = new(scenario, offices, people, news, cargo);
         stays = new(scenario, people);
         rules = new(map, offices, people, supply, cargo, stays);
+        written = new(scenario, offices, rules, supply);
         leading = new(scenario, offices, people, news, supply);
         forecasts = new(offices, rules, cargo, supply);
         (this.scenario, this.map) = (scenario, map);
@@ -70,7 +74,8 @@ public sealed class Campaign
             Society.From(scenario),
             new(),
             new(),
-            new()));
+            new(),
+            ImmutableSortedSet.Create<string>(StringComparer.Ordinal)));
         campaign.state = campaign.supply.Begin(campaign.people.Begin(campaign.state));
         return campaign;
     }
@@ -259,7 +264,7 @@ public sealed class Campaign
             Schedule = start.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
                 .Aggregate(start.Schedule, (schedule, item) => schedule.Cancel(item))
         })
-        { MostRecords = MostRecords };
+        { MostRecords = MostRecords, isTrial = true };
         foreach (var other in others) trial.Submit(other with { Number = trial.NextNumber(other.Issuer) });
         var number = trial.NextNumber(order.Issuer);
         return (trial, trial.Submit(order with { Number = number }).IsQueued ? number : 0);
@@ -496,7 +501,8 @@ public sealed class Campaign
             case PeopleDue:
                 return people.EndMinute(before, now);
             case DayDue:
-                return supply.Close(before, now);
+                var closed = supply.Close(before, now);
+                return isTrial ? closed : written.Try(closed, now);
             case CargoDue due:
                 return cargo.Arrive(before, now, due.Cargo);
             case ShipmentsDue:

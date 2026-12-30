@@ -6,6 +6,7 @@ namespace Maritime;
 /// <param name="HistoryDays">Whole days of the record that a campaign keeps, 30 if there is none. Only in version 3.</param>
 /// <param name="Agreements">Whose warships may use the stations of another government at the start. Only in version 3.</param>
 /// <param name="StayKnots">Lying in some waters for a day burns what a day at this speed does, 8 if there is none. Only in version 3.</param>
+/// <param name="Orders">What a leader orders by herself from some day on, once. Only with an economy.</param>
 /// <param name="Economy">Null if stations only have fuel, which nothing refills. Only in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
@@ -24,7 +25,8 @@ public sealed record ScenarioV2(
     int? HistoryDays = null,
     EconomyBlock? Economy = null,
     Agreement[]? Agreements = null,
-    int? StayKnots = null)
+    int? StayKnots = null,
+    DatedOrder[]? Orders = null)
 {
     public const int Version = 2, WithAbilities = 3;
 }
@@ -41,6 +43,18 @@ public sealed record Abilities(int Tactics, int Logistics, int Administration);
 public sealed record Government(string Id, string? Leader);
 /// <summary>The warships of the guest may use all stations of the host.</summary>
 public sealed record Agreement(string Host, string Guest);
+
+/// <summary>Tried after the close of each of these days, until it was carried out once.</summary>
+/// <param name="Office">A leader's.</param>
+/// <param name="UntilDay">The last day. Null if there is none.</param>
+public sealed record DatedOrder(string Id, string Office, int FromDay, WrittenEffect Effect, int? UntilDay = null);
+
+/// <summary>The same words as in an <see cref="EventEffect"/>, as a file has them.</summary>
+public sealed record WrittenEffect(string Module, string Command, IReadOnlyDictionary<string, string> Values)
+{
+    public EventEffect AsWritten() => new(Module, Command, [.. Values.Select(x => new EffectValue(x.Key, x.Value))]);
+}
+
 public sealed record Faction(string Id, string Government);
 
 /// <summary>Fuel in whole tonnes. The reserve is what the station keeps back from departing ships. With an economy its class says both.</summary>

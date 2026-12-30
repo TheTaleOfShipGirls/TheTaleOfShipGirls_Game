@@ -43,7 +43,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         state = Remember(state with { Stores = stores, Daybook = daybook, Schedule = state.Schedule.Add(now.Plus(SimTime.MinutesPerDay), Phase.DayEnd, "", new DayDue()) });
         state = state with { Daybook = state.Daybook with { Unsent = news.Delay == 0 ? [] : state.Daybook.Unsent.RemoveAll(x => x.Day < day - 1) } };
         // They sail after the orders of this minute, and one of those can set the first.
-        if (!stores.Shipments.IsEmpty || state.Waiting.Any(x => x.Command is SetShipment)) state = state with { Schedule = state.Schedule.Add(now, Phase.Shipment, "", new ShipmentsDue()) };
+        if (!stores.Shipments.IsEmpty || state.Waiting.Any(x => x.Command is SetShipment)) state = SailToday(state, now);
         foreach (var (trouble, missing) in begun)
             state = Tell(state, now, EventKind.ShortageBegan, trouble, new() { Station = trouble.Station, Good = trouble.Good, Missing = missing == 0 ? null : missing });
         foreach (var trouble in over)
@@ -61,6 +61,10 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             state = Tell(state, now, EventKind.ProjectEnded, null, ended.Code, null, stores.Projects[ended.Of].Receiver.Value, ended.Of);
         return state;
     }
+
+    /// <summary>The standing shipments sail later in this minute, in which a day has closed. Asked twice, they sail once.</summary>
+    public CampaignState SailToday(CampaignState state, SimTime now) => state.Schedule.Pending.Values.Any(x => x is ShipmentsDue) ? state
+        : state with { Schedule = state.Schedule.Add(now, Phase.Shipment, "", new ShipmentsDue()) };
 
     public CampaignState LayDown(CampaignState state, SimTime now, Order order, LayDownHull lay) => Tell(state with
     {
