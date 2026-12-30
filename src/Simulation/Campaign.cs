@@ -23,6 +23,7 @@ public sealed class Campaign
     private readonly SupplyRules supply;
     private readonly CargoRules cargo;
     private readonly LeaderRules leading;
+    private readonly StayRules stays;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -37,7 +38,8 @@ public sealed class Campaign
         people = new(scenario, offices, news);
         cargo = new(map, offices, people);
         supply = new(scenario, offices, people, news, cargo);
-        rules = new(map, offices, people, supply, cargo);
+        stays = new(scenario, people);
+        rules = new(map, offices, people, supply, cargo, stays);
         leading = new(scenario, offices, people, news, supply);
         (this.scenario, this.map) = (scenario, map);
         disruptions = (scenario.Details?.Fixture?.Disruptions ?? []).ToImmutableSortedDictionary(x => x.Id, x => x, StringComparer.Ordinal);
@@ -142,7 +144,7 @@ public sealed class Campaign
     {
         if (!rules.IsKnown(command)) return OrderCodes.Command;
         if (OrderRules.Texts(command).Contains(null)) return OrderCodes.Text;
-        return rules.Refusal(WhenOrdersAct(office is not null && offices.Find(office) is { } asking ? supply.WithoutStocksAbroad(state, asking.Government) : state), office, command);
+        return rules.Refusal(WhenOrdersAct(office is not null && offices.Find(office) is { } asking ? supply.WithoutStocksAbroad(state, asking.Government) : state), Now.Plus(1), office, command);
     }
 
     /// <summary>The ships and stocks of the next minute, before any order.</summary>
@@ -169,7 +171,18 @@ public sealed class Campaign
         if (offices.Find(office) is not { } asking || !state.Fleet.HasFleet(fleet) || !map.Contains(from) || !offices.MoversOf(fleet).Contains(asking.Id)) return null;
         // Nobody has heard anything at a vacant post. Its leader asks for herself.
         if (people.HolderOf(state, office) is not { } person) return null;
-        return rules.Moves(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
+        return rules.Moves(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), Now.Plus(1), offices.PostOf(fleet.Value), fleet, from, asking.Kind == OfficeKind.Leader);
+    }
+
+    /// <summary>
+    /// What it would take to let a fleet stay in the waters of a station for some days, if the order were given now. Whoever may ask
+    /// for <see cref="Moves"/> may ask this, and is answered in the same way.
+    /// </summary>
+    public StayOffer? Stay(string office, FleetId fleet, StationId from, StationId waters, int days)
+    {
+        if (Moves(office, fleet, from) is null || !map.Contains(waters)) return null;
+        return rules.OfferStay(WhenOrdersAct(ForTrial(AsHeard(people.HolderOf(state, office)), people.HolderOf(state, office), office)), Now.Plus(1), offices.PostOf(fleet.Value), new(fleet, from, waters, days),
+            offices.IsLeaders(office));
     }
 
     /// <summary>
@@ -182,7 +195,7 @@ public sealed class Campaign
         if (offices.Find(office) is not { } asking || !state.Stores.Stations.ContainsKey(from)) return null;
         if (asking.Id != offices.PostOf(from.Value) && asking.Id != Offices.LeaderOf(offices.GovernmentOf(from))) return null;
         if (people.HolderOf(state, office) is not { } person) return null;
-        return rules.Shipping(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), offices.PostOf(from.Value), from, goods, asking.Kind == OfficeKind.Leader);
+        return rules.Shipping(WhenOrdersAct(ForTrial(AsHeard(person), person, office)), Now.Plus(1), offices.PostOf(from.Value), from, goods, asking.Kind == OfficeKind.Leader);
     }
 
     /// <summary>
@@ -248,7 +261,7 @@ public sealed class Campaign
     public CampaignView View() => new(
         Now,
         [.. state.Fleet.Escorts.Select(pair => new EscortView(pair.Key, pair.Value.Station,
-            pair.Value.Voyage is { } v ? new(v.From, v.To, v.Departed, v.Arrives) : null))],
+            pair.Value.Voyage is { } v ? new(v.From, v.To, v.Departed, v.Arrives, v.Stay is { } stay ? new(stay.Waters, stay.There, stay.Leaves) : null) : null))],
         state.Waiting,
         state.Log,
         [.. state.Stores.Stations.Select(pair => new StationView(pair.Key, pair.Value.Stock[state.Stores.ShipGood], pair.Value.Reserve[state.Stores.ShipGood]))],
@@ -406,6 +419,8 @@ public sealed class Campaign
         {
             case OrdersDue:
                 return rules.CarryOut(before, now);
+            case EscortDue { Escort: var staying } when before.Fleet.Escorts[staying].Voyage!.Arrives != now:
+                return stays.Pass(before, now, staying);
             case EscortDue { Escort: var escort }:
                 var docked = before.Fleet.Arrive(escort, now);
                 var station = docked.Escorts[escort].Station!.Value;

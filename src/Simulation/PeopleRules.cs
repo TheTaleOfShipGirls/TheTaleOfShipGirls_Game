@@ -130,13 +130,13 @@ internal sealed class PeopleRules
         var promise = plan is null ? null : promises.Values.Where(x => x.Convoy == plan.Id).OrderBy(x => x.Deadline).FirstOrDefault();
         var facts = new EventFacts
         {
-            From = voyage.From.Value,
-            To = voyage.To.Value,
+            From = voyage.From.Value, To = voyage.To.Value,
             Convoy = plan?.Id,
             Planned = voyage.Arrives,
             Deadline = promise is null ? null : new SimTime(promise.Deadline),
             Asked = promise?.Escorts,
-            Supplied = plan is null ? null : ships.Length
+            Supplied = plan is null ? null : ships.Length,
+            Waters = voyage.Stay?.Waters.Value, Until = voyage.Stay?.Leaves
         };
         if (plan is not null)
             foreach (var ship in plan.Escorts.Concat(ships.Select(x => x.Value)).Distinct().Order(StringComparer.Ordinal))
@@ -208,7 +208,7 @@ internal sealed class PeopleRules
         return state;
     }
 
-    private IEnumerable<Observer> Movers(CampaignState state, EscortId ship, string reason) => Desks(state, reason, offices.MoversOf(state.Fleet.FleetOf(ship)));
+    public IEnumerable<Observer> Movers(CampaignState state, EscortId ship, string reason) => Desks(state, reason, offices.MoversOf(state.Fleet.FleetOf(ship)));
 
     private FleetId FleetOf(CampaignState state, ConvoyPromise promise) => new(state.Convoys.Plans[new(promise.Convoy)].Fleet);
 
@@ -259,7 +259,7 @@ internal sealed class PeopleRules
     }
 
     /// <summary>By planned times, without any delay, both would be there in time.</summary>
-    private bool IsOnPlan(CampaignState state, Commitment open) => open.Kind == CommitmentKind.Meeting
+    public bool IsOnPlan(CampaignState state, Commitment open) => open.Kind == CommitmentKind.Meeting
         && IsExpected(state, open.By, open) && IsExpected(state, open.To, open);
 
     private bool IsExpected(CampaignState state, string person, Commitment meeting) =>
@@ -317,7 +317,7 @@ internal sealed class PeopleRules
 
     // End of a minute
 
-    private CampaignState AtEndOf(SimTime now, CampaignState state) =>
+    public CampaignState AtEndOf(SimTime now, CampaignState state) =>
         state with { Schedule = state.Schedule.Add(now, Phase.Planning, "", new PeopleDue()) };
 
     public CampaignState EndMinute(CampaignState state, SimTime now)
@@ -376,11 +376,11 @@ internal sealed class PeopleRules
         Add(state, new(Next(state), kind, now, order?.DecidedBy ?? default,
             order is null ? facts : facts with { Office = order.Issuer, Given = now.Plus(-1) }, order is null ? null : Offices.Reference(order), cause), told, about, order);
 
-    private CampaignState Add(CampaignState state, EventRecord item, IEnumerable<Observer> told, string? about = null, Order? own = null) =>
+    public CampaignState Add(CampaignState state, EventRecord item, IEnumerable<Observer> told, string? about = null, Order? own = null) =>
         news.Tell(state with { Events = state.Events.Add(item) }, item, told, about, own);
 
     /// <summary>The number of the next event.</summary>
-    private static long Next(CampaignState state) => state.Events.Last + 1;
+    public static long Next(CampaignState state) => state.Events.Last + 1;
     public static EventFacts WithoutFuel(EventFacts facts) => facts with { Fuel = null, FuelLeft = null };
     private Passage? PassageOf(CampaignState state, string person) =>
         characters[person].Escort is { } ship ? state.Passages.Ships.GetValueOrDefault(ship) : null;
@@ -389,8 +389,8 @@ internal sealed class PeopleRules
         : order.AskedLeader is not null ? Reasons.LeaderSilent : Reasons.ByOffice;
 
     private static string ByLeader(bool wasSilent) => wasSilent ? Reasons.LeaderSilent : Reasons.ByLeader;
-    private string? PersonOf(string ship) => personOf.GetValueOrDefault(ship);
-    private static Observer[] Told(string? person, string reason) => person is null ? [] : [new(person, reason)];
+    public string? PersonOf(string ship) => personOf.GetValueOrDefault(ship);
+    public static Observer[] Told(string? person, string reason) => person is null ? [] : [new(person, reason)];
     public IEnumerable<Observer> Desks(CampaignState state, string reason, params string[] ids) => ids.Select(id => Desk(state, id, reason));
     private Observer Desk(CampaignState state, string id, string reason) => new(id, reason, HolderOf(state, id));
 
