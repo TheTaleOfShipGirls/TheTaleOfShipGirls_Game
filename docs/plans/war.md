@@ -1,6 +1,6 @@
 # War: battles for a sea zone, and the landing that takes a station
 
-Status: planned, 2026-12-30, nothing built yet. Step 5 of the plan for a thin and complete game.
+Status: planned, 2026-12-30, nothing built yet. Read again on the same day against all that had landed since. Step 5 of the plan for a thin and complete game.
 
 **Goal.** Two governments go to war. A fleet that was ordered to stay in enemy waters fights whoever stays there. The one that is left holds the sea zone, stops the enemy's cargo in it, and can land and take a station. Every order is carried out or refused with its reason, everything survives a reload, and each office hears only what it can know.
 
@@ -18,9 +18,9 @@ The [battle](battle.md) itself is built. This is the wiring around it. A scenari
 | D | **Who holds a station can change.** Only a move of the fact from the scenario into the state. No rule changes | All checksums of today, and a test world in which a station changes hands by hand |
 | E | **The landing.** Its order, five days, and all that happens to a station that falls | W9, W10. A whole war can be played |
 
-D is alone because about 40 places in 8 files ask who holds a station, and today the answer never changes. It can be built before C, beside B. **E is the large one.**
+D is alone because many places ask who holds a station, and today the answer never changes. It can be built before C, beside B. **E is the large one.**
 
-Before A, two other things land: the forecast of cargo, and the slowdown of large worlds. Battles ask more questions about ships, not fewer.
+Before A, these land: the forecast of cargo and what a commander changes, which are in, then [orders by date](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/95) and [fast questions in a large world](https://github.com/TheTaleOfShipGirls/TheTaleOfShipGirls_Game/pull/98). Battles ask more questions about ships, not fewer.
 
 ## What a scenario says
 
@@ -54,7 +54,17 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 
 **Who holds a zone.** Nobody at the start. A government holds it if it has warships staying there, has an interest there (a station of its own, or one of an enemy), and no enemy has ships or firing guns there. If two could, the present holder keeps it, else the first to come. During a battle nothing changes.
 
-**A port is closed** while an enemy of its holder holds its zone. Nothing sails from it or to it: `ZONE_HELD_BY_ENEMY`. What arrives there is lost. A shipment that is set waits and goes on by itself. A zone that a route only passes makes no difference.
+**A port is closed** while an enemy of its holder holds its zone. No cargo sails from it or to it: `ZONE_HELD_BY_ENEMY`. What arrives there is lost. **Warships may sail from it and to it,** or nobody could win the zone back. A shipment that is set waits and goes on by itself. A zone that a route only passes makes no difference.
+
+**The waters of the own port** are 0 miles away, so there the rules above mean: whoever is released by an exit or goes home docks in the same minute, and is safe. A fleet defends its port by staying in these waters, also while the port is closed.
+
+**What a commander changes** has no part in a battle in this version: abilities count for cargo and fuel only. A war still moves it. When an officer dies, her port or fleet counts with a vacant post from the next minute on, and so does a station that fell. Fuel that a fleet took when it sailed is not counted again.
+
+**Orders by date** are how the other side acts before anybody plans for it. Their table gains `stay` with B, and `land` with E: one line each. So a scenario can send an enemy fleet into a zone on a day, and a war can be played against somebody. Three rules follow:
+
+- A war that starts on a day has started before the orders of the midnight at which that day begins are tried. No fleet sails to a port that became an enemy's in that minute.
+- `admit` for an enemy is refused with `AT_WAR`, for a written order and for a player.
+- An order for a station that has another holder now is not possible for the one who lost it. It leaves no trace, as on any other such day. The check at loading asks who holds the station at the start.
 
 **The landing.** `LandAt(Fleet, Station)` and `CancelLanding(Fleet, Station)`, from the fleet's office or by the leader's instruction. Refused in this order: `UNKNOWN_FLEET`, `UNKNOWN_STATION`, `NOT_STAYING`, `NOT_AT_WAR`, `ZONE_NOT_HELD`, `LANDING_UNDER_WAY`. It ends without result the minute the zone is lost. If a battle runs when it is due, it waits for the result. A recall during a battle is refused: `IN_BATTLE`.
 
@@ -83,7 +93,7 @@ Two consequences. Cargo that arrives in the minute a battle ends still goes by t
 - Each battle draws from the campaign's own seeded source, from a stream of its own: `battle.<zone and minute>.hit`. The battle asks through `IBattleDraws`, and an adapter in the campaign answers. The positions that come back are part of the same change as the result.
 - So the same save and the same orders give the same battle, and a battle in one zone cannot change the luck of another.
 - Its position is forgotten when the battle ends, because its name is never used again.
-- **A trial must not show the result beforehand.** The check of an order and the forecast play a copy of the campaign, with the same source. In a trial a battle therefore starts and never ends, and a forecast that depends on it says "not known". This is the rule most easily forgotten, so it gets a test that compares two seeds: every answer to a player has to be the same.
+- **A trial must not show the result beforehand.** The check of an order and the forecast play a copy of the campaign, with the same source. In a trial a battle therefore starts and never ends, and a forecast that depends on it says "not known". The campaign already knows that it is a trial, because a trial plays no order by date either. This is the rule most easily forgotten, so it gets a test that compares two seeds: every answer to a player has to be the same.
 
 ## Who hears what, and when
 
@@ -101,6 +111,8 @@ The delay is the scenario's one news delay. "At once" is the minute it happens.
 
 - **No side is told that the enemy left or how badly he was hurt.** The [battle](battle.md) gives each side its own news, and only these are passed on.
 - **The sender decides by what it has heard.** An order to a port that closed an hour ago is accepted, and its cargo is lost. A refusal would tell what nobody has told. So a daily shipment loses what is at sea and at most one more.
+- **What a shipment did not send is known already.** A closed port is one more reason beside too little stock and too little loading, with the same day, amount and alert.
+- **The forecast of a cargo** counts a port as closed from the news of it on, and for as long as nothing else is heard.
 - **What a page says about supply follows the same news.** Cargo counts as under way until its loss is heard, and a port that is heard to be closed sends and receives nothing in the days until a shortage.
 
 ## What a save gains
@@ -115,7 +127,9 @@ The number of the form stays 6 and the rules stay 7, as long as a world without 
 | D | Who holds a station, only where it is not the one in the scenario |
 | E | Landings that run: zone, station, government, due |
 
-A sunk ship is taken out of the fleet, and a list of the names of sunk ships stays, so that no name is given twice. All new kinds of events come after the present ones.
+A sunk ship is taken out of the fleet, and a list of the names of sunk ships stays, so that no name is given twice. **All of this is in the state and not only in the record,** because old days are cut and go to the archive, and no rule reads them. That holds for the day a zone was won and for the names already given, too.
+
+**D and E touch one more check:** a save says which office set a reserve or a shipment, and is refused if it is not that of the station's holder. After a station has fallen, what the one before set has to be ended or allowed. All new kinds of events come after the present ones.
 
 ## What the screens will need
 
@@ -143,6 +157,8 @@ All names and figures are invented. East and west are at war from day 2. News ta
 | W3 **A zone is won** | East's cruiser 420 and escort 150 arrive in the sound in minute 2,700. West's escort 150 stays there, and P has guns of 200. Draws 480, 530, 400, 620, 350, 560 | At 2,745 the cruiser has 310 and the escort 89. West's escort has 43 and sails home. The guns are silent. **East holds the sound** |
 | W4 Saved in the middle | W3, saved and loaded in minute 2,720 | The same, to the same checksum |
 | W5 An officer is lost | A ship is sunk whose officer holds a fleet's post | The post is vacant in that minute. The leader hears it 360 minutes later, and until then her page still names the officer |
+| W11 **The other side comes** | An order by date sends east's fleet to stay in the sound from the close of day 3 on. Nobody has admitted it, and nobody has to | It sails at 4,320, and the battle begins when it arrives. Before that minute no page of west differs from one without the order |
+| W12 In the waters of the own port | West's escort is ordered to stay at P, while she lies there, and is beaten | She docks at P in the minute the battle ends. East holds the sound, P is closed for cargo, and she may stay there again |
 | W6 **No look ahead** | In minute 2,720 west's leader asks for a forecast, in two campaigns with different seeds | The same answer in both |
 | W7 A port closes | R sends 50 t a day to P, a voyage of 1,637 minutes. The sound is lost at 2,745 | What sailed at 1,440 is lost at 3,077. R has not heard at 2,880 and sends once more, lost at 4,517. From 4,320 the shipment waits |
 | W8 It opens again | West wins the sound back at 5,545 | R hears it at 5,905 and sends again at 7,200, one day's amount |
@@ -152,7 +168,7 @@ All names and figures are invented. East and west are at war from day 2. News ta
 ## Tests
 
 - `leadersAshore` with a leader aboard and with one ashore, and a leader who is lost with her ship.
-- W1 to W10 in the PR that builds each, and every refusal in its order.
+- W1 to W12 in the PR that builds each, and every refusal in its order.
 - Random campaigns with a war: a reload at any minute changes nothing. Every ship is in exactly one place or sunk. Two enemies never lie in one zone after a battle. No zone has two holders. Goods are only made, used, lost or in one place.
 - **Secrecy:** two campaigns that differ only in what an office has not heard give it the same pages, checks and forecasts.
 - One pass with another implementation behind the same calls of the battle, without a change anywhere else.
@@ -172,7 +188,7 @@ All names and figures are invented. East and west are at war from day 2. News ta
 ## Open
 
 1. **Lost cargo costs no merchant ships.** A port has a capacity for each day and no single merchant ships, see the plan for [cargo](cargo.md). So a closed port costs goods and fuel only.
-2. **The slowest question in a large world** goes through all ships. It has to be faster before B.
+2. **How many places D touches.** 77 lines in 12 files ask for the government or the office of a station or a fleet today, and forecasts, loading and orders by date added to them. Which of them mean a station that can change hands is the first thing D finds out.
 
 ## Not here
 
