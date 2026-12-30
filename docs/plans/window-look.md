@@ -32,7 +32,7 @@ One paper, one thin edge, one soft shadow. The bar and the rail are one dark col
 ## Two things that a real scenario showed
 
 - The bar counts each good of a shipment, the reports count ships, so the same day read "34 sailed" and "23 cargoes sailed". The two get words that tell them apart.
-- At the fastest speed a picture took 32 to 34 ms with 96 stations. With this change it took 13 ms on the same computer. Which part of the change did it was not measured.
+- At the fastest speed a picture took 32 to 34 ms with 96 stations. With this change it took 13 to 33 ms on the same computer, by how much else ran there. So nothing is proven to be faster. Building the window again takes 4 to 11 ms of it, a step of the clock 2 to 3. It has to be measured once on a quiet computer.
 
 ## Found while building
 
