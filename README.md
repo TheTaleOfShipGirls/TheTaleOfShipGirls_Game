@@ -40,4 +40,4 @@ The window opens the convoy sample. [How to play it](docs/play.md) has the keys,
 
 On a Mac with Apple Silicon, `bash tools/package.sh` builds `build/Harbor Check.app` and runs the desktop checks inside it. It needs the export templates for Godot 4.8 .NET, which the editor installs from Editor > Manage Export Templates. The app is not signed for distribution, so macOS blocks it on other computers.
 
-Run only the unit tests with `dotnet run --project tests/Unit`. See the [contract](contracts/README.md) and [contributing guide](CONTRIBUTING.md).
+Run only the unit tests with `dotnet run --project tests/Unit`. The [notices](THIRD-PARTY-NOTICES.md) name what the app contains of others. See the [contract](contracts/README.md) and [contributing guide](CONTRIBUTING.md).

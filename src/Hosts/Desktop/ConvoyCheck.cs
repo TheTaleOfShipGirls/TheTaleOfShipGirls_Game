@@ -83,6 +83,7 @@ internal sealed partial class ConvoyCheck
         Expect(scene.FocusKey() is not (null or "title"), "Shift+Tab leaves the title");
         scene.GoToStart();
         await Look("start");
+        await Licences();
         foreach (var keyboard in new[] { false, true })
         {
             byKeyboard = keyboard;
