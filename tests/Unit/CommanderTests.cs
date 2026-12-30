@@ -239,20 +239,21 @@ public class CommanderTests
     }
 
     /// <summary>
-    /// She takes the yard in the minute of midnight, after its shipments, is moved to the fleet and sails. She was in the port, so she
-    /// knows of that sailing and expects no other.
+    /// The yard's commander lies in the other port, and so does the leader. At midnight she takes the fleet there, which leaves the
+    /// yard vacant. The leader hears of it at once, and only a day later of what sailed from the yard in that minute, before the change.
     /// </summary>
     [Fact]
-    public void Whoever_takes_the_post_at_midnight_comes_too_late_for_that_midnight()
+    public void A_post_left_at_midnight_still_counts_for_that_midnight()
     {
-        var file = World(8, 1440);
+        var file = World(8, 1440, leaderAt: Away.Value);
+        file = file with { Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a3" ? x with { Station = Away.Value } : x)] };
         var campaign = At(Give(Start(file), new SetShipment(Home, Away, "supplies", 62)), 3 * Day - 1);
-        At(Give(campaign, new AppointOfficer(Free, Yard)), 3 * Day);
-        Assert.Equal((Free, 3 * Day), (campaign.State.Posts.Holders[Yard], campaign.State.Events.All.Last(x => x.Kind == EventKind.TookPost).Time.Minutes));
-        At(Give(campaign, new AppointOfficer(Free, Fleet)), 3 * Day + 5);
-        At(Give(campaign, new DispatchEscort(new("sh-a1"), Away)), 3 * Day + 10);
+        At(Give(campaign, new AppointOfficer(Chief, Fleet)), 3 * Day + 5);
+        var taken = campaign.State.Events.All.Last(x => x.Kind == EventKind.TookPost);
+        Assert.Equal((3 * Day, Chief, Fleet), (taken.Time.Minutes, taken.Facts.Person, taken.Facts.Subject));
+        Assert.Null(campaign.HolderAsTold(Leader, Yard));
         Assert.Equal(57, campaign.State.Stores.Sent.Values.Single().Amount);
-        Assert.Equal(Stock(campaign), SupplyTests.Known(campaign, file, Free, "supplies"));
+        Assert.Equal(Stock(campaign), SupplyTests.Known(campaign, file, "ch-a0", "supplies"));
     }
 
     /// <summary>The office of the next port is not told who took the yard. After the news delay it has heard all the same, as without a delay.</summary>
