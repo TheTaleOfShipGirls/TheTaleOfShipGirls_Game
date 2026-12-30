@@ -26,8 +26,8 @@ public sealed class WorldHolders
             var holders = zone.Select(x => stations[x.Id].Nation).ToList();
             if (holders.Count >= LeastAtHome && holders.Distinct().Count() == 1) homes[zone.Key] = holders[0];
         }
-        Names = [.. cells.GroupBy(x => x.Value.Nation).OrderBy(x => x.Key).Select(x => (x.Key, At: Middle(Largest([.. x.Select(cell => cell.Key)]))))
-            .Where(x => x.At is not null).Select(x => (x.Key, x.At!.Value))];
+        Names = [.. cells.GroupBy(x => x.Value.Nation).OrderBy(x => x.Key).Select(x => (x.Key, Land: Middle(Largest([.. x.Select(cell => cell.Key)]))))
+            .Where(x => x.Land.At is not null).Select(x => (x.Key, x.Land.At!.Value, x.Land.Width))];
         // A file gives a cell to nobody if little of it is land. So that no coast is left bare, a holder reaches one cell
         // farther, first over the sides and then over the corners. A cell with land in its middle was left out on purpose.
         var given = cells.OrderBy(x => x.Key).ToList();
@@ -39,20 +39,39 @@ public sealed class WorldHolders
 
     public bool HasLand => cells.Count > 0;
 
-    /// <summary>Where each nation's name stands: in the middle of its largest connected land.</summary>
-    public IReadOnlyList<(int Nation, ChartPoint At)> Names { get; }
+    /// <summary>Where each nation's name stands: in the middle of its largest connected land, which is so many degrees wide.</summary>
+    public IReadOnlyList<(int Nation, ChartPoint At, double Width)> Names { get; }
 
-    /// <summary>The station whose land lies in this cell of the map, or null. It does not ask whether there is land.</summary>
+    /// <summary>
+    /// The station whose land lies at this place of the map, or null. It does not ask whether there is land. Where a border goes
+    /// round the corner of a cell, it is cut through the middle of both sides, so that no stairs are seen. The shader of the
+    /// map in the window follows the same rule.
+    /// </summary>
     public ChartStation? CellAt(ChartPoint at)
     {
-        return cells.GetValueOrDefault(((int)Math.Floor(chart.LatitudeOf(at)), Within((int)Math.Floor(at.X))));
+        // Between the middles of four cells.
+        var (x, y) = (at.X - 0.5, chart.LatitudeOf(at) - 0.5);
+        var (west, south) = ((int)Math.Floor(x), (int)Math.Floor(y));
+        var (toEast, toNorth) = (x - west, y - south);
+        var (column, row) = (toEast < 0.5 ? west : west + 1, toNorth < 0.5 ? south : south + 1);
+        var (own, side, above, across) = (Cell(row, column), Cell(row, 2 * west + 1 - column), Cell(2 * south + 1 - row, column), Cell(2 * south + 1 - row, 2 * west + 1 - column));
+        var isBeyondCut = Math.Min(toEast, 1 - toEast) + Math.Min(toNorth, 1 - toNorth) > 0.5;
+        return isBeyondCut && side?.Nation == above?.Nation && side?.Nation != own?.Nation && across?.Nation != own?.Nation ? side : own;
     }
+
+    /// <summary>Who holds a whole cell, by its south-western corner.</summary>
+    public int? NationOf(int latitude, int longitude) => Cell(latitude, longitude)?.Nation;
+
+    private ChartStation? Cell(int latitude, int longitude) => cells.GetValueOrDefault((latitude, Within(longitude)));
 
     /// <summary>The station that the land at this place belongs to. Null at sea, and on land that is nobody's.</summary>
     public ChartStation? LandAt(ChartPoint at) => chart.IsLand(at) ? CellAt(at) : null;
 
     /// <summary>The nation that alone has stations in the zone, and at least two. Else null.</summary>
     public int? HomeOf(string zone) => homes.TryGetValue(zone, out var nation) ? nation : null;
+
+    /// <summary>The nation whose home waters lie at this place, whether or not there is land. Else null.</summary>
+    public int? HomeAt(ChartPoint at) => chart.ZoneOver(at) is { } zone ? HomeOf(zone.Id) : null;
 
     private static int Within(int longitude) => ((longitude + Half) % WorldChart.Turn + WorldChart.Turn) % WorldChart.Turn - Half;
 
@@ -71,13 +90,13 @@ public sealed class WorldHolders
         return largest;
     }
 
-    /// <summary>The middle of the cell nearest to the middle of them all, on land if any is.</summary>
-    private ChartPoint? Middle(List<(int Latitude, int Longitude)> land)
+    /// <summary>The middle of the cell nearest to the middle of them all, on land if any is, and how wide they are together.</summary>
+    private (ChartPoint? At, double Width) Middle(List<(int Latitude, int Longitude)> land)
     {
         var places = land.Select(x => chart.PlaceOf(x.Latitude + 0.5, x.Longitude + 0.5)).ToList();
         // Land on both sides of the date line lies together in the turn of its first cell.
         places = [.. places.Select(x => x with { X = x.X - WorldChart.Turn * Math.Round((x.X - places[0].X) / WorldChart.Turn) })];
         ChartPoint middle = new(places.Average(x => x.X), places.Average(x => x.Y));
-        return places.OrderBy(x => WorldChart.Distance(x, middle)).Cast<ChartPoint?>().FirstOrDefault(x => chart.IsLand(x!.Value));
+        return (places.OrderBy(x => WorldChart.Distance(x, middle)).Cast<ChartPoint?>().FirstOrDefault(x => chart.IsLand(x!.Value)), places.Max(x => x.X) - places.Min(x => x.X) + 1);
     }
 }

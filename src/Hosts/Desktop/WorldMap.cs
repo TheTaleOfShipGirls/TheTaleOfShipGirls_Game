@@ -28,11 +28,6 @@ internal sealed class Globe
         Colours = new(chart);
     }
 
-    /// <summary>A colour for each nation, as far apart as their number allows.</summary>
-    public static Color ColorOf(int nation) => Color.FromHsv((0.55f + nation * 0.381966f) % 1, nation % 3 == 1 ? 0.75f : 0.45f, nation % 2 == 0 ? 1 : 0.85f);
-
-    public static Color ColorOf(ChartStation station) => ColorOf(station.Nation);
-
     public void Fit(Vector2 size)
     {
         // Who saw the whole world still does. Everyone else keeps the size of things.
@@ -126,8 +121,13 @@ public partial class WorldMap : MapHand
     internal Action? OpenConvoy { get; set; }
     internal Drawing Drawn { get; private set; } = new(0);
 
-    public WorldMap() => (FocusMode, ClipContents, MouseDefaultCursorShape, TextureFilter, TextureRepeat)
-        = (FocusModeEnum.All, true, CursorShape.Drag, TextureFilterEnum.Nearest, TextureRepeatEnum.Enabled);
+    private readonly Ground ground = new Ground().Keyed("map-ground");
+
+    public WorldMap()
+    {
+        (FocusMode, ClipContents, MouseDefaultCursorShape) = (FocusModeEnum.All, true, CursorShape.Drag);
+        AddChild(ground);
+    }
 
     internal void Take(WorldMap wanted)
     {
@@ -164,16 +164,17 @@ public partial class WorldMap : MapHand
         if (Globe.Scale == 0) Globe.Fit(Size);
         var chart = Globe.Chart;
         Drawn = new(Drawn.Number + 1);
-        DrawRect(new(Vector2.Zero, Size), Look.Water);
-        Drawn.LandCorners = Globe.Colours.Draw(this, Globe.Pixel(new(0, 0)), Globe.Scale, Size);
+        ground.Show(Globe.Colours, Globe.Pixel(new(0, 0)), Globe.Scale, Globe.Scale > 20 ? MapStep.Close : Globe.Scale > 7 ? MapStep.Region : MapStep.World, 0);
+        Drawn.LandCorners = ground.LandCorners;
+        ground.DrawEdges(this);
         var middle = (int)Math.Floor(Globe.Center.X / WorldChart.Turn);
         // Outlines may lie more than a turn away from where they are seen.
         for (var turn = middle - 2; turn <= middle + 2; turn++)
         {
-            foreach (var zone in chart.Zones) if (Line([.. zone.Outline, zone.Outline[0]], turn, new(Look.Haze, 0.3f), 1)) Drawn.Zones.Add(zone.Id);
-            foreach (var route in chart.Routes) if (Line(route, turn, new(Look.Haze, 0.6f), 1.5f)) Drawn.Routes.Add(route);
-            if (Globe.Zone is { } chosen && Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Light, 3)) Drawn.ChosenZones++;
-            if (Convoy is not null && Line(Convoy.Way, turn, Look.Amber, 2)) Drawn.Ways++;
+            foreach (var zone in chart.Zones) if (Line([.. zone.Outline, zone.Outline[0]], turn, new(Look.Coast, 0.3f), 1)) Drawn.Zones.Add(zone.Id);
+            foreach (var route in chart.Routes) if (Line(route, turn, new(Look.Coast, 0.6f), 1.5f)) Drawn.Routes.Add(route);
+            if (Globe.Zone is { } chosen && Line([.. chosen.Outline, chosen.Outline[0]], turn, Look.Mine, 2)) Drawn.ChosenZones++;
+            if (Convoy is not null && Line(Convoy.Way, turn, Look.Mine, 2)) Drawn.Ways++;
         }
 
         var taken = new List<Rect2>();
@@ -183,29 +184,30 @@ public partial class WorldMap : MapHand
             taken.Add(new(at - new Vector2(8, 8), new(16, 16)));
             if (station == Globe.Station)
             {
-                DrawCircle(at, 11, Look.Light, antialiased: true);
+                DrawArc(at, 10, 0, Mathf.Tau, 32, Look.Mine, 2, true);
                 Drawn.ChosenStation = station.Id;
             }
-            var color = Globe.ColorOf(station);
-            PortSign.Shape(this, at, 7, station.Nation, color, Look.Shore);
+            var color = WorldColours.ColorOf(station.Nation);
+            DrawCircle(at, 5.5f, Look.Coast, antialiased: true);
+            DrawCircle(at, 4.5f, color, antialiased: true);
             Drawn.Stations[station.Id] = color;
         }
         if (Convoy is not null)
         {
             var at = Globe.On(Convoy.At);
-            foreach (var (size, color) in new[] { (10, Look.Shore), (8, Look.Amber) })
+            foreach (var (size, color) in new[] { (10, Look.Paper), (8, Look.Mine) })
                 DrawColoredPolygon([at + new Vector2(0, -size), at + new Vector2(size, 0), at + new Vector2(0, size), at + new Vector2(-size, 0)], color);
             Drawn.Convoy = at;
-            Label(Convoy.Text, at, Look.Amber, taken, always: true);
+            Label(Convoy.Text, at, Look.Mine, taken, always: true);
         }
-        if (Globe.Station is { } picked) Label(picked.Name, Globe.On(picked.Point), Look.Light, taken, always: true);
+        if (Globe.Station is { } picked) Label(picked.Name, Globe.On(picked.Point), Look.Ink, taken, always: true);
         // Names give way when they would lie over something: nations first, then stations, then zones.
-        foreach (var (nation, at) in chart.Holders.Names)
-            if (!Label(chart.Nations[nation], Globe.On(at), Look.Paper, taken, isCentered: true)) Label(chart.Nations[nation], Globe.On(at), Look.Paper, taken);
-        foreach (var station in chart.Stations) if (station != Globe.Station) Label(station.Name, Globe.On(station.Point), Look.Light, taken);
-        foreach (var zone in chart.Zones) Label(zone.Name, Globe.On(zone.Anchor), Look.Haze, taken, isCentered: true);
+        foreach (var (nation, at, _) in chart.Holders.Names)
+            if (!Label(chart.Nations[nation], Globe.On(at), Look.Ink, taken, isCentered: true)) Label(chart.Nations[nation], Globe.On(at), Look.Ink, taken);
+        foreach (var station in chart.Stations) if (station != Globe.Station) Label(station.Name, Globe.On(station.Point), Look.Ink, taken);
+        foreach (var zone in chart.Zones) Label(zone.Name, Globe.On(zone.Anchor), Look.Faded, taken, isCentered: true);
         if (!HasFocus()) return;
-        DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Amber, false, 2);
+        DrawRect(new(new Vector2(1, 1), Size - new Vector2(2, 2)), Look.Mine, false, 2);
         DrawCross(this);
     }
 
@@ -231,14 +233,14 @@ public partial class WorldMap : MapHand
         var area = free.Count > 0 ? free[0] : new(at + places[0], size);
         taken.Add(area);
         var start = area.Position + new Vector2(0, font.GetAscent(Look.Small));
-        DrawStringOutline(font, start, text, fontSize: Look.Small, size: 4, modulate: Look.Shore);
+        DrawStringOutline(font, start, text, fontSize: Look.Small, size: 4, modulate: Look.Halo);
         DrawString(font, start, text, fontSize: Look.Small, modulate: color);
         Drawn.Names.Add(text);
         return true;
     }
 }
 
-/// <summary>A nation's colours in the legend: her station on her land beside her home waters.</summary>
+/// <summary>A nation's colours in the legend: its land beside its home waters.</summary>
 public partial class NationSign : Control
 {
     public int Nation { get; set; }
@@ -248,6 +250,6 @@ public partial class NationSign : Control
     {
         DrawRect(new(0, 0, 18, Size.Y), WorldColours.OfLand(Nation));
         DrawRect(new(18, 0, 16, Size.Y), WorldColours.OfHomeWaters(Nation));
-        PortSign.Shape(this, new(9, Size.Y / 2), 6, Nation, Globe.ColorOf(Nation), Look.Shore);
+        DrawRect(new(0, 0, 34, Size.Y), Look.Coast, false, 1);
     }
 }

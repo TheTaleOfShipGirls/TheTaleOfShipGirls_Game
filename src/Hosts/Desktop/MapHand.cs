@@ -31,8 +31,8 @@ public abstract partial class MapHand : Control
     {
         foreach (var arm in new[] { new Vector2(9, 0), new Vector2(0, 9) })
         {
-            on.DrawLine(Middle - arm, Middle + arm, Look.Shore, 5);
-            on.DrawLine(Middle - arm, Middle + arm, Look.Amber, 2);
+            on.DrawLine(Middle - arm, Middle + arm, Look.Halo, 5);
+            on.DrawLine(Middle - arm, Middle + arm, Look.Mine, 2);
         }
     }
 
