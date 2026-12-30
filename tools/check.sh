@@ -47,15 +47,18 @@ if [[ -n ${GODOT:-} ]]; then
     world=$(MARITIME_WORLD=samples/world.json bash tools/play.sh --headless --quit-after 5 2>&1)
     grep -Fxq 'WORLD_REFUSED WORLD_PATH The path must be a full one.' <<<"$world" \
         || { echo "$world" >&2; echo 'MARITIME_WORLD was not read.' >&2; exit 1; }
-    # Without either, the player's own world is read, from the folder of the saves. A new home keeps this apart from the real one.
+    # Without either, the player's own world and scenario are read, from the folder of the saves. A new home keeps this apart from the real one.
     home=$(mktemp -d)
     case $(uname) in Darwin) kept="$home/Library/Application Support/Godot" ;; *) kept="$home/data/godot" ;; esac
     mkdir -p "$kept/app_userdata/Harbor Check"
     echo '{' >"$kept/app_userdata/Harbor Check/world.json"
-    own=$(env -u MARITIME_WORLD HOME="$home" XDG_DATA_HOME="$home/data" "$GODOT" --headless --path src/Hosts/Desktop --quit-after 5 2>&1) \
+    echo '{' >"$kept/app_userdata/Harbor Check/scenario.json"
+    own=$(env -u MARITIME_WORLD -u MARITIME_SCENARIO -u MARITIME_GOVERNMENT HOME="$home" XDG_DATA_HOME="$home/data" "$GODOT" --headless --path src/Hosts/Desktop --quit-after 5 2>&1) \
         || { echo "$own" >&2; exit 1; }
     [[ $own == *'WORLD_REFUSED WORLD_JSON '*'WORLD_OK '* ]] \
         || { echo "$own" >&2; echo "The player's own world was not read, or nothing took its place." >&2; exit 1; }
+    [[ $own == *'SCENARIO_REFUSED '*CONVOY_SCENE_OK* ]] \
+        || { echo "$own" >&2; echo "The player's own scenario was not read, or the first page did not open." >&2; exit 1; }
     # A scene that hangs must be ended from outside and must not pass, even if it did
     # everything else that is asked of it.
     hang=$(mktemp)
