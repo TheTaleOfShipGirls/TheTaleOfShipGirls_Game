@@ -23,7 +23,7 @@ Each officer has a fitness for a post, from 1.0 to 20.0, worked out from her abi
 - **A world in which every commander is at the reference is the same world as without the rule.** No loading and no fuel figure moves.
 - **A vacant post counts as the reference** unless the scenario says otherwise. The leader acts for it, as today. So a poor commander is worse than none, and a good one better.
 - **`vacant`, optional,** is the fitness that an empty post counts with, in tenths like the reference: 60 is 6.0. It goes through the same formula and the same limit. With a low one, almost any officer is better than none. That is a choice of the scenario and not of the rule.
-- **Rounded once, at the end, against the player:** loading down, fuel up, for each ship as today. A port that can load something can always load at least 1.
+- **Rounded against the player:** loading down, fuel up, for each ship as today. A voyage is whole tonnes before the commander counts, so fuel is rounded up twice: 3,561.16 t is 3,562, and 1.082 times that is 3,855. A port that can load something can always load at least 1.
 - **It counts from the minute after the one in which she takes the post,** because posts change hands at the end of a minute. An officer who takes a post at midnight comes too late for the shipments of that midnight. What has sailed keeps its figures, because fuel is taken once, when a ship sails. A stay takes its whole fuel at that moment too, with the way home.
 - **If a port has loaded more today than a new commander allows,** nothing more leaves that day. Nothing comes back.
 - **Not moved:** the fuel and the speed of the merchant ships, the speed of warships, what a station makes.

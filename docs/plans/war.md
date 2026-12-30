@@ -12,7 +12,7 @@ The [battle](battle.md) itself is built. This is the wiring around it. A scenari
 
 | # | What | Done when |
 | --- | --- | --- |
-| A | **War by date.** `wars[]`, the zone of each station, the class of each ship, names for new ships. Between enemies no new cargo and no use of stations | W1, W2. A war starts, cargo between the two stops, and nobody fights yet |
+| A | **War by date.** `wars[]`, the zone of each station, the class of each ship, names for new ships. Between enemies no new cargo and no use of stations | W1, W2, W14. A war starts, cargo between the two stops, and nobody fights yet |
 | B | **Battle.** Who meets, the request, the result: hull points, sinkings, officers lost, the beaten side sails home, guns ashore. Who holds a zone | W3 to W6. Zones change hands, and that has no effect yet |
 | C | **A held zone closes its ports.** Lost cargo, shipments that wait, and who hears when | W7, W8 |
 | D | **Who holds a station can change.** Only a move of the fact from the scenario into the state. No rule changes | All checksums of today, and a test world in which a station changes hands by hand |
@@ -40,7 +40,7 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 
 ## Rules
 
-**Who meets.** A fleet is there from the minute it arrives in the waters until the minute it leaves. Two enemies there, or an enemy and guns ashore that still fire, begin a battle. All ships of the two governments that stay in the zone are in it, whatever fleet they belong to. One battle at a time in a zone: with more enemies the first pair by identifier fights, then the next. Whoever arrives during a battle waits for the next one.
+**Who meets.** A fleet is there from the minute it arrives in the waters until the minute it leaves. Two enemies there, or an enemy and guns ashore that still fire, begin a battle. That can be when one arrives, when a battle before it has ended, and when a war begins and both lie there already. All ships of the two governments that stay in the zone are in it, whatever fleet they belong to. One battle at a time in a zone: with more enemies the first pair by identifier fights, then the next. Whoever arrives during a battle waits for the next one.
 
 **What comes out.** The records of the battle are applied and nothing is worked out twice.
 
@@ -49,7 +49,7 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 | A ship released by an exit | She sails to the port where her stay began, at the pace of the slowest of those who leave. The fuel was paid when she sailed |
 | A ship released where she is | Stays on, with the hull points she has left |
 | Both sides still there | The side that came last goes home, by identifier if they came in the same minute. So two enemies never lie side by side |
-| A ship sunk | She is gone. Her officer dies, and her posts are vacant. What becomes of promises to her and by her is written into this plan before B |
+| A ship sunk | She is gone. Her officer dies, and her posts are vacant. A promise by her is missed with an outside cause, so nobody thinks less of her. One to her is closed and not judged. Her open letters close without a default. Her friends trust the leader who chose the sailing less by 6, or the commander of the fleet by 3 if she did. With neither, nothing moves |
 | Guns with 0 hull points | Silent until no enemy warship stays in the zone. Then they are whole |
 
 **Who holds a zone.** Nobody at the start. A government holds it if it has warships staying there, has an interest there (a station of its own, or one of an enemy), and no enemy has ships or firing guns there. If two could, the present holder keeps it, else the first to come. During a battle nothing changes.
@@ -58,11 +58,24 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 
 **The waters of the own port** are 0 miles away, so there the rules above mean: whoever is released by an exit or goes home docks in the same minute, and is safe. A fleet defends its port by staying in these waters, also while the port is closed.
 
+**Losing there still costs the defender,** and only the way home is spared:
+
+- Ships are sunk in the battle itself, before anybody docks, and hull points are gone for good.
+- The attacker holds the zone. The port is closed for cargo for as long as she does, and she can land.
+- The rest of the stay is lost with the fuel that was taken for all of it. Going out again takes the fuel of a whole stay again, from a port that gets none.
+- The guns stay silent while an enemy is there. Whoever goes out again fights alone and with the hull points she has left.
+
+What costs nothing in ships is to stay in port. Its price is the zone, and then the station.
+
+**A port that has become an enemy's.** Whoever docks in one leaves at once for her nearest own station, by miles and then by identifier. No fuel is charged, and nobody meets her on the way. It is one rule for all of these: a ship that lies there when the war begins or the station falls, one that is on her way there then, and a fleet that comes back from a stay that began there. If no way leads to an own station she stays, and every order to sail is refused with `NO_STATION`.
+
 **What a commander changes** has no part in a battle in this version: abilities count for cargo and fuel only. A war still moves it. When an officer dies, her port or fleet counts with a vacant post from the next minute on, and so does a station that fell. Fuel that a fleet took when it sailed is not counted again.
 
-**Orders by date** are how the other side acts before anybody plans for it. Their table gains `stay` with B, and `land` with E: one line each. So a scenario can send an enemy fleet into a zone on a day, and a war can be played against somebody. Three rules follow:
+**Orders by date** are how the other side acts before anybody plans for it. Their table gains `stay` with B, and `land` with E: one line each. So a scenario can send an enemy fleet into a zone on a day, and a war can be played against somebody. Five rules follow:
 
 - A war that starts on a day has started before the orders of the midnight at which that day begins are tried. No fleet sails to a port that became an enemy's in that minute.
+- `fromDay` is the close of a day, and the `day` of a war is its start. So the first orders of a war that begins on day 30 have `fromDay` 29.
+- An order is given once. An enemy that comes in three waves is three orders. `land` is tried at each close until the zone is held, and is due five days after that close. Stays end before landings in the same minute, so the stay needs six days at least.
 - `admit` for an enemy is refused with `AT_WAR`, for a written order and for a player.
 - An order for a station that has another holder now is not possible for the one who lost it. It leaves no trace, as on any other such day. The check at loading asks who holds the station at the start.
 
@@ -74,8 +87,10 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 - Its stocks change hands whole. The hull in its yard is lost.
 - Its own shipments end. Those of others to it wait while the two are at war.
 - Cargo that is on its way there is lost on arrival.
-- Ships in its port leave at once for their nearest own station, without fuel being charged, and nobody meets them. With no station left they stay, and every order to sail is refused with `NO_STATION`.
-- A leader who is there leaves with them.
+- Ships in its port leave, and so do those that dock there later, by the rule for a port that has become an enemy's.
+- A leader who is there is at her nearest own station 3 days later, whatever the distance. Without one she stays.
+- A research project that would pay out there goes on, and pays out at the nearest station of the same government. Without one it pays nothing.
+- Its guns are whole at once and fight for the new holder.
 
 ## The order within one minute
 
@@ -103,6 +118,7 @@ The delay is the scenario's one news delay. "At once" is the minute it happens.
 | --- | --- | --- |
 | War begins | Everyone. Both sides know the day | |
 | A battle begins, with the classes of the enemy ships that are seen | The offices of the fleets in it. For guns, the office of their station | Their leader |
+| Enemy warships come to a zone to stay, with their classes | Every office with a station there, with or without guns | Its leader |
 | Its end, as this side saw it: own losses, own hull points, enemy ships seen to sink | The same | Their leader. The friends of an officer who died |
 | Who holds a zone | The new holder's fleets, the one before, and every office with a station there | Their leaders. Nobody else is told |
 | A port closes, opens or falls | Every office with a station in that zone | Every other office |
@@ -141,7 +157,8 @@ Each comes with the PR that makes it true, as a question an office asks and is a
 | A ship | Her class, hull points now and undamaged | A, B |
 | Battles of this office | Zone, begun, ended, own ships with hull points before and after, own losses with their officers, enemy ships seen and seen to sink, how it ended for us | B |
 | A zone | Its holder, or "not known", with the day of that news. Its ports, and which are closed | B, C |
-| The check before a stay | Whether the days are enough for a landing. Fewer are allowed | E |
+| The check before a stay | The guns in that zone that would fire, also those of another port than the one named, and the hull points of the ships that would go | B |
+| The same | Whether the days are enough for a landing. Fewer are allowed | E |
 | The check before a landing | The refusal, or the day it would be done | E |
 | Landings | Our own, with their day. Those on our stations that we heard of | E |
 | What needs the leader now | New lines: a battle was lost, a port is closed, a landing on our station, a station fell | B, C, E |
@@ -158,7 +175,9 @@ All names and figures are invented. East and west are at war from day 2. News ta
 | W4 Saved in the middle | W3, saved and loaded in minute 2,720 | The same, to the same checksum |
 | W5 An officer is lost | A ship is sunk whose officer holds a fleet's post | The post is vacant in that minute. The leader hears it 360 minutes later, and until then her page still names the officer |
 | W11 **The other side comes** | An order by date sends east's fleet to stay in the sound from the close of day 3 on. Nobody has admitted it, and nobody has to | It sails at 4,320, and the battle begins when it arrives. Before that minute no page of west differs from one without the order |
-| W12 In the waters of the own port | West's escort is ordered to stay at P, while she lies there, and is beaten | She docks at P in the minute the battle ends. East holds the sound, P is closed for cargo, and she may stay there again |
+| W12 In the waters of the own port | West's escort is ordered to stay at P, while she lies there, and is beaten | She docks at P in the minute the battle ends, with 43 of 150 hull points. East holds the sound, and P is closed for cargo |
+| W13 **She goes out again** | After W12 she is ordered to stay at P for 3 more days | P gives the fuel for all of it once more. She fights with 43 hull points, and without the guns, which are still silent. Beaten again, she is sunk or has fewer still. P stays closed the whole time |
+| W14 A port becomes an enemy's | A western ship is on her way to a port of east by agreement when the war begins | She docks there and leaves in the same minute for her nearest own station. No fuel is charged |
 | W6 **No look ahead** | In minute 2,720 west's leader asks for a forecast, in two campaigns with different seeds | The same answer in both |
 | W7 A port closes | R sends 50 t a day to P, a voyage of 1,637 minutes. The sound is lost at 2,745 | What sailed at 1,440 is lost at 3,077. R has not heard at 2,880 and sends once more, lost at 4,517. From 4,320 the shipment waits |
 | W8 It opens again | West wins the sound back at 5,545 | R hears it at 5,905 and sends again at 7,200, one day's amount |
@@ -168,7 +187,7 @@ All names and figures are invented. East and west are at war from day 2. News ta
 ## Tests
 
 - `leadersAshore` with a leader aboard and with one ashore, and a leader who is lost with her ship.
-- W1 to W12 in the PR that builds each, and every refusal in its order.
+- W1 to W14 in the PR that builds each, and every refusal in its order.
 - Random campaigns with a war: a reload at any minute changes nothing. Every ship is in exactly one place or sunk. Two enemies never lie in one zone after a battle. No zone has two holders. Goods are only made, used, lost or in one place.
 - **Secrecy:** two campaigns that differ only in what an office has not heard give it the same pages, checks and forecasts.
 - One pass with another implementation behind the same calls of the battle, without a change anywhere else.
@@ -187,8 +206,9 @@ All names and figures are invented. East and west are at war from day 2. News ta
 
 ## Open
 
-1. **Lost cargo costs no merchant ships.** A port has a capacity for each day and no single merchant ships, see the plan for [cargo](cargo.md). So a closed port costs goods and fuel only.
-2. **How many places D touches.** 77 lines in 12 files ask for the government or the office of a station or a fleet today, and forecasts, loading and orders by date added to them. Which of them mean a station that can change hands is the first thing D finds out.
+1. **A leader aboard a ship in a scenario with a war.** Either she can go down with her ship, as written above, or such a scenario is refused at loading. The second needs no end of a campaign and no `leadersAshore`. To be decided before B.
+2. **Lost cargo costs no merchant ships.** A port has a capacity for each day and no single merchant ships, see the plan for [cargo](cargo.md). So a closed port costs goods and fuel only.
+3. **How many places D touches.** 77 lines in 12 files ask for the government or the office of a station or a fleet today, and forecasts, loading and orders by date added to them. Which of them mean a station that can change hands is the first thing D finds out.
 
 ## Not here
 
