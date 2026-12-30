@@ -107,6 +107,9 @@ public sealed class ForecastTests
     [Theory]
     [InlineData(0, 50, 3, null)]
     [InlineData(240, 0, null, null)]
+    // 290 last 29 days of 10, and 300 last the 30 that count.
+    [InlineData(266, 0, null, null)]
+    [InlineData(276, 0, 3, 33)]
     [InlineData(1200, 0, 3, 125)]
     public void F6_to_F8_the_receiver_sends_again(int has, int makes, int? since, int? again)
     {
@@ -162,10 +165,13 @@ public sealed class ForecastTests
         var answer = Ask(campaign, Daily(Third, 14));
         Assert.Equal([new(Away, "supplies", 10, 34, 11)], answer.SenderShipments);
         Assert.Equal(11, answer.Fails!.Day);
-        // To end it again undoes that. Nothing is said of what has ended.
+        // To end it again undoes that. The shipment that ended is not listed, but its port is answered for: 80 last 11 days of 7.
         answer = Ask(At(Give(campaign, Yard, new SetShipment(Home, Third, "supplies", 14)), 1), Daily(Third, 0));
         Assert.Equal([new(Away, "supplies", 10, 11, 34)], answer.SenderShipments);
         Assert.Equal((null, null, null), (answer.Code, answer.Lands, answer.Fails));
+        var port = Assert.Single(answer.Receiver);
+        Assert.Equal(("supplies", 12L), (port.Good, port.With));
+        Assert.True(port.Without > 12, $"{port}");
     }
 
     [Fact]

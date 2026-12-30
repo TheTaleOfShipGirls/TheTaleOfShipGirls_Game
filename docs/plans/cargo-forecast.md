@@ -62,7 +62,7 @@ All figures are invented. Fuel for the voyage is left out here, but not in the g
 | F11 **A higher amount** | The sender has 200, makes 4 a day and sends 10 a day to A. The order raises that to 14 | Counted as 14 and not as 24: `Fails` day 21, as in F4 |
 | F12 **Another port pays for it** | The sender has 200, makes 4 a day and sends 10 a day to A. The order is 14 a day to B | A in `SenderShipments`: fails on day 34 without it, on day 11 with it |
 | F13 One of two is mended | The receiver should send 10 fuel and 10 steel a day and has neither. The order brings 12 fuel | Fuel: `InFullFrom` a day. Steel: null |
-| F14 Ending one | F12 after the order was given, and B is set to 0 | A fails later again. Nothing is said of B |
+| F14 Ending one | F12 after the order was given, and B is set to 0 | A fails later again. The shipment to B is not listed, but `Receiver` says how long B lasts without it |
 
 ## Tests besides
 
