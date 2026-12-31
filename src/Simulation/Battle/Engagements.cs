@@ -19,6 +19,9 @@ public sealed record Engagements
     public ImmutableSortedDictionary<string, Engagement> Running { get; private init; } =
         ImmutableSortedDictionary.Create<string, Engagement>(StringComparer.Ordinal);
 
+    /// <summary>For the look-ahead of someone who has not heard that this battle began.</summary>
+    public Engagements WithoutUnheard(string battle) => Without(battle);
+
     /// <summary>Throws if the rules are impossible.</summary>
     public static Engagements Open(BattleRules rules)
     {

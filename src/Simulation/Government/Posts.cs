@@ -47,8 +47,15 @@ internal sealed record Posts
         Holders = Holders.RemoveRange(Holders.Where(pair => pair.Value == officer).Select(pair => pair.Key)).SetItem(post, officer)
     };
 
+    /// <summary>She is lost. Her post is vacant, and she waits for none.</summary>
+    public Posts Without(string officer) => this with
+    {
+        Appointed = Appointed.RemoveRange(Appointed.Where(pair => pair.Value.Officer == officer).Select(pair => pair.Key)),
+        Holders = Holders.RemoveRange(Holders.Where(pair => pair.Value == officer).Select(pair => pair.Key))
+    };
+
     /// <summary>Whether loaded posts exist and go to officers of their government, each to one of her own.</summary>
-    /// <param name="governmentOfOfficer">Null for anyone without a ship.</param>
+    /// <param name="governmentOfOfficer">Null for anyone without a ship, and for whoever was lost with hers.</param>
     public bool Fits(Offices offices, Func<string, string?> governmentOfOfficer)
     {
         return AreFitting(Holders) && AreFitting(Appointed.ToImmutableSortedDictionary(x => x.Key, x => x.Value.Officer, StringComparer.Ordinal))

@@ -77,7 +77,7 @@ internal static partial class StateCodec
         if (Array.Exists(saved.Streams, item => item is null) || Array.Exists(saved.Escorts, item => item is null)
             || Array.Exists(saved.Pending, item => item is null) || Array.Exists(saved.LastOrders, item => item is null)
             || Array.Exists(saved.Log, item => item is null) || HasGap(saved.Waiting) || HasGap(saved.Convoys)
-            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles) || HasGap(x.Jobs)) || HasGap(saved.Projects) || HasGap(saved.Cargo) || HasGap(saved.Sent) || HasGap(saved.BuiltShips) || HasGap(saved.Agreements) || HasGap(saved.Unsent) || HasGap(saved.Written) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
+            || HasGap(saved.Stocks) || HasGap(saved.Troubles) || HasGap(saved.Closings) || (saved.Closings ?? []).Any(x => HasGap(x.Stock) || HasGap(x.Troubles) || HasGap(x.Jobs)) || HasGap(saved.Projects) || HasGap(saved.Cargo) || HasGap(saved.Sent) || HasGap(saved.BuiltShips) || HasGap(saved.Agreements) || HasGap(saved.Unsent) || HasGap(saved.Sunk) || HasGap(saved.Battles) || HasGap(saved.Guns) || (saved.Battles ?? []).Any(x => HasGap(x.Ships)) || HasGap(saved.Written) || HasGap(saved.Priorities) || HasGap(saved.Delegated) || HasGap(saved.Disruptions)
             || HasGap(saved.Posts) || HasGap(saved.Commitments) || HasGap(saved.Letters) || HasGap(saved.Promises)
             || HasGap(saved.Trusts) || HasGap(saved.Events) || HasGap(saved.Held) || HasGap(saved.Refused) || HasGap(saved.ConvoyOrders) || HasGap(saved.Passages) || HasGap(saved.ConvoyPassages) || HasGap(saved.Readers) || HasGap(saved.News)
             || (saved.Readers ?? []).Any(x => HasGap(x.Reasons) || HasGap(x.Silences) || x.Reasons.Length != x.Events.Length || x.As.Length != x.Events.Length)
@@ -96,8 +96,10 @@ internal static partial class StateCodec
             ConvoyOrders = (saved.ConvoyOrders ?? []).Select(Entry).ToImmutableSortedDictionary(x => HistoryRules.KeyOf(x) ?? throw Invalid(), x => x, StringComparer.Ordinal)
         };
         if (events.First is < 1 or > LargestCounter) throw Invalid();
+        var fighting = (saved.Battles ?? []).SelectMany(x => x.Ships).Select(x => new EscortId(x)).ToHashSet();
         var fleet = Fleet.Restore(scenario, map, now, saved.Escorts.Select(
-            escort => KeyValuePair.Create(new EscortId(escort.Id), Location(escort))), saved.BuiltShips ?? []);
+            escort => KeyValuePair.Create(new EscortId(escort.Id), Location(escort))), saved.BuiltShips ?? [],
+            saved.Escorts.Where(x => x.HullPoints is not null).Select(x => KeyValuePair.Create(new EscortId(x.Id), x.HullPoints!.Value)), (saved.Sunk ?? []).Select(x => new EscortId(x)), fighting);
         var schedule = Schedule<CampaignEvent>.Restore(now, saved.LastSequence, saved.Pending.Select(item => KeyValuePair.Create(
             new EventKey(new(item.Time), (Phase)item.Phase, item.Source, item.Sequence), Event(item))));
         var lastOrders = saved.LastOrders.ToImmutableSortedDictionary(order => order.Issuer, Order, StringComparer.Ordinal);
@@ -148,14 +150,17 @@ internal static partial class StateCodec
         var duty = new DutyRules(scenario, offices);
         var cargo = new CargoRules(map, offices, people, duty);
         var supply = new SupplyRules(scenario, offices, people, news, cargo);
-        var rules = new OrderRules(map, offices, people, supply, cargo, new(scenario, people), duty);
+        var stays = new StayRules(scenario, people);
+        var rules = new OrderRules(map, offices, people, supply, cargo, stays, duty);
+        var sea = new ZoneRules(scenario, offices, people, stays, rules);
         if (waiting.Concat(lastOrders.Values).Any(order => rules.Unacceptable(order) is not null)) throw Invalid();
 
         // Each voyage has exactly one next step, and waiting orders are due in the next minute.
-        var arrivals = fleet.Escorts.Where(pair => pair.Value.Voyage is { Convoy: null })
+        var arrivals = fleet.Escorts.Where(pair => pair.Value.Voyage is { Convoy: null } && !fighting.Contains(pair.Key))
             .Select(pair => (pair.Key.Value, pair.Value.Voyage!.Next(now)))
             .Concat(convoys.Voyages.Where(pair => pair.Value.Arrives > now).Select(pair => (pair.Key.Value, pair.Value.Arrives))).ToHashSet();
         var orders = waiting.IsEmpty ? 0 : 1;
+        var battles = (saved.Battles ?? []).Select(x => Battle.Muster.NameOf(x.Zone, new(x.Since))).ToHashSet(StringComparer.Ordinal);
         foreach (var (key, item) in schedule.Pending)
         {
             var fits = item switch
@@ -167,6 +172,8 @@ internal static partial class StateCodec
                 DisruptionDue due => key.Phase == Phase.Loss && key.Source == due.Disruption && key.Time == now.Plus(1)
                     && disruptions.Contains(due.Disruption),
                 PromiseDue or CommitmentDue or LetterDue => key.Phase == Phase.Deadline,
+                // It goes on minute by minute.
+                BattleDue due => key.Phase == Phase.Battle && key.Source == due.Battle && key.Time == now.Plus(1) && battles.Remove(due.Battle),
                 CargoDue due => key.Phase == Phase.Completion && key.Source == due.Cargo.Value,
                 DayDue => key.Phase == Phase.DayEnd && key.Source == "",
                 NewsDue => key.Phase == Phase.Report && key.Source == "",
@@ -186,7 +193,7 @@ internal static partial class StateCodec
             _ => null
         } is { } order && (rules.Unacceptable(order) is not null
             || firstWaiting.TryGetValue(order.Issuer, out var first) && order.Number >= first))) throw Invalid();
-        if (arrivals.Count > 0 || orders > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
+        if (arrivals.Count > 0 || orders > 0 || battles.Count > 0 || lastOrders.Values.Any(order => order.Number is < 1 or > LargestCounter)
             || saved.LastSequence > LargestCounter || log.Any(entry => entry.Time.Minutes < 0 || entry.Time > now)
             || log.Zip(log.Skip(1)).Any(pair => pair.First.Time > pair.Second.Time)) throw Invalid();
         var state = new CampaignState(schedule, RandomStreams.Restore(saved.Seed, saved.Streams.Select(
@@ -215,10 +222,12 @@ internal static partial class StateCodec
                     (x.Silences ?? []).ToImmutableSortedSet(StringComparer.Ordinal))), x => x.Id),
                 OnTheWay = (saved.News ?? []).ToImmutableSortedDictionary(x => x.Event, x => new News(x.Event, x.Order,
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
-            }, (saved.Written ?? []).ToImmutableSortedSet(StringComparer.Ordinal), Wars.At(scenario.Details, now));
-        return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
+            }, (saved.Written ?? []).ToImmutableSortedSet(StringComparer.Ordinal), Wars.At(scenario.Details, now), null,
+            (saved.Guns ?? []).ToImmutableSortedDictionary(x => new StationId(x.Station), x => x.HullPoints));
+        state = state with { Battles = sea.Restore(state, now, saved.Battles ?? []) };
+        return ZoneRules.HasReports(state) && new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
             && supply.Fits(state, now) && cargo.Fits(state, now) && new WrittenOrders(scenario, offices, rules, supply).Fits(state, now)
-            && new WarRules(scenario, offices, people, rules).Fits(state, now) ? state : throw Invalid();
+            && new WarRules(scenario, offices, people, rules).Fits(state, now) && sea.Fits(state, now) ? state : throw Invalid();
 
         ImmutableSortedDictionary<string, long> Amounts(long[] amounts) => amounts.Length != goods.Count ? throw Invalid()
             : goods.Zip(amounts).ToImmutableSortedDictionary(x => x.First, x => x.Second, StringComparer.Ordinal);
@@ -243,6 +252,7 @@ internal static partial class StateCodec
         { Commitment: { } commitment } => new CommitmentDue(commitment),
         { Letter: { } letter } => new LetterDue(letter),
         { News: { } news } => new NewsDue(news),
+        { Battle: { } battle } => new BattleDue(battle),
         { Cargo: { } cargo } => new CargoDue(new(cargo)),
         { DayEnd: true } => new DayDue(),
         _ => new OrdersDue()

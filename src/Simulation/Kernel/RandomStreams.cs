@@ -37,6 +37,9 @@ public sealed record RandomStreams
         return ((int)(value % range), this with { Positions = Positions.SetItem(stream, position) });
     }
 
+    /// <summary>For a stream whose name is never used again.</summary>
+    public RandomStreams Forget(string stream) => this with { Positions = Positions.Remove(stream) };
+
     /// <summary>The value at a 1-based position after an origin.</summary>
     public static ulong Mix(ulong origin, ulong position)
     {

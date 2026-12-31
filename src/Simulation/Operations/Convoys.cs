@@ -47,7 +47,7 @@ public sealed record Convoys
     {
         if (!Plans.TryGetValue(id, out var plan)) return OrderCodes.UnknownConvoy;
         if (Voyages.ContainsKey(id)) return OrderCodes.ConvoySailed;
-        if (!fleet.CanFormConvoy(new(plan.Fleet), escorts)) return OrderCodes.ConvoyEscorts;
+        if (!fleet.CanFormConvoy(new(plan.Fleet), escorts) || !escorts.All(fleet.Escorts.ContainsKey)) return OrderCodes.ConvoyEscorts;
         if (escorts.Any(ship => fleet.Escorts[ship].Voyage is not null)) return OrderCodes.UnderWay;
         return escorts.All(ship => fleet.Escorts[ship].Station == new StationId(plan.From)) ? null : OrderCodes.Elsewhere;
     }
@@ -77,7 +77,9 @@ public sealed record Convoys
     public (Convoys Next, Fleet Fleet) AsPlanned(Fleet fleet, ConvoyId id, SimTime arrives)
     {
         var voyage = Voyages[id] with { Arrives = arrives, Delay = 0 };
-        return (this with { Voyages = Voyages.SetItem(id, voyage) }, fleet.PutToSea(voyage.Escorts, ShipVoyage(id, Plans[id], voyage)));
+        // A ship that this person believes to be elsewhere stays there. Then she has not heard either that the convoy sailed.
+        ImmutableArray<EscortId> there = [.. voyage.Escorts.Where(ship => fleet.Escorts.GetValueOrDefault(ship)?.Voyage?.Convoy == id)];
+        return (this with { Voyages = Voyages.SetItem(id, voyage) }, fleet.PutToSea(there, ShipVoyage(id, Plans[id], voyage)));
     }
 
     /// <summary>For the look-ahead of someone who has not heard that this convoy sailed.</summary>

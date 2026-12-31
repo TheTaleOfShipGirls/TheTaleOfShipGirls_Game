@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Maritime.Simulation.Kernel;
 
 /// <summary>Order of work within one minute. The numbers are saved, so never reuse one. 1 to 6 were used up to format 5.</summary>
-public enum Phase { Completion = 10, Loss = 20, DayEnd = 30, Command = 40, Shipment = 45, Deadline = 50, Planning = 60, Report = 70 }
+public enum Phase { Battle = 8, Completion = 10, Contact = 15, Loss = 20, DayEnd = 30, Command = 40, LateContact = 42, Shipment = 45, Deadline = 50, Planning = 60, Report = 70 }
 
 public readonly record struct EventKey(SimTime Time, Phase Phase, string Source, long Sequence) : IComparable<EventKey>
 {
@@ -51,6 +51,9 @@ public sealed record Schedule<T>
         var key = new EventKey(time, phase, source, LastSequence + 1);
         return this with { LastSequence = key.Sequence, Pending = Pending.Add(key, item) };
     }
+
+    /// <summary>Whether something waits for this phase of a minute that is being played. All that is due in it lies at the front.</summary>
+    public bool Has(SimTime now, Phase phase) => Pending.Keys.TakeWhile(key => key.Time == now && key.Phase <= phase).Any(key => key.Phase == phase);
 
     /// <summary>Remove the one event equal to this item.</summary>
     public Schedule<T> Cancel(T item) => this with { Pending = Pending.Remove(Pending.Single(pair => Equals(pair.Value, item)).Key) };

@@ -151,6 +151,8 @@ public static class OrderCodes
     public const string ConvoyEscorts = "CONVOY_ESCORTS";
     public const string NoShips = "NO_SHIPS";
     public const string NotStaying = "NOT_STAYING";
+    /// <summary>Nobody can be called back from a battle.</summary>
+    public const string InBattle = "IN_BATTLE";
     public const string Committed = "SHIP_COMMITTED";
     public const string Elsewhere = "ESCORT_ELSEWHERE";
     public const string FuelReserve = "FUEL_RESERVE";
@@ -210,7 +212,10 @@ public sealed record EscortView(EscortId Id, StationId? Station, VoyageView? Voy
 /// <param name="Day">The day whose close finished her.</param>
 /// <param name="Class">What she is in a battle. Null if the scenario does not say.</param>
 /// <param name="Name">For a ship that a yard finished, the next one on her government's list. Null once they have run out, and for a ship of the scenario, whose name is in its table.</param>
-public sealed record ShipReading(EscortId Id, FleetId Fleet, int SpeedKnots, int BurnMilliPerNm, string? Hull = null, StationId? BuiltAt = null, long? Day = null, string? Class = null, string? Name = null);
+/// <param name="HullPoints">What she has left, as far as the office has heard. Null in a scenario without battles, and so is the next.</param>
+/// <param name="MostHullPoints">Undamaged.</param>
+public sealed record ShipReading(EscortId Id, FleetId Fleet, int SpeedKnots, int BurnMilliPerNm, string? Hull = null, StationId? BuiltAt = null, long? Day = null, string? Class = null, string? Name = null,
+    long? HullPoints = null, long? MostHullPoints = null);
 
 /// <summary>What it would take to move a fleet, for all that an office has heard.</summary>
 /// <param name="Ships">Those of the fleet that would sail: all that lie there.</param>

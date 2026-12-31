@@ -32,8 +32,8 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
                 && sailed.To == places[^1].Value && (places.Length == 1 || sailed.From == places[0].Value))) return false;
         }
         return state.Convoys.Voyages.All(pair => characters.ContainsKey(pair.Value.By))
-            && posts.Fits(offices, id => characters.GetValueOrDefault(id) is { Escort: not null } officer ? officer.Government : null)
-            && new SocietyCheck(characters, promises, meetings).Fits(society, now, IsReference)
+            && posts.Fits(offices, id => characters.GetValueOrDefault(id) is { Escort: not null } officer && !news.IsLost(state, id) ? officer.Government : null)
+            && new SocietyCheck(characters, promises, meetings).Fits(society, now, IsReference, id => news.IsLostForAll(state, id))
             && posts.Appointed.All(pair => !rules.IsPresentFor(state, pair.Value.Officer, pair.Key))
             && events.All.All(item => Enum.IsDefined(item.Kind) && Enum.IsDefined(item.DecidedBy)
                 && item.Time.Minutes >= 1 && item.Time <= now && item.Cause is null or >= 1 && !(item.Cause >= item.Id)
@@ -42,9 +42,9 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
                     or EventKind.Interrupted or EventKind.Refused or EventKind.Replaced or EventKind.Appointed)
                 .Select(item => (item.Kind, item.Time, item.Facts.Ship ?? item.Facts.Subject ?? item.Facts.Convoy ?? "")))
             && Subjects(EventKind.PromiseJudged).SequenceEqual(society.Promises.Keys)
-            && Subjects(EventKind.CommitmentJudged).SequenceEqual(society.Commitments.Values.Where(x => x.Outcome != Outcome.Open).Select(x => x.Id))
+            && Subjects(EventKind.CommitmentJudged).SequenceEqual(society.Commitments.Values.Where(x => x.Outcome is not (Outcome.Open or Outcome.Lapsed)).Select(x => x.Id))
             && Subjects(EventKind.LetterSent).SequenceEqual(society.Letters.Keys)
-            && Subjects(EventKind.LetterClosed).SequenceEqual(society.Letters.Values.Where(x => x.Answer is not null).Select(x => x.Id))
+            && Subjects(EventKind.LetterClosed).SequenceEqual(society.Letters.Values.Where(x => x.Answer is not (null or LetterAnswer.Lapsed)).Select(x => x.Id))
             && Knows(state) && CarriesForward(state) && HasNews(state, now) && HasAgreements(state)
             // An arrival is reported from its departure. A convoy can be late, any other ship comes when it was planned.
             && state.Fleet.Escorts.Where(pair => pair.Value.Voyage is not null).All(pair =>
@@ -90,7 +90,9 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             }
             // Then neither admits the other any more.
             else if (item is { Kind: EventKind.WarBegan, Facts: { Subject: { } one, Against: { } against } }) changes[(one, against)] = changes[(against, one)] = false;
-            else if (item is { Kind: EventKind.Departed, Facts: { From: { } from, Ship: { } ship, Fuel: { } fuel } } && state.Stores.Stations.ContainsKey(new(from)) && state.Fleet.Escorts.ContainsKey(new(ship))
+            else if (item is { Kind: EventKind.Departed, Facts: { From: { } from, Ship: { } ship, Fuel: { } fuel } } && state.Stores.Stations.ContainsKey(new(from))
+                // Also of a ship that was sunk since: what she took is still owed.
+                && (state.Fleet.Escorts.ContainsKey(new(ship)) || state.Fleet.Sunk.Contains(new(ship)))
                 && (offices.GovernmentOf(new StationId(from)), offices.GovernmentOf(state.Fleet.FleetOf(new(ship)))) is var (host, guest) && host != guest)
                 taken[(host, guest)] = taken.GetValueOrDefault((host, guest)) + fuel;
         }

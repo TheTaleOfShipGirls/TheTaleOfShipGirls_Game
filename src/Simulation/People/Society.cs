@@ -66,6 +66,16 @@ internal sealed record Society
     public Society With(Commitment commitment) => this with { Commitments = Commitments.SetItem(commitment.Id, commitment) };
     public Society With(Letter letter) => this with { Letters = Letters.SetItem(letter.Id, letter) };
 
+    /// <summary>What was still open to or from someone who is lost ends, and nobody is judged for it.</summary>
+    /// <returns>The commitments and letters that have a deadline no longer.</returns>
+    public (Society Next, ImmutableArray<Commitment> Commitments, ImmutableArray<Letter> Letters) Lose(string person)
+    {
+        ImmutableArray<Commitment> commitments = [.. Commitments.Values.Where(x => x.Outcome == Outcome.Open && x.To == person)];
+        ImmutableArray<Letter> letters = [.. Letters.Values.Where(x => x.Answer is null && x.From == person)];
+        var next = commitments.Aggregate(this, (all, x) => all.With(x with { Outcome = Outcome.Lapsed }));
+        return (letters.Aggregate(next, (all, x) => all.With(x with { Answer = LetterAnswer.Lapsed })), commitments, letters);
+    }
+
     /// <summary>A kept offer, or an explanation, settles the miss it was given for.</summary>
     public Society Settle(string id) => Commitments[id] is { Outcome: Outcome.Missed } missed ? With(missed with { IsSettled = true }) : this;
 

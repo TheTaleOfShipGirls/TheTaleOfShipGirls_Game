@@ -53,6 +53,15 @@ internal static class ScenarioV2Check
             Require(file.Stations.All(x => x.Zone is not null), "ZONE");
             Require(file.Escorts.All(x => x.Class is not null), "CLASS");
         }
+        if (file.Battle is { } battle)
+        {
+            Require(isThird && file.Economy is not null, "BATTLE");
+            // Every class that a ship can have is one of the block's.
+            Require(file.Escorts.All(x => x.Class is not { } kind || battle.Classes.ContainsKey(kind)) && file.Economy!.Plan.Hulls.All(x => x.Battle is not { } kind || battle.Classes.ContainsKey(kind)), "CLASS");
+            Require(battle.Guns is not { } guns || AreDistinct(guns.StationClasses) && guns.StationClasses.All(x => file.Economy!.Plan.Classes.Any(y => y.Id == x)), "BATTLE");
+            Require(Battle.Muster.IsValid(battle, file.Escorts.Where(x => x.Class is not null).Select(x => (x.Class!, x.SpeedKnots, x.BurnMilliPerNm))
+                .Concat(file.Economy!.Plan.Hulls.Where(x => x is { Battle: not null, SpeedKnots: not null, BurnMilliPerNm: not null }).Select(x => (x.Battle!, x.SpeedKnots!.Value, x.BurnMilliPerNm!.Value)))), "BATTLE");
+        }
         Require(file.Wars is null || isThird, "WAR");
         Require(file.Orders is null || file.Economy is not null, "ORDERS");
         Require(file.Economy is null || file.SchemaVersion == ScenarioV2.WithAbilities, "ECONOMY");

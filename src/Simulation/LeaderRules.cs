@@ -26,15 +26,16 @@ internal sealed class LeaderRules(Scenario scenario, Offices offices, PeopleRule
         ];
     }
 
-    public Overview? Overview(CampaignState state, string office)
+    /// <param name="wayHome">As for <see cref="NewsRules.ShipsAtSea"/>.</param>
+    public Overview? Overview(CampaignState state, string office, Func<CampaignState, EscortId, StationId, SimTime, Operations.Voyage?> wayHome)
     {
         if (offices.Find(office) is not { Kind: OfficeKind.Leader } leader) return null;
         var readings = Readings(state, office);
         var unheard = news.UnheardShips(state, people.HolderOf(state, office), office).ToHashSet();
-        List<EscortId> ships = [.. state.Fleet.Escorts.Keys.Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x)) == leader.Government && !unheard.Contains(x))];
+        List<EscortId> ships = [.. NewsRules.Afloat(state, news.UnheardBlows(state, people.HolderOf(state, office), office)).Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x)) == leader.Government && !unheard.Contains(x))];
         var sailed = Sailed(state, readings);
         return new(readings.Count, readings.Count(x => x.Troubles.Any(y => y.Code == EconomyCodes.Short)), sailed + readings.Sum(x => x.Unsent.Count(y => y.Sent == 0)), sailed,
-            ships.Count, news.ShipsAtSea(state, office, ships),
+            ships.Count, news.ShipsAtSea(state, office, ships, wayHome),
             [.. readings.SelectMany(x => x.Goods).GroupBy(x => x.Good).Select(x => new GoodTotal(x.Key, x.First().Name, x.First().Unit,
                 x.Sum(y => y.Stock), x.Sum(y => y.Makes), x.Sum(y => y.Uses), x.Sum(y => y.WorksTake), x.Sum(y => y.WorksPut), x.Min(y => y.Day)))]);
     }

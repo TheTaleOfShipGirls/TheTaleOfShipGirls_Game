@@ -38,7 +38,7 @@ internal static partial class StateCodec
             state.Random.Seed,
             [.. state.Random.Positions.Select(pair => new SavedStream(pair.Key, pair.Value))],
             [.. state.Fleet.Escorts.Select(pair => new SavedEscort(pair.Key.Value, pair.Value.Station?.Value,
-                pair.Value.Voyage is { } v ? new(v.From.Value, v.To.Value, v.Departed.Minutes, v.Arrives.Minutes, v.Convoy?.Value, v.Pace, v.Stay?.Waters.Value, v.Stay?.There.Minutes, v.Stay?.Leaves.Minutes) : null))],
+                pair.Value.Voyage is { } v ? new(v.From.Value, v.To.Value, v.Departed.Minutes, v.Arrives.Minutes, v.Convoy?.Value, v.Pace, v.Stay?.Waters.Value, v.Stay?.There.Minutes, v.Stay?.Leaves.Minutes) : null, state.Fleet.Damaged.TryGetValue(pair.Key, out var left) ? left : null))],
             [.. state.Schedule.Pending.Select(pair => Save(pair.Key, pair.Value))],
             [.. state.LastOrders.Values.Select(Save)],
             [.. state.Log.Select(Save)],
@@ -80,7 +80,10 @@ internal static partial class StateCodec
             List(state.Fleet.Built.Values),
             List(state.Agreements.All.Values),
             List(state.Daybook.Unsent),
-            List(state.Written)), Options);
+            List(state.Written),
+            List(state.Fleet.Sunk.Select(x => x.Value)),
+            List(state.Battles is { } battles ? ZoneRules.Save(battles) : []),
+            List(state.Guns.Select(x => new SavedGuns(x.Key.Value, x.Value)))), Options);
 
     /// <summary>One day for the archive, with the name of the part before it. Its own name is the checksum of these bytes.</summary>
     public static byte[] Close(long day, string? previous, IEnumerable<EventRecord> events, IEnumerable<CampaignEntry> log, IEnumerable<Reader> learned, bool withDeciders) =>
@@ -200,6 +203,13 @@ internal static partial class StateCodec
             Sorted(script.Meetings, x => x.Id),
             Sorted(script.Disruptions, x => x.Id)),
         Wars = file.Wars is not { Length: > 0 } ? null : [.. Government.Wars.Of(file).Select(x => new War([x.One, x.Other], (int)(x.Since / SimTime.MinutesPerDay) + 1))],
+        Battle = file.Battle is not { } battle ? null : battle with
+        {
+            Rules = battle.Rules with { AircraftLayers = Sorted(battle.Rules.AircraftLayers, x => x) },
+            Weapons = battle.Weapons.ToImmutableSortedDictionary(StringComparer.Ordinal),
+            Classes = battle.Classes.ToImmutableSortedDictionary(x => x.Key, x => x.Value with { Weapons = x.Value.Weapons.ToImmutableSortedDictionary(StringComparer.Ordinal) }, StringComparer.Ordinal),
+            Guns = battle.Guns is not { } guns ? null : guns with { StationClasses = Sorted(guns.StationClasses, x => x), Weapons = guns.Weapons.ToImmutableSortedDictionary(StringComparer.Ordinal) }
+        },
         Orders = file.Orders is not { Length: > 0 } orders ? null : Sorted(orders.Select(x => x with { Effect = x.Effect with { Values = x.Effect.Values.ToImmutableSortedDictionary(StringComparer.Ordinal) } }), x => x.Id)
     }, Options);
 
@@ -226,6 +236,7 @@ internal static partial class StateCodec
         DisruptionDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Disruption: due.Disruption),
         PromiseDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Promise: due.Promise),
         CommitmentDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Commitment: due.Commitment),
+        BattleDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Battle: due.Battle),
         LetterDue due => new(key.Time.Minutes, (int)key.Phase, key.Source, key.Sequence, Letter: due.Letter),
         _ => throw new NotSupportedException(item.GetType().Name)
     };
@@ -283,13 +294,19 @@ internal sealed record SavedState(
     SavedCount[]? Refused = null, SavedEntry[]? ConvoyOrders = null,
     Trouble[]? Troubles = null, SavedClosing[]? Closings = null, ReserveChange[]? ReserveChanges = null,
     SavedProject[]? Projects = null, SavedCargo[]? Cargo = null, SavedSent[]? Sent = null,
-    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null, Access[]? Agreements = null, UnsentShipment[]? Unsent = null, string[]? Written = null);
+    Shipment[]? Shipments = null, ShipmentChange[]? ShipmentChanges = null, BuiltShip[]? BuiltShips = null, Access[]? Agreements = null, UnsentShipment[]? Unsent = null, string[]? Written = null,
+    string[]? Sunk = null, SavedBattle[]? Battles = null, SavedGuns[]? Guns = null);
+/// <summary>One that lasts. What the ships and guns in it have left does not change before its end, so the rest follows from the scenario and the state.</summary>
+internal sealed record SavedBattle(string Zone, long Since, string One, string Other, string[] Ships);
+/// <summary>Damaged guns ashore. 0 if they are silent.</summary>
+internal sealed record SavedGuns(string Station, long HullPoints);
 /// <summary>Orders of one office that were refused on days that were cut.</summary>
 internal sealed record SavedCount(string Office, long Count);
 /// <summary>A day that was cut. What it has none of is left out, and the oldest has none before it.</summary>
 internal sealed record SavedDay(long Day, string? Previous = null, EventRecord[]? Events = null, SavedEntry[]? Log = null, SavedReader[]? Learned = null);
 internal sealed record SavedStream(string Name, ulong Position);
-internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null);
+/// <param name="HullPoints">What a damaged ship has left.</param>
+internal sealed record SavedEscort(string Id, string? Station = null, SavedVoyage? Voyage = null, long? HullPoints = null);
 internal sealed record SavedVoyage(string From, string To, long Departed, long Arrives, string? Convoy = null, int? Pace = null, string? Waters = null, long? There = null, long? Leaves = null);
 internal sealed record SavedConvoy(string Id, string[] Escorts, long Departed, long Arrives, long Delay, string By);
 internal sealed record SavedPost(string Id, string? Holder = null, string? Appointed = null, long? Appointment = null);
@@ -309,7 +326,7 @@ internal sealed record SavedClosing(long Day, long[][] Stock, Trouble[]? Trouble
 internal sealed record SavedPriority(string Fleet, int Priority);
 internal sealed record SavedEvent(long Time, int Phase, string Source, long Sequence,
     string? Escort = null, string? Convoy = null, string? Disruption = null,
-    string? Promise = null, string? Commitment = null, string? Letter = null, long? News = null, bool? DayEnd = null, string? Cargo = null);
+    string? Promise = null, string? Commitment = null, string? Letter = null, long? News = null, bool? DayEnd = null, string? Cargo = null, string? Battle = null);
 internal sealed record SavedOrder(string Issuer, long Number, string? Escort = null, string? Destination = null,
     string? Convoy = null, string[]? Escorts = null, string? Station = null, int? Reserve = null,
     string? Fleet = null, int? Priority = null, string? Officer = null, string? Post = null,

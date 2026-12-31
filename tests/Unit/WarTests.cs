@@ -72,6 +72,19 @@ public class WarTests
         return loaded;
     }
 
+    /// <summary>Everyone knows that a ship cannot stay in the port of an enemy, so she counts as at sea before the news of her sailing.</summary>
+    [Fact]
+    public void A_ship_that_left_an_enemys_port_counts_as_at_sea_from_the_start_of_the_war()
+    {
+        // She is there in minute 2,401. News of it take six hours, and the war begins on day 3.
+        var campaign = At(Give(Start(World(3, 360, Ours)), FleetPost, Send(X)), 2 * Day - 1);
+        Assert.Equal(X, campaign.State.Fleet.Escorts[Ship].Station);
+        Assert.Equal(0, campaign.Overview(Leader)!.AtSea);
+        foreach (var minute in new[] { 0, 359, 360, 2399 }) Assert.Equal(1, At(campaign, 2 * Day + minute).Overview(Leader)!.AtSea);
+        // The leader is in the port where she comes in.
+        Assert.Equal(0, At(campaign, 2 * Day + 2400).Overview(Leader)!.AtSea);
+    }
+
     // W1 and W2: cargo
 
     [Fact]

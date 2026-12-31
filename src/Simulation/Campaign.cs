@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Battle;
 using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Intelligence;
@@ -28,6 +29,7 @@ public sealed class Campaign
     private readonly LeaderRules leading;
     private readonly ForecastRules forecasts;
     private readonly StayRules stays;
+    private readonly ZoneRules sea;
     private readonly Scenario scenario;
     private readonly WorldMap map;
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
@@ -49,6 +51,7 @@ public sealed class Campaign
         rules = new(map, offices, people, supply, cargo, stays, duty);
         written = new(scenario, offices, rules, supply);
         war = new(scenario, offices, people, rules);
+        sea = new(scenario, offices, people, stays, rules);
         leading = new(scenario, offices, people, news, supply);
         forecasts = new(offices, rules, cargo, supply);
         (this.scenario, this.map) = (scenario, map);
@@ -80,7 +83,9 @@ public sealed class Campaign
             new(),
             new(),
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
-            new()));
+            new(),
+            scenario.Details?.Battle is { } figures ? Engagements.Open(new Muster(figures).Rules) : null,
+            ImmutableSortedDictionary<StationId, long>.Empty));
         campaign.state = campaign.supply.Begin(campaign.people.Begin(campaign.state));
         return campaign;
     }
@@ -178,7 +183,7 @@ public sealed class Campaign
     {
         var next = Now.Plus(1);
         if (landed is not { } known || known.Next != next || !ReferenceEquals(known.Before, start.Fleet))
-            landed = known = new(start.Fleet, next, start.Fleet.Escorts.Where(x => x.Value.Voyage is { } voyage && voyage.Arrives == next && !rules.LeavesAtOnce(start, x.Key, voyage.To)).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next)));
+            landed = known = new(start.Fleet, next, start.Fleet.Escorts.Where(x => x.Value.Voyage is { } voyage && voyage.Arrives == next && !rules.LeavesAtOnce(start, x.Key, voyage.To) && !StayRules.IsHeld(start, x.Key)).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next)));
         return supply.At(start with { Fleet = known.After }, next);
     }
 
@@ -380,22 +385,24 @@ public sealed class Campaign
     public IReadOnlyList<Alert> Alerts(string office, int days) => leading.Alerts(state, office, days);
 
     /// <summary>A few figures on all stations and ships of a leader's government. Null for anyone but her office. Ask as seldom as for <see cref="Alerts"/>.</summary>
-    public Overview? Overview(string office) => leading.Overview(state, office);
+    public Overview? Overview(string office) => leading.Overview(state, office, rules.WayHome);
 
     /// <summary>
-    /// The ships of an office's government: those of the scenario, and those that its yards have finished. Such a ship is on the list for
+    /// The ships of an office's government that were not sunk, for all it has heard: those of the scenario, and those that its yards have finished. Such a ship is on the list for
     /// whoever has read of her or sees her, and for everyone once the news have had their time. Empty for an unknown office.
     /// </summary>
     public IReadOnlyList<ShipReading> Ships(string office)
     {
         if (offices.Find(office) is not { } asking) return [];
         var unheard = news.UnheardShips(state, people.HolderOf(state, office), office).ToHashSet();
+        var blows = news.UnheardBlows(state, people.HolderOf(state, office), office);
         var names = scenario.Details!.Governments.First(x => x.Id == asking.Government).ShipNames is not { Length: > 0 } list ? [] : state.Fleet.Built
             .Where(x => offices.GovernmentOf(new FleetId(x.Value.Fleet)) == asking.Government).OrderBy(x => x.Value.Day).ThenBy(x => x.Value.Station, StringComparer.Ordinal)
             .Zip(list).ToDictionary(x => x.First.Key, x => x.Second);
-        return [.. state.Fleet.Escorts.Keys.Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x)) == asking.Government && !unheard.Contains(x)).Select(x =>
+        return [.. NewsRules.Afloat(state, blows).Where(x => offices.GovernmentOf(state.Fleet.FleetOf(x)) == asking.Government && !unheard.Contains(x)).Select(x =>
             state.Fleet.Built.GetValueOrDefault(x) is var built ? new ShipReading(x, state.Fleet.FleetOf(x), state.Fleet.Speed(x), state.Fleet.Burn(x),
-                built?.Hull, built is null ? null : new StationId(built.Station), built?.Day, state.Fleet.ClassOf(x), names.GetValueOrDefault(x)) : null!)];
+                built?.Hull, built is null ? null : new StationId(built.Station), built?.Day, state.Fleet.ClassOf(x), names.GetValueOrDefault(x),
+                sea.MostHullPoints(state, x) is { } most ? blows.TryGetValue(x, out var blow) ? blow.Facts.HullBefore : state.Fleet.Damaged.GetValueOrDefault(x, most) : null, sea.MostHullPoints(state, x)) : null!)];
     }
 
     /// <summary>The project of a government, for its leader's office. Null for anyone else, and before it has begun.</summary>
@@ -436,7 +443,7 @@ public sealed class Campaign
     public IReadOnlyList<Candidate> Candidates(string office, string post) =>
         scenario.Details is { Fitness: { } weights } file && offices.Find(office) is { Kind: OfficeKind.Leader } leader
             && file.Posts.FirstOrDefault(x => x.Id == post) is { } wanted && offices.Find(post)!.Government == leader.Government
-            ? [.. file.Characters.Where(x => x.Abilities is not null && x.Government == leader.Government)
+            ? [.. file.Characters.Where(x => x.Abilities is not null && x.Government == leader.Government && !news.IsLostAsTold(state, x.Id, people.HolderOf(state, office), office))
                 .Select(x => (Officer: x, Fit: Duty.Fit(weights, wanted.Kind, x.Abilities!)))
                 .Select(x => new Candidate(x.Officer.Id, x.Officer.Abilities!, x.Fit, duty.Change(wanted.Kind, x.Fit), LoadingWith(wanted, duty.Change(wanted.Kind, x.Fit))))
                 .OrderByDescending(x => x.Fit).ThenBy(x => x.Officer, StringComparer.Ordinal)]
@@ -485,17 +492,24 @@ public sealed class Campaign
         switch (item)
         {
             case OrdersDue:
-                return rules.CarryOut(before, now);
+                // A fleet can go out into the waters of its own port, or leave some, in the minute of the order.
+                return rules.CarryOut(before, now) is var ordered && before.Waiting.Exists(x => x.Command is StayAt or RecallFleet) ? sea.LookLater(ordered, now, Phase.LateContact) : ordered;
+            case ContactDue:
+                // Whoever thinks of an order cannot know whom a ship will meet, nor how a battle ends that lasts now.
+                return isTrial ? before : sea.Meet(before, now);
+            case BattleDue { Battle: var battle }:
+                return isTrial ? before : sea.Advance(before, now, battle);
             case EscortDue { Escort: var staying } when before.Fleet.Escorts[staying].Voyage!.Arrives != now:
-                return stays.Pass(before, now, staying);
+                return sea.LookLater(stays.Pass(before, now, staying), now, Phase.Contact);
             case EscortDue { Escort: var escort }:
                 var docked = before.Fleet.Arrive(escort, now);
                 var station = docked.Escorts[escort].Station!.Value;
-                return rules.LeaveEnemies(people.Arrived(before with
+                // From the waters of her own port she comes in the minute in which she leaves them.
+                return sea.LookLater(rules.LeaveEnemies(people.Arrived(before with
                 {
                     Fleet = docked,
                     Log = before.Log.Add(new EscortArrived(now, escort, station))
-                }, now, [escort], station.Value, null), now, [escort]);
+                }, now, [escort], station.Value, null), now, [escort]), now, Phase.Contact);
             case ConvoyDue { Convoy: var convoy }:
                 var ended = before.Convoys.Voyages[convoy];
                 var (ships, port) = (ended.Escorts, before.Convoys.Plans[convoy].To);
@@ -527,13 +541,13 @@ public sealed class Campaign
                 return people.EndMinute(before, now);
             case DayDue:
                 var closed = supply.Close(before, now);
-                return isTrial ? closed : written.Try(war.Begin(closed, now), now);
+                return isTrial ? closed : war.Begin(closed, now) is var next && ReferenceEquals(next.Wars, closed.Wars) ? written.Try(next, now) : sea.LookLater(written.Try(next, now), now, Phase.LateContact);
             case CargoDue due:
                 return cargo.Arrive(before, now, due.Cargo);
             case ShipmentsDue:
                 return cargo.SendShipments(before, now);
             case NewsDue due:
-                return news.Deliver(before, due.Event);
+                return sea.Heard(news.Deliver(before, due.Event), due.Event);
             default:
                 throw new NotSupportedException(item.GetType().Name);
         }

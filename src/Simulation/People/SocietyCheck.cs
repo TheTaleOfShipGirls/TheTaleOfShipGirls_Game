@@ -7,7 +7,8 @@ internal sealed class SocietyCheck(ImmutableSortedDictionary<string, Character> 
     ImmutableSortedDictionary<string, Meeting> meetings)
 {
     /// <param name="isReference">Whether a text names an order that was given.</param>
-    public bool Fits(Society society, SimTime now, Predicate<string> isReference)
+    /// <param name="isLost">Whether a person was lost with her ship and the news of it have arrived.</param>
+    public bool Fits(Society society, SimTime now, Predicate<string> isReference, Predicate<string> isLost)
     {
         return meetings.Keys.All(society.Commitments.ContainsKey) && society.Commitments.Values.All(FitsScenario)
             && society.Letters.Values.All(FitsLetter)
@@ -18,7 +19,9 @@ internal sealed class SocietyCheck(ImmutableSortedDictionary<string, Character> 
 
         bool FitsScenario(Commitment x)
         {
-            if (x.Outcome is not (Outcome.Open or Outcome.Kept or Outcome.Missed) || (x.Outcome == Outcome.Open) != (x.Judgement is null)
+            // Nothing waits for someone who is lost.
+            if (isLost(x.To) ? x.Outcome == Outcome.Open : x.Outcome == Outcome.Lapsed) return false;
+            if (x.Outcome is not (Outcome.Open or Outcome.Kept or Outcome.Missed or Outcome.Lapsed) || (x.Outcome is Outcome.Open or Outcome.Lapsed) != (x.Judgement is null)
                 || (x.Outcome == Outcome.Missed && x.Due > now) || (x.Outcome != Outcome.Missed && (x.IsMakersFault || x.IsSettled))
                 || (x.Cause is not null && (!IsPerson(x.Cause.Person) || !isReference(x.Cause.Order)))) return false;
             if (x.After is null)
@@ -39,7 +42,8 @@ internal sealed class SocietyCheck(ImmutableSortedDictionary<string, Character> 
             && x.Answer switch
             {
                 // The pending deadline proves that an open letter is not overdue.
-                null => true,
+                null => !isLost(x.From),
+                LetterAnswer.Lapsed => isLost(x.From),
                 LetterAnswer.NoReply => x.ReplyBy <= now,
                 LetterAnswer.Explain => true,
                 LetterAnswer.Promise => society.Commitments.ContainsKey(Society.OfferFor(x.Commitment)),

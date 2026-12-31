@@ -16,7 +16,8 @@ public class YardTests
     private static readonly LayDownHull Escort = new(Home, "escort", new("fl-a"));
 
     internal static readonly EventKind[] OnlyWithAnEconomy =
-        [EventKind.ShortageBegan, EventKind.ShortageEnded, EventKind.HullLaidDown, EventKind.HullFinished, EventKind.ProjectBegun, EventKind.ProjectEnded, EventKind.CargoSailed, EventKind.CargoArrived, EventKind.WarBegan];
+        [EventKind.ShortageBegan, EventKind.ShortageEnded, EventKind.HullLaidDown, EventKind.HullFinished, EventKind.ProjectBegun, EventKind.ProjectEnded, EventKind.CargoSailed, EventKind.CargoArrived, EventKind.WarBegan,
+            EventKind.BattleBegan, EventKind.BattleEnded, EventKind.ShipReported, EventKind.ShipSunk, EventKind.GunsReported];
 
     /// <summary>The world of the supply tests with plate in the yard, hulls of three days and a project of five.</summary>
     internal static ScenarioV2 Building(ScenarioV2 file)

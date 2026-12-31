@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Maritime.Simulation.Battle;
 using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Intelligence;
@@ -13,6 +14,10 @@ internal abstract record CampaignEvent;
 internal sealed record OrdersDue : CampaignEvent;
 internal sealed record EscortDue(EscortId Escort) : CampaignEvent;
 internal sealed record ConvoyDue(ConvoyId Convoy) : CampaignEvent;
+/// <summary>A battle goes on for a minute, or ends in it.</summary>
+internal sealed record BattleDue(string Battle) : CampaignEvent;
+/// <summary>Enemies who are in one zone meet. Never saved, because a minute always ends.</summary>
+internal sealed record ContactDue : CampaignEvent;
 internal sealed record DisruptionDue(string Disruption) : CampaignEvent;
 internal sealed record PromiseDue(string Promise) : CampaignEvent;
 internal sealed record CommitmentDue(string Commitment) : CampaignEvent;
@@ -64,4 +69,8 @@ internal sealed record CampaignState(
     /// <summary>The dated orders of the scenario that were carried out.</summary>
     ImmutableSortedSet<string> Written,
     /// <summary>Those that have begun. Never saved, because the scenario and the clock say it.</summary>
-    Wars Wars);
+    Wars Wars,
+    /// <summary>Those that last. Null in a scenario without battles.</summary>
+    Engagements? Battles,
+    /// <summary>The hull points of guns ashore that a battle damaged, while an enemy is there. After that they are whole.</summary>
+    ImmutableSortedDictionary<StationId, long> Guns);

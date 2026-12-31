@@ -21,6 +21,9 @@ internal static class Outcome
         public bool There => After.HullPoints > 0 && Exit is null;
     }
 
+    /// <summary>Everything that a battle draws comes from this one.</summary>
+    public static string StreamOf(string battle) => $"battle.{battle}.hit";
+
     /// <summary>The minute of the result.</summary>
     public static SimTime Due(BattleRules rules, BattleRequest request) =>
         request.Start.Plus(Math.Min(rules.Minutes, request.LatestEnd.Minutes - request.Start.Minutes));
@@ -37,7 +40,7 @@ internal static class Outcome
 
     public static (IBattleDraws Draws, BattleAdvanced Result) Resolve(BattleRules rules, BattleRequest request, SimTime now, IBattleDraws draws)
     {
-        var stream = $"battle.{request.Id}.hit";
+        var stream = StreamOf(request.Id);
         int Draw()
         {
             (var value, draws) = draws.Draw(stream, DrawBound);

@@ -13,9 +13,24 @@ public sealed record SetFleetDelegation(FleetId Fleet, bool IsDelegated) : Comma
 public sealed record AnswerLetter(string Letter, LetterAnswer Answer) : Command;
 
 /// <summary>NoReply is the declared default. It is applied at the deadline and cannot be ordered.</summary>
-public enum LetterAnswer { NoReply, Explain, Promise }
+public enum LetterAnswer
+{
+    NoReply,
+    Explain,
+    Promise,
+    /// <summary>She who wrote it was lost before an answer. Nobody chose it.</summary>
+    Lapsed
+}
 public enum CommitmentKind { Meeting, Voyage }
-public enum Outcome { Open, Kept, PartlyKept, Missed }
+public enum Outcome
+{
+    Open,
+    Kept,
+    PartlyKept,
+    Missed,
+    /// <summary>She to whom it was made was lost before it fell due. Nobody judges it.</summary>
+    Lapsed
+}
 
 /// <summary>Compared with the start of the campaign. The number behind it is internal.</summary>
 public enum Standing { Cooler, Unchanged, Warmer }
@@ -97,7 +112,17 @@ public enum EventKind
     /// <summary>Her stay was ended by an order. Planned says when she is home.</summary>
     Recalled,
     /// <summary>Two governments are at war from this minute on: the subject, and the one it is against.</summary>
-    WarBegan
+    WarBegan,
+    /// <summary>Enemies have met in a sea zone. Each side has one of its own, with the classes that it sees.</summary>
+    BattleBegan,
+    /// <summary>How it ended, as far as this side can tell. With the classes of the enemy ships that it saw sink.</summary>
+    BattleEnded,
+    /// <summary>What a ship has left after a battle. Planned and Until are other ones than before if she sails home for it.</summary>
+    ShipReported,
+    /// <summary>A ship was sunk, and the officer aboard was lost with her.</summary>
+    ShipSunk,
+    /// <summary>What the guns of a station have left after a battle. With 0 they are silent.</summary>
+    GunsReported
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>
@@ -121,6 +146,8 @@ public static class Reasons
     public const string BothPresent = "BOTH_PRESENT";
     public const string SailedInConvoy = "SAILED_IN_CONVOY";
     public const string WarBegan = "WAR_BEGAN";
+    /// <summary>Whoever was there, and the offices of the fleets and stations that fought.</summary>
+    public const string InBattle = "IN_BATTLE";
     public const string NoOrder = "NO_ORDER";
     public const string AfterMeeting = "AFTER_MEETING";
     public const string Answered = "ANSWERED";
@@ -185,5 +212,15 @@ public sealed record EventFacts
     public string? Subject { get; init; }
     /// <summary>The other side of a war.</summary>
     public string? Against { get; init; }
+    /// <summary>The name of a battle, the same for both sides.</summary>
+    public string? Battle { get; init; }
+    /// <summary>The sea zone of a battle.</summary>
+    public string? Zone { get; init; }
+    /// <summary>How many enemy ships and guns of each class were seen.</summary>
+    public GoodAmounts? Enemies { get; init; }
+    /// <summary>What a ship or the guns of a station have left.</summary>
+    public long? HullPoints { get; init; }
+    /// <summary>What they had when the battle began.</summary>
+    public long? HullBefore { get; init; }
     public string? Outcome { get; init; }
 }
