@@ -359,6 +359,7 @@ public class DatedOrderTests
         Assert.Equal(Print(), StateCodec.Fingerprint(Scenario.From(World() with { Orders = [] })));
     }
 
+    private const string Stay = """{ "id": "or-1", "office": "leader:gov-b", "fromDay": 10, "effect": { "module": "Operations", "command": "stay", "values": { "fleet": "fl-b", "from": "st-b1", "waters": "st-a1", "days": "3" } } }""";
     private const string Good = """{ "id": "or-1", "office": "leader:gov-b", "fromDay": 10, "untilDay": 40, "effect": { "module": "Operations", "command": "move-fleet", "values": { "fleet": "fl-b", "from": "st-b1", "to": "st-a1" } } }""";
     private const string Cargo = """{ "id": "or-1", "office": "leader:gov-a", "fromDay": 1, "effect": { "module": "Economy", "command": "send-cargo", "values": { "from": "st-a1", "to": "st-a2", "good": "steel", "amount": "5" } } }""";
     private const string Hull = """{ "id": "or-1", "office": "leader:gov-a", "fromDay": 1, "effect": { "module": "Economy", "command": "lay-down", "values": { "station": "st-a1", "hull": "escort", "fleet": "fl-a" } } }""";
@@ -394,6 +395,13 @@ public class DatedOrderTests
     [InlineData(Good, "st-b1", "st-x")]
     [InlineData(Good, "st-a1", "st-x")]
     [InlineData(Good, "st-a1", "st-b1")]
+    [InlineData(Stay, "\"3\"", "\"0\"")]
+    [InlineData(Stay, "\"3\"", "\"366\"")]
+    [InlineData(Stay, "\"3\"", "\"three\"")]
+    [InlineData(Stay, ", \"days\": \"3\"", "")]
+    [InlineData(Stay, "fl-b", "fl-a")]
+    [InlineData(Stay, "st-b1", "st-x")]
+    [InlineData(Stay, "st-a1", "st-x")]
     [InlineData(Cargo, "\"5\"", "\"0\"")]
     [InlineData(Cargo, "\"5\"", "\"-5\"")]
     [InlineData(Cargo, "\"5\"", "\"five\"")]

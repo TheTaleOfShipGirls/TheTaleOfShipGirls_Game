@@ -17,6 +17,7 @@ public class ZoneEdgeTests
 {
     private static readonly StationId Second = new("st-a2");
     private static readonly FleetId Third = new("fl-e");
+    private static readonly StationId C = new("st-c1");
 
     private static ScenarioV2 InZone(ScenarioV2 file, string station, string zone) => file with { Stations = [.. file.Stations.Select(x => x.Id == station ? x with { Zone = zone } : x)] };
     private static ScenarioV2 Moved(ScenarioV2 file, string leader, string station) => file with { Characters = [.. file.Characters.Select(x => x.Id == leader ? x with { Station = station } : x)] };
@@ -411,6 +412,23 @@ public class ZoneEdgeTests
         }
     }
 
+    /// <summary>A commander at sea is in no port, so she sees nothing of a ship that was sunk before the news of it.</summary>
+    [Fact]
+    public void A_commander_at_sea_sees_no_loss()
+    {
+        var file = World(1440, false);
+        var (officer, guest) = file.Characters.Where(x => file.Escorts.Any(y => y.Fleet == "fl-e" && y.Id == x.Escort)).Select(x => (x.Id, x.Escort!)).First();
+        file = file with
+        {
+            Posts = [.. file.Posts.Select(x => x.Holder == officer ? x with { Holder = null } : x).Select(x => x.Id == "po-be" ? x with { Holder = officer } : x)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == guest ? x with { Station = "st-b2" } : x)]
+        };
+        var campaign = At(Give(At(Meet(file, Fatal(file)), Over), "po-be", new DispatchEscort(new(guest), P), Host), Over + 2);
+        Assert.Null(campaign.State.Fleet.Escorts[new(guest)].Station);
+        Assert.Contains(Lone, campaign.State.Fleet.Sunk);
+        Assert.Equal(150, campaign.Ships("po-be").Single(x => x.Id == Lone).HullPoints);
+    }
+
     /// <summary>A letter and a promise of an officer who is lost stay open on the leader's pages until the news of the loss.</summary>
     [Fact]
     public void The_desk_keeps_a_letter_open_until_the_news_of_a_loss()
@@ -488,6 +506,236 @@ public class ZoneEdgeTests
         var campaign = At(Meet(file, Fatal(file)), Over + 359);
         Assert.Contains(campaign.Candidates(Host, Port), x => x.Officer == "ch-b1");
         Assert.DoesNotContain(At(campaign, Over + 360).Candidates(Host, Port), x => x.Officer == "ch-b1");
+    }
+
+    // Who holds a zone
+
+    private static string? Holder(Campaign campaign, string zone = Zone) => campaign.State.Holders.GetValueOrDefault(zone);
+    private static ZoneReading Read(Campaign campaign, string office) => campaign.Zones(office).Single(x => x.Zone == Zone);
+
+    /// <summary>East wins, holds the zone while its ships stay, and loses it in the minute in which they leave. Each office reads of it in its time.</summary>
+    [Fact]
+    public void Who_wins_holds_the_zone_until_her_ships_leave()
+    {
+        var file = World();
+        for (var seed = 1ul; ; seed++)
+        {
+            Assert.InRange(seed, 1ul, 100ul);
+            // Nobody holds it: the guns fire, so west's escort alone does.
+            var campaign = At(Meet(file, seed), Over - 1);
+            Assert.Equal("gov-b", Holder(campaign));
+            At(campaign, Over);
+            if (Holder(campaign) != "gov-a") continue;
+            foreach (var office in new[] { East, Port }) Assert.Equal(("gov-a", (long?)Over), (Read(campaign, office).Holder, Read(campaign, office).Since?.Minutes));
+            foreach (var office in new[] { Leader, Host })
+            {
+                Assert.Equal("gov-b", office == Host ? Read(campaign, office).Holder : "gov-b");
+                Assert.NotEqual(Over, Read(campaign, office).Since?.Minutes);
+            }
+            Assert.All([Leader, Host], x => Assert.NotEqual("gov-a", Read(At(campaign, Over + 359), x).Holder));
+            Assert.All([Leader, Host], x => Assert.Equal("gov-a", Read(At(campaign, Over + 360), x).Holder));
+            Assert.Null(Read(campaign, "leader:gov-c").Since);
+            Assert.Empty(Told(campaign, "leader:gov-c", EventKind.ZoneHeld));
+            SaysTheSame(campaign, file);
+
+            // West's fleet, beaten in the waters of its own port, reads it too, wherever its ships are now.
+            Assert.All([West, "po-be"], x => Assert.Equal("gov-a", Read(campaign, x).Holder));
+
+            var leaves = campaign.State.Fleet.Escorts.Values.Max(x => x.Voyage?.Stay?.Leaves.Minutes ?? 0);
+            Assert.Equal("gov-a", Holder(At(campaign, leaves - 1)));
+            Assert.Null(Holder(At(campaign, leaves)));
+            Assert.Equal((null, (long?)leaves), (Read(campaign, Port).Holder, Read(campaign, Port).Since?.Minutes));
+            Assert.Equal("gov-a", Read(campaign, Host).Holder);
+            return;
+        }
+    }
+
+    /// <summary>The stations of a zone see an enemy who comes, with her classes, also without guns. The others hear nothing.</summary>
+    [Fact]
+    public void The_stations_of_a_zone_see_who_comes()
+    {
+        var campaign = At(Give(At(Start(World(hasGuns: false)), 299), East, new StayAt(Ours, A, P, 5)), Met);
+        var seen = Assert.Single(Told(campaign, Port, EventKind.EnemySeen));
+        Assert.Equal(("gov-b", "gov-a", Zone, Met), (seen.Facts.Subject, seen.Facts.Against, seen.Facts.Zone, seen.Time.Minutes));
+        Assert.Equal([("cruiser", 1L), ("escort", 1L)], seen.Facts.Enemies!.Amounts.Select(x => (x.Key, x.Value)));
+        Assert.Single(Told(campaign, "po-b2", EventKind.EnemySeen));
+        Assert.All(["po-a1", "po-c1", "leader:gov-c"], x => Assert.Empty(Told(campaign, x, EventKind.EnemySeen)));
+        Assert.Empty(Told(At(campaign, Met + 359), Host, EventKind.EnemySeen));
+        Assert.Single(Told(At(campaign, Met + 360), Host, EventKind.EnemySeen));
+        // Without a fight she holds it from the minute she comes.
+        Assert.Equal("gov-a", Holder(campaign));
+        // Nobody sees them come a second time.
+        Assert.Single(Told(At(campaign, 5 * Day), Port, EventKind.EnemySeen));
+    }
+
+    /// <summary>They lay there before, as neighbours. When the war begins, each sees the other once.</summary>
+    [Fact]
+    public void Whoever_lies_there_is_seen_when_the_war_begins()
+    {
+        var file = InZone(World(hasGuns: false, day: 4), "st-a1", Zone);
+        var campaign = At(Give(Give(At(Start(file), 1500), East, new StayAt(Ours, A, A, 9)), West, InPort(9)), (3 * Day) - 1);
+        Assert.Empty(Told(campaign, Port, EventKind.EnemySeen));
+        At(campaign, 3 * Day);
+        Assert.Equal(3 * Day, Assert.Single(Told(campaign, Port, EventKind.EnemySeen)).Time.Minutes);
+        Assert.Equal(3 * Day, Assert.Single(Told(campaign, "po-a1", EventKind.EnemySeen)).Time.Minutes);
+        Assert.Single(campaign.State.Battles!.Running);
+        SaysTheSame(campaign, file);
+    }
+
+    /// <summary>Two who are at peace with each other could hold it. The first to come does, and the other one after her.</summary>
+    [Fact]
+    public void The_first_to_come_holds_it_and_then_the_next()
+    {
+        var file = InZone(World(hasGuns: false), "st-c1", Zone);
+        var campaign = At(Give(At(Start(file), 1500), "po-cf", new StayAt(new("fl-c"), C, C, 2)), 1501);
+        Assert.Equal("gov-c", Holder(campaign));
+        Give(campaign, West, InPort(5));
+        Assert.Equal("gov-c", Holder(At(campaign, 2 * Day)));
+        var leaves = campaign.State.Fleet.Escorts.Where(x => x.Value.Voyage?.Stay?.Waters == C).Max(x => x.Value.Voyage!.Stay!.Leaves.Minutes);
+        Assert.Equal("gov-b", Holder(At(campaign, leaves)));
+        SaysTheSame(campaign, file);
+    }
+
+    /// <summary>What an office last heard of a zone is kept, however few days are.</summary>
+    [Fact]
+    public void The_last_news_of_a_holder_outlast_the_days_that_are_kept()
+    {
+        var file = World(hasGuns: false) with { HistoryDays = 1 };
+        var campaign = At(Give(At(Start(file), 299), East, new StayAt(Ours, A, P, 20)), 12 * Day);
+        Assert.All([East, Port, Host, Leader], x => Assert.Equal(("gov-a", (long?)Met), (Read(campaign, x).Holder, Read(campaign, x).Since?.Minutes)));
+        SaysTheSame(campaign, file);
+    }
+
+    /// <summary>A save cannot name a holder who could not be it.</summary>
+    [Theory]
+    [InlineData("gov-b")]
+    [InlineData("gov-c")]
+    [InlineData("gov-x")]
+    public void A_save_with_a_wrong_holder_is_refused(string holder)
+    {
+        var file = World(hasGuns: false);
+        var campaign = At(Give(At(Start(file), 299), East, new StayAt(Ours, A, P, 5)), Met);
+        var save = JsonNode.Parse(campaign.Save())!;
+        Assert.Equal("gov-a", save["state"]!["holders"]![0]!["government"]!.GetValue<string>());
+        save["state"]!["holders"]![0]!["government"] = holder;
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), Signed(save))).Message);
+    }
+
+    /// <summary>A written order sends a fleet out into the waters of its own port. It meets whoever is there in that minute, as by any other order.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_fleet_that_stays_at_home_by_date_meets_who_is_there(bool isEnemyThere)
+    {
+        var file = World(hasGuns: false) with { Orders = [new("or-out", Host, 4, new("Operations", "stay", new Dictionary<string, string> { ["fleet"] = "fl-b", ["from"] = "st-b1", ["waters"] = "st-b1", ["days"] = "5" }))] };
+        var campaign = At(Start(file), 299);
+        if (isEnemyThere) Give(campaign, East, new StayAt(Ours, A, P, 9));
+        At(campaign, 4 * Day);
+        Assert.NotNull(campaign.State.Fleet.Escorts[Lone].Voyage?.Stay);
+        Assert.Equal(isEnemyThere ? 1 : 0, campaign.State.Battles!.Running.Count);
+        Assert.Equal(isEnemyThere ? "gov-a" : "gov-b", Holder(campaign));
+        SaysTheSame(campaign, file);
+    }
+
+    /// <summary>A fleet in the waters of its own port is in port in the minute in which it goes. It reads as everybody else that nobody holds the zone.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_fleet_that_comes_home_reads_that_it_lost_the_zone(bool isRecalled)
+    {
+        var campaign = At(Give(At(Start(World(hasGuns: false)), 1500), West, InPort(1)), 1501);
+        Assert.Equal("gov-b", Read(campaign, West).Holder);
+        var over = isRecalled ? 1602 : campaign.State.Fleet.Escorts[Lone].Voyage!.Stay!.Leaves.Minutes;
+        At(campaign, over - 1);
+        if (isRecalled) Give(campaign, West, new RecallFleet(Theirs, P));
+        At(campaign, over);
+        Assert.Null(Holder(campaign));
+        Assert.All([West, Port], x => Assert.Equal((null, (long?)over), (Read(campaign, x).Holder, Read(campaign, x).Since?.Minutes)));
+        Assert.Equal("gov-b", Read(At(campaign, over + 359), Host).Holder);
+        Assert.Null(Read(At(campaign, over + 360), Host).Holder);
+    }
+
+    /// <summary>Whoever goes out before the eyes of an enemy's station is seen once, and so is one who comes in a minute in which someone else goes out.</summary>
+    [Fact]
+    public void Nobody_is_overlooked_or_seen_twice()
+    {
+        var file = InZone(World(hasGuns: false), "st-a1", Zone);
+        var campaign = At(Give(At(Start(file), 1500), West, InPort(9)), 1501);
+        Assert.Equal(1501, Assert.Single(Told(campaign, "po-a1", EventKind.EnemySeen)).Time.Minutes);
+        Assert.Single(Told(At(campaign, 3000), "po-a1", EventKind.EnemySeen));
+
+        campaign = At(Give(At(Start(World(hasGuns: false)), 299), East, new StayAt(Ours, A, P, 5)), Met - 1);
+        At(Give(campaign, "po-cf", new StayAt(new("fl-c"), C, C, 2), "leader:gov-c"), Met);
+        Assert.Single(Told(campaign, Port, EventKind.EnemySeen));
+    }
+
+    /// <summary>A government that is at war with nobody there and has no station there holds nothing, however long its ships stay.</summary>
+    [Fact]
+    public void Whoever_has_no_interest_holds_nothing()
+    {
+        var campaign = At(Give(At(Start(World(hasGuns: false)), 1500), "po-cf", new StayAt(new("fl-c"), C, P, 9), "leader:gov-c"), 5 * Day);
+        Assert.Contains(campaign.State.Fleet.Escorts.Values, x => x.Voyage?.Stay is { } stay && stay.Waters == P && stay.There < campaign.Now);
+        Assert.Null(Holder(campaign));
+        Assert.Null(Read(campaign, Port).Since);
+    }
+
+    /// <summary>When the war begins the zone goes to who came first, also if the other one is before her in the alphabet.</summary>
+    [Fact]
+    public void The_first_to_come_holds_it_when_the_war_begins()
+    {
+        var file = InZone(World(hasGuns: false), "st-c1", Zone);
+        var campaign = At(Give(At(Start(file), 99), "po-cf", new StayAt(new("fl-c"), C, C, 9), "leader:gov-c"), 299);
+        At(Give(campaign, West, InPort(9)), Day - 1);
+        Assert.Null(Holder(campaign));
+        Assert.Equal("gov-c", Holder(At(campaign, Day)));
+    }
+
+    /// <summary>The holder keeps the zone although the ships that came first are gone and the other one has been there longer than those that are left.</summary>
+    [Fact]
+    public void The_holder_keeps_it_before_one_who_came_earlier()
+    {
+        var file = InZone(World(hasGuns: false), "st-c1", Zone);
+        var ships = file.Escorts.Where(x => x.Fleet == "fl-c" && x.Station == "st-c1").Select(x => x.Id).ToList();
+        file = file with
+        {
+            Fleets = [.. file.Fleets, new("fl-c2", "gov-c")],
+            Posts = [.. file.Posts, new("po-cf2", Post.FleetKind, "fl-c2", null)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == ships[0] ? x with { Fleet = "fl-c2" } : x)]
+        };
+        const string Third = "leader:gov-c";
+        var campaign = At(Give(At(Start(file), 1500), "po-cf2", new StayAt(new("fl-c2"), C, C, 2), Third), 1600);
+        At(Give(campaign, West, InPort(20)), 1700);
+        At(Give(campaign, "po-cf", new StayAt(new("fl-c"), C, C, 20), Third), 6 * Day);
+        Assert.Null(campaign.State.Fleet.Escorts[new(ships[0])].Voyage);
+        Assert.Equal("gov-c", Holder(campaign));
+        SaysTheSame(campaign, file);
+    }
+
+    /// <summary>While a battle lasts, only a government that could have held the zone can stand in a save.</summary>
+    [Fact]
+    public void A_save_with_a_stranger_as_holder_in_a_battle_is_refused()
+    {
+        var file = World();
+        var campaign = Meet(file);
+        Assert.Single(campaign.State.Battles!.Running);
+        var save = JsonNode.Parse(campaign.Save())!;
+        save["state"]!["holders"]![0]!["government"] = "gov-c";
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), Signed(save))).Message);
+    }
+
+    /// <summary>The news of a zone name the zone, or a question about it could not be answered.</summary>
+    [Theory]
+    [InlineData(false, "zone")]
+    [InlineData(true, "zone")]
+    [InlineData(true, "enemies")]
+    public void A_save_with_news_of_no_zone_is_refused(bool isSeen, string fact)
+    {
+        var file = World(hasGuns: false);
+        var campaign = At(Give(At(Start(file), 299), East, new StayAt(Ours, A, P, 5)), Met);
+        var save = JsonNode.Parse(campaign.Save())!;
+        var told = save["state"]!["events"]!.AsArray().Select(x => x!["facts"]!.AsObject()).First(x => x.ContainsKey("zone") && x.ContainsKey("enemies") == isSeen);
+        Assert.True(told.Remove(fact));
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), Signed(save))).Message);
     }
 
     // Saves and pages

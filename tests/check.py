@@ -37,7 +37,7 @@ def state_contract():
     return {field.strip("`"): {STATE_TYPES[name] for name in ([types] if types in STATE_TYPES else types.split(" or "))} for field, types, _ in rows}
 
 
-def fields_of(value, path="", keyed=("places", "fuel", "reports")):
+def fields_of(value, path="", keyed=("places", "fuel", "hullPoints", "guns", "zones", "reports")):
     if isinstance(value, dict):
         for key, item in value.items():
             yield from fields_of(item, f"{path}{{}}" if path in keyed else f"{path}.{key}".lstrip("."))
@@ -506,7 +506,29 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     open_letter = Path(directory) / "open-letter.json"
     script = json.loads((root / "samples/convoy-interrupted.json").read_text())
     open_letter.write_text(json.dumps(script | {"orders": script["orders"][:2], "untilMinute": 17500}))
-    for scenario, orders in [(convoy_path, root / "samples/convoy-interrupted.json"), (convoy_path, root / "samples/convoy-default.json"),
+    # Two governments at war, with invented figures. Ships are damaged and sunk, guns are hit, one zone is held, and one battle lasts at the end.
+    war = json.loads((root / "samples/supply.json").read_text())
+    waters = {"st-a1": "zone-a", "st-a2": "zone-a", "st-b1": "zone-b", "st-b2": "zone-c", "st-c1": "zone-d", "st-c2": "zone-d"}
+    for station in war["stations"]:
+        station["zone"] = waters[station["id"]]
+    for ship in war["escorts"]:
+        ship["class"] = "escort"
+    for place in war["economy"]["plan"]["classes"]:
+        place["opening"]["fuel"], place["full"]["fuel"] = 3000, 6000
+    gun = {"type": "gun", "targetLayer": "surface", "mostRange": 14000, "reload": 1, "base": 250, "falloff": 170, "damage": 40, "penetrationNear": 50, "penetrationFar": 25, "critical": 10}
+    war |= {"wars": [{"sides": ["gov-a", "gov-b"], "day": 2}], "battle": {
+        "rules": {"version": 1, "minutes": 45, "aircraftFire": 700, "aircraftLayers": ["surface"], "luckLeast": 800, "luckMost": 1200, "lossMost": 90, "lossEven": 50},
+        "latestEndMinutes": 1440, "area": {"width": 60000, "height": 40000}, "weapons": {"gun": gun},
+        "classes": {"escort": {"kind": "escort", "class": "escort", "layer": "surface", "hullPoints": 150, "weapons": {"gun": 60}}},
+        "guns": {"stationClasses": ["yard"], "kind": "battery", "class": "battery", "layer": "surface", "hullPoints": 200, "weapons": {"gun": 60}}}}
+    at_war = Path(directory) / "war.json"
+    at_war.write_text(json.dumps(war))
+    fights = [{"atMinute": 299, "issuer": "po-af", "fleet": "fl-a", "station": "st-a1", "waters": "st-b1", "days": 9},
+              {"atMinute": 2999, "issuer": "po-bf", "fleet": "fl-b", "station": "st-b1", "waters": "st-b1", "days": 9}]
+    fighting, fought = Path(directory) / "fighting.json", Path(directory) / "fought.json"
+    fighting.write_text(json.dumps({"seed": 1, "untilMinute": 3000, "orders": fights}))
+    fought.write_text(json.dumps({"seed": 1, "untilMinute": 3045, "orders": fights}))
+    for scenario, orders in [(at_war, fighting), (at_war, fought), (convoy_path, root / "samples/convoy-interrupted.json"), (convoy_path, root / "samples/convoy-default.json"),
                              (convoy_path, open_letter), (two_delays, silent), (convoy_path, kept), (convoy_path, alone), (convoy_path, met), (brief, root / "samples/convoy-on-time.json"), (mixed, path), (root / "samples/supply.json", supplied), (root / "samples/harbor.json", root / "samples/voyage.json")]:
         ran = subprocess.run(["dotnet", host, "--fixture", "replay", scenario, orders, "--state"], capture_output=True, text=True, encoding="utf-8", timeout=15)
         assert ran.returncode == 0, ran
@@ -524,6 +546,11 @@ CHECKSUM 334c31a8847dd1ff56ceeb3ddb56a0ac1c25d800314c4ff127d4436df3855aa8 at min
     assert [x["outcome"] for x in offer] == ["KEPT"], offer
     assert [(x["outcome"], x["supplied"]) for x in states[alone]["promises"]] == [("PARTLY_KEPT", 1)] and len(states[alone]["arrivals"]) == 2, states[alone]["promises"]
     assert [(x["outcome"], x["supplied"]) for x in states[met]["promises"]] == [("OPEN", 0)] and len(states[met]["arrivals"]) == 2, states[met]["promises"]
+    # The first battle silenced the guns and left the zone to those who came. While the second lasts they still hold it.
+    during, after_it = states[fighting], states[fought]
+    assert (during["guns"], during["zones"], during["sunk"]) == ({"st-b1": 0}, {"zone-b": "gov-a"}, []), during
+    assert during["battles"] == [{"zone": "zone-b", "since": 3000, "one": "gov-a", "other": "gov-b"}], during["battles"]
+    assert after_it["battles"] == [] and after_it["sunk"] == ["sh-a5"] and not {*after_it["sunk"]} & {*after_it["places"], *after_it["hullPoints"]}, after_it
     # Two goods of the sample with an economy, counted by hand. The yard makes 16 supplies a day and uses 11, and the port uses 3 of its fuel.
     stocks = {(x["station"], x["good"]): x["amount"] for x in states[supplied]["stocks"]}
     assert (stocks["st-a1", "supplies"], stocks["st-a2", "fuel"], len(stocks)) == (120 + 13 * 5, 120 - 13 * 3, 30), stocks

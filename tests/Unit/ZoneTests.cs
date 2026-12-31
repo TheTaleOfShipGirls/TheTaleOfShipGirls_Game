@@ -181,6 +181,38 @@ public class ZoneTests
     internal static ulong Fatal(ScenarioV2 file) => Enumerable.Range(1, 400).Select(x => (ulong)x).First(seed => At(Meet(file, seed), Over).State.Fleet.Sunk.Contains(Lone));
 
     [Fact]
+    public void W11_the_other_side_comes()
+    {
+        var file = World();
+        var comes = file with { Orders = [new("or-come", Leader, 3, new("Operations", "stay", new Dictionary<string, string> { ["fleet"] = "fl-a", ["from"] = "st-a1", ["waters"] = "st-b1", ["days"] = "5" }))] };
+        string Read(ScenarioV2 world, long minute)
+        {
+            var campaign = At(Start(world), minute);
+            return string.Join('\n', new[] { Host, West, Port }.SelectMany(x => campaign.Reports(x).Select(y => y.ToString()).Concat(campaign.Ships(x).Select(y => y.ToString())).Concat(campaign.Zones(x).Select(y => $"{y.Zone} {y.Holder} {y.Since}")).Concat(campaign.Alerts(x, 30).Select(y => y.ToString()))
+                .Concat(campaign.Forecast(new Order(x, campaign.NextNumber(x), x == Port ? new SetFuelReserve(P, 5) : InPort()) { InstructedBy = x == Host ? null : Host }).Select(y => y.ToString()))));
+        }
+        foreach (var minute in new[] { 1500, 3000, (3 * Day) - 1 }) Assert.Equal(Read(file, minute), Read(comes, minute));
+
+        // Nobody has admitted it, and west has ships in those waters.
+        var campaign = At(Give(At(Start(comes), 99), West, InPort(9)), (3 * Day) - 1);
+        Assert.Empty(Sailed(campaign));
+        Assert.Equal([3 * Day, 3 * Day], Sailed(At(campaign, 3 * Day)));
+        var there = campaign.State.Fleet.Escorts[Cruiser].Voyage!.Stay!.There.Minutes;
+        // She is on her way, and nobody of west has heard a word of it.
+        foreach (var minute in new[] { 3 * Day, (3 * Day) + 400, there - 1 }) Assert.Equal(Read(file, minute), Read(comes, minute));
+        Assert.Empty(At(campaign, there - 1).State.Battles!.Running);
+        Assert.Single(At(campaign, there).State.Battles!.Running);
+        SaysTheSame(campaign, comes);
+        Assert.Equal([3 * Day, 3 * Day], Sailed(At(campaign, 20 * Day)));
+
+        // She could never come back to an enemy's port.
+        file = file with { Orders = [new("or-come", Leader, 3, new("Operations", "stay", new Dictionary<string, string> { ["fleet"] = "fl-a", ["from"] = "st-b1", ["waters"] = "st-b1", ["days"] = "5" }))] };
+        Assert.Equal("ORDERS", Assert.Throws<InvalidDataException>(() => Start(file)).Message);
+
+        static long[] Sailed(Campaign campaign) => [.. campaign.State.Log.OfType<EscortDeparted>().Where(x => x.Escort == Cruiser || x.Escort == Escort).Select(x => x.Time.Minutes)];
+    }
+
+    [Fact]
     public void W5_an_officer_is_lost_with_her_ship()
     {
         var file = World();

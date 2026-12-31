@@ -254,6 +254,12 @@ public sealed record AccessReading(string Government, bool AdmitsOurs, bool Admi
 /// <param name="SinceDay">The first day of the war, as the clock shows it.</param>
 public sealed record EnemyReading(string Government, long SinceDay);
 
+/// <summary>A sea zone, for all that an office has heard.</summary>
+/// <param name="Stations">Whoever holds them.</param>
+/// <param name="Holder">Null if nobody holds it, and if the office has heard nothing.</param>
+/// <param name="Since">When that came to be. Null if the office has never heard who holds it: then it is not known.</param>
+public sealed record ZoneReading(string Zone, IReadOnlyList<StationId> Stations, string? Holder, SimTime? Since);
+
 /// <summary>The way that a voyage takes from one station to another.</summary>
 /// <param name="Past">The stations between, in their order. Empty for a direct route.</param>
 public sealed record WayReading(IReadOnlyList<StationId> Past, int Miles);

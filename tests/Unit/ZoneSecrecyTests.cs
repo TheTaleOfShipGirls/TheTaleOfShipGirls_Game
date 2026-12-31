@@ -53,7 +53,7 @@ public class ZoneSecrecyTests
             {
                 // A forecast leaves out whoever sailed unheard, battle or not. She can do that once the leader knows that she was called back.
                 var isLeftOut = Told(met, Leader, EventKind.Recalled).Count > 0;
-                var (one, two) = (Seen(alone, isLeftOut), Seen(met, isLeftOut));
+                var (one, two) = (Seen(alone, isLeftOut, delay), Seen(met, isLeftOut, delay));
                 Assert.True(one == two, $"seed {seed}, minute {met.Now.Minutes}\n{Difference(one, two)}\n{given}");
                 compared++;
                 if (met.State.Battles!.Running.IsEmpty)
@@ -106,11 +106,13 @@ public class ZoneSecrecyTests
     };
 
     /// <summary>The numbers of orders count on in one world only.</summary>
-    private static string Text(IEnumerable<Report> reports) => Regex.Replace(string.Join('\n', reports.Select(Describe.Report)), @"order \d+", "order");
+    private static string Text(IEnumerable<Report> reports) => Regex.Replace(string.Join('\n', reports.Select(Describe.Report)), @"order \d+|(?m:^\d+\.)", "order");
 
-    private static string Seen(Campaign campaign, bool isLeftOut)
+    private static string Seen(Campaign campaign, bool isLeftOut, int delay)
     {
-        var text = new StringBuilder(Text(campaign.Reports(Leader))).AppendLine();
+        // An enemy who lay in the zone before the battle is no secret any more once that news has come.
+        bool IsOldNews(Report x) => x.Kind is EventKind.EnemySeen or EventKind.ZoneHeld && x.Time.Minutes + delay <= campaign.Now.Minutes;
+        var text = new StringBuilder(Text(campaign.Reports(Leader).Where(x => !IsOldNews(x)))).AppendLine();
         foreach (var from in new[] { A, Other })
         {
             text.AppendLine($"moves {from} {string.Join(' ', campaign.Moves(Leader, Ours, from)!.Ships)}");

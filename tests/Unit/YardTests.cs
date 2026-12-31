@@ -17,7 +17,8 @@ public class YardTests
 
     internal static readonly EventKind[] OnlyWithAnEconomy =
         [EventKind.ShortageBegan, EventKind.ShortageEnded, EventKind.HullLaidDown, EventKind.HullFinished, EventKind.ProjectBegun, EventKind.ProjectEnded, EventKind.CargoSailed, EventKind.CargoArrived, EventKind.WarBegan,
-            EventKind.BattleBegan, EventKind.BattleEnded, EventKind.ShipReported, EventKind.ShipSunk, EventKind.GunsReported];
+            EventKind.BattleBegan, EventKind.BattleEnded, EventKind.ShipReported, EventKind.ShipSunk, EventKind.GunsReported,
+            EventKind.EnemySeen, EventKind.ZoneHeld];
 
     /// <summary>The world of the supply tests with plate in the yard, hulls of three days and a project of five.</summary>
     internal static ScenarioV2 Building(ScenarioV2 file)

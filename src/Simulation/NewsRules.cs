@@ -240,7 +240,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         }, unknown);
     }
 
-    private static bool IsOfBattle(EventKind kind) => kind is EventKind.BattleBegan or EventKind.BattleEnded or EventKind.ShipReported or EventKind.ShipSunk or EventKind.GunsReported;
+    private static bool IsOfBattle(EventKind kind) => kind is EventKind.BattleBegan or EventKind.BattleEnded or EventKind.ShipReported or EventKind.ShipSunk or EventKind.GunsReported or EventKind.EnemySeen or EventKind.ZoneHeld;
 
     /// <summary>
     /// For each ship the first report of a battle that is still news to come: neither this person nor an office of hers has read of it, or that

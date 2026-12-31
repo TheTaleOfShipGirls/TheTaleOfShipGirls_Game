@@ -17,7 +17,8 @@ internal sealed record ConvoyDue(ConvoyId Convoy) : CampaignEvent;
 /// <summary>A battle goes on for a minute, or ends in it.</summary>
 internal sealed record BattleDue(string Battle) : CampaignEvent;
 /// <summary>Enemies who are in one zone meet. Never saved, because a minute always ends.</summary>
-internal sealed record ContactDue : CampaignEvent;
+/// <param name="IsLate">After the orders of the minute, and not before them.</param>
+internal sealed record ContactDue(bool IsLate) : CampaignEvent;
 internal sealed record DisruptionDue(string Disruption) : CampaignEvent;
 internal sealed record PromiseDue(string Promise) : CampaignEvent;
 internal sealed record CommitmentDue(string Commitment) : CampaignEvent;
@@ -73,4 +74,6 @@ internal sealed record CampaignState(
     /// <summary>Those that last. Null in a scenario without battles.</summary>
     Engagements? Battles,
     /// <summary>The hull points of guns ashore that a battle damaged, while an enemy is there. After that they are whole.</summary>
-    ImmutableSortedDictionary<StationId, long> Guns);
+    ImmutableSortedDictionary<StationId, long> Guns,
+    /// <summary>Which government holds a sea zone. One that nobody holds is not here.</summary>
+    ImmutableSortedDictionary<string, string> Holders);

@@ -41,7 +41,7 @@ Identifiers are permanent, unique across the whole file and 1 to 64 characters o
 | `historyDays` | Optional. Whole days of the record kept before today, 1 to 3650, and 30 without it. Older days are cut, and sooner if there are more than 30,000 records. See the [decision](../docs/adr/0010-how-history-stays-bounded.md) |
 | `economy` | Optional. Stations make and use goods each day, see below. Without it stations have fuel only, and nothing refills it |
 | `agreements` | Optional. `host` and `guest`, two governments: the warships of the guest may use all stations of the host. It works one way, and each pair stands once. Without it no government admits the warships of another. Cargo needs none. See the [decision](../docs/adr/0015-warships-in-foreign-ports.md) |
-| `orders` | Optional, and only with an economy. `id`, `office` (a leader's, like `leader:gov-b`), `fromDay`, `untilDay` (optional) and `effect` with `module`, `command` and `values`, which are all texts. After each of these days closes the leader orders it, until it was carried out once. Commands: `Operations` `move-fleet` (`fleet`, `from`, `to`), `Government` `admit` (`guest`), `Economy` `send-cargo` and `set-shipment` (`from`, `to`, `good`, `amount`) and `lay-down` (`station`, `hull`, `fleet`). One that could never be carried out is refused with `ORDERS`. See [the plan](../docs/plans/dated-orders.md) |
+| `orders` | Optional, and only with an economy. `id`, `office` (a leader's, like `leader:gov-b`), `fromDay`, `untilDay` (optional) and `effect` with `module`, `command` and `values`, which are all texts. After each of these days closes the leader orders it, until it was carried out once. Commands: `Operations` `move-fleet` (`fleet`, `from`, `to`) and `stay` (`fleet`, `from`, `waters`, `days`: 1 to 365), `Government` `admit` (`guest`), `Economy` `send-cargo` and `set-shipment` (`from`, `to`, `good`, `amount`) and `lay-down` (`station`, `hull`, `fleet`). One that could never be carried out is refused with `ORDERS`. See [the plan](../docs/plans/dated-orders.md) |
 | `wars` | Optional, and only with an economy. `sides`, two governments, and `day`, from 2. From the first minute of that day on they are at war, and it does not end. No cargo leaves one for the other, neither uses the stations of the other, and agreements between them end. Each pair stands once. Every station then needs a `zone`, every ship a `class`, every class of hull that becomes a ship a `battle`, and no leader may be aboard a ship. Enemies fight only with `battle`. See [the plan](../docs/plans/war.md) |
 | `zone` of a station | The sea zone of its waters. Required with a war, optional without. Not blank, no outer spaces, line breaks or control characters. Enemies who stay in the waters of one zone meet, also at two stations |
 | `class` of an escort | What the ship is in a battle: a key of `battle.classes` if there is `battle`, and else any name. As for `zone` |
@@ -230,6 +230,14 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `orders[].minute` | number | When it acted, was replaced or was refused |
 | `orders[].result` | text | `CARRIED_OUT`, `REPLACED` or the reason of a refusal from the list above |
 | `orders[].order` | text | Can change. What was ordered, in words |
+| `hullPoints{}` | number | For every damaged ship what she has left. A ship that is not listed is whole or sunk |
+| `sunk[]` | text | The ships that were sunk. They are not in `places` any more |
+| `guns{}` | number | For every station whose guns ashore are damaged what they have left, and 0 if they are silent. They are whole again when no enemy is in their zone |
+| `battles[].zone` | text | One entry for each battle that lasts now |
+| `battles[].since` | number | The minute it began |
+| `battles[].one` | text | A government that fights |
+| `battles[].other` | text | The other one |
+| `zones{}` | text | For every sea zone that is held the government that holds it. A zone that nobody holds is left out |
 | `trust[].from` | text | Can change, like all of `trust`: the numbers are provisional. A pair at its first value is left out |
 | `trust[].to` | text | Can change |
 | `trust[].value` | number | Can change. 0 to 100, 50 at the start |

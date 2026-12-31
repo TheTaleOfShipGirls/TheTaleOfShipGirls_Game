@@ -28,6 +28,7 @@ Status: built, 2026-12-30. The decision is [ADR-0017](../adr/0017-orders-that-ar
 | `module` | `command` | Values |
 | --- | --- | --- |
 | Operations | `move-fleet` | `fleet`, `from`, `to` |
+| Operations | `stay` | `fleet`, `from`, `waters`, `days` |
 | Government | `admit` | `guest` |
 | Economy | `send-cargo` | `from`, `to`, `good`, `amount` |
 | Economy | `set-shipment` | `from`, `to`, `good`, `amount` |
