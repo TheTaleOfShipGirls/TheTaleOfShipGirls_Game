@@ -206,6 +206,28 @@ public class ZoneEdgeTests
         Assert.Empty(campaign.Moves(West, Theirs, P)!.Ships);
     }
 
+    /// <summary>By her orders she is home in time for a meeting. A battle on her last day makes her late, and nobody is blamed.</summary>
+    [Fact]
+    public void Nobody_is_blamed_for_a_meeting_missed_after_a_battle()
+    {
+        var plain = InZone(Moved(World(0, false), "ch-b0", "st-b1"), "st-b2", Zone);
+        var voyage = Off(plain).State.Fleet.Escorts[Lone].Voyage!;
+        var (leaves, home) = (voyage.Stay!.Leaves.Minutes, voyage.Arrives.Minutes);
+        var file = Meeting(plain, "st-b1", (int)home + 5, "ch-b0", "ch-b1");
+        for (var seed = 1ul; ; seed++)
+        {
+            Assert.InRange(seed, 1ul, 100ul);
+            var campaign = At(Give(At(Off(file, seed), leaves - 30 - 2400 - 1), East, new StayAt(Ours, A, P, 5)), leaves + 15);
+            if (campaign.State.Fleet.Sunk.Contains(Lone)) continue;
+            Assert.Equal(home + 15, campaign.State.Fleet.Escorts[Lone].Voyage!.Arrives.Minutes);
+            var meeting = Assert.Single(At(campaign, home + 5).State.Society.Commitments.Values, x => x.Id == "me-1");
+            Assert.Equal((Outcome.Missed, false), (meeting.Outcome, meeting.IsMakersFault));
+            return;
+        }
+
+        static Campaign Off(ScenarioV2 file, ulong seed = 7) => At(Give(Start(file, seed), West, new StayAt(Theirs, P, Q, 5), Host), 1);
+    }
+
     // Before the news
 
     /// <summary>
@@ -320,6 +342,93 @@ public class ZoneEdgeTests
         }
     }
 
+    /// <summary>She survives a battle and sails again by the leader's own order. The leader reads of that at once, and of what the ship has left with the news.</summary>
+    [Fact]
+    public void An_order_to_sail_again_does_not_tell_of_her_hull()
+    {
+        var file = Moved(World(hasGuns: false), "ch-b0", "st-b2");
+        for (var seed = 1ul; ; seed++)
+        {
+            Assert.InRange(seed, 1ul, 100ul);
+            var campaign = At(Meet(file, seed), Over);
+            if (campaign.State.Fleet.Sunk.Contains(Lone) || campaign.State.Fleet.Escorts[Lone].Station != P) continue;
+            var left = campaign.State.Fleet.Damaged[Lone];
+            At(Give(campaign, West, new MoveFleet(Theirs, P, Q), Host), Over + 1);
+            Assert.Contains(Told(campaign, Host, EventKind.Departed), x => x.Time.Minutes == Over + 1);
+            long? Read() => campaign.Ships(Host).Single(x => x.Id == Lone).HullPoints;
+            Assert.Equal(150, Read());
+            // Her stay is over, for the leader too.
+            Assert.Equal(OrderCodes.NotStaying, Asked(campaign, new RecallFleet(Theirs, P), West, Host));
+            Assert.Equal(150, At(campaign, Over + 359) is var _ ? Read() : null);
+            Assert.Equal(left, At(campaign, Over + 360) is var _ ? Read() : null);
+            return;
+        }
+    }
+
+    /// <summary>The leader has heard that the battle began and not how it ended: for all she knows her ship still fights.</summary>
+    [Fact]
+    public void A_battle_heard_to_begin_lasts_until_its_end_is_heard()
+    {
+        var file = Moved(World(hasGuns: false), "ch-b0", "st-b2");
+        for (var seed = 1ul; ; seed++)
+        {
+            Assert.InRange(seed, 1ul, 100ul);
+            var campaign = At(Meet(file, seed), Met + 359);
+            if (campaign.State.Fleet.Sunk.Contains(Lone)) continue;
+            string? Recall() => Asked(campaign, new RecallFleet(Theirs, P), West, Host);
+            Assert.Null(Recall());
+            Assert.Equal(OrderCodes.InBattle, At(campaign, Met + 360) is var _ ? Recall() : null);
+            Assert.Equal(OrderCodes.InBattle, At(campaign, Over + 359) is var _ ? Recall() : null);
+            Assert.Equal(OrderCodes.NotStaying, At(campaign, Over + 360) is var _ ? Recall() : null);
+            return;
+        }
+    }
+
+    /// <summary>The commander of another fleet comes into the port where a beaten ship has lain for a while, before the news of the battle.</summary>
+    [Fact]
+    public void Whoever_comes_to_her_port_sees_her_hull()
+    {
+        var file = World(1440, false);
+        var (officer, guest) = file.Characters.Where(x => file.Escorts.Any(y => y.Fleet == "fl-e" && y.Id == x.Escort)).Select(x => (x.Id, x.Escort!)).First();
+        file = file with
+        {
+            Posts = [.. file.Posts.Select(x => x.Holder == officer ? x with { Holder = null } : x).Select(x => x.Id == "po-be" ? x with { Holder = officer } : x)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == guest ? x with { Station = "st-b2" } : x)]
+        };
+        for (var seed = 1ul; ; seed++)
+        {
+            Assert.InRange(seed, 1ul, 100ul);
+            var campaign = At(Meet(file, seed), Over);
+            if (campaign.State.Fleet.Sunk.Contains(Lone)) continue;
+            long? Read() => campaign.Ships("po-be").Single(x => x.Id == Lone).HullPoints;
+            Assert.Equal(150, Read());
+            // She sails after the ship has docked, so she never saw her arrive.
+            campaign = Give(campaign, "po-be", new DispatchEscort(new(guest), P), Host);
+            while (campaign.State.Fleet.Escorts[new(guest)].Station != P) At(campaign, campaign.Now.Minutes + 1);
+            Assert.InRange(campaign.Now.Minutes, Over + 2, Over + 1439);
+            Assert.Equal(campaign.State.Fleet.Damaged[Lone], Read());
+            return;
+        }
+    }
+
+    /// <summary>A letter and a promise of an officer who is lost stay open on the leader's pages until the news of the loss.</summary>
+    [Fact]
+    public void The_desk_keeps_a_letter_open_until_the_news_of_a_loss()
+    {
+        var file = Saved();
+        var campaign = Busy();
+        var lost = campaign.State.Events.All.Single(x => x.Kind == EventKind.ShipSunk).Time.Minutes;
+        foreach (var (minute, isTold) in new[] { (lost + 359, false), (lost + 360, true) })
+        {
+            if (campaign.Now.Minutes > minute) continue;
+            At(campaign, minute);
+            var facts = new LeaderFacts(campaign, new(Scenario.From(file), default, "gov-b", 0, "", 0, 0));
+            var letter = Assert.Single(facts.Letters);
+            Assert.Equal(isTold ? LetterAnswer.Lapsed : null, letter.Answer);
+            Assert.Equal(isTold ? Outcome.Lapsed : Outcome.Open, facts.Commitments.Single(x => x.Id == "me-2").Outcome);
+        }
+    }
+
     /// <summary>An officer waits for a post for longer than the days that are kept, and is lost. The line stays until the leader hears of it.</summary>
     [Fact]
     public void What_a_lost_officer_waited_for_is_kept_until_the_news()
@@ -398,6 +507,24 @@ public class ZoneEdgeTests
         var last = state["lastSequence"]!.GetValue<long>();
         var pending = state["pending"]!.AsArray().Select(x => x!.DeepClone()).ToList();
         foreach (var ship in gone)
+            pending.Add(new JsonObject { ["time"] = campaign.State.Fleet.Escorts[new(ship)].Voyage!.Stay!.Leaves.Minutes, ["phase"] = 10, ["source"] = ship, ["sequence"] = ++last, ["escort"] = ship });
+        state["lastSequence"] = last;
+        state["pending"] = new JsonArray([.. pending.OrderBy(x => x["time"]!.GetValue<long>()).ThenBy(x => x["phase"]!.GetValue<int>()).ThenBy(x => x["source"]!.GetValue<string>(), StringComparer.Ordinal)]);
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), Signed(save))).Message);
+    }
+
+    /// <summary>Enemies are in one zone, and the save says that they do not fight.</summary>
+    [Fact]
+    public void A_save_without_the_battle_of_enemies_who_met_is_refused()
+    {
+        var file = World(hasGuns: false);
+        var campaign = At(Meet(file), 2720);
+        var save = JsonNode.Parse(campaign.Save())!;
+        var state = save["state"]!;
+        state.AsObject().Remove("battles");
+        var last = state["lastSequence"]!.GetValue<long>();
+        var pending = state["pending"]!.AsArray().Where(x => x!["battle"] is null).Select(x => x!.DeepClone()).ToList();
+        foreach (var ship in new[] { "sh-a1", "sh-a2", "sh-b1" })
             pending.Add(new JsonObject { ["time"] = campaign.State.Fleet.Escorts[new(ship)].Voyage!.Stay!.Leaves.Minutes, ["phase"] = 10, ["source"] = ship, ["sequence"] = ++last, ["escort"] = ship });
         state["lastSequence"] = last;
         state["pending"] = new JsonArray([.. pending.OrderBy(x => x["time"]!.GetValue<long>()).ThenBy(x => x["phase"]!.GetValue<int>()).ThenBy(x => x["source"]!.GetValue<string>(), StringComparer.Ordinal)]);

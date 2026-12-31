@@ -84,6 +84,7 @@ public class ZoneTests
         var file = Saved();
         for (var seed = 1ul; ; seed++)
         {
+            Assert.InRange(seed, 1ul, 500ul);
             // She comes home on day 3, writes about the meeting, and goes out again.
             var campaign = At(Give(At(Start(file, seed), 99), West, InPort(1), Host), 599);
             campaign = At(Give(At(Give(campaign, East, new StayAt(Ours, A, P, 5)), 2899), West, InPort(), Host), 3100);

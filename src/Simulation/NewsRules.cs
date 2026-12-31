@@ -244,8 +244,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
 
     /// <summary>
     /// For each ship the first report of a battle that is still news to come: neither this person nor an office of hers has read of it, or that
-    /// the ship arrived somewhere after it. Whoever hears of that before the battle is there and sees her. That she sailed or was called back
-    /// after it says nothing of what she has left.
+    /// the ship arrived somewhere after it, and she does not lie in the port where the person is. Whoever hears of an arrival before the battle is
+    /// there and sees her. That she sailed or was called back after it says nothing of what she has left.
     /// </summary>
     /// <param name="office">Asked too, and alone if nobody holds it.</param>
     public Dictionary<EscortId, EventRecord> UnheardBlows(CampaignState state, string? person, string? office = null) => Blows(state, person, office, x => x == EventKind.Arrived);
@@ -266,7 +266,10 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         var last = new Dictionary<EscortId, long>();
         foreach (var move in Newest(state).TakeWhile(x => x.Id > unheard[0].Id).Where(x => ends(x.Kind) && IsHeard(x)))
             foreach (var ship in move.Kind == EventKind.Departed ? ShipsOf(state, move) : [new(move.Facts.Ship!)]) last.TryAdd(ship, move.Id);
-        foreach (var item in unheard.Where(x => x.Id > last.GetValueOrDefault(new(x.Facts.Ship!)))) blows.TryAdd(new(item.Facts.Ship!), item);
+        // Whoever comes into the port where she lies sees her too, long after she arrived.
+        var here = person is null ? null : StationOf(state, person);
+        bool IsSeen(EscortId ship) => here is not null && state.Fleet.Escorts.GetValueOrDefault(ship)?.Station?.Value == here;
+        foreach (var item in unheard.Where(x => x.Id > last.GetValueOrDefault(new(x.Facts.Ship!)) && !IsSeen(new(x.Facts.Ship!)))) blows.TryAdd(new(item.Facts.Ship!), item);
         return blows;
 
         bool IsHeard(EventRecord item) => person is not null && HasHeard(state, person, item) || office is not null && Knows(state, office, item.Id, item.Time);
