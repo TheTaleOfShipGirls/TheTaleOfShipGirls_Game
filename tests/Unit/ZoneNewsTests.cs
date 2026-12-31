@@ -280,6 +280,25 @@ public class ZoneNewsTests
         }
     }
 
+    /// <summary>She waits for a post for longer than the days that are kept, and takes it when she docks. Until the news of that she is still appointed to it.</summary>
+    [Fact]
+    public void An_appointment_whose_day_was_cut_counts_until_the_news_that_she_took_the_post()
+    {
+        var file = Moved(World(1440, false), "ch-a0", "st-a2") with { HistoryDays = 1 };
+        var campaign = At(Give(At(Start(file, 1), 99), East, new StayAt(Ours, A, A, 4), Leader), 200);
+        At(Give(campaign, Leader, new AppointOfficer("ch-a1", "po-a1")), 201);
+        var appointment = campaign.State.Posts.Appointed["po-a1"].Event;
+        while (!campaign.State.Events.All.Any(x => x.Kind == EventKind.TookPost)) At(campaign, campaign.Now.Minutes + 1);
+        var taken = campaign.Now.Minutes;
+        // Once she has the post nothing refers to the appointment, and its day is gone.
+        At(campaign, taken + 10);
+        Assert.Null(campaign.State.Events.Find(appointment));
+        Assert.Equal("ch-a1", campaign.State.Posts.Holders["po-a1"]);
+        Assert.Equal(OrderCodes.AlreadyAppointed, Asked(campaign, new AppointOfficer("ch-a1", "po-a1"), Leader));
+        Assert.Empty(Told(campaign, Leader, EventKind.TookPost));
+        Assert.Single(Told(At(campaign, taken + 1440), Leader, EventKind.TookPost));
+    }
+
     /// <summary>By her orders she is in port again. A leader who has not heard counts on her in the next minute, wherever she stands herself.</summary>
     [Theory]
     [InlineData("st-b1")]
