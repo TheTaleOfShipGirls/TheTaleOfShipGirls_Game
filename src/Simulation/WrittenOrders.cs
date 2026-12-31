@@ -59,6 +59,7 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
     private string IssuerOf(string office, Command command) => command switch
     {
         MoveFleet move => offices.PostOf(move.Fleet.Value),
+        StayAt stay => offices.PostOf(stay.Fleet.Value),
         SendCargo send => offices.PostOf(send.From.Value),
         SetShipment set => offices.PostOf(set.From.Value),
         LayDownHull lay => offices.PostOf(lay.Station.Value),
@@ -72,6 +73,7 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
         return (effect.Module, effect.Command) switch
         {
             ("Operations", "move-fleet") when Has("fleet", "from", "to") => new MoveFleet(new(values["fleet"]), new(values["from"]), new(values["to"])),
+            ("Operations", "stay") when Has("fleet", "from", "waters", "days") && Days() is { } days => new StayAt(new(values["fleet"]), new(values["from"]), new(values["waters"]), days),
             ("Government", "admit") when Has("guest") => new SetAccess(values["guest"], true),
             ("Economy", "send-cargo") when Has("from", "to", "good", "amount") && Amount() is { } sent => new SendCargo(new(values["from"]), new(values["to"]), new(new Dictionary<string, long> { [values["good"]] = sent })),
             ("Economy", "set-shipment") when Has("from", "to", "good", "amount") && Amount() is { } daily => new SetShipment(new(values["from"]), new(values["to"]), values["good"], daily),
@@ -80,6 +82,7 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
         };
 
         bool Has(params string[] names) => values.Count == names.Length && Array.TrueForAll(names, values.ContainsKey);
+        int? Days() => int.TryParse(values["days"], NumberStyles.None, CultureInfo.InvariantCulture, out var days) && days is > 0 and <= Operations.Stay.MostDays ? days : null;
         long? Amount() => long.TryParse(values["amount"], NumberStyles.None, CultureInfo.InvariantCulture, out var amount) && amount is > 0 and <= EconomyRules.Most ? amount : null;
     }
 
@@ -97,6 +100,8 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
         {
             SetAccess access => [access.Guest],
             MoveFleet move => [GovernmentOf(move.From), GovernmentOf(move.To)],
+            // Nobody is asked for the waters. The port is where she comes back to.
+            StayAt stay => [GovernmentOf(stay.From)],
             SendCargo { To: var to } => [GovernmentOf(to)],
             SetShipment { To: var to } => [GovernmentOf(to)],
             _ => []
@@ -106,6 +111,7 @@ internal sealed class WrittenOrders(Scenario scenario, Offices offices, OrderRul
         bool IsPossible(Command command, string own) => command switch
         {
             MoveFleet move => IsFleet(move.Fleet, own) && IsWay(move.From, move.To),
+            StayAt stay => IsFleet(stay.Fleet, own) && map.Contains(stay.From) && map.Contains(stay.Waters) && Operations.Fleet.StayDistance(map, stay.From, stay.Waters) is not null,
             SetAccess access => access.Guest != own && file.Governments.Any(x => x.Id == access.Guest),
             // All of it sails at once. A shipment can send a part.
             SendCargo send => send.Goods.Amounts.Single() is var cargo && IsCargo(send.From, send.To, cargo.Key, own) && cargo.Value <= Duty.MostLoading(file.Fitness, economy.ShippingFrom(send.From)),
