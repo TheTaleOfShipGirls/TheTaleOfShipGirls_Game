@@ -174,9 +174,18 @@ public sealed class Campaign
     private CampaignState WhenOrdersAct(CampaignState start)
     {
         var next = Now.Plus(1);
-        var fleet = start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next));
-        return supply.At(start with { Fleet = fleet }, next);
+        if (landed is not { } known || known.Next != next || !ReferenceEquals(known.Before, start.Fleet))
+            landed = known = new(start.Fleet, next, start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next)));
+        return supply.At(start with { Fleet = known.After }, next);
     }
+
+    /// <summary>
+    /// The last answer to where the ships are in the next minute. Hundreds of questions may be asked in one minute, and to go through
+    /// every ship for each of them took most of the time in a large world. No part of the state.
+    /// </summary>
+    private Landed? landed;
+
+    private sealed record Landed(Fleet Before, SimTime Next, Fleet After);
 
     /// <summary>
     /// The way that ships and cargo take from one station to another, with its miles and the stations between. Null if no route leads there,
