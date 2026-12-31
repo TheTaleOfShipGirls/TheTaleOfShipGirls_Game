@@ -167,7 +167,7 @@ public sealed class Watch : IRun
     /// <summary>The page of any station of hers names all goods. A nation without a station hears of no cargo.</summary>
     private CargoDays? Cargo => cargo ??= HasCargo && facts.World.Stations.FirstOrDefault(x => facts.IsOwnStation(x.Id)) is { } own
         ? new(story, facts.Read(own.Id)!.Goods.ToDictionary(x => x.Good, StringComparer.Ordinal), FirstShown, older?.Reports ?? [],
-            $"Days before Day {FirstShown} are {(older is null ? "no longer on record" : older.HasMore ? "in the archive. Show older, under Reports, reads them" : "missing from the archive")}.") : null;
+            older is null ? $"Days before Day {FirstShown} are no longer on record." : older.HasMore ? $"The reports go back to Day {FirstShown}. Show older, under Reports, looks for the days before." : older.Row(true).Text) : null;
     private long FirstShown => older?.From ?? facts.Kept.FromDay ?? 1;
 
     /// <summary>What the list of cargo ends with. Null while the run still has all its days.</summary>

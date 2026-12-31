@@ -53,8 +53,8 @@ public class OlderDaysTests
             run = Watch.Resume(Of(2), "gov-a", Saves());
         }
         Assert.Equal(["Day 8", "Day 7", "Day 6"], Days(run));
-        Assert.Equal(new("Before Day 6", "These days are in the archive.", true), run.Older);
-        Assert.Contains("Show older, under Reports, reads them", run.Panel(Place.Cargo, "day-3")!.Lines.Single().Text, StringComparison.Ordinal);
+        Assert.Equal(new("Before Day 6", "Older days are not in this list. Show older looks for them.", true), run.Older);
+        Assert.Contains("The reports go back to Day 6. Show older, under Reports, looks for the days before.", run.Panel(Place.Cargo, "day-3")!.Lines.Single().Text, StringComparison.Ordinal);
         ShowAll(run);
         // A day with a cargo that was still at sea has its report in both places.
         Assert.Equal(All(whole), All(run));
@@ -89,10 +89,10 @@ public class OlderDaysTests
         Queue<EarlierReports> pages = new([new([], new("b", 50, 21), null), new([], new("c", 40, 14), null), new([], new("d", 40, 2), null), new([], null, 2)]);
         List<ReportPlace?> asked = [];
         var older = new OlderDays(21, place => { asked.Add(place); return pages.Dequeue(); });
-        Assert.Equal(new("Before Day 21", "These days are in the archive.", true), older.Row(true));
+        Assert.Equal(new("Before Day 21", "Older days are not in this list. Show older looks for them.", true), older.Row(true));
         older.ReadMore();
         Assert.Equal((14, 2), (older.From, asked.Count));
-        Assert.Equal(new("Before Day 14", "No cargo on the days that were read last. Older ones are in the archive.", true), older.Row(false));
+        Assert.Equal(new("Before Day 14", "No cargo on the days that were read last. Show older looks further back.", true), older.Row(false));
         older.ReadMore();
         Assert.Equal((2, true), (older.From, older.HasMore));
         older.ReadMore();
@@ -100,19 +100,23 @@ public class OlderDaysTests
         Assert.Equal(new("Before Day 2", "Nothing before Day 2 can be shown. A part of the archive is missing or damaged.", false), older.Row(false));
     }
 
-    [Fact]
-    public void F12_a_missing_part_ends_the_list_and_the_last_row_says_so()
+    /// <param name="part">The day before the one that the part is of.</param>
+    [Theory]
+    [InlineData(2, 4, false)]
+    [InlineData(2, 4, true)]
+    [InlineData(4, 6, false)]
+    public void F12_a_missing_or_damaged_part_ends_the_list_and_the_last_row_says_so(long part, long first, bool isDamaged)
     {
         var run = Open();
         ToDay(run, 8);
         run.Save();
         run = Watch.Resume(Of(2), "gov-a", Saves());
-        // The part of Day 3.
-        archive.Parts.Remove(archive.Parts.Single(x => JsonNode.Parse(x.Value)!["day"]!.GetValue<long>() == 2).Key);
+        var key = archive.Parts.Single(x => JsonNode.Parse(x.Value)!["day"]!.GetValue<long>() == part).Key;
+        if (isDamaged) archive.Parts[key] = "{"u8.ToArray(); else archive.Parts.Remove(key);
         ShowAll(run);
-        Assert.Equal(["Day 8", "Day 7", "Day 6", "Day 5", "Day 4"], Days(run));
-        Assert.Equal(new("Before Day 4", "Nothing before Day 4 can be shown. A part of the archive is missing or damaged.", false), run.Older);
-        Assert.Equal("Days before Day 4 are missing from the archive.", run.Panel(Place.Cargo, "day-2")!.Lines.Single().Text);
+        Assert.Equal(Enumerable.Range((int)first, 9 - (int)first).Reverse().Select(x => $"Day {x}"), Days(run));
+        Assert.Equal(new($"Before Day {first}", $"Nothing before Day {first} can be shown. A part of the archive is missing or damaged.", false), run.Older);
+        Assert.Equal(run.Older!.Text, run.Panel(Place.Cargo, "day-2")!.Lines.Single().Text);
     }
 
     [Fact]

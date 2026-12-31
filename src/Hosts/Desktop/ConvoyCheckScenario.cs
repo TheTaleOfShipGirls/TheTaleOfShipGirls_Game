@@ -249,7 +249,7 @@ internal sealed partial class ConvoyCheck
         Expect(Says("Cargo of Day 2"), "an older day opens like any other");
         scene.Step(SimTime.MinutesPerDay);
         await Frames(2);
-        Expect(!Has("row-cargo-2") && !IsOff("older") && Says("reads them"), "after a midnight they are asked for anew");
+        Expect(!Has("row-cargo-2") && !IsOff("older") && Says("looks for the days before."), "after a midnight they are asked for anew");
     }
 
     /// <summary>What sailed moves on with the clock, and the newest day can be read without a list.</summary>

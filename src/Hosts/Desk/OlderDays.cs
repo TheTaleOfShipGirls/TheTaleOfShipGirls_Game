@@ -43,9 +43,10 @@ internal sealed class OlderDays(long kept, Func<ReportPlace?, EarlierReports> re
         }
     }
 
+    /// <summary>It promises nothing before somebody has looked: a part can be missing, and before a save the days are not in the archive yet.</summary>
     /// <param name="hasNews">What was read last has something to show.</param>
     public OlderRow Row(bool hasNews) => lostBefore is not null
         ? new($"Before Day {From}", $"Nothing before Day {From} can be shown. A part of the archive is missing or damaged.", false)
         : !HasMore ? new("The first day", "Nothing is older.", false)
-        : new($"Before Day {From}", hasNews ? "These days are in the archive." : "No cargo on the days that were read last. Older ones are in the archive.", true);
+        : new($"Before Day {From}", hasNews ? "Older days are not in this list. Show older looks for them." : "No cargo on the days that were read last. Show older looks further back.", true);
 }
