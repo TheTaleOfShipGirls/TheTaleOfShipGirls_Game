@@ -121,7 +121,7 @@ internal sealed partial class ConvoyCheck
             // Days are kept for 30 days, and the page is still open when its day goes.
             scene.Step(40 * SimTime.MinutesPerDay);
             await Frames(2);
-            Expect(Has("panel") && Says("Show older, under Reports, reads them") && Says("No cargo on the newest days."), "a page whose day is no longer kept says where it is");
+            Expect(Has("panel") && Says("Show older, under Reports, looks for the days before.") && Says("No cargo on the newest days."), "a page whose day is no longer kept says where it is");
             await Look("scenario-9-gone");
             await OlderDays();
             for (var i = 0; Has("list") || Has("panel"); i++)

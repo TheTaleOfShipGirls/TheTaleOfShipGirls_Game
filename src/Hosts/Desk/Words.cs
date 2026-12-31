@@ -76,7 +76,7 @@ internal static class Words
         OrderCodes.NoRoute => "No route leads there.",
         OrderCodes.ForeignDestination => "The station belongs to another government.",
         OrderCodes.AtWar => "Your nation is at war with that one.",
-        OrderCodes.NoStation => "The port she lies in belongs to an enemy now, and no way leads from there to a port of yours.",
+        OrderCodes.NoStation => "This port belongs to an enemy now, and no way leads from here to a port of yours.",
         OrderCodes.Vacant => "Nobody holds the office that has to decide.",
         OrderCodes.AlreadyAnswered => "You have already answered this letter.",
         OrderCodes.Amount => "Choose an amount that can be sent.",

@@ -151,4 +151,21 @@ public class OlderDaysTests
         bare.ShowOlder();
         Assert.Equal(3, Days(bare).Count);
     }
+
+    /// <summary>The game asks at most 60 parts at once, and what others do makes parts too.</summary>
+    [Fact]
+    public void Days_on_which_only_others_sailed_are_told_as_days_without_cargo()
+    {
+        var run = Watch.Open(CargoSheetTests.Scenario(x =>
+        {
+            x["historyDays"] = 1;
+            foreach (var one in x["economy"]!["plan"]!["classes"]!.AsArray()) one!["makes"] = JsonNode.Parse("""{"fuel":60,"supplies":60}""");
+            x["economy"]!["shipments"] = JsonNode.Parse("""[{"from":"st-a1","to":"st-a2","good":"supplies","amount":1}]""");
+        }), "gov-b", Saves());
+        ToDay(run, 80);
+        Assert.Equal("Older days are not in this list. Show older looks for them.", run.Older!.Text);
+        run.ShowOlder();
+        Assert.Empty(Days(run));
+        Assert.Equal(new("Before Day 19", "No cargo on the days that were read last. Show older looks further back.", true), run.Older);
+    }
 }
