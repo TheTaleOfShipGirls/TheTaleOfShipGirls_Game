@@ -77,6 +77,12 @@ internal static class Words
         OrderCodes.ForeignDestination => "The station belongs to another government.",
         OrderCodes.Vacant => "Nobody holds the office that has to decide.",
         OrderCodes.AlreadyAnswered => "You have already answered this letter.",
+        OrderCodes.Amount => "Choose an amount that can be sent.",
+        EconomyCodes.UnknownGood => "The game does not know this good.",
+        EconomyCodes.NoShipping => "No merchant ships serve this port.",
+        EconomyCodes.ShippingCapacity => "More than may still leave the port today. Send less, or send it tomorrow.",
+        EconomyCodes.ShippingBusy => "A cargo has left for that port today. Send this tomorrow, or raise what goes every day.",
+        EconomyCodes.CargoReserve => "The port keeps back what it has left of this. Send less.",
         OrderCodes.Expired => "The letter closed at its deadline. The default was taken.",
         _ => "The order could not be carried out."
     };

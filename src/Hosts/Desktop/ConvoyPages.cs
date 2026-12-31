@@ -45,10 +45,13 @@ public partial class Convoy
 
     private Control? PanelView(float height)
     {
+        if (IsOrdering) return view.Window is null ? CargoView(height) : null;
         if (view.Panel is not { } link || Run!.Panel(link.Place, link.Id) is not { } panel) return null;
+        // What can be done here comes first. The keys stand on the buttons.
+        var orders = panel.Orders.Count == 0 ? null : new HFlowContainer().With(panel.Orders.Select(x => Press($"order-{x.Place}", $"{x.Text} ({(x.Place == Place.BringCargo ? "B" : "S")})", () => Follow(x))));
         var actions = new HFlowContainer().With(panel.Links.Select(x => Press($"panel-link-{x.Place}-{x.Id}", x.Text, () => Follow(x))));
         if (panel.CanInstruct) actions.AddChild(Press("instruct", "Instruct this office", OpenDecision));
-        var sheet = Sheet("panel", panel.Title, height, PanelWidth, panel.Portrait is { } portrait ? OfficerView(panel, portrait) : Fields(panel.Lines), actions).At(1, 0, 1, 0, -PanelWidth - Gap, ColumnTop, -Gap, ColumnTop);
+        var sheet = Sheet("panel", panel.Title, height, PanelWidth, [.. orders is null ? Array.Empty<Control>() : [orders], panel.Portrait is { } portrait ? OfficerView(panel, portrait) : Fields(panel.Lines), actions]).At(1, 0, 1, 0, -PanelWidth - Gap, ColumnTop, -Gap, ColumnTop);
         // Reachable only where no window lies over it.
         if (view.Window is Window.Decision || (view.Window is not null && view.HasSide)) sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         return sheet;
@@ -77,7 +80,7 @@ public partial class Convoy
             Window.Decision => (Desk!.Decision.Title, 1000, DecisionView(height)),
             Window.Reading => ReadingView(Desk!.Read(view.Id)),
             Window.Journal => ReadingView(Desk!.Journal),
-            Window.Orders => ("Orders", 760, OrdersView()),
+            Window.Orders => ("Orders", 760, Watch is null ? OrdersView() : CargoOrdersView()),
             Window.Order => ("Order", 760, OrderView()),
             _ => ("Promises", 760, PromisesView())
         };
@@ -238,10 +241,15 @@ public partial class Convoy
                 OpenDecision();
             }), Press("let-stand", "Go on. This is my choice", AcceptPlan), Press("wait", "Stay paused (Esc)", EndDialog)));
         }
+        else if (dialog == Dialog.Replace)
+            content.With(Say("Replace your save?", "Title"), Say(hasSave ? $"This run is a new one. Your save at {savedTime} is of another run, and this one takes its place."
+                    : "There is a save of another run. It cannot be opened now, but another version of the game may still open it. This run takes its place."),
+                Row(Press("save-keep", "Keep the old save (Esc)", EndDialog), Press("save-replace", "Save this run over it", ReplaceSave)));
         else
-            content.With(Say("Leave this run?", "Title"), Say(Desk!.IsFinished ? "This run is finished, but it could not be stored for later comparison. It is lost if you leave."
-                    : "Your last save is kept. What happened since then is lost."),
-                Row(Press("stay", "Stay (Esc)", EndDialog), Press("leave", "Leave without saving", () =>
+            content.With(Say("Leave this run?", "Title"), Say(Desk is { IsFinished: true } ? "This run is finished, but it could not be stored for later comparison. It is lost if you leave."
+                    : Watch is not null && isOtherSave ? "This run was never saved. It is lost if you leave. Your save of another run is kept."
+                    : Watch is not null && !hasSave ? "This run was never saved. It is lost if you leave." : "Your last save is kept. What happened since then is lost."),
+                Row(Press("stay", "Stay (Esc)", EndDialog), Watch is { CanSave: true } ? Press("save-leave", "Save and leave", EndDialogAndSave) : null, Press("leave", "Leave without saving", () =>
                 {
                     if (isQuitting) Quit();
                     else GoToStart();
@@ -300,7 +308,7 @@ public partial class Convoy
     private Control Sheet(string key, string title, float height, float width, params Control[] content)
     {
         // Esc goes back, which is not always the same. What is hers is no page that was opened, and has a key of its own.
-        var close = key == "yours" ? Press("close-yours", "Close (Q)", ToggleYours) : Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
+        var close = key == "yours" ? Press("close-yours", "Close (Q)", ToggleYours) : key == "panel" && IsOrdering ? Press("close-panel", IsSheetOnTop ? "Back (Esc)" : "Back", LeaveCargo) : Press($"close-{key}", ClosesWithEsc(key) ? "Close (Esc)" : "Close", () => CloseSheet(key));
         close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         // The name of a port can need several lines.
         var lines = GetThemeDefaultFont().GetMultilineStringSize(title, width: width - (float)Needs(close.Text).Width - 36, fontSize: TitleSize).Y;
