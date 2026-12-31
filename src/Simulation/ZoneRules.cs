@@ -63,7 +63,7 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
 
         // Whoever goes out into the waters of her own port is there in the minute of the order.
         bool IsNew(EscortId ship, string side) => state.Fleet.Escorts[ship].Voyage!.Stay!.There == now && (!isLate || state.Fleet.Escorts[ship].Voyage!.Departed == now)
-            || isLate && now.Minutes == (state.Wars.SinceDay(GovernmentOf(state, ship), side) - 1) * SimTime.MinutesPerDay;
+            || now.Minutes == (state.Wars.SinceDay(GovernmentOf(state, ship), side) - 1) * SimTime.MinutesPerDay;
     }
 
     // Who holds a zone
@@ -79,8 +79,8 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
             if (holder == before) continue;
             state = state with { Holders = holder is null ? state.Holders.Remove(zone) : state.Holders.SetItem(zone, holder) };
             string?[] sides = [holder, before];
-            var fleets = state.Fleet.Escorts.Where(x => x.Value.Voyage?.Stay is { } stay && zones[stay.Waters] == zone && sides.Contains(GovernmentOf(state, x.Key)))
-                .Select(x => offices.PostOf(state.Fleet.FleetOf(x.Key).Value));
+            // All fleets of the two. One that lost the zone can be in port again, or sunk, and must not read for ever that it is held.
+            var fleets = offices.Posts.Where(x => offices.Find(x) is { Kind: OfficeKind.Fleet } fleet && sides.Contains(fleet.Government));
             var leaders = SidesIn(zone).Concat(sides.OfType<string>()).Select(Offices.LeaderOf);
             state = people.Record(state, now, EventKind.ZoneHeld, null, null, new() { Zone = zone, Subject = holder, Against = before },
                 [.. people.Desks(state, Reasons.InBattle, [.. fleets.Concat(SidesIn(zone).SelectMany(x => PortsIn(zone, x))).Concat(leaders).Distinct(StringComparer.Ordinal)])]);
@@ -321,6 +321,12 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
             && state.Guns.All(x => armed.Contains(x.Key) && x.Value >= 0 && x.Value < muster.HullPoints(null) && IsWatched(state, there, x.Key))
             // While a battle lasts the holder stays, even without ships. A save from before zones were held says nothing of a holder.
             && state.Holders.All(x => state.Battles.Running.Keys.Any(y => Muster.ZoneOf(y) == x.Key) ? HasInterest(state, x.Key, x.Value) : AbleToHold(state, x.Key, there).Contains(x.Value))
+            && state.Events.All.All(x => x.Kind switch
+            {
+                EventKind.EnemySeen => x.Facts is { Zone: { } zone, Subject: not null, Against: not null, Enemies: not null } && zones.ContainsValue(zone),
+                EventKind.ZoneHeld => x.Facts.Zone is { } zone && zones.ContainsValue(zone) && x.Facts.Subject != x.Facts.Against,
+                _ => true
+            })
             && state.Events.All.Where(x => x.Kind == EventKind.ShipSunk).Select(x => new EscortId(x.Facts.Ship!)).Order().SequenceEqual(state.Fleet.Sunk);
     }
 

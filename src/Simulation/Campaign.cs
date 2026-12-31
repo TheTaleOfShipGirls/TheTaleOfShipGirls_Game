@@ -545,7 +545,10 @@ public sealed class Campaign
                 return people.EndMinute(before, now);
             case DayDue:
                 var closed = supply.Close(before, now);
-                return isTrial ? closed : war.Begin(closed, now) is var next && ReferenceEquals(next.Wars, closed.Wars) ? written.Try(next, now) : sea.LookLater(written.Try(next, now), now, Phase.LateContact);
+                if (isTrial) return closed;
+                var tried = written.Try(war.Begin(closed, now), now);
+                // A new war, or a fleet that goes out into the waters of its own port by a written order.
+                return ReferenceEquals(tried.Wars, closed.Wars) && tried.Written.Count == closed.Written.Count ? tried : sea.LookLater(tried, now, Phase.LateContact);
             case CargoDue due:
                 return cargo.Arrive(before, now, due.Cargo);
             case ShipmentsDue:

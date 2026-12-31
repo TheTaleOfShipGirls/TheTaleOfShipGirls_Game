@@ -188,7 +188,7 @@ public class ZoneTests
         string Read(ScenarioV2 world, long minute)
         {
             var campaign = At(Start(world), minute);
-            return string.Join('\n', new[] { Host, West, Port }.SelectMany(x => campaign.Reports(x).Select(y => y.ToString()).Concat(campaign.Ships(x).Select(y => y.ToString())).Concat(campaign.Alerts(x, 30).Select(y => y.ToString()))
+            return string.Join('\n', new[] { Host, West, Port }.SelectMany(x => campaign.Reports(x).Select(y => y.ToString()).Concat(campaign.Ships(x).Select(y => y.ToString())).Concat(campaign.Zones(x).Select(y => $"{y.Zone} {y.Holder} {y.Since}")).Concat(campaign.Alerts(x, 30).Select(y => y.ToString()))
                 .Concat(campaign.Forecast(new Order(x, campaign.NextNumber(x), x == Port ? new SetFuelReserve(P, 5) : InPort()) { InstructedBy = x == Host ? null : Host }).Select(y => y.ToString()))));
         }
         foreach (var minute in new[] { 1500, 3000, (3 * Day) - 1 }) Assert.Equal(Read(file, minute), Read(comes, minute));
@@ -198,6 +198,8 @@ public class ZoneTests
         Assert.Empty(Sailed(campaign));
         Assert.Equal([3 * Day, 3 * Day], Sailed(At(campaign, 3 * Day)));
         var there = campaign.State.Fleet.Escorts[Cruiser].Voyage!.Stay!.There.Minutes;
+        // She is on her way, and nobody of west has heard a word of it.
+        foreach (var minute in new[] { 3 * Day, (3 * Day) + 400, there - 1 }) Assert.Equal(Read(file, minute), Read(comes, minute));
         Assert.Empty(At(campaign, there - 1).State.Battles!.Running);
         Assert.Single(At(campaign, there).State.Battles!.Running);
         SaysTheSame(campaign, comes);

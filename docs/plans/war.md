@@ -202,7 +202,7 @@ The second lets the other side act and says who won. The third has what a loss c
 - **Which ships came first is in their stays,** so a save needs no more than the holder.
 - **A save gains** the holder of each zone, left out while nobody holds any, and a new kind of event at the end of the list.
 - **Whoever has not heard reads the holder she last heard of,** or "not known" if she never heard. That is asked by an office and answered from its news.
-- **Built as planned, with three things to know.** The new holder's fleets, those of the one before, the stations in the zone and all their leaders are told. An enemy that lies in a zone when a war begins is told to its stations in that minute. A government at peace can hold a zone too, if it has a station there and its ships stay.
+- **Built as planned, with three things to know.** All fleets of the new holder and of the one before, the stations in the zone and all their leaders are told. A fleet hears wherever it is: one that lost the zone can be in port again in that minute, or sunk. An enemy that lies in a zone when a war begins is told to its stations in that minute. A government at peace can hold a zone too, if it has a station there and its ships stay.
 - **While a battle lasts the holder stays,** even if its own ships have left in the meantime.
 - **`stay` by date** is one more line in the table of orders by date. Nobody has to admit the fleet to waters, and no page of the other side tells of it before the ships are seen.
 
