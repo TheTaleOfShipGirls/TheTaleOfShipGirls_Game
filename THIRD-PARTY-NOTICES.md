@@ -7,7 +7,7 @@ The packaged app contains two works of others, each with parts by further author
 | [Godot Engine](https://godotengine.org) 4.8 | MIT, below | [COPYRIGHT.txt](https://github.com/godotengine/godot/blob/4.8-stable/COPYRIGHT.txt) |
 | [.NET runtime](https://github.com/dotnet/runtime) 10 | MIT, below | [THIRD-PARTY-NOTICES.TXT](https://github.com/dotnet/runtime/blob/release/10.0/THIRD-PARTY-NOTICES.TXT) |
 
-The app shows all of them in full: **Licences** on its first page. It asks the engine for its own, and the build puts those of the .NET runtime that it packs into the app, so these match what is inside. Three libraries in the engine's program for the Mac are missing in its own list and are named by hand: MoltenVK, SPIRV-Tools and cereal. `bash tools/package.sh` fails if they are missing.
+The app shows all of them in full: **Licences** on its first page. The same text is a file in it, `Contents/Resources/Licences.txt`. It asks the engine for its own, and the build puts those of the .NET runtime that it packs into the app, so these match what is inside. Three libraries in the engine's program for the Mac are missing in its own list and are named by hand: MoltenVK, SPIRV-Tools and cereal. `bash tools/package.sh` fails if they are missing.
 
 This file says nothing about the licence of the game itself.
 

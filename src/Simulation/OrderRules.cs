@@ -2,12 +2,13 @@ using System.Collections.Immutable;
 using Maritime.Simulation.Economy;
 using Maritime.Simulation.Government;
 using Maritime.Simulation.Kernel;
+using Maritime.Simulation.People;
 using Maritime.Simulation.World;
 
 namespace Maritime.Simulation;
 
 /// <summary>Carries out the orders of one minute. See docs/adr/0005-offices-and-voyages.md.</summary>
-internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people, SupplyRules supply, CargoRules cargo, StayRules stays)
+internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules people, SupplyRules supply, CargoRules cargo, StayRules stays, DutyRules duty)
 {
     /// <summary>The code for an order that could never be handled, or null. A save may not contain one either.</summary>
     public string? Unacceptable(Order order)
@@ -195,12 +196,16 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     {
         var (ships, destination, days) = Sailing(state, command);
         var origin = state.Fleet.Escorts[ships[0]].Station!.Value;
-        return (origin, ships.Sum(ship => FuelFor(state.Fleet, ship, origin, destination, days)));
+        return (origin, ships.Sum(ship => FuelFor(state, ship, origin, destination, days)));
     }
 
-    /// <summary>For one way, or for a stay: the way out, the days and the way home, each in whole tonnes.</summary>
-    private long FuelFor(Operations.Fleet fleet, EscortId ship, StationId from, StationId to, int days) => days == 0 ? fleet.FuelFor(ship, map.Distance(from, to)!.Value)
-        : 2 * fleet.FuelFor(ship, Operations.Fleet.StayDistance(map, from, to)!.Value) + fleet.FuelFor(ship, stays.Miles(days));
+    /// <summary>For one way, or for a stay: the way out, the days and the way home, each in whole tonnes. The commander of the fleet changes the sum.</summary>
+    private long FuelFor(CampaignState state, EscortId ship, StationId from, StationId to, int days)
+    {
+        var fleet = state.Fleet;
+        return duty.Fuel(state.Posts, fleet.FleetOf(ship), days == 0 ? fleet.FuelFor(ship, map.Distance(from, to)!.Value)
+            : 2 * fleet.FuelFor(ship, Operations.Fleet.StayDistance(map, from, to)!.Value) + fleet.FuelFor(ship, stays.Miles(days)));
+    }
 
     /// <summary>The ships that a possible order takes, as they sail.</summary>
     private (Operations.Fleet Next, Operations.Voyage Voyage) Depart(CampaignState state, Command command, SimTime now) => Sailing(state, command) is var (ships, destination, days) && days == 0
@@ -225,6 +230,10 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     private string? Refusal(CampaignState state, SimTime now, Order given) => AsItCounts(state, given) is var order
         && order.DecidingOffice != order.Issuer && people.HolderOf(state, order.DecidingOffice) is null ? OrderCodes.Vacant
             : Refusal(state, now, order.Issuer, order.Command, order.InstructedBy is not null);
+
+    /// <summary>Carry out one order now if it is possible. If not, nothing is written of it, and the code says why.</summary>
+    public (CampaignState State, string? Refusal) TryOne(CampaignState state, SimTime now, Order order) =>
+        Refusal(state, now, order) is { } refusal ? (state, refusal) : (CarryOut(state, now, order), null);
 
     private CampaignState CarryOut(CampaignState state, SimTime now, Order order)
     {
@@ -307,7 +316,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
     /// <summary>The only place that takes fuel for warships.</summary>
     private CampaignState Refuel(CampaignState state, SimTime now, Order order, ImmutableArray<EscortId> ships, Operations.Voyage voyage)
     {
-        ImmutableArray<long> charges = [.. ships.Select(ship => FuelFor(state.Fleet, ship, voyage.From, voyage.Stay?.Waters ?? voyage.To, (int)(voyage.Stay?.Days ?? 0)))];
+        ImmutableArray<long> charges = [.. ships.Select(ship => FuelFor(state, ship, voyage.From, voyage.Stay?.Waters ?? voyage.To, (int)(voyage.Stay?.Days ?? 0)))];
         foreach (var (ship, fuel) in ships.Zip(charges))
         {
             state = state with

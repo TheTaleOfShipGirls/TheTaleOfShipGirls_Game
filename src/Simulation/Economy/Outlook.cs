@@ -36,11 +36,12 @@ internal sealed class Outlook
 
     /// <param name="stores">The stations that count, their shipments, and the cargo that lands there.</param>
     /// <param name="last">The last day to play.</param>
-    public Outlook(Stores stores, long last, Func<StationId, IEnumerable<ShippingWay>> ways)
+    /// <param name="loading">What may leave a station in a day.</param>
+    public Outlook(Stores stores, long last, Func<StationId, IEnumerable<ShippingWay>> ways, Func<StationId, long> loading)
     {
         var rules = stores.Rules;
         (ids, first, shipGood, goods) = ([.. stores.Stations.Keys], stores.Day + 1, rules.Goods.IndexOf(rules.ShipGood), [.. rules.Goods]);
-        places = [.. stores.Stations.Select(x => new Place(rules.Work[x.Key], x.Value, rules.ShippingFrom(x.Key)))];
+        places = [.. stores.Stations.Select(x => new Place(rules.Work[x.Key], x.Value, loading(x.Key)))];
         landings = [.. Enumerable.Range(0, (int)(last - first + 1)).Select(_ => new List<(int, int, long)>())];
         for (var index = 0; index < ids.Length; index++)
         {

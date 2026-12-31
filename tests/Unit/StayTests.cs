@@ -130,6 +130,27 @@ public class StayTests
         Assert.Contains($"StayBegan:sh-a1@2201/2561:{Reasons.InTime} StayEnded:sh-a1@2201/2561:{Reasons.NewerOrder}", Told(campaign, FleetPost));
     }
 
+    /// <summary>Every report after the recall has the days as the recall left them, also when she was called back on the way out.</summary>
+    [Theory]
+    [InlineData(null, 7200, 8400)]
+    [InlineData(1500, 2201, 3401)]
+    [InlineData(4001, 4001, 5201)]
+    public void Reports_after_a_recall_have_the_new_dates(int? recalled, long leaves, long home)
+    {
+        var campaign = At(Give(At(Start(Alone()), 1000), FleetPost, In(B)), (recalled ?? 1500) - 1);
+        if (recalled is not null) Give(campaign, FleetPost, Back(B));
+        At(campaign, 9000);
+        var later = campaign.Reports(FleetPost).Where(x => x.Facts.Ship == Ship.Value && x.Time.Minutes >= (recalled ?? 1002)).ToList();
+        Assert.Contains(later, x => x.Kind == EventKind.Arrived);
+        // What was reported before the recall stays as it was.
+        Assert.All(later, x => Assert.Equal((leaves, home), (x.Facts.Until!.Value.Minutes, x.Facts.Planned!.Value.Minutes)));
+        var sailed = campaign.Reports(FleetPost).Single(x => x.Kind == EventKind.Departed && x.Facts.Ship == Ship.Value);
+        Assert.Equal(8400, sailed.Facts.Planned!.Value.Minutes);
+        // They are still about the order to stay, and not about the recall.
+        Assert.All(later.Where(x => x.Kind != EventKind.Recalled), x => Assert.Equal((sailed.Facts.Office, sailed.Facts.Given), (x.Facts.Office, x.Facts.Given)));
+        Assert.Equal(campaign.Checksum(), Campaign.Load(Scenario.From(Alone()), campaign.Save()).Checksum());
+    }
+
     [Fact]
     public void M15_in_the_waters_of_her_own_port_she_is_there_at_once()
     {

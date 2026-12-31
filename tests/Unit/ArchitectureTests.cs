@@ -116,6 +116,8 @@ public class ArchitectureTests
     public void No_new_rules_gather_above_the_modules() => Assert.Equal(
         // A sailing of cargo takes from one module, measures its way in a second and asks a third who may know.
         ["Campaign.cs", "CampaignState.cs", "CargoRules.cs", "Comparison.cs", "Describe.cs",
+            // Abilities belong to people, who holds a post to governments, and what may be loaded to the economy.
+            "DutyRules.cs",
             // An order that somebody thinks of is checked by the rules for orders and played on the stocks that supply knows of.
             "ForecastRules.cs",
             // Reads what the cut wrote, for screens. It puts events and those who heard of them together again.
@@ -126,7 +128,9 @@ public class ArchitectureTests
             // Coming to some waters or being called back moves ships, writes events and can save a meeting.
             "StayRules.cs",
             // The close of a day changes stocks, writes events and asks who holds an office.
-            "SupplyRules.cs"],
+            "SupplyRules.cs",
+            // Words in a file become commands of several modules, and all or none of them are carried out.
+            "WrittenOrders.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
 
     /// <summary>Its rules belong to three modules. It can only get shorter: lower the number with it.</summary>

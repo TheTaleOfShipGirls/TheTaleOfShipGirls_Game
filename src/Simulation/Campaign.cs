@@ -17,11 +17,13 @@ public sealed class Campaign
 {
     private readonly Offices offices;
     private readonly OrderRules rules;
+    private readonly WrittenOrders written;
     private readonly PeopleRules people;
     private readonly NewsRules news;
     private readonly HistoryRules history;
     private readonly SupplyRules supply;
     private readonly CargoRules cargo;
+    private readonly DutyRules duty;
     private readonly LeaderRules leading;
     private readonly ForecastRules forecasts;
     private readonly StayRules stays;
@@ -30,6 +32,8 @@ public sealed class Campaign
     private readonly ImmutableSortedDictionary<string, Disruption> disruptions;
     private readonly string fingerprint;
     private CampaignState state;
+    /// <summary>Whoever thinks of an order cannot know what a leader will order by herself, not even her own government.</summary>
+    private bool isTrial;
 
     private Campaign(Scenario scenario, WorldMap map, string fingerprint, CampaignState state)
     {
@@ -37,10 +41,12 @@ public sealed class Campaign
         news = new(scenario, offices);
         history = new(scenario, offices);
         people = new(scenario, offices, news);
-        cargo = new(map, offices, people);
+        duty = new(scenario, offices);
+        cargo = new(map, offices, people, duty);
         supply = new(scenario, offices, people, news, cargo);
         stays = new(scenario, people);
-        rules = new(map, offices, people, supply, cargo, stays);
+        rules = new(map, offices, people, supply, cargo, stays, duty);
+        written = new(scenario, offices, rules, supply);
         leading = new(scenario, offices, people, news, supply);
         forecasts = new(offices, rules, cargo, supply);
         (this.scenario, this.map) = (scenario, map);
@@ -70,7 +76,8 @@ public sealed class Campaign
             Society.From(scenario),
             new(),
             new(),
-            new()));
+            new(),
+            ImmutableSortedSet.Create<string>(StringComparer.Ordinal)));
         campaign.state = campaign.supply.Begin(campaign.people.Begin(campaign.state));
         return campaign;
     }
@@ -167,9 +174,18 @@ public sealed class Campaign
     private CampaignState WhenOrdersAct(CampaignState start)
     {
         var next = Now.Plus(1);
-        var fleet = start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next));
-        return supply.At(start with { Fleet = fleet }, next);
+        if (landed is not { } known || known.Next != next || !ReferenceEquals(known.Before, start.Fleet))
+            landed = known = new(start.Fleet, next, start.Fleet.Escorts.Where(x => x.Value.Voyage?.Arrives == next).Aggregate(start.Fleet, (moved, x) => moved.Arrive(x.Key, next)));
+        return supply.At(start with { Fleet = known.After }, next);
     }
+
+    /// <summary>
+    /// The last answer to where the ships are in the next minute. Hundreds of questions may be asked in one minute, and to go through
+    /// every ship for each of them took most of the time in a large world. No part of the state.
+    /// </summary>
+    private Landed? landed;
+
+    private sealed record Landed(Fleet Before, SimTime Next, Fleet After);
 
     /// <summary>
     /// The way that ships and cargo take from one station to another, with its miles and the stations between. Null if no route leads there,
@@ -259,7 +275,7 @@ public sealed class Campaign
             Schedule = start.Schedule.Pending.Values.Where(item => item is OrdersDue or DisruptionDue)
                 .Aggregate(start.Schedule, (schedule, item) => schedule.Cancel(item))
         })
-        { MostRecords = MostRecords };
+        { MostRecords = MostRecords, isTrial = true };
         foreach (var other in others) trial.Submit(other with { Number = trial.NextNumber(other.Issuer) });
         var number = trial.NextNumber(order.Issuer);
         return (trial, trial.Submit(order with { Number = number }).IsQueued ? number : 0);
@@ -411,9 +427,13 @@ public sealed class Campaign
         scenario.Details is { Fitness: { } weights } file && offices.Find(office) is { Kind: OfficeKind.Leader } leader
             && file.Posts.FirstOrDefault(x => x.Id == post) is { } wanted && offices.Find(post)!.Government == leader.Government
             ? [.. file.Characters.Where(x => x.Abilities is not null && x.Government == leader.Government)
-                .Select(x => new Candidate(x.Id, x.Abilities!, Duty.Fit(weights, wanted.Kind, x.Abilities!)))
+                .Select(x => (Officer: x, Fit: Duty.Fit(weights, wanted.Kind, x.Abilities!)))
+                .Select(x => new Candidate(x.Officer.Id, x.Officer.Abilities!, x.Fit, duty.Change(wanted.Kind, x.Fit), LoadingWith(wanted, duty.Change(wanted.Kind, x.Fit))))
                 .OrderByDescending(x => x.Fit).ThenBy(x => x.Officer, StringComparer.Ordinal)]
             : [];
+
+    private long? LoadingWith(Post post, int change) => post.Kind == Post.StationKind && state.Stores.Rules.Shipping is not null
+        ? Duty.Loading(state.Stores.Rules.ShippingFrom(new(post.Of)), change) : null;
 
     /// <summary>
     /// How open commitments and convoy promises would end if this order were given now, with these others of the
@@ -496,7 +516,8 @@ public sealed class Campaign
             case PeopleDue:
                 return people.EndMinute(before, now);
             case DayDue:
-                return supply.Close(before, now);
+                var closed = supply.Close(before, now);
+                return isTrial ? closed : written.Try(closed, now);
             case CargoDue due:
                 return cargo.Arrive(before, now, due.Cargo);
             case ShipmentsDue:

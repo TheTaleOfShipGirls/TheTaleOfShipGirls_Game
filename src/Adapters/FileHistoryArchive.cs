@@ -18,12 +18,24 @@ public sealed partial class FileHistoryArchive(string folder) : IHistoryArchive
             FileCampaignStore.WriteToDisk(fresh, part);
             if (!File.ReadAllBytes(fresh).AsSpan().SequenceEqual(part)) throw new IOException("The part was not written correctly.");
             File.Move(fresh, target, overwrite: true);
+            Tidy();
         }
         catch
         {
             try { File.Delete(fresh); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             throw;
         }
+    }
+
+    /// <summary>Delete what a program that was killed while it wrote has left. Another one may be writing now, so only what is an hour old. That it fails is no reason to fail a save.</summary>
+    private void Tidy()
+    {
+        try
+        {
+            foreach (var left in Directory.EnumerateFiles(folder, "*.tmp").Where(x => LeftName().IsMatch(Path.GetFileName(x)) && File.GetLastWriteTimeUtc(x) < DateTime.UtcNow.AddHours(-1)))
+                File.Delete(left);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     public byte[]? Read(string name)
@@ -44,4 +56,7 @@ public sealed partial class FileHistoryArchive(string folder) : IHistoryArchive
 
     [GeneratedRegex(@"\A[0-9a-f]{64}\z")]
     private static partial Regex PartName();
+
+    [GeneratedRegex(@"\A[0-9a-f]{64}\.json\.[0-9a-f]{32}\.tmp\z")]
+    private static partial Regex LeftName();
 }

@@ -217,7 +217,9 @@ public sealed class ForecastTests
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
-    public void What_it_says_is_what_happens(int seed)
+    [InlineData(5, true)]
+    [InlineData(6, true)]
+    public void What_it_says_is_what_happens(int seed, bool commandersCount = false)
     {
         var random = new Random(seed);
         StationId[] ports = [Home, Away, Third];
@@ -243,6 +245,7 @@ public sealed class ForecastTests
                     } : x)]
                 }
             };
+            if (commandersCount) file = CommanderTests.Counting(CargoTests.Shipping(file, 20), new(100, 30, 30, 400, 40), [.. file.Characters.Where(x => x.Abilities is not null).Select(x => (x.Id, random.Next(1, 21)))]);
             var world = Scenario.From(file);
             var campaign = Campaign.Start(world, 7);
             // Often in the last minute of a day: the order then acts after a close and before the shipments.

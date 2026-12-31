@@ -60,4 +60,6 @@ internal sealed record CampaignState(
     History Events,
     Passages Passages,
     /// <summary>Who was told of these events.</summary>
-    Knowledge Knowledge);
+    Knowledge Knowledge,
+    /// <summary>The dated orders of the scenario that were carried out.</summary>
+    ImmutableSortedSet<string> Written);

@@ -108,6 +108,7 @@ public partial class Convoy : Control
         GD.Print("CONVOY_SCENE_OK");
         if (args is ["--convoy-check", ..]) ConvoyCheck.Run(this, args.ElementAtOrDefault(1));
         else if (args is ["--world-check", ..]) ConvoyCheck.Run(this, args.ElementAtOrDefault(1), world: true);
+        else if (args is [NoticesOption, var file]) WriteNotices(file);
         else if (args.Length > 0) ConvoyCheck.Fail(this, "Unknown arguments.");
     }
 

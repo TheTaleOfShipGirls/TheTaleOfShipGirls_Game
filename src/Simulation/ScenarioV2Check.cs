@@ -13,7 +13,7 @@ internal static class ScenarioV2Check
         foreach (var id in file.Governments.Select(x => x?.Id)
             .Concat(file.Factions.Select(x => x?.Id)).Concat(file.Stations.Select(x => x?.Id))
             .Concat(file.Fleets.Select(x => x?.Id)).Concat(file.Escorts.Select(x => x?.Id))
-            .Concat(file.Characters.Select(x => x?.Id)).Concat(file.Posts.Select(x => x?.Id))
+            .Concat(file.Characters.Select(x => x?.Id)).Concat(file.Posts.Select(x => x?.Id)).Concat((file.Orders ?? []).Select(x => x?.Id))
             .Concat(file.Fixture is not { } script ? [] : script.Convoys.Select(x => x?.Id)
                 .Concat(script.Promises.Select(x => x?.Id)).Concat(script.Meetings.Select(x => x?.Id))
                 .Concat(script.Disruptions.Select(x => x?.Id))))
@@ -37,6 +37,9 @@ internal static class ScenarioV2Check
             .All(governments.ContainsKey), "GOVERNMENT");
         Require(file.Governments.All(x => x.Leader is null
             || characters.TryGetValue(x.Leader, out var leader) && leader.Government == x.Id), "LEADER");
+        // Before the economy, whose check of the orders counts with it.
+        Require(file.Fitness?.Effect is not { } effect || effect is { Reference: >= 10 and <= 200, Station: >= 0 and <= 1000, Fleet: >= 0 and <= 1000, Most: >= 0 and <= 500, Vacant: null or (>= 10 and <= 200) }, "FITNESS");
+        Require(file.Orders is null || file.Economy is not null, "ORDERS");
         Require(file.Economy is null || file.SchemaVersion == ScenarioV2.WithAbilities, "ECONOMY");
         // With an economy the class of a station says what it has.
         Require(file.Stations.All(x => file.Economy is null ? x.FuelReserve >= 0 && x.Fuel >= x.FuelReserve : x is { Fuel: null, FuelReserve: null }), "FUEL");
@@ -48,6 +51,7 @@ internal static class ScenarioV2Check
             Require(shipments.All(x => x is { From: not null, To: not null, Good: not null, Amount: > 0 and <= EconomyRules.Most } && supply.Rules.ShippingFrom(new(x.From)) > 0
                 && supply.Rules.Goods.Contains(x.Good) && map.Distance(new(x.From), new(x.To)) is not null)
                 && shipments.DistinctBy(x => (x.From, x.To, x.Good)).Count() == shipments.Length, "SHIPMENT");
+            Require(WrittenOrders.AreValid(file, map, supply.Rules), "ORDERS");
         }
         Require(file.Agreements is not { } agreements || file.SchemaVersion == ScenarioV2.WithAbilities && agreements.All(x => x is { Host: not null, Guest: not null }
             && x.Host != x.Guest && governments.ContainsKey(x.Host) && governments.ContainsKey(x.Guest)) && agreements.Distinct().Count() == agreements.Length, "AGREEMENT");

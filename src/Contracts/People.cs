@@ -22,7 +22,9 @@ public enum Standing { Cooler, Unchanged, Warmer }
 
 /// <summary>An officer who could take a post.</summary>
 /// <param name="Fit">In tenths of a point.</param>
-public sealed record Candidate(string Officer, Abilities Abilities, int Fit)
+/// <param name="Change">What she would change in this post, in hundredths of a percent: 400 is 4 % more loading for a station, or 4 % less fuel for a fleet.</param>
+/// <param name="Loading">The tonnes of cargo that could leave the station in a day with her. Null for a fleet and for a station without merchant ships.</param>
+public sealed record Candidate(string Officer, Abilities Abilities, int Fit, int Change = 0, long? Loading = null)
 {
     /// <summary>Less than a point apart, there is little to choose.</summary>
     public bool IsCloseTo(Candidate other) => Math.Abs(Fit - other.Fit) < 10;
