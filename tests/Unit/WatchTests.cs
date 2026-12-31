@@ -376,17 +376,23 @@ public class WatchTests
     [Fact]
     public void The_list_of_cargo_is_as_long_as_the_days_that_are_kept()
     {
-        var sample = Large();
-        var port = sample["economy"]!["plan"]!["classes"]!.AsArray().Single(x => (string?)x!["id"] == "port")!;
-        port["makes"] = JsonNode.Parse("""{"fuel":60,"supplies":60}""");
-        sample["economy"]!["shipments"] = JsonNode.Parse($"[{string.Join(',', sample["routes"]!.AsArray().Select(x => $$"""{"from":"{{x!["from"]}}","to":"{{x["to"]}}","good":"supplies","amount":1}"""))}]");
-        var run = Watch.Open(Read(sample), "gov-3");
+        var run = Watch.Open(Busy(), "gov-3");
         ToDay(run, 61);
         var rows = run.List(ListKind.Cargo);
         Assert.InRange(rows.Count, 25, 32);
         // Ten ports with two neighbours each, all of other nations.
         Assert.All(rows.Skip(1).SkipLast(1), x => Assert.Equal("40 cargoes sailed, 40 landed.", x.Text));
         Assert.All(rows, x => Assert.InRange(run.Panel(Place.Cargo, x.Actions[0].Link!.Id)!.Lines.Count, 1, 80));
+    }
+
+    internal static Scenario Busy(int? kept = null)
+    {
+        var sample = Large();
+        if (kept is not null) sample["historyDays"] = kept;
+        var port = sample["economy"]!["plan"]!["classes"]!.AsArray().Single(x => (string?)x!["id"] == "port")!;
+        port["makes"] = JsonNode.Parse("""{"fuel":60,"supplies":60}""");
+        sample["economy"]!["shipments"] = JsonNode.Parse($"[{string.Join(',', sample["routes"]!.AsArray().Select(x => $$"""{"from":"{{x!["from"]}}","to":"{{x["to"]}}","good":"supplies","amount":1}"""))}]");
+        return Read(sample);
     }
 
     /// <summary>Ten nations with ten ports each. Every port has a ship, and every nation a second one at its first port.</summary>

@@ -1,6 +1,6 @@
 # The first order in a scenario of the player's own
 
-Status: the first pull request is built (F1 to F10), 2026-12-30. The older reports (F11 to F13) are not.
+Status: built, F1 to F10 in the first pull request and F11 to F13 in the second, 2026-12-31.
 
 **Goal.** A player whose port runs short mends it herself: she finds the port, sends cargo, sees it land, and can close the window without losing the run. Until now this mode only looked on, because days that were cut would have been lost. The [archive](bounded-history.md) ended that.
 
@@ -96,12 +96,13 @@ A button on the rail and a window at the left, two parts:
 
 ## Older reports
 
-**Reports** ends with a row "Before Day 12" and **Show older**.
+**Reports** ends with a row "Before Day 12" and **Show older**. Without older days there is no such row.
 
-- One press asks `Campaign.Earlier` for a page. A page holds 100 reports, which can end in the middle of a day, so pages are asked for until the oldest day is whole. A half day is never shown as if it were all.
-- If a part is missing or damaged, the last row says from which day on nothing can be shown.
-- After a midnight the older days are asked for anew, or one could be there twice.
-- The journal of the convoy says today that older days "are not kept yet". That sentence changes.
+- One press reads a week more, or up to the first day. `Campaign.Earlier` gives pages of 100 reports, which can end in the middle of a day, so pages are asked for until the oldest day is whole. A half day is never shown as if it were all. (The plan was one page for each press. In a scenario of 96 ports that brought two or three days.)
+- The focus goes to the first day that is new in the list.
+- If a part is missing or damaged, the last row says from which day on nothing can be shown, and the button is off. At the first day it is off too.
+- After each midnight the older days leave the list and are read again on a press, because a day that was cut meanwhile could be there twice or not at all. A page of such a day says how to bring it back.
+- The journal of the convoy said that older days "are not kept yet". That run has no archive, so it now says that they are no longer kept.
 
 ## Worked examples
 

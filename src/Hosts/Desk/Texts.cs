@@ -140,9 +140,9 @@ internal sealed class Texts(LeaderFacts facts)
             }
         }
         if (service.Count == 0) service.Add(facts.IsCut ? "Nothing on the days that are kept." : "Nothing yet.");
-        // Until the archive exists, what was cut is gone. The player must read that and not guess it.
+        // This run has no archive, so what was cut is gone. The player must read that and not guess it.
         var older = facts.Kept is { FromDay: { } from } kept
-            ? Block("Older days", $"Days before Day {from} are not kept yet{(kept.IsShorter ? ", because there were too many records" : "")}. Only what still matters of them is here.") : "";
+            ? Block("Older days", $"Days before Day {from} are no longer kept{(kept.IsShorter ? ", because there were too many records" : "")}. Only what still matters of them is here.") : "";
         return Head($"JOURNAL · {name}", asOf) + older + Block("Service", [.. service]) + Block("With you", [.. history])
             + Block("Standing", $"{name} is {Of(facts.StandingOf(story.Officer)).Replace("unchanged", "as before")} with you.")
             + Block("Open", [.. Open(story)]);

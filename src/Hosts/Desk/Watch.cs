@@ -41,6 +41,9 @@ public sealed class Watch : IRun
     private Story story;
     private MapScreen? map;
     private CargoDays? cargo;
+    /// <summary>Those before the first day that is kept. Null if there are none, or no place where they are kept.</summary>
+    private OlderDays? older;
+    private bool hasOlderNews = true;
     private BarFigures? figures;
     /// <summary>What was last asked of the sheet, because the game plays years for it.</summary>
     private (CargoDraft Draft, SimTime At, MapScreen Map, CargoSheet Sheet)? sheet;
@@ -54,6 +57,7 @@ public sealed class Watch : IRun
         // Days that are cut go to the archive with the next save. Without a place for saves they would only pile up.
         campaign.KeepsHistory = saves is not null;
         hasWaiting = facts.HasWaiting;
+        older = FindOlder();
     }
 
     /// <param name="government">Who is led. Null for the first government of the file that has a leader.</param>
@@ -162,7 +166,25 @@ public sealed class Watch : IRun
     public int CountOf(ListKind kind) => kind == ListKind.Cargo ? Cargo?.Count ?? 0 : Lists.CountOf(kind);
     /// <summary>The page of any station of hers names all goods. A nation without a station hears of no cargo.</summary>
     private CargoDays? Cargo => cargo ??= HasCargo && facts.World.Stations.FirstOrDefault(x => facts.IsOwnStation(x.Id)) is { } own
-        ? new(story, facts.Read(own.Id)!.Goods.ToDictionary(x => x.Good, StringComparer.Ordinal), facts.Kept.FromDay ?? 1) : null;
+        ? new(story, facts.Read(own.Id)!.Goods.ToDictionary(x => x.Good, StringComparer.Ordinal), FirstShown, older?.Reports ?? [],
+            $"Days before Day {FirstShown} are {(older is null ? "no longer on record" : older.HasMore ? "in the archive. Show older, under Reports, reads them" : "missing from the archive")}.") : null;
+    private long FirstShown => older?.From ?? facts.Kept.FromDay ?? 1;
+
+    /// <summary>What the list of cargo ends with. Null while the run still has all its days.</summary>
+    public OlderRow? Older => Cargo is null || facts.Kept.FromDay is not { } from ? null
+        : older?.Row(hasOlderNews) ?? new($"Before Day {from}", "These days are no longer on record.", false);
+
+    /// <summary>Read a week or more from the archive. The list has them until the next midnight.</summary>
+    public void ShowOlder()
+    {
+        if (older is not { HasMore: true }) return;
+        var before = Cargo?.Count;
+        older.ReadMore();
+        cargo = null;
+        hasOlderNews = Cargo?.Count > before;
+    }
+
+    private OlderDays? FindOlder() => saves is not null && facts.Kept.FromDay is { } from ? new(from, place => facts.Earlier(saves.Archive, place)) : null;
     private Lists Lists => new(facts, story, isOver: false);
 
     public Panel? Panel(Place place, string id) => place switch
@@ -187,13 +209,15 @@ public sealed class Watch : IRun
             ForgetFigures();
             cargo = null;
         }
+        // What was cut now is not among the older days that were read. They are read anew when she asks.
+        if (DayOf(before) != DayOf(Now)) (older, hasOlderNews) = (FindOlder(), true);
         IReadOnlyList<Notice> refused = [];
         if (hasWaiting)
         {
             // They have acted. A shipment that was set is told in no report, but the pages and the map know it.
             ForgetFigures();
             refused = [.. facts.Orders.Where(x => x.Entry is OrderRefused && x.Entry.Time > before && x.Order.Command is SendCargo or SetShipment)
-                .Select(x => new Notice($"Order refused: {Cargoes.What(x.Order.Command)}. {Refusal(((OrderRefused)x.Entry!).Code)}", true, null))];
+                .Select(x => new Notice($"Order refused: {Cargoes.What(x.Order.Command)}. {CargoDesk.Refusal(((OrderRefused)x.Entry!).Code)}", true, null))];
             hasWaiting = false;
         }
         return [.. refused, .. story.Told.Where(x => x.Told > before && x.Kind is EventKind.ShortageBegan or EventKind.ShortageEnded).Select(x => new Notice(Shortage(x), false, new(Place.Station, x.Facts.Station!, "")))];

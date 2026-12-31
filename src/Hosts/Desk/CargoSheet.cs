@@ -40,6 +40,9 @@ internal sealed class CargoDesk(LeaderFacts facts, Story story)
     private const int NewestOrders = 8;
     private readonly long today = CargoDays.DayOf(story.AsOf);
 
+    /// <summary>Cargo goes to any nation's port but an enemy's, so this code says more here than for a ship.</summary>
+    public static string Refusal(string code) => code == OrderCodes.ForeignDestination ? "That port belongs to an enemy." : Words.Refusal(code);
+
     public static bool HasShips(LeaderFacts facts) => facts.World.Economy?.Plan.Shipping is not null;
 
     /// <summary>A sheet for cargo to this port.</summary>

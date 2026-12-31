@@ -3,11 +3,13 @@ using static Maritime.Desk.Words;
 namespace Maritime.Desk;
 
 /// <summary>What merchant ships carried on each day that is kept, for all that the leader was told. A row for each day, and a line for each route in it. See docs/plans/cargo-list.md.</summary>
-/// <param name="from">The first day that is kept. A cargo that is still at sea keeps its report for longer, so of an earlier day only a part may be left.</param>
-internal sealed class CargoDays(Story story, IReadOnlyDictionary<string, GoodReading> goods, long from)
+/// <param name="from">The first day that is shown. A cargo that is still at sea keeps its report for longer, so of an earlier day only a part may be left.</param>
+/// <param name="older">Those from the archive.</param>
+/// <param name="gone">What the page of an earlier day says.</param>
+internal sealed class CargoDays(Story story, IReadOnlyDictionary<string, GoodReading> goods, long from, IReadOnlyList<Report> older, string gone)
 {
     private const string Day = "day-";
-    private readonly ILookup<long, Report> days = story.Told.Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived)
+    private readonly ILookup<long, Report> days = story.Told.Concat(older).Where(x => x.Kind is EventKind.CargoSailed or EventKind.CargoArrived)
         .ToLookup(x => DayOf(x.Time));
     private IReadOnlyList<ListRow>? rows;
     private IEnumerable<IGrouping<long, Report>> Kept => days.Where(x => x.Key >= from);
@@ -28,7 +30,7 @@ internal sealed class CargoDays(Story story, IReadOnlyDictionary<string, GoodRea
 
     /// <returns>Null for what is no day with cargo. A page can be open when its day is cut, and then it says so.</returns>
     public Panel? Page(string id) => !id.StartsWith(Day, StringComparison.Ordinal) || !long.TryParse(id[Day.Length..], out var day) || day < 1 ? null
-        : day < from ? new($"Cargo of Day {day}", [new("Kept", $"Days before Day {from} are no longer on record.")], []) : !days.Contains(day) ? null : new($"Cargo of Day {day}",
+        : day < from ? new($"Cargo of Day {day}", [new("Kept", gone)], []) : !days.Contains(day) ? null : new($"Cargo of Day {day}",
     [
         // An order is a decision of somebody's, so it is not lost among the daily ones.
         .. days[day].Where(IsOrdered).OrderBy(x => x.Time).Select(x => new Line("By order", Sailed([x]))),
