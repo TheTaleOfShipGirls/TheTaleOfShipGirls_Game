@@ -62,6 +62,7 @@ internal sealed partial class ConvoyCheck
             scene.QuitInstead = () => check.quits++;
             await check.Frames(5);
             await (world ? check.LookAround() : check.PlayAll());
+            Expect(Cleaner.Unplanned == 0, $"memory is never cleared while a frame runs ({Cleaner.Unplanned?.ToString() ?? "the node for it does not work"})");
             GD.Print($"{check.measured} controls measured.");
         }
         catch (Exception error)
@@ -86,6 +87,7 @@ internal sealed partial class ConvoyCheck
         Expect(scene.FocusKey() is not (null or "title"), "Shift+Tab leaves the title");
         scene.GoToStart();
         await Look("start");
+        await Licences();
         foreach (var keyboard in new[] { false, true })
         {
             byKeyboard = keyboard;

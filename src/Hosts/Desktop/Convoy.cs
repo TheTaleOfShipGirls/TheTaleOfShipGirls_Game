@@ -17,9 +17,9 @@ public partial class Convoy : Control
     /// <summary>The last one is for a scenario that is only looked at. It would pass over the decision and the letters of the convoy.</summary>
     private int SpeedCount => Watch is null ? Speeds.Length - 1 : Speeds.Length;
 
-    private enum Screen { Start, Run, Comparison, World }
+    private enum Screen { Start, Run, Comparison, World, Notices }
     internal enum Window { Decision, Reading, Orders, Order, Promises, Journal }
-    private enum Dialog { None, Question, Leave }
+    private enum Dialog { None, Question, Leave, Replace }
 
     /// <summary>What is open beside the map.</summary>
     /// <param name="Id">What the window is about. For an instruction: a ship, any one ship, or nothing for the convoy.</param>
@@ -41,6 +41,8 @@ public partial class Convoy : Control
     private View view = Nothing;
     private Dialog dialog;
     private string? beforeDialog;
+    /// <summary>What follows the save that the player is asked about.</summary>
+    private Action? afterSave;
     private Question? question;
     private int speed, lastSpeed = 2;
     /// <summary>The row of a list that shows its actions.</summary>
@@ -87,11 +89,13 @@ public partial class Convoy : Control
         string? Named(string option, string variable) => options.GetValueOrDefault(option) ?? (System.Environment.GetEnvironmentVariable(variable) is { Length: > 0 } set ? set : null);
         var path = Named(WorldOption, WorldVariable);
         Pictures = new(Named(Pictures.Option, Pictures.Variable));
-        // A check has a world of its own.
-        LoadWorld(path, args.Length == 0 ? ProjectSettings.GlobalizePath(OwnWorld) : null);
+        // A check has a world and a scenario of its own.
+        string? Own(string file) => args.Length == 0 ? ProjectSettings.GlobalizePath(file) : null;
+        LoadWorld(path, Own(OwnWorld));
+        // A scenario looks for its save, so the store comes first.
         Store = new FileCampaignStore(ProjectSettings.GlobalizePath("user://saves"));
         Archive = new FileHistoryArchive(ProjectSettings.GlobalizePath("user://saves/history"));
-        LoadScenario(Named(ScenarioOption, ScenarioVariable), Named(GovernmentOption, GovernmentVariable));
+        LoadScenario(Named(ScenarioOption, ScenarioVariable), Named(GovernmentOption, GovernmentVariable), Own(OwnScenario));
         using (var input = Resource("convoy.json")) demonstration = Demonstration.Convoy(new JsonScenarioSource(allowFixture: true).Load(input), Bytes("convoy-start.json"));
         var first = Maritime.Desk.Desk.Open(demonstration, Store, RunKind.Calm);
         (introduction, startClock) = (first.Introduction, first.Top.Clock);
@@ -109,6 +113,7 @@ public partial class Convoy : Control
 
     public override void _Process(double delta)
     {
+        ShowLoaded();
         if (unsettled > 0)
         {
             unsettled--;
@@ -182,7 +187,7 @@ public partial class Convoy : Control
         if (screen != Screen.Run || dialog != Dialog.None) return;
         if (key.IsCommandOrControlPressed())
         {
-            if (key.Keycode == Key.S && CanSave) Save();
+            if (key.Keycode == Key.S && CanSave) SaveThen();
             return;
         }
         if (key.AltPressed || key.CtrlPressed || key.MetaPressed) return;
@@ -386,7 +391,7 @@ public partial class Convoy : Control
             else
             {
                 Watch!.Save();
-                hasSave = true;
+                (hasSave, isOtherSave) = (true, false);
             }
             isSaved = true;
             Answer("Saved.");
@@ -399,13 +404,29 @@ public partial class Convoy : Control
         return isSaved;
     }
 
+    /// <summary>A new run asks once before it takes the place of the save of another one.</summary>
+    private void SaveThen(Action? next = null)
+    {
+        if (Watch is not null && isOtherSave && !mayReplace)
+        {
+            afterSave = next;
+            Ask(Dialog.Replace);
+        }
+        else if (Save()) next?.Invoke();
+    }
+
+    private void ReplaceSave()
+    {
+        mayReplace = true;
+        EndDialog();
+        SaveThen(afterSave);
+    }
+
     private void EndDialogAndSave()
     {
-        var quits = isQuitting;
+        Action next = isQuitting ? Quit : GoToStart;
         EndDialog();
-        if (!Save()) return;
-        if (quits) Quit();
-        else GoToStart();
+        SaveThen(next);
     }
 
     private static bool IsFileProblem(Exception error) => error is InvalidDataException or IOException or UnauthorizedAccessException;
@@ -504,7 +525,7 @@ public partial class Convoy : Control
             Close();
             return;
         }
-        if (screen == Screen.World)
+        if (screen is Screen.World or Screen.Notices)
         {
             GoToStart();
             return;
@@ -638,6 +659,7 @@ public partial class Convoy : Control
         {
             Screen.Start => [StartPage()],
             Screen.World => [WorldPage()],
+            Screen.Notices => [NoticesPage()],
             Screen.Comparison => [ComparisonPage(), .. DialogPage()],
             _ => [RunPage(), .. DialogPage()]
         });

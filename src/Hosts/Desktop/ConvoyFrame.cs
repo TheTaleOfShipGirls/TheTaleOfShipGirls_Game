@@ -65,7 +65,7 @@ public partial class Convoy
         List<Control?> right =
         [
             Fixed(Say(bar.Clock, "Clock", wraps: false).Keyed("clock"), 124), SpeedStrip(),
-            !CanSave ? null : Hint(Press("save", "Save", () => Save(), "Dark"), $"Save ({(OS.GetName() == "macOS" ? "Cmd" : "Ctrl")}+S)"),
+            !CanSave ? null : Hint(Press("save", "Save", () => SaveThen(), "Dark"), $"Save ({(OS.GetName() == "macOS" ? "Cmd" : "Ctrl")}+S)"),
             Press("menu", "Menu", LeaveRun, "Dark")
         ];
         List<Act?> figures =

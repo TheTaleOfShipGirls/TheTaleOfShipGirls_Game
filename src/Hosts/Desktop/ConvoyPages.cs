@@ -21,6 +21,7 @@ public partial class Convoy
         canResumePrevious ? Press("resume-previous", "Resume the save before it", () => Begin(() => Maritime.Desk.Desk.Resume(demonstration, Store, previous: true))).Narrow() : null,
         Say("Finished runs", "Heading"),
         Row(Press("compare", "Compare finished runs", ShowComparison, isOff: finished.Count == 0), Say(finished.Count == 0 ? "None yet. Play a run to its end." : $"{finished.Count} of at most 3 are kept.")),
+        Row(Press("notices-open", "Licences", ShowNotices), Say("Of the Godot Engine and .NET, which this program is built with.")),
         message is null ? null : Say(message, "Warning")));
 
     /// <summary>Another target is another button, so that a held click cannot open what it was not meant for.</summary>
@@ -240,8 +241,12 @@ public partial class Convoy
                 OpenDecision();
             }), Press("let-stand", "Go on. This is my choice", AcceptPlan), Press("wait", "Stay paused (Esc)", EndDialog)));
         }
+        else if (dialog == Dialog.Replace)
+            content.With(Say("Replace your save?", "Title"), Say($"This run is a new one. Your save at {savedTime} is of another run, and this one takes its place."),
+                Row(Press("save-keep", "Keep the old save (Esc)", EndDialog), Press("save-replace", "Save this run over it", ReplaceSave)));
         else
             content.With(Say("Leave this run?", "Title"), Say(Desk is { IsFinished: true } ? "This run is finished, but it could not be stored for later comparison. It is lost if you leave."
+                    : Watch is not null && isOtherSave ? "This run was never saved. It is lost if you leave. Your save of another run is kept."
                     : Watch is not null && !hasSave ? "This run was never saved. It is lost if you leave." : "Your last save is kept. What happened since then is lost."),
                 Row(Press("stay", "Stay (Esc)", EndDialog), Watch is { CanSave: true } ? Press("save-leave", "Save and leave", EndDialogAndSave) : null, Press("leave", "Leave without saving", () =>
                 {

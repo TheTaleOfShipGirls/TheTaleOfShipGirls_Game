@@ -141,12 +141,63 @@ internal sealed partial class ConvoyCheck
         await Look("cargo-6-damaged");
         await Use("scenario-resume");
         Expect(Clock() == first, "which opens");
+        scene.Step(1);
+        await Press(Key.S, command: true);
+        Expect(!Has("dialog") && !scene.Watch!.HasUnsaved, "the same run goes on without a question");
+        await NewRunAsks(Clock());
+
         // At the fastest speed last, for what follows.
         await Press(Key.Key4);
         await Use("speed-0");
         await Use("menu");
         if (Has("leave")) await Use("leave");
         foreach (var file in Directory.GetFiles(folder, "own-*")) File.Delete(file);
+    }
+
+    /// <summary>A new run asks once before it takes the place of the save of another.</summary>
+    private async Task NewRunAsks(string saved)
+    {
+        var store = (CheckStore)scene.Store;
+        async Task Anew()
+        {
+            await Use("menu");
+            if (Has("leave")) await Use("leave");
+            Expect(TextOf("scenario-open") == "Start your scenario anew" && Says($"Saved at {saved}."), "the save is still there, and the button says that it does not go on");
+            await Use("scenario-open");
+            scene.Step(1);
+        }
+        await Anew();
+        await Press(Key.S, command: true);
+        Expect(Says("Replace your save?") && Says(saved) && scene.FocusKey() == "save-keep", "the keys of saving ask, and Enter alone keeps the old save");
+        await Look("cargo-7-replace");
+        await Press(Key.Escape);
+        Expect(!Has("dialog") && scene.Watch!.HasUnsaved, "Esc saves nothing");
+        await Use("menu");
+        Expect(Says("Your save of another run is kept."), "leaving tells the two runs apart");
+        await Use("save-leave");
+        Expect(Says("Replace your save?") && scene.Run is not null, "so does Save and leave");
+        await Use("save-keep");
+        Expect(scene.Run is not null && scene.Watch!.HasUnsaved, "which then does not leave");
+        await Anew();
+        await Use("save");
+        store.IsBroken = true;
+        await Use("save-replace");
+        Expect(NewsText().StartsWith("Not saved.", StringComparison.Ordinal), "a failure is told after the question too");
+        store.IsBroken = false;
+        await Use("save");
+        Expect(!Has("dialog") && !scene.Watch!.HasUnsaved, "it asks once and not again");
+        await AndLeave();
+
+        async Task AndLeave()
+        {
+            saved = Convoy.Find<Label>(scene, "clock")!.Text;
+            await Anew();
+            await Use("menu");
+            await Use("save-leave");
+            await Use("save-replace");
+            Expect(scene.Run is null && Has("scenario-resume") && Says($"Saved at {saved}."), "after the yes, Save and leave does both");
+            await Use("scenario-resume");
+        }
     }
 
     private long AmountOf() => long.Parse(Convoy.Find<Label>(scene, "cargo-amount")!.Text.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture);

@@ -62,19 +62,23 @@ public sealed class Watch : IRun
     {
         // The game's own check goes first, so that nothing below meets a broken file.
         var campaign = Campaign.Start(scenario, Seed);
+        return Of(campaign, scenario, LedIn(scenario, government), saves);
+    }
+
+    private static string LedIn(Scenario scenario, string? government)
+    {
         var file = scenario.Details ?? throw new InvalidDataException(WatchCodes.NoNations);
         if (file.Fixture is not null) throw new InvalidDataException("FIXTURE");
         if (file.NewsDelay > 0) throw new InvalidDataException(WatchCodes.NewsDelay);
         if (government is not null && file.Governments.All(x => x.Id != government)) throw new InvalidDataException(WatchCodes.UnknownGovernment);
-        var led = file.Governments.FirstOrDefault(x => x.Leader is not null && (government is null || x.Id == government)) ?? throw new InvalidDataException(WatchCodes.NoLeader);
-        return Of(campaign, scenario, led.Id, saves);
+        return file.Governments.FirstOrDefault(x => x.Leader is not null && (government is null || x.Id == government))?.Id ?? throw new InvalidDataException(WatchCodes.NoLeader);
     }
 
     /// <param name="previous">The save before the last one.</param>
     /// <exception cref="InvalidDataException">The message is a code. Nothing is changed.</exception>
     public static Watch Resume(Scenario scenario, string? government, OwnSaves saves, bool previous = false)
     {
-        var led = Open(scenario, government).facts.Government;
+        var led = LedIn(scenario, government);
         return Of(Campaign.Load(scenario, saves.Read(led, previous).Save), scenario, led, saves);
     }
 

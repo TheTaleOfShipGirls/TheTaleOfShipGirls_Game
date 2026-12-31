@@ -142,6 +142,7 @@ internal sealed partial class ConvoyCheck
             Expect(Has("scenario-open") && scene.Run is null, "and the run can be left without saving");
             await Cargo();
         }
+        await OwnFile(files);
         // The sample is as it was.
         await Use("calm");
         await Press(Key.Key4);

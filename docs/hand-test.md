@@ -79,6 +79,7 @@ bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 | ☐ J | Press `B`, then **Send this every day**, then `O`, then `1` | The shipment is in the list with **Change** and **End** |
 | ☐ K | Press `Cmd+S` or `Ctrl+S`, close the window, start again, press **Resume your scenario** | The same day and the same shipment, paused |
 | ☐ L | Let a day pass, then press **Menu** | It asks first, and offers **Save and leave** |
+| ☐ M | **Leave without saving**, press **Start your scenario anew**, let a day pass, press `Cmd+S` or `Ctrl+S`, then `Esc` | "Replace your save?" names the time of your save. After `Esc` nothing is saved, and the first page still offers the old run |
 
 **A world that does not say whose the land is.** On a Mac, this makes a copy of your world file without that part, beside it. Your own file stays as it is.
 
