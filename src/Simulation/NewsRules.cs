@@ -29,7 +29,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     // Telling
 
     /// <param name="about">The order that led to the event, if it is not the event's own.</param>
-    /// <param name="own">The event's own order. The office that gave or decided it hears at once.</param>
+    /// <param name="own">The event's own order. The office that gave or decided it hears at once, except a leader in whose name a ship leaves an enemy's port.</param>
     public CampaignState Tell(CampaignState state, EventRecord item, IEnumerable<Observer> told, string? about, Order? own)
     {
         var order = item.Order ?? about;

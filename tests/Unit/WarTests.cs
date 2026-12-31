@@ -543,7 +543,7 @@ public class WarTests
         Moved(campaign, file);
         var save = JsonNode.Parse(campaign.Save())!;
         var unsent = save["state"]!["unsent"]!.AsArray().Single()!;
-        // It names the day before the war, on which the same shipment did sail.
+        // It names a port of her own government, to which no war stops a shipment.
         unsent["to"] = "st-a2";
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), AccessTests.Sealed(save))).Message);
     }
