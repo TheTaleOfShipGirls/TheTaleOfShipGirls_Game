@@ -239,6 +239,47 @@ public class ZoneNewsTests
         }
     }
 
+    /// <summary>
+    /// Both officers of a fleet are in port early, after a battle that is still news. The leader appoints them back and forth, and the check of
+    /// the next appointment says what it says in a world where they are still out.
+    /// </summary>
+    [Theory]
+    [InlineData("ch-a2 po-af", "ch-a1 po-af")]
+    [InlineData("ch-a2 po-af", "ch-a1 po-af", "ch-a1 po-a2")]
+    [InlineData("ch-a2 po-af", "ch-a2 po-a1", "ch-a1 po-a1", "ch-a1 po-af")]
+    public void Several_appointments_do_not_tell_that_a_ship_docked(params string[] given)
+    {
+        var file = Moved(InZone(World(1440, false), "st-a1", Zone), "ch-a0", "st-a2");
+        file = file with { Escorts = [.. file.Escorts.Select(x => x with { Class = x.Id == Lone.Value ? "cruiser" : "escort" })] };
+        var alone = Play(1, false);
+        for (var seed = 1ul; ; seed++)
+        {
+            Assert.InRange(seed, 1ul, 400ul);
+            var met = Play(seed, true);
+            if (!new[] { Cruiser, ZoneTests.Escort }.All(x => met.State.Fleet.Escorts.GetValueOrDefault(x)?.Station == A)) continue;
+            var taken = met.State.Events.All.Count(x => x.Kind == EventKind.TookPost);
+            foreach (var step in given)
+            {
+                foreach (var campaign in new[] { alone, met }) At(Give(campaign, Leader, Appoint(step)), campaign.Now.Minutes + 10);
+                Assert.Equal(Asks(alone), Asks(met));
+                SaysTheSame(met, file);
+            }
+            Assert.True(met.State.Events.All.Count(x => x.Kind == EventKind.TookPost) > taken);
+            return;
+        }
+
+        static AppointOfficer Appoint(string text) => new(text.Split(' ')[0], text.Split(' ')[1]);
+        static string Asks(Campaign campaign) => string.Join('\n', from officer in new[] { "ch-a1", "ch-a2" } from post in new[] { East, "po-a1", "po-a2" }
+                                                                   select $"{officer} {post} {Asked(campaign, new AppointOfficer(officer, post), Leader)}");
+
+        Campaign Play(ulong seed, bool isMet)
+        {
+            var campaign = At(Start(file, seed), 99);
+            if (isMet) Give(campaign, West, InPort(9));
+            return At(Give(At(campaign, 2999), East, new StayAt(Ours, A, A, 5), Leader), 3056);
+        }
+    }
+
     /// <summary>By her orders she is in port again. A leader who has not heard counts on her in the next minute, wherever she stands herself.</summary>
     [Theory]
     [InlineData("st-b1")]

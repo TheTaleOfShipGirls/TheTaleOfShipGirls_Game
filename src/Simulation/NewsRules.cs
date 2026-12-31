@@ -318,7 +318,6 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
             state = Believe(state, ship, new(new(from), new(from), sailed.Time, planned, Stay: new(new(waters), there, until)), blow.Kind != EventKind.Recalled && !begun.Contains(blow.Facts.Battle!));
             // Her last voyage is the one on which she met the enemy.
             state = state with { Passages = state.Passages.With(new Passage(ship.Value, sailed.Id, sailed.Order!, sailed.DecidedBy, PeopleRules.WithoutFuel(sailed.Facts))) };
-            if (officer is not null) state = Revive(state, officer.Id);
         }
         return state;
 
@@ -335,10 +334,6 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
             };
         }
     }
-
-    /// <summary>For someone who has not heard that an officer was lost. Who held her post is asked when the posts are.</summary>
-    private static CampaignState Revive(CampaignState state, string officer) => WaitedFor(state, officer) is { Facts.Subject: { } post } waiting
-        && !state.Posts.Appointed.ContainsKey(post) ? state with { Posts = state.Posts with { Appointed = state.Posts.Appointed.Add(post, new(officer, waiting.Id)) } } : state;
 
     /// <summary>The appointment for which an officer waited when she was lost, or null. The last thing that was said of her and a post tells it.</summary>
     public static EventRecord? WaitedFor(CampaignState state, string officer) =>
@@ -444,17 +439,26 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
             .Where(x => x.Kind == EventKind.Departed && offices.GovernmentOf(new StationId(x.Facts.From!)) == host && offices.GovernmentOf(state.Fleet.FleetOf(new(x.Facts.Ship!))) == guest)
             .Sum(x => x.Facts.Fuel ?? 0);
 
-    /// <summary>The posts for a trial: held as she was told. Whoever took one unheard is still appointed to it.</summary>
+    /// <summary>
+    /// The posts for a trial, played again in the order in which things happened: every appointment, and only what she was told of who took a post
+    /// or was lost. Whoever took one unheard is still appointed to it, unless a newer appointment changed that.
+    /// </summary>
     private Posts PostsKnownTo(CampaignState state, string person)
     {
-        var (holders, appointed) = (Posts(state, x => HasHeard(state, person, x)).Holders, state.Posts.Appointed);
-        foreach (var taken in state.Knowledge.OnTheWay.Keys.Reverse().Select(x => state.Events[x]).Where(x => x.Kind == EventKind.TookPost && !HasHeard(state, person, x)))
+        var posts = Government.Posts.From(scenario);
+        foreach (var x in state.Events.All.Where(x => x is { Kind: EventKind.Appointed or EventKind.TookPost or EventKind.ShipSunk, Facts.Person: not null }))
         {
-            var (officer, post) = (taken.Facts.Person!, taken.Facts.Subject!);
-            // A newer appointment of hers or to this post counts, and the present one is newer than all.
-            if (!appointed.ContainsKey(post) && appointed.Values.All(x => x.Officer != officer) && holders.GetValueOrDefault(post) != officer) appointed = appointed.Add(post, new(officer, taken.Id));
+            var (officer, isNews) = (x.Facts.Person!, x.Kind != EventKind.Appointed && !HasHeard(state, person, x));
+            posts = x.Kind switch
+            {
+                EventKind.ShipSunk => isNews ? posts : posts.Without(officer),
+                EventKind.TookPost when !isNews => posts.Take(officer, x.Facts.Subject!),
+                // Her appointment is above, unless its day was cut. Nothing replaced it until she took the post.
+                EventKind.TookPost when state.Events.Find(x.Cause!.Value) is not null => posts,
+                _ => posts.Appoint(officer, x.Facts.Subject!, x.Id)
+            };
         }
-        return new() { Holders = holders, Appointed = appointed };
+        return posts;
     }
 
     /// <summary>
