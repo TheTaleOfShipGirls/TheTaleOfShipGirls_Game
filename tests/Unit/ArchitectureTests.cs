@@ -129,6 +129,8 @@ public class ArchitectureTests
             "StayRules.cs",
             // The close of a day changes stocks, writes events and asks who holds an office.
             "SupplyRules.cs",
+            // What a war changes on the day it begins, for ships, agreements and the record together.
+            "WarRules.cs",
             // Words in a file become commands of several modules, and all or none of them are carried out.
             "WrittenOrders.cs"],
         Directory.GetFiles(Repo.PathTo("src/Simulation"), "*.cs").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));

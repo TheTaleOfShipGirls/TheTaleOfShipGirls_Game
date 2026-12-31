@@ -277,7 +277,7 @@ public class HistoryTests
 
     private static ScenarioV2 Promising(int days, int delay, bool hasEconomy)
     {
-        var file = hasEconomy ? NewShipTests.Sailing(CargoTests.Shipping(YardTests.Building(World(days, delay, true)))) : World(days, delay);
+        var file = hasEconomy ? WarTests.With(NewShipTests.Sailing(CargoTests.Shipping(YardTests.Building(World(days, delay, true)))), 10) : World(days, delay);
         return file with
         {
             Fixture = file.Fixture! with

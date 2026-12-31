@@ -39,6 +39,21 @@ internal static class ScenarioV2Check
             || characters.TryGetValue(x.Leader, out var leader) && leader.Government == x.Id), "LEADER");
         // Before the economy, whose check of the orders counts with it.
         Require(file.Fitness?.Effect is not { } effect || effect is { Reference: >= 10 and <= 200, Station: >= 0 and <= 1000, Fleet: >= 0 and <= 1000, Most: >= 0 and <= 500, Vacant: null or (>= 10 and <= 200) }, "FITNESS");
+        // Before the economy too, whose check of the orders asks who is at war.
+        var isThird = file.SchemaVersion == ScenarioV2.WithAbilities;
+        Require(file.Governments.All(x => x.ShipNames is not { } names || isThird && names.All(PlainText.IsName) && AreDistinct(names)), "SHIP_NAMES");
+        Require(file.Stations.All(x => x.Zone is not { } zone || isThird && PlainText.IsName(zone)), "ZONE");
+        Require(file.Escorts.All(x => x.Class is not { } kind || isThird && PlainText.IsName(kind)), "CLASS");
+        if (file.Wars is { Length: > 0 } wars)
+        {
+            Require(isThird && file.Economy is not null && wars.All(x => x is { Sides: [{ } one, { } other], Day: >= 2 } && one != other && governments.ContainsKey(one) && governments.ContainsKey(other)), "WAR");
+            Require(Government.Wars.Of(file).DistinctBy(x => (x.One, x.Other)).Count() == wars.Length, "WAR");
+            // She could be lost with her ship, and no rule says who follows her.
+            Require(file.Governments.All(x => x.Leader is null || characters[x.Leader].Escort is null), "LEADER_ABOARD");
+            Require(file.Stations.All(x => x.Zone is not null), "ZONE");
+            Require(file.Escorts.All(x => x.Class is not null), "CLASS");
+        }
+        Require(file.Wars is null || isThird, "WAR");
         Require(file.Orders is null || file.Economy is not null, "ORDERS");
         Require(file.Economy is null || file.SchemaVersion == ScenarioV2.WithAbilities, "ECONOMY");
         // With an economy the class of a station says what it has.
@@ -46,6 +61,8 @@ internal static class ScenarioV2Check
         if (file.Economy is { } economy)
         {
             var supply = Stores.Open(economy.Plan, economy.Stations);
+            // Only a hull that becomes a ship can fight.
+            Require(economy.Plan.Hulls.All(x => x.Battle is { } kind ? x.SpeedKnots is not null && PlainText.IsName(kind) : x.SpeedKnots is null || file.Wars is not { Length: > 0 }), "CLASS");
             Require(economy.Stations.Select(x => x.Id).ToHashSet().SetEquals(stations.Keys), "ECONOMY_STATIONS");
             var shipments = economy.Shipments ?? [];
             Require(shipments.All(x => x is { From: not null, To: not null, Good: not null, Amount: > 0 and <= EconomyRules.Most } && supply.Rules.ShippingFrom(new(x.From)) > 0

@@ -223,7 +223,9 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
         string[] readers = [reader];
         var seen = own.Where(x => ReadsPresent(state, office, reader, x)).ToHashSet();
         var shipments = StationsOf(office.Government).Concat(SendersAbroad(state, office.Government, readers))
-            .ToDictionary(x => x, x => seen.Contains(x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, office.Government, x, readers));
+            .ToDictionary(x => x, x => (seen.Contains(x) ? state.Stores.ShipmentsFrom(x) : ShipmentsAsTold(state, office.Government, x, readers))
+                // Those to an enemy wait for as long as anybody can look ahead.
+                .RemoveAll(y => cargo.AreEnemies(state.Wars, x, new(y.To))));
         // An office of a station does not know what others have, so its senders are all that counts besides.
         List<StationId> stations = isLeader ? [.. shipments.Keys] : [.. shipments.Where(x => x.Key == own[0] || x.Value.Any(y => y.To == own[0].Value)).Select(x => x.Key)];
         List<StationId> unseen = [.. stations.Where(x => !seen.Contains(x))];
@@ -304,7 +306,7 @@ internal sealed class SupplyRules(Scenario scenario, Offices offices, PeopleRule
             {
                 stores = knowsStocks && IsOf(government, from) ? stores.WithReserves(from, ReserveAsTold(state, from, readers, midnight)) : Plenty(stores, from);
                 if (!IsOf(government, from)) stores = stores.WithUnbounded(from);
-                stores = cargo.Expect(stores.WithShipments(from, ShipmentsAsTold(state, government, from, readers, midnight)), posts, new(midnight), from);
+                stores = cargo.Expect(stores.WithShipments(from, ShipmentsAsTold(state, government, from, readers, midnight)), posts, state.Wars, new(midnight), from);
             }
         }
         stores = Until(stores, moves, long.MaxValue, state.Schedule.Now.Minutes);

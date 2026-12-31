@@ -73,7 +73,8 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             BeginProject begin => state.Stores.ResearchRefusal(offices.GovernmentOf(begin.Station), begin.Station),
             SendCargo send => cargo.Refusal(state, send),
             SetShipment set => cargo.Refusal(state, set),
-            SetAccess access => office is not null && offices.Find(office)!.Government == access.Guest ? OrderCodes.OwnGovernment : null,
+            SetAccess access => office is not null && offices.Find(office)!.Government is var host && host == access.Guest ? OrderCodes.OwnGovernment
+                : office is not null && access.IsAllowed && state.Wars.AreEnemies(offices.Find(office)!.Government, access.Guest) ? OrderCodes.AtWar : null,
             _ => people.Refusal(state, command)
         };
     }
@@ -250,7 +251,8 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             case DispatchEscort or MoveFleet or StayAt:
                 return SetOut(state, now, order);
             case RecallFleet recall:
-                return stays.Recall(state, now, order, recall);
+                // In the waters of the port they dock at once, and that can have become an enemy's.
+                return stays.Recall(state, now, order, recall) is var called ? LeaveEnemies(called, now, called.Fleet.ShipsIn(recall.Waters, recall.Fleet)) : state;
             case SailConvoy { Convoy: var convoy, Escorts: var escorts }:
                 var (convoys, fleet, started) = state.Convoys.Sail(map, state.Fleet, convoy, escorts, now, people.HolderOf(state, order.DecidingOffice)!);
                 return Refuel(state with
@@ -301,7 +303,8 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         });
 
     /// <summary>The ships of this order, all in one station, sail together and without a convoy.</summary>
-    private CampaignState SetOut(CampaignState state, SimTime now, Order order)
+    /// <param name="isFree">She takes no fuel.</param>
+    private CampaignState SetOut(CampaignState state, SimTime now, Order order, bool isFree = false)
     {
         var ships = Sailing(state, order.Command).Ships;
         var (sailing, voyage) = Depart(state, order.Command, now);
@@ -310,13 +313,55 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
             Fleet = sailing,
             Schedule = ships.Aggregate(state.Schedule, (all, ship) => all.Add(voyage.Next(now), Phase.Completion, ship.Value, new EscortDue(ship)))
         };
-        return offices.Exist ? Refuel(state, now, order, ships, voyage) : state;
+        return offices.Exist ? Refuel(state, now, order, ships, voyage, isFree) : state;
     }
 
-    /// <summary>The only place that takes fuel for warships.</summary>
-    private CampaignState Refuel(CampaignState state, SimTime now, Order order, ImmutableArray<EscortId> ships, Operations.Voyage voyage)
+    /// <summary>
+    /// Those of these ships that lie in a port that has become an enemy's leave at once for the nearest station of their government. It is
+    /// an order of their fleet's office like any other, so that every rule about a voyage holds, but nobody checks it and no fuel is taken.
+    /// If no way leads home they stay.
+    /// </summary>
+    public CampaignState LeaveEnemies(CampaignState state, SimTime now, IEnumerable<EscortId> ships)
     {
-        ImmutableArray<long> charges = [.. ships.Select(ship => FuelFor(state, ship, voyage.From, voyage.Stay?.Waters ?? voyage.To, (int)(voyage.Stay?.Days ?? 0)))];
+        if (state.Wars.Since.IsEmpty) return state;
+        foreach (var ship in ships)
+        {
+            if (state.Fleet.Escorts[ship].Station is not { } port || HomeFrom(state, ship, port) is not { } home) continue;
+            var post = offices.PostOf(state.Fleet.FleetOf(ship).Value);
+            // The leader answers for a post that nobody holds.
+            var order = new Order(post, (state.LastOrders.GetValueOrDefault(post)?.Number ?? 0) + 1, new DispatchEscort(ship, home))
+            {
+                InstructedBy = people.HolderOf(state, post) is null ? Offices.LeaderOf(offices.Find(post)!.Government) : null,
+                DecidedBy = Decider.Ai
+            };
+            state = SetOut(state with { LastOrders = state.LastOrders.SetItem(post, order), Log = state.Log.Add(new OrderCarriedOut(now, order)) }, now, order, isFree: true);
+        }
+        return state;
+    }
+
+    /// <summary>Whether a ship that docks there is gone again in the same minute.</summary>
+    public bool LeavesAtOnce(CampaignState state, EscortId ship, StationId port) => HomeFrom(state, ship, port) is not null;
+
+    /// <summary>How she leaves an enemy's port: when the war begins, or later when she docks there. Null if she may lie there, or has to.</summary>
+    /// <param name="then">When she sailed from there or, if that was before the war, any time before it.</param>
+    public Operations.Voyage? WayHome(CampaignState state, EscortId ship, StationId port, SimTime then)
+    {
+        if (HomeFrom(state, ship, port) is not { } home) return null;
+        var began = state.Wars.Began(offices.GovernmentOf(port), offices.GovernmentOf(state.Fleet.FleetOf(ship)));
+        var leaves = then < began ? began : then;
+        return new(port, home, leaves, leaves.Plus(Operations.Fleet.TravelMinutes(map.Distance(port, home)!.Value, state.Fleet.Speed(ship))));
+    }
+
+    /// <summary>The nearest station of her government, if she lies in an enemy's port and a way leads there.</summary>
+    private StationId? HomeFrom(CampaignState state, EscortId ship, StationId port) =>
+        !state.Wars.Since.IsEmpty && offices.GovernmentOf(state.Fleet.FleetOf(ship)) is var own && state.Wars.AreEnemies(offices.GovernmentOf(port), own)
+            ? state.Stores.Stations.Keys.Where(x => offices.GovernmentOf(x) == own).Select(x => (Station: (StationId?)x, Miles: map.Distance(port, x)))
+                .Where(x => x.Miles is not null).OrderBy(x => x.Miles).ThenBy(x => x.Station).FirstOrDefault().Station : null;
+
+    /// <summary>The only place that takes fuel for warships.</summary>
+    private CampaignState Refuel(CampaignState state, SimTime now, Order order, ImmutableArray<EscortId> ships, Operations.Voyage voyage, bool isFree = false)
+    {
+        ImmutableArray<long> charges = [.. ships.Select(ship => isFree ? 0 : FuelFor(state, ship, voyage.From, voyage.Stay?.Waters ?? voyage.To, (int)(voyage.Stay?.Days ?? 0)))];
         foreach (var (ship, fuel) in ships.Zip(charges))
         {
             state = state with
@@ -389,6 +434,7 @@ internal sealed class OrderRules(WorldMap map, Offices offices, PeopleRules peop
         var (origin, tonnes) = Need(state, command);
         // It is asked when she sails. Whoever is under way lands, and may always come home from there.
         var government = offices.GovernmentOf(state.Fleet.FleetOf(first));
+        if (state.Wars.AreEnemies(offices.GovernmentOf(origin), government)) return OrderCodes.NoStation;
         if (!state.Agreements.Admits(offices.GovernmentOf(destination), government)) return OrderCodes.ForeignDestination;
         return CanTake(state.Stores, origin, tonnes, IsGuest(origin, government)) ? null : OrderCodes.FuelReserve;
     }
