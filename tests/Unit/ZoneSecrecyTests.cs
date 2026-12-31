@@ -104,7 +104,7 @@ public class ZoneSecrecyTests
         0 or 1 => (East, new RecallFleet(Ours, waters)),
         2 or 3 => (East, new StayAt(Ours, A, waters, random.Next(1, 4))),
         4 => (East, new MoveFleet(Ours, A, Other)),
-        _ => (Leader, new AppointOfficer("ch-a1", random.Next(2) == 0 ? "po-a1" : "po-a2"))
+        _ => (Leader, new AppointOfficer(random.Next(2) == 0 ? "ch-a1" : "ch-a2", new[] { East, "po-a1", "po-a2" }[random.Next(3)]))
     };
 
     /// <summary>The numbers of orders count on in one world only.</summary>
@@ -120,7 +120,7 @@ public class ZoneSecrecyTests
                 foreach (var command in new Command[] { new StayAt(Ours, from, to, 2), new RecallFleet(Ours, to), new MoveFleet(Ours, from, to) })
                     text.AppendLine($"{command} {Asked(campaign, command, East, Leader)}");
         }
-        foreach (var post in new[] { East, "po-a1", "po-a2" }) text.AppendLine($"{post} {campaign.HolderAsTold(Leader, post)} {Asked(campaign, new AppointOfficer("ch-a1", post), Leader)}");
+        foreach (var post in new[] { East, "po-a1", "po-a2" }) text.AppendLine($"{post} {campaign.HolderAsTold(Leader, post)} {Asked(campaign, new AppointOfficer("ch-a1", post), Leader)} {Asked(campaign, new AppointOfficer("ch-a2", post), Leader)}");
         text.AppendLine($"ships {string.Join(' ', campaign.Ships(Leader))}").AppendLine($"overview {campaign.Overview(Leader)}");
         if (!isLeftOut) text.AppendLine($"forecast {string.Join(' ', campaign.Forecast(new Order("po-a2", campaign.NextNumber("po-a2"), new SetFuelReserve(Other, 5)) { InstructedBy = Leader }))}");
         return text.ToString();
