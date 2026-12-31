@@ -13,7 +13,7 @@ Until now everyone who is told of an event reads it in the same minute, however 
 
 | Event | Who hears at once |
 | --- | --- |
-| A departure, or a change of the plan | The office that gave the order and the one that decided it, everyone aboard, also of the other ships of one move of a fleet, and whoever is in that port, with its office. An officer who was left out of the plan and is elsewhere hears of it later |
+| A departure, or a change of the plan | The office that gave the order and the one that decided it (not the leader, if a ship leaves an enemy's port in the leader's name), everyone aboard, also of the other ships of one move of a fleet, and whoever is in that port, with its office. An officer who was left out of the plan and is elsewhere hears of it later |
 | A delay | Everyone aboard |
 | An arrival | Whoever is in that port, with its office |
 | A promise falls due | Whoever is in the port where the convoy was to arrive, with its office |

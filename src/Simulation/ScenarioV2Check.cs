@@ -42,6 +42,8 @@ internal static class ScenarioV2Check
         // Before the economy too, whose check of the orders asks who is at war.
         var isThird = file.SchemaVersion == ScenarioV2.WithAbilities;
         Require(file.Governments.All(x => x.ShipNames is not { } names || isThird && names.All(PlainText.IsName) && AreDistinct(names)), "SHIP_NAMES");
+        // Two ships of one name could not be told apart on a screen.
+        Require(!file.Governments.SelectMany(x => x.ShipNames ?? []).Intersect(file.Escorts.Select(x => file.Names.GetValueOrDefault(x.Id)), StringComparer.Ordinal).Any(), "SHIP_NAMES");
         Require(file.Stations.All(x => x.Zone is not { } zone || isThird && PlainText.IsName(zone)), "ZONE");
         Require(file.Escorts.All(x => x.Class is not { } kind || isThird && PlainText.IsName(kind)), "CLASS");
         if (file.Wars is { Length: > 0 } wars)
