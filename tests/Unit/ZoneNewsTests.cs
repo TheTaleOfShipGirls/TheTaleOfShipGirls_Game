@@ -269,8 +269,8 @@ public class ZoneNewsTests
         }
 
         static AppointOfficer Appoint(string text) => new(text.Split(' ')[0], text.Split(' ')[1]);
-        static string Asks(Campaign campaign) => string.Join('\n', from officer in new[] { "ch-a1", "ch-a2" } from post in new[] { East, "po-a1", "po-a2" }
-                                                                   select $"{officer} {post} {Asked(campaign, new AppointOfficer(officer, post), Leader)}");
+        static string Asks(Campaign campaign) => string.Join('\n', new[] { "ch-a1", "ch-a2" }.SelectMany(officer => new[] { East, "po-a1", "po-a2" }
+            .Select(post => $"{officer} {post} {Asked(campaign, new AppointOfficer(officer, post), Leader)}")));
 
         Campaign Play(ulong seed, bool isMet)
         {
