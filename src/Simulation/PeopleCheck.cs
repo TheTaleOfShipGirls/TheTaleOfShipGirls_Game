@@ -33,7 +33,7 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
         }
         return state.Convoys.Voyages.All(pair => characters.ContainsKey(pair.Value.By))
             && posts.Fits(offices, id => characters.GetValueOrDefault(id) is { Escort: not null } officer && !news.IsLost(state, id) ? officer.Government : null)
-            && new SocietyCheck(characters, promises, meetings).Fits(society, now, IsReference, id => news.IsLost(state, id))
+            && new SocietyCheck(characters, promises, meetings).Fits(society, now, IsReference, id => news.IsLostForAll(state, id))
             && posts.Appointed.All(pair => !rules.IsPresentFor(state, pair.Value.Officer, pair.Key))
             && events.All.All(item => Enum.IsDefined(item.Kind) && Enum.IsDefined(item.DecidedBy)
                 && item.Time.Minutes >= 1 && item.Time <= now && item.Cause is null or >= 1 && !(item.Cause >= item.Id)
@@ -90,7 +90,9 @@ internal sealed class PeopleCheck(Scenario scenario, Offices offices, PeopleRule
             }
             // Then neither admits the other any more.
             else if (item is { Kind: EventKind.WarBegan, Facts: { Subject: { } one, Against: { } against } }) changes[(one, against)] = changes[(against, one)] = false;
-            else if (item is { Kind: EventKind.Departed, Facts: { From: { } from, Ship: { } ship, Fuel: { } fuel } } && state.Stores.Stations.ContainsKey(new(from)) && state.Fleet.Escorts.ContainsKey(new(ship))
+            else if (item is { Kind: EventKind.Departed, Facts: { From: { } from, Ship: { } ship, Fuel: { } fuel } } && state.Stores.Stations.ContainsKey(new(from))
+                // Also of a ship that was sunk since: what she took is still owed.
+                && (state.Fleet.Escorts.ContainsKey(new(ship)) || state.Fleet.Sunk.Contains(new(ship)))
                 && (offices.GovernmentOf(new StationId(from)), offices.GovernmentOf(state.Fleet.FleetOf(new(ship)))) is var (host, guest) && host != guest)
                 taken[(host, guest)] = taken.GetValueOrDefault((host, guest)) + fuel;
         }

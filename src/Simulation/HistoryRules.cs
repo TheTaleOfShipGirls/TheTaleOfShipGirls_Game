@@ -118,7 +118,6 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         foreach (var officer in state.Knowledge.OnTheWay.Keys.Select(x => state.Events.Find(x)).Where(x => x is { Kind: EventKind.ShipSunk, Facts.Person: not null }).Select(x => x!.Facts.Person!))
         {
             if (NewsRules.WaitedFor(state, officer) is { } waited) numbers.Add(waited.Id);
-            numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Lapsed && (x.By == officer || x.To == officer)).Select(x => x.Cause?.Departure).OfType<long>());
         }
         numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open).Select(x => x.Cause?.Departure).OfType<long>());
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);

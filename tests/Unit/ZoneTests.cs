@@ -78,8 +78,9 @@ public class ZoneTests
     /// <summary>For the stored save: the leader of west promised the officer who is lost two meetings, and by her order she misses the first.</summary>
     internal static ScenarioV2 Saved() => World() with { Fixture = new([], [], [new("me-1", "st-b1", 2000, "ch-b0", "ch-b1"), new("me-2", "st-b1", 20000, "ch-b0", "ch-b1")], []) };
 
-    /// <summary>One battle has ended, with a ship sunk, ships damaged and guns silent or damaged, and another lasts.</summary>
-    internal static Campaign Busy()
+    /// <summary>One battle has ended, with a ship sunk, ships damaged and guns silent or damaged, and another lasts. The news of the first have come.</summary>
+    /// <param name="second">The minute from which the other enemies are there.</param>
+    internal static Campaign Busy(int second = 3400)
     {
         var file = Saved();
         for (var seed = 1ul; ; seed++)
@@ -89,7 +90,7 @@ public class ZoneTests
             var campaign = At(Give(At(Start(file, seed), 99), West, InPort(1), Host), 599);
             campaign = At(Give(At(Give(campaign, East, new StayAt(Ours, A, P, 5)), 2899), West, InPort(), Host), 3100);
             if (campaign.State is not { Fleet: { Sunk.Count: 1, Damaged.Count: 2 }, Guns.Count: 1 } || !campaign.State.Fleet.Sunk.Contains(Lone)) continue;
-            At(Give(campaign, "po-be", new StayAt(new("fl-e"), P, P, 3), Host), 3110);
+            At(Give(At(campaign, second), "po-be", new StayAt(new("fl-e"), P, P, 3), Host), second + 10);
             Assert.Single(campaign.State.Battles!.Running);
             return campaign;
         }

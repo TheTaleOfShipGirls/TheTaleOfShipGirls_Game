@@ -76,16 +76,6 @@ internal sealed record Society
         return (letters.Aggregate(next, (all, x) => all.With(x with { Answer = LetterAnswer.Lapsed })), commitments, letters);
     }
 
-    /// <summary>For the look-ahead of someone who has not heard of the loss: the same items, open again.</summary>
-    /// <param name="now">What would have ended by now stays closed, because nobody can say how.</param>
-    public (Society Next, ImmutableArray<Commitment> Commitments, ImmutableArray<Letter> Letters) Unlose(string person, SimTime now)
-    {
-        ImmutableArray<Commitment> commitments = [.. Commitments.Values.Where(x => x.Outcome == Outcome.Lapsed && x.To == person && x.Due > now).Select(x => x with { Outcome = Outcome.Open })];
-        ImmutableArray<Letter> letters = [.. Letters.Values.Where(x => x.Answer == LetterAnswer.Lapsed && x.From == person && x.ReplyBy > now).Select(x => x with { Answer = null })];
-        var next = commitments.Aggregate(this, (all, x) => all.With(x));
-        return (letters.Aggregate(next, (all, x) => all.With(x)), commitments, letters);
-    }
-
     /// <summary>A kept offer, or an explanation, settles the miss it was given for.</summary>
     public Society Settle(string id) => Commitments[id] is { Outcome: Outcome.Missed } missed ? With(missed with { IsSettled = true }) : this;
 

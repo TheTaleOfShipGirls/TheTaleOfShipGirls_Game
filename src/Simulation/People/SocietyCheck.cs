@@ -7,7 +7,7 @@ internal sealed class SocietyCheck(ImmutableSortedDictionary<string, Character> 
     ImmutableSortedDictionary<string, Meeting> meetings)
 {
     /// <param name="isReference">Whether a text names an order that was given.</param>
-    /// <param name="isLost">Whether a person was lost with her ship.</param>
+    /// <param name="isLost">Whether a person was lost with her ship and the news of it have arrived.</param>
     public bool Fits(Society society, SimTime now, Predicate<string> isReference, Predicate<string> isLost)
     {
         return meetings.Keys.All(society.Commitments.ContainsKey) && society.Commitments.Values.All(FitsScenario)

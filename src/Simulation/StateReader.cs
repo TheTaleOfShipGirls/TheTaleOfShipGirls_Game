@@ -225,7 +225,7 @@ internal static partial class StateCodec
             }, (saved.Written ?? []).ToImmutableSortedSet(StringComparer.Ordinal), Wars.At(scenario.Details, now), null,
             (saved.Guns ?? []).ToImmutableSortedDictionary(x => new StationId(x.Station), x => x.HullPoints));
         state = state with { Battles = sea.Restore(state, now, saved.Battles ?? []) };
-        return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
+        return ZoneRules.HasReports(state) && new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
             && supply.Fits(state, now) && cargo.Fits(state, now) && new WrittenOrders(scenario, offices, rules, supply).Fits(state, now)
             && new WarRules(scenario, offices, people, rules).Fits(state, now) && sea.Fits(state, now) ? state : throw Invalid();
 

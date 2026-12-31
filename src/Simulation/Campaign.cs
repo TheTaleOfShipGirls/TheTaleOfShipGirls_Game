@@ -547,7 +547,7 @@ public sealed class Campaign
             case ShipmentsDue:
                 return cargo.SendShipments(before, now);
             case NewsDue due:
-                return news.Deliver(before, due.Event);
+                return sea.Heard(news.Deliver(before, due.Event), due.Event);
             default:
                 throw new NotSupportedException(item.GetType().Name);
         }

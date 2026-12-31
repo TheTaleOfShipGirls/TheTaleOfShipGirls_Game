@@ -19,9 +19,6 @@ public sealed record Engagements
     public ImmutableSortedDictionary<string, Engagement> Running { get; private init; } =
         ImmutableSortedDictionary.Create<string, Engagement>(StringComparer.Ordinal);
 
-    /// <summary>Whether this ship is in a battle.</summary>
-    public bool Has(string unit) => Running.Values.Any(battle => battle.Request.Units.Any(x => x.Id == unit));
-
     /// <summary>For the look-ahead of someone who has not heard that this battle began.</summary>
     public Engagements WithoutUnheard(string battle) => Without(battle);
 

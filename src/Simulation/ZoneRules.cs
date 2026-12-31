@@ -130,29 +130,44 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
         // In the waters of her own port she docks at once.
         state = state with { Fleet = state.Fleet.Recall([.. left.Where(leaving.Contains)], now) };
         state = state with { Schedule = left.Where(x => state.Fleet.Escorts[x].Voyage is not null).Aggregate(state.Schedule, (all, x) => all.Add(state.Fleet.Escorts[x].Voyage!.Next(now), Phase.Completion, x.Value, new EscortDue(x))) };
-        return LookLater(Dock(Tell(state, now, request, result, released, sunk), now, left), now, Phase.Contact);
+        var first = PeopleRules.Next(state);
+        state = Dock(Tell(state, now, request, result, released, sunk), now, left);
+        if (scenario.Details!.NewsDelay is null or 0) for (var number = first; number < PeopleRules.Next(state); number++) state = Heard(state, number);
+        return LookLater(state, now, Phase.Contact);
     }
 
     /// <summary>
     /// If both sides still have a ship or guns that fire, the one whose first came last. Guns were always there, so a fleet never lies
-    /// beside those of an enemy.
+    /// beside those of an enemy. Guns alone go nowhere, so if no ship is left nobody does.
     /// </summary>
     private static string? Second(CampaignState state, BattleRequest request, List<UnitReleased> released)
     {
         var sides = request.Units.ToDictionary(x => x.Id, x => x.Side, StringComparer.Ordinal);
         var still = released.Where(x => x.Exit is null && x.Remaining.HullPoints > 0).ToLookup(x => sides[x.Unit]);
         return still.Count < 2 ? null : still.Where(x => x.Any(y => !IsGuns(y.Unit)))
-            .OrderBy(x => x.Min(y => IsGuns(y.Unit) ? new(0) : state.Fleet.Escorts[new(y.Unit)].Voyage!.Stay!.There)).ThenBy(x => x.Key, StringComparer.Ordinal).Last().Key;
+            .OrderBy(x => x.Min(y => IsGuns(y.Unit) ? new(0) : state.Fleet.Escorts[new(y.Unit)].Voyage!.Stay!.There)).ThenBy(x => x.Key, StringComparer.Ordinal).LastOrDefault()?.Key;
     }
 
-    /// <summary>She is gone, and so is her officer: her post is vacant, and what was open between her and others ends.</summary>
+    /// <summary>She is gone, and so is her officer: her post is vacant.</summary>
     private CampaignState Sink(CampaignState state, EscortId ship)
     {
         state = state with { Fleet = state.Fleet.Sink(ship) };
-        if (people.PersonOf(ship.Value) is not { } officer) return state;
+        return people.PersonOf(ship.Value) is { } officer ? state with { Posts = state.Posts.Without(officer) } : state;
+    }
+
+    /// <summary>
+    /// What others expected of a ship changes when the news of her battle, or of a recall after it, have arrived, and not before: a meeting whose hour comes sooner is
+    /// judged as if nothing had happened, or a judgement that does not come would tell of the loss. If news take no time that is at once.
+    /// </summary>
+    public CampaignState Heard(CampaignState state, long number)
+    {
+        if (state.Events[number] is not { Kind: EventKind.ShipReported or EventKind.ShipSunk or EventKind.Recalled, Facts.Ship: { } ship } item) return state;
+        if (item.Kind != EventKind.ShipSunk) return state.Fleet.Escorts.ContainsKey(new(ship)) ? stays.Mend(state, [new(ship)]) : state;
+        // In a look-ahead of someone for whom she is still afloat nothing ends.
+        if (people.PersonOf(ship) is not { } officer || !state.Fleet.Sunk.Contains(new(ship))) return state;
         var (society, commitments, letters) = state.Society.Lose(officer);
         var schedule = commitments.Aggregate(state.Schedule, (all, x) => all.Cancel(new CommitmentDue(x.Id)));
-        return state with { Posts = state.Posts.Without(officer), Society = society, Schedule = letters.Aggregate(schedule, (all, x) => all.Cancel(new LetterDue(x.Id))) };
+        return state with { Society = society, Schedule = letters.Aggregate(schedule, (all, x) => all.Cancel(new LetterDue(x.Id))) };
     }
 
     private CampaignState Tell(CampaignState state, SimTime now, BattleRequest request, BattleAdvanced result, List<UnitReleased> released, ImmutableArray<EscortId> sunk)
@@ -209,7 +224,7 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
             if (state.Fleet.Escorts[ship].Station is { } port)
                 state = people.Arrived(state with { Log = state.Log.Add(new EscortArrived(now, ship, port)) }, now, [ship], port.Value, null);
         // The port can have become an enemy's since she sailed.
-        return stays.Mend(orders.LeaveEnemies(state, now, ships), ships);
+        return orders.LeaveEnemies(state, now, ships);
     }
 
     // Saves
@@ -249,6 +264,15 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
             && state.Guns.All(x => armed.Contains(x.Key) && x.Value >= 0 && x.Value < muster.HullPoints(null) && IsWatched(state, there, x.Key))
             && state.Events.All.Where(x => x.Kind == EventKind.ShipSunk).Select(x => new EscortId(x.Facts.Ship!)).Order().SequenceEqual(state.Fleet.Sunk);
     }
+
+    /// <summary>Whether every report of a battle names it, and each that is still on its way the sailing on which that ship met the enemy.</summary>
+    public static bool HasReports(CampaignState state) => state.Events.All.All(x => x.Kind switch
+    {
+        EventKind.BattleBegan or EventKind.BattleEnded or EventKind.GunsReported => x.Facts.Battle is not null,
+        EventKind.ShipReported or EventKind.ShipSunk => x.Facts is { Battle: not null, Ship: { } ship } && (state.Fleet.Escorts.ContainsKey(new(ship)) || state.Fleet.Sunk.Contains(new(ship)))
+            && (!state.Knowledge.OnTheWay.ContainsKey(x.Id) || x.Cause is { } cause && state.Events.Find(cause) is { Kind: EventKind.Departed, Facts: { Waters: not null, Ship: { } sailed } } && sailed == ship),
+        _ => true
+    });
 
     /// <summary>The campaign's own chance, as a battle asks for it.</summary>
     private sealed record Draws(RandomStreams Streams) : IBattleDraws

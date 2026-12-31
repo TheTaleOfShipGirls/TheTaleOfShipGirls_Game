@@ -263,7 +263,7 @@ internal sealed class PeopleRules
         && IsExpected(state, open.By, open) && IsExpected(state, open.To, open);
 
     private bool IsExpected(CampaignState state, string person, Commitment meeting) =>
-        news.ShipOf(state, person)?.Voyage is not { } voyage ? IsAt(state, person, meeting.Station!)
+        news.ShipOf(state, person)?.Voyage is not { } voyage ? IsAt(state, person, meeting.Station!) || news.IsLost(state, person) && StayRules.WasExpected(state, new(characters[person].Escort!), meeting)
             : voyage.To.Value == meeting.Station && voyage.Arrives.Plus(-(voyage.Convoy is { } convoy ? state.Convoys.Voyages[convoy].Delay : StayRules.Overdue(state, new(characters[person].Escort!)))) <= meeting.Due;
 
     private bool AreTogether(CampaignState state, Commitment meeting) =>

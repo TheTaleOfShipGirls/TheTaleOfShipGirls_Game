@@ -36,7 +36,7 @@ internal sealed class StayRules(Scenario scenario, PeopleRules people)
     /// </summary>
     public CampaignState Recall(CampaignState state, SimTime now, Order order, RecallFleet recall)
     {
-        var (ships, reason) = (state.Fleet.Staying(recall.Fleet, recall.Waters, now), PeopleRules.ByWhom(order));
+        var (ships, reason, first) = (state.Fleet.Staying(recall.Fleet, recall.Waters, now), PeopleRules.ByWhom(order), PeopleRules.Next(state));
         state = state with { Fleet = state.Fleet.Recall(ships, now) };
         foreach (var ship in ships)
         {
@@ -47,12 +47,17 @@ internal sealed class StayRules(Scenario scenario, PeopleRules people)
         var docked = ships.Where(ship => state.Fleet.Escorts[ship].Voyage is null).ToImmutableArray();
         if (!docked.IsEmpty)
             state = people.Arrived(state with { Log = state.Log.AddRange(docked.Select(ship => new EscortArrived(now, ship, recall.Waters))) }, now, docked, recall.Waters.Value, null);
-        return Mend(state, ships);
+        // If the leader does not know of it yet, what she expects changes with the news.
+        return state.Knowledge.OnTheWay.Keys.Any(x => x >= first && state.Events[x].Kind == EventKind.Recalled) ? state : Mend(state, ships);
     }
 
     /// <summary>By how much a battle on her last day made her late. Nobody chose that.</summary>
     public static long Overdue(CampaignState state, EscortId ship) => state.Fleet.Escorts[ship].Voyage is { Stay: not null } voyage && state.Passages.Ships[ship.Value].Facts.Planned is { } planned
         ? Math.Max(0, voyage.Arrives.Minutes - planned.Minutes) : 0;
+
+    /// <summary>Whether a ship that was sunk would have been there in time, by the dates of the voyage on which she was lost and without what a battle cost her.</summary>
+    public static bool WasExpected(CampaignState state, EscortId ship, Commitment meeting) => state.Passages.Ships[ship.Value].Facts is var sailed
+        && sailed.To == meeting.Station && (sailed.Planned <= meeting.Due || FactsNow(state, ship).Planned <= meeting.Due);
 
     /// <summary>Whether a battle holds her in the waters where she stays: then nothing says when she leaves.</summary>
     public static bool IsHeld(CampaignState state, EscortId ship) => state.Fleet.Escorts.GetValueOrDefault(ship)?.Voyage?.Stay is not null && !state.Schedule.Pending.Values.Contains(new EscortDue(ship));

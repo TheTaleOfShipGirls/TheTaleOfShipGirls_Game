@@ -197,11 +197,10 @@ public sealed record Fleet
     public Fleet Sink(EscortId id) => this with { Escorts = Escorts.Remove(id), Damaged = Damaged.Remove(id), Sunk = Sunk.Add(id) };
 
     /// <summary>For the look-ahead of someone who has not heard what a battle did to this ship.</summary>
-    /// <param name="isHome">Whether the voyage has ended for all that they know.</param>
-    public Fleet AsBelieved(EscortId id, Voyage voyage, bool isHome) => this with
+    public Fleet AsBelieved(EscortId id, Voyage voyage) => this with
     {
         Sunk = Sunk.Remove(id),
-        Escorts = Escorts.SetItem(id, isHome ? EscortState.DockedAt(voyage.To) : EscortState.On(voyage))
+        Escorts = Escorts.SetItem(id, EscortState.On(voyage))
     };
 
     /// <summary>The ships of a fleet that lie in a station.</summary>

@@ -62,7 +62,9 @@ public class ZoneSecrecyTests
                     string? instructed = office == Leader || random.Next(2) == 0 ? null : Leader;
                     // What reaches her at once she reads in both worlds, or the order is not given.
                     var (heard, same) = (Trial(met, office, command, instructed), Trial(alone, office, command, instructed));
-                    if (heard == same)
+                    // Only the answer to an order of hers may name fewer ships.
+                    Assert.True(heard.Length == 0 || heard == same || instructed is not null || office == Leader, $"seed {seed}, minute {met.Now.Minutes}: {command}\n{heard}");
+                    if (heard.Length == 0 || heard == same)
                     {
                         // Without the enemy, her fleet has no reason for an order of which she hears nothing.
                         if (heard.Length > 0) Put(alone, office, command, instructed);

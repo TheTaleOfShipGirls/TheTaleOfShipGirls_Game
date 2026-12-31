@@ -18,10 +18,10 @@ public class ZoneEdgeTests
     private static readonly StationId Second = new("st-a2");
     private static readonly FleetId Third = new("fl-e");
 
-    private static ScenarioV2 InZone(ScenarioV2 file, string station, string zone) => file with { Stations = [.. file.Stations.Select(x => x.Id == station ? x with { Zone = zone } : x)] };
-    private static ScenarioV2 Moved(ScenarioV2 file, string leader, string station) => file with { Characters = [.. file.Characters.Select(x => x.Id == leader ? x with { Station = station } : x)] };
-    private static ScenarioV2 Meeting(ScenarioV2 file, string station, int start, string by, string to) => file with { Fixture = (file.Fixture ?? new([], [], [], [])) with { Meetings = [new("me-1", station, start, by, to)] } };
-    private static string Expected(Campaign campaign, Command command, string office, string leader) =>
+    internal static ScenarioV2 InZone(ScenarioV2 file, string station, string zone) => file with { Stations = [.. file.Stations.Select(x => x.Id == station ? x with { Zone = zone } : x)] };
+    internal static ScenarioV2 Moved(ScenarioV2 file, string leader, string station) => file with { Characters = [.. file.Characters.Select(x => x.Id == leader ? x with { Station = station } : x)] };
+    internal static ScenarioV2 Meeting(ScenarioV2 file, string station, int start, string by, string to) => file with { Fixture = (file.Fixture ?? new([], [], [], [])) with { Meetings = [new("me-1", station, start, by, to)] } };
+    internal static string Expected(Campaign campaign, Command command, string office, string leader) =>
         string.Join(' ', campaign.Forecast(new Order(office, campaign.NextNumber(office), command) { InstructedBy = leader }));
 
     // Guns
@@ -281,7 +281,7 @@ public class ZoneEdgeTests
         {
             var campaign = At(Start(file, seed), 99);
             if (comes) Give(campaign, West, InPort());
-            return At(Give(At(Give(At(campaign, 299), East, new StayAt(Ours, A, P, 5)), 2800), East, new RecallFleet(Ours, P)), 2801);
+            return At(Give(At(Give(At(campaign, 299), East, new StayAt(Ours, A, P, 5)), 2800), East, new RecallFleet(Ours, P), Leader), 2801);
         }
         var alone = Asks(Play(1, false));
         Assert.StartsWith(OrderCodes.NotStaying, alone, StringComparison.Ordinal);
@@ -416,11 +416,10 @@ public class ZoneEdgeTests
     public void The_desk_keeps_a_letter_open_until_the_news_of_a_loss()
     {
         var file = Saved();
-        var campaign = Busy();
+        var campaign = Busy(3100);
         var lost = campaign.State.Events.All.Single(x => x.Kind == EventKind.ShipSunk).Time.Minutes;
         foreach (var (minute, isTold) in new[] { (lost + 359, false), (lost + 360, true) })
         {
-            if (campaign.Now.Minutes > minute) continue;
             At(campaign, minute);
             var facts = new LeaderFacts(campaign, new(Scenario.From(file), default, "gov-b", 0, "", 0, 0));
             var letter = Assert.Single(facts.Letters);
@@ -477,6 +476,23 @@ public class ZoneEdgeTests
             Assert.Equal(OrderCodes.NotStaying, Asked(At(campaign, over + 1441), new RecallFleet(Theirs, P), West, Host));
             return;
         }
+    }
+
+    /// <summary>A commander at sea is in no port, so she sees nothing of a ship that was sunk before the news of it.</summary>
+    [Fact]
+    public void A_commander_at_sea_sees_no_loss()
+    {
+        var file = World(1440, false);
+        var (officer, guest) = file.Characters.Where(x => file.Escorts.Any(y => y.Fleet == "fl-e" && y.Id == x.Escort)).Select(x => (x.Id, x.Escort!)).First();
+        file = file with
+        {
+            Posts = [.. file.Posts.Select(x => x.Holder == officer ? x with { Holder = null } : x).Select(x => x.Id == "po-be" ? x with { Holder = officer } : x)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == guest ? x with { Station = "st-b2" } : x)]
+        };
+        var campaign = At(Give(At(Meet(file, Fatal(file)), Over), "po-be", new DispatchEscort(new(guest), P), Host), Over + 2);
+        Assert.Null(campaign.State.Fleet.Escorts[new(guest)].Station);
+        Assert.Contains(Lone, campaign.State.Fleet.Sunk);
+        Assert.Equal(150, campaign.Ships("po-be").Single(x => x.Id == Lone).HullPoints);
     }
 
     [Fact]
