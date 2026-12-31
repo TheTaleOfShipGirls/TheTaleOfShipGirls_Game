@@ -18,6 +18,8 @@ public partial class Convoy
     private Func<bool, string>? savedAt;
     private string? savedText, savedTime;
     private bool hasSave, isEarlierSave;
+    /// <summary>Also one that cannot be opened. Another version of the game may still open it.</summary>
+    private bool isSaveThere;
     /// <summary>The save on the disk is of another run than the open one, and whether the player agreed that it goes.</summary>
     private bool isOtherSave, mayReplace;
     /// <summary>What the first page says of it. Null if there is none.</summary>
@@ -78,17 +80,18 @@ public partial class Convoy
     /// <summary>The last save, or the one before it if the last one cannot be read. The first page says which day it holds.</summary>
     private void FindOwnSave()
     {
-        (hasSave, isEarlierSave, savedText) = (false, false, null);
+        (hasSave, isEarlierSave, isSaveThere, savedText) = (false, false, false, null);
         if (savedAt is null) return;
         try
         {
             savedTime = savedAt(false);
-            (savedText, hasSave) = ($"Saved at {savedTime}.", true);
+            (savedText, hasSave, isSaveThere) = ($"Saved at {savedTime}.", true, true);
         }
         catch (Exception error) when (IsFileProblem(error))
         {
             savedText = error.Message == SaveCodes.Missing ? "There is no save of it yet. If you changed the file, saves from before no longer fit it." : Explain(error);
-            if (error.Message != SaveCodes.Missing) FindEarlierSave();
+            isSaveThere = error.Message != SaveCodes.Missing;
+            if (isSaveThere) FindEarlierSave();
         }
     }
 
@@ -139,7 +142,7 @@ public partial class Convoy
 
     private void BeginWatch()
     {
-        (isOtherSave, mayReplace) = (hasSave, false);
+        (isOtherSave, mayReplace) = (isSaveThere, false);
         Watch = openScenario!();
         ShowWatch();
     }

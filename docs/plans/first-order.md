@@ -88,7 +88,7 @@ A button on the rail and a window at the left, two parts:
 - **Save** in the top bar and `Ctrl+S` or `Cmd+S`, as in the convoy. Leaving with something unsaved asks first.
 - **One save for each scenario and each nation led.** Its name in the folder is made from the checksum of the scenario file and the nation, so playing one never overwrites the other. The save before it is kept too.
 - **A file that was changed is another scenario.** Its old save stays in the folder and is not offered. The first page then says that there is no save of it yet and why. With the file exactly as it was, the save is offered again.
-- **Starting anew** has a button that says so. The first save of the new run asks once: "Replace your save?". Esc keeps the old one. After a yes the old one is still there as the save before, until the second save of the new run.
+- **Starting anew** has a button that says so. The first save of the new run asks once: "Replace your save?". Esc keeps the old one. After a yes the old one is still there as the save before, until the second save of the new run. If the newest save was damaged and the one before it was offered, the first save already replaces that one. It asks also when there is a save that cannot be opened.
 - **Loading and drawing are two frames.** The core takes up to 85 MB to load a save of the large scenario, and .NET must not clear its memory inside a frame (see [window-crash.md](window-crash.md)).
 - **The first page** has **Resume** beside **Your scenario**, with the day it was saved on.
 - **Days that are cut** go to `history` beside the saves before the save itself. `KeepsHistory` is set after a start and after each load. If the archive cannot be written, nothing is saved, and the line says so.

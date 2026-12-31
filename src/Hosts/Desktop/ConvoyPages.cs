@@ -242,7 +242,8 @@ public partial class Convoy
             }), Press("let-stand", "Go on. This is my choice", AcceptPlan), Press("wait", "Stay paused (Esc)", EndDialog)));
         }
         else if (dialog == Dialog.Replace)
-            content.With(Say("Replace your save?", "Title"), Say($"This run is a new one. Your save at {savedTime} is of another run, and this one takes its place."),
+            content.With(Say("Replace your save?", "Title"), Say(hasSave ? $"This run is a new one. Your save at {savedTime} is of another run, and this one takes its place."
+                    : "There is a save of another run. It cannot be opened now, but another version of the game may still open it. This run takes its place."),
                 Row(Press("save-keep", "Keep the old save (Esc)", EndDialog), Press("save-replace", "Save this run over it", ReplaceSave)));
         else
             content.With(Say("Leave this run?", "Title"), Say(Desk is { IsFinished: true } ? "This run is finished, but it could not be stored for later comparison. It is lost if you leave."

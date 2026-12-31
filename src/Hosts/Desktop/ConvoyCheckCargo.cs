@@ -196,7 +196,17 @@ internal sealed partial class ConvoyCheck
             await Use("save-leave");
             await Use("save-replace");
             Expect(scene.Run is null && Has("scenario-resume") && Says($"Saved at {saved}."), "after the yes, Save and leave does both");
-            await Use("scenario-resume");
+            // Nothing there can be opened. That is no reason to replace it without a word.
+            foreach (var file in Directory.GetFiles(folder, "own-*")) File.WriteAllBytes(file, [1, 2, 3]);
+            scene.GoToStart();
+            await Frames(2);
+            Expect(IsOff("scenario-resume") && TextOf("scenario-open") == "Your scenario", "two damaged saves cannot be resumed");
+            await Use("scenario-open");
+            scene.Step(1);
+            await Press(Key.S, command: true);
+            Expect(Says("There is a save of another run. It cannot be opened now"), "a save that cannot be opened is not replaced without a question");
+            await Use("save-replace");
+            Expect(!Has("dialog") && !scene.Watch!.HasUnsaved, "after the yes it is saved");
         }
     }
 
