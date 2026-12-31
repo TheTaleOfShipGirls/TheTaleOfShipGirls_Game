@@ -215,9 +215,10 @@ internal static partial class StateCodec
                     (x.Silences ?? []).ToImmutableSortedSet(StringComparer.Ordinal))), x => x.Id),
                 OnTheWay = (saved.News ?? []).ToImmutableSortedDictionary(x => x.Event, x => new News(x.Event, x.Order,
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
-            }, (saved.Written ?? []).ToImmutableSortedSet(StringComparer.Ordinal));
+            }, (saved.Written ?? []).ToImmutableSortedSet(StringComparer.Ordinal), Wars.At(scenario.Details, now));
         return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
-            && supply.Fits(state, now) && cargo.Fits(state, now) && new WrittenOrders(scenario, offices, rules, supply).Fits(state, now) ? state : throw Invalid();
+            && supply.Fits(state, now) && cargo.Fits(state, now) && new WrittenOrders(scenario, offices, rules, supply).Fits(state, now)
+            && new WarRules(scenario, offices, people, rules).Fits(state, now) ? state : throw Invalid();
 
         ImmutableSortedDictionary<string, long> Amounts(long[] amounts) => amounts.Length != goods.Count ? throw Invalid()
             : goods.Zip(amounts).ToImmutableSortedDictionary(x => x.First, x => x.Second, StringComparer.Ordinal);

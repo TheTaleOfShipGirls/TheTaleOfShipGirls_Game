@@ -7,6 +7,7 @@ namespace Maritime;
 /// <param name="Agreements">Whose warships may use the stations of another government at the start. Only in version 3.</param>
 /// <param name="StayKnots">Lying in some waters for a day burns what a day at this speed does, 8 if there is none. Only in version 3.</param>
 /// <param name="Orders">What a leader orders by herself from some day on, once. Only with an economy.</param>
+/// <param name="Wars">Who is at war from some day on. Only with an economy.</param>
 /// <param name="Economy">Null if stations only have fuel, which nothing refills. Only in version 3.</param>
 public sealed record ScenarioV2(
     int SchemaVersion,
@@ -26,7 +27,8 @@ public sealed record ScenarioV2(
     EconomyBlock? Economy = null,
     Agreement[]? Agreements = null,
     int? StayKnots = null,
-    DatedOrder[]? Orders = null)
+    DatedOrder[]? Orders = null,
+    War[]? Wars = null)
 {
     public const int Version = 2, WithAbilities = 3;
 }
@@ -49,7 +51,14 @@ public sealed record StationWeights(int Logistics, int Administration);
 public sealed record Abilities(int Tactics, int Logistics, int Administration);
 
 /// <summary>The leader is a character who may be a ship or a person at a station.</summary>
-public sealed record Government(string Id, string? Leader);
+/// <param name="ShipNames">For the ships that its yards finish, in this order. Only in version 3.</param>
+public sealed record Government(string Id, string? Leader, string[]? ShipNames = null);
+
+/// <summary>There is no order for war or peace yet, and no end.</summary>
+/// <param name="Sides">Two governments.</param>
+/// <param name="Day">They are at war from its first minute on. From 2.</param>
+public sealed record War(string[] Sides, int Day);
+
 /// <summary>The warships of the guest may use all stations of the host.</summary>
 public sealed record Agreement(string Host, string Guest);
 
@@ -67,11 +76,13 @@ public sealed record WrittenEffect(string Module, string Command, IReadOnlyDicti
 public sealed record Faction(string Id, string Government);
 
 /// <summary>Fuel in whole tonnes. The reserve is what the station keeps back from departing ships. With an economy its class says both.</summary>
-public sealed record Station(string Id, string Government, int? Fuel = null, int? FuelReserve = null);
+/// <param name="Zone">The sea zone of its waters. Needed in a scenario with a war.</param>
+public sealed record Station(string Id, string Government, int? Fuel = null, int? FuelReserve = null, string? Zone = null);
 public sealed record FleetEntry(string Id, string Government);
 
 /// <summary>One speed, and the fuel use at that speed in thousandths of a tonne per nautical mile.</summary>
-public sealed record Ship(string Id, string Fleet, string Station, int SpeedKnots, int BurnMilliPerNm);
+/// <param name="Class">What she is in a battle. Needed in a scenario with a war.</param>
+public sealed record Ship(string Id, string Fleet, string Station, int SpeedKnots, int BurnMilliPerNm, string? Class = null);
 
 /// <summary>Exactly one of Escort and Station is present. With Escort, the character is that ship.</summary>
 /// <param name="Abilities">In version 3 for everyone with a ship.</param>

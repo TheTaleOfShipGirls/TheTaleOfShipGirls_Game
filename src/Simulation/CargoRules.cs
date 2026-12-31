@@ -15,17 +15,23 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
     public const long Expected = 0;
 
     /// <summary>Both stations exist.</summary>
-    public string? Refusal(CampaignState state, SendCargo send) => WayRefusal(state.Stores, send.From, send.To)
+    public string? Refusal(CampaignState state, SendCargo send) => WayRefusal(state.Stores, send.From, send.To) ?? (AreEnemies(state.Wars, send.From, send.To) ? OrderCodes.ForeignDestination : null)
         ?? state.Stores.SendRefusal(send.From, send.To, send.Goods.Amounts, FuelFor(state.Stores, Miles(send.From, send.To)), LoadingFrom(state.Stores, state.Posts, send.From));
 
     /// <summary>Whether there is enough is asked anew at each sailing. Both stations exist.</summary>
-    public string? Refusal(CampaignState state, SetShipment set) => WayRefusal(state.Stores, set.From, set.To) ?? state.Stores.ShipmentRefusal(set.Good, set.Amount)
+    public string? Refusal(CampaignState state, SetShipment set) => WayRefusal(state.Stores, set.From, set.To)
+        // One from before the war can be ended.
+        ?? (set.Amount > 0 && AreEnemies(state.Wars, set.From, set.To) ? OrderCodes.ForeignDestination : null) ?? state.Stores.ShipmentRefusal(set.Good, set.Amount)
         // As in a scenario. A save from before may hold more.
         ?? (set.Amount > EconomyRules.Most ? OrderCodes.Amount : null);
 
     private string? WayRefusal(Stores stores, StationId from, StationId to) => stores.Rules.ShippingFrom(from) == 0 ? EconomyCodes.NoShipping
         : from == to ? OrderCodes.AlreadyThere
         : map.Distance(from, to) is null ? OrderCodes.NoRoute : null;
+
+    /// <summary>Whether the stations belong to governments at war. No cargo leaves for an enemy, and a shipment waits.</summary>
+    public bool AreEnemies(Wars wars, StationId from, StationId to, SimTime? then = null) => !wars.Since.IsEmpty
+        && wars.AreEnemies(offices.GovernmentOf(from), offices.GovernmentOf(to), then ?? SimTime.Limit);
 
     /// <summary>Whether that depends on who commands.</summary>
     public bool CommandersCount => duty.Counts;
@@ -42,6 +48,11 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
         foreach (var (from, shipments) in state.Stores.Shipments)
             foreach (var to in Turns(shipments))
             {
+                if (AreEnemies(state.Wars, from, to))
+                {
+                    unsent.AddRange(shipments.Where(x => x.To == to.Value).Select(x => new UnsentShipment(from.Value, to.Value, x.Good, state.Stores.Day, OrderCodes.ForeignDestination, x.Amount, null)));
+                    continue;
+                }
                 var (goods, left) = state.Stores.Due(from, to, FuelFor(state.Stores, Miles(from, to)), LoadingFrom(state.Stores, state.Posts, from));
                 unsent.AddRange(left.Select(x => new UnsentShipment(from.Value, to.Value, x.Set.Good, state.Stores.Day, x.Code, x.Set.Amount, x.Sent)));
                 if (goods is not null) state = Send(state, now, null, new(from, to, goods));
@@ -51,11 +62,13 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
 
     /// <summary>The same for whoever counts ahead: nothing is recorded, and what sails lies in the stores with its arrival.</summary>
     /// <param name="posts">Who held them then.</param>
-    public Stores Expect(Stores stores, Posts posts, SimTime now, StationId from)
+    /// <param name="wars">Those of today. News take at most a day, so no day before a war is counted once it has begun.</param>
+    public Stores Expect(Stores stores, Posts posts, Wars wars, SimTime now, StationId from)
     {
         var loading = LoadingFrom(stores, posts, from);
         foreach (var to in Turns(stores.ShipmentsFrom(from)))
         {
+            if (AreEnemies(wars, from, to)) continue;
             var fuel = FuelFor(stores, Miles(from, to));
             if (stores.Due(from, to, fuel, loading).Goods is { } goods) stores = stores.Send(to, goods.Amounts, fuel, loading, new(from, now, Arrival(stores, now, Miles(from, to)), Expected)).Next;
         }
@@ -118,6 +131,7 @@ internal sealed class CargoRules(WorldMap map, Offices offices, PeopleRules peop
                     EconomyCodes.ShippingCapacity => sailed is null || sailed.Order is not null || !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
                     EconomyCodes.CargoReserve => sailed is null || sailed.Order is null && !sailed.Facts.Goods!.Amounts.ContainsKey(x.Good),
                     OrderCodes.FuelReserve => sailed is null,
+                    OrderCodes.ForeignDestination => sailed is null && AreEnemies(state.Wars, new(x.From), new(x.To), new(x.Day * SimTime.MinutesPerDay)),
                     _ => false
                 }));
     }

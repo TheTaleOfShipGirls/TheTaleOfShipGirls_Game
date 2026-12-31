@@ -71,7 +71,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     private bool HearsAtOnce(CampaignState state, EventRecord item, Observer reader, Order? own)
     {
         if (own is not null && (reader.Id == own.Issuer || reader.Id == own.DecidingOffice)) return true;
-        if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced or EventKind.Recalled) return true;
+        if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced or EventKind.Recalled or EventKind.WarBegan) return true;
         // A meeting is judged by the clock, and both know the hour. That someone kept her word by sailing has to be told.
         if (item.Kind == EventKind.CommitmentJudged && reader.Reason != Reasons.SailedInConvoy) return true;
         // Both see the deadline of a letter pass. An answer has to travel.
@@ -203,10 +203,13 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// <summary>
     /// For the trial of an order this person thinks of: ships whose sailing is still news to come lie in the port where she last
     /// knew them, their convoys have not sailed, and the posts are held as she was told. A ship that she believes to be at sea is
-    /// not put anywhere else. A new ship of which she has not heard is in none of it.
+    /// not put anywhere else. A new ship of which she has not heard is in none of it. One that lay in what is an enemy's port now is on her
+    /// way home or there already, because everyone knows that such ships leave at once. Whatever else she did is still news to come.
+    /// Her landing is not planned: whatever waits for a ship that sailed unheard is in no forecast.
     /// </summary>
     /// <param name="office">The one that decides. If nobody holds it, only the new ships are left out.</param>
-    public CampaignState WithoutUnheard(CampaignState state, string? person, string office)
+    /// <param name="wayHome">The voyage of a ship that cannot lie in that port any more, if she was there until then. Null for any other.</param>
+    public CampaignState WithoutUnheard(CampaignState state, string? person, string office, Func<CampaignState, EscortId, StationId, SimTime, Operations.Voyage?> wayHome)
     {
         if (Delay == 0) return state;
         if (offices.Find(office) is { } asking) state = state with { Agreements = AgreementsAsTold(state, asking.Government) };
@@ -214,11 +217,14 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
         if (person is null) return Without(state, unknown);
         var unheard = Unheard(state, person, state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind == EventKind.Departed));
         // A ship can sail more than once in the time that news take. The first of these sailings tells where she lay.
-        var ports = unheard.DistinctBy(x => x.Facts.Ship).ToDictionary(x => new EscortId(x.Facts.Ship!), x => new StationId(x.Facts.From!));
+        var ports = unheard.DistinctBy(x => x.Facts.Ship).ToDictionary(x => new EscortId(x.Facts.Ship!), x => (Port: new StationId(x.Facts.From!), Home: wayHome(state, new(x.Facts.Ship!), new(x.Facts.From!), x.Time)));
         var convoys = unheard.Select(x => x.Facts.Convoy).OfType<string>().Select(x => new ConvoyId(x)).ToHashSet();
+        // An order that is given now acts in the next minute.
+        var acts = state.Schedule.Now.Plus(1);
         return Without(state with
         {
-            Fleet = ports.Aggregate(state.Fleet, (fleet, x) => fleet.PutBack(x.Key, x.Value)),
+            Fleet = ports.Aggregate(state.Fleet, (fleet, x) => x.Value.Home is not { } home ? fleet.PutBack(x.Key, x.Value.Port)
+                : home.Arrives > acts ? fleet.PutToSea([x.Key], home) : fleet.PutBack(x.Key, home.To)),
             Convoys = convoys.Aggregate(state.Convoys, (all, convoy) => all.Without(convoy)),
             Schedule = state.Schedule.Pending.Values.Where(x => x is EscortDue due && ports.ContainsKey(due.Escort) || x is ConvoyDue lead && convoys.Contains(lead.Convoy))
                 .Aggregate(state.Schedule, (schedule, item) => schedule.Cancel(item)),
@@ -310,6 +316,8 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// </summary>
     public Agreements AgreementsAsTold(CampaignState state, string government) => state.Knowledge.OnTheWay.Keys.Reverse().Select(x => state.Events[x])
         .Where(x => x.Kind is EventKind.AccessGranted or EventKind.AccessEnded && x.Facts.Subject == government)
+        // A war ended it, and of that everyone knows.
+        .Where(x => !state.Wars.AreEnemies(offices.Find(x.Facts.Office!)!.Government, government))
         // An event is only written when something changed, so before it the opposite was true.
         .Aggregate(state.Agreements, (all, x) => all.Allow(offices.Find(x.Facts.Office!)!.Government, government, x.Kind == EventKind.AccessEnded));
 

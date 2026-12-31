@@ -677,7 +677,7 @@ public class AccessTests
         Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(scenario, Sealed(file))).Message);
     }
 
-    private static byte[] Sealed(JsonNode file)
+    internal static byte[] Sealed(JsonNode file)
     {
         file["checksum"] = StateCodec.Checksum(Encoding.UTF8.GetBytes(file["state"]!.ToJsonString()));
         return Encoding.UTF8.GetBytes(file.ToJsonString());

@@ -42,6 +42,9 @@ public sealed class Offices
     public string GovernmentOf(StationId station) => governments[station.Value];
     public string GovernmentOf(FleetId fleet) => governments[fleet.Value];
 
+    /// <summary>Every office but those of persons.</summary>
+    public IEnumerable<string> Posts => offices.Values.Where(x => x.Kind != OfficeKind.Person).Select(x => x.Id);
+
     public bool IsLeaders(string id) => Find(id) is { Kind: OfficeKind.Leader };
 
     public bool HasGovernment(string id) => Find(LeaderOf(id)) is not null;

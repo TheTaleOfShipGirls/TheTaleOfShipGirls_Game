@@ -95,7 +95,9 @@ public enum EventKind
     /// <summary>Her days there are over, and she sails home.</summary>
     StayEnded,
     /// <summary>Her stay was ended by an order. Planned says when she is home.</summary>
-    Recalled
+    Recalled,
+    /// <summary>Two governments are at war from this minute on: the subject, and the one it is against.</summary>
+    WarBegan
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>
@@ -118,6 +120,7 @@ public static class Reasons
     public const string NewerOrder = "NEWER_ORDER";
     public const string BothPresent = "BOTH_PRESENT";
     public const string SailedInConvoy = "SAILED_IN_CONVOY";
+    public const string WarBegan = "WAR_BEGAN";
     public const string NoOrder = "NO_ORDER";
     public const string AfterMeeting = "AFTER_MEETING";
     public const string Answered = "ANSWERED";
@@ -180,5 +183,7 @@ public sealed record EventFacts
     /// <summary>When she was to leave them.</summary>
     public SimTime? Until { get; init; }
     public string? Subject { get; init; }
+    /// <summary>The other side of a war.</summary>
+    public string? Against { get; init; }
     public string? Outcome { get; init; }
 }
