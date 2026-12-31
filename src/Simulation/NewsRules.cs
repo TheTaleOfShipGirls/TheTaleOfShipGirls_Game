@@ -70,7 +70,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// <summary>An order reaches those it names at once. What happens is seen by whoever is there, and by the office of the place.</summary>
     private bool HearsAtOnce(CampaignState state, EventRecord item, Observer reader, Order? own)
     {
-        if (own is not null && (reader.Id == own.Issuer || reader.Id == own.DecidingOffice)) return true;
+        if (own is not null && (reader.Id == own.Issuer || reader.Id == own.DecidingOffice && !IsFlight())) return true;
         if (item.Kind is EventKind.Appointed or EventKind.Overtaken or EventKind.Refused or EventKind.Replaced or EventKind.Recalled or EventKind.WarBegan) return true;
         // A meeting is judged by the clock, and both know the hour. That someone kept her word by sailing has to be told.
         if (item.Kind == EventKind.CommitmentJudged && reader.Reason != Reasons.SailedInConvoy) return true;
@@ -101,6 +101,10 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
             // Whoever sails in a move of her fleet sees the others sail, and what happens to all of them on a stay.
             || (item.Kind == EventKind.Departed && own?.Command is MoveFleet or StayAt || item.Kind is EventKind.StayBegan or EventKind.StayEnded) && ShipOf(state, person)?.Voyage is { } hers && state.Fleet.Escorts[new(facts.Ship!)].Voyage is { } theirs
                 && hers with { Pace = null } == theirs with { Pace = null } && state.Fleet.FleetOf(new(characters[person].Escort!)) == state.Fleet.FleetOf(new(facts.Ship!)));
+
+        // Nobody orders a ship out of an enemy's port. She leaves it by herself, and a leader in whose name she does has to be told.
+        bool IsFlight() => item is { Kind: EventKind.Departed, Facts: { From: { } from, Ship: { } ship } }
+            && state.Wars.AreEnemies(offices.GovernmentOf(new StationId(from)), offices.GovernmentOf(state.Fleet.FleetOf(new(ship))));
     }
 
     /// <summary>

@@ -363,6 +363,33 @@ public class WarTests
         Reloaded(campaign, file);
     }
 
+    /// <summary>
+    /// The commander took another post after she sent the ship there, so the ship leaves in the leader's name. The leader has not heard yet
+    /// where she is, and does not learn it from that.
+    /// </summary>
+    [Fact]
+    public void A_ship_that_leaves_in_the_name_of_a_leader_is_news_for_the_leader()
+    {
+        const int Delay = 1440;
+        // She docks at 2,401, and the war begins at 2,880.
+        var file = World(3, Delay, Ours);
+        var campaign = At(Give(Start(file), FleetPost, Send(X)), 2500);
+        var commander = campaign.State.Posts.Holders[FleetPost];
+        At(Give(campaign, Leader, new AppointOfficer(commander, Yard)), 2 * Day);
+        Assert.False(campaign.State.Posts.Holders.ContainsKey(FleetPost));
+        Assert.Equal((X, A), (new StationId(Left(campaign.State.Events.All.Select(x => (x.Kind, x.Time, x.Facts))).From!), Sailings(campaign)[^1].To));
+        Assert.Equal(Leader, campaign.State.Log.OfType<OrderCarriedOut>().Last().Order.InstructedBy);
+        Assert.DoesNotContain(Read(), x => x.From == "st-b1");
+        At(campaign, 2 * Day + Delay - 1);
+        Assert.DoesNotContain(Read(), x => x.From == "st-b1");
+        At(campaign, 2 * Day + Delay);
+        Assert.Single(Read(), x => x.From == "st-b1");
+        Reloaded(campaign, file);
+
+        List<EventFacts> Read() => [.. campaign.Reports(Leader).Where(x => x.Kind == EventKind.Departed).Select(x => x.Facts)];
+        static EventFacts Left(IEnumerable<(EventKind Kind, SimTime Time, EventFacts Facts)> all) => all.Last(x => x.Kind == EventKind.Departed).Facts;
+    }
+
     // Who hears of it
 
     [Fact]
@@ -479,7 +506,47 @@ public class WarTests
         Assert.Equal(["Cedar", null, null], Names(Leader));
     }
 
+    /// <summary>Two yards of one government finish a ship at the same close. The first name goes to the yard that is first by identifier.</summary>
+    [Fact]
+    public void Two_ships_of_one_day_take_their_names_in_the_order_of_the_yards()
+    {
+        var file = Saved();
+        file = file with
+        {
+            Governments = [.. file.Governments.Select(x => x.Id == "gov-a" ? x with { ShipNames = ["Alder", "Birch"] } : x with { ShipNames = null })],
+            Economy = file.Economy! with
+            {
+                Shipments = null,
+                Stations = [.. file.Economy.Stations.Select(x => x.Id == "st-a2" ? x with { Class = "yard" } : x)],
+                Plan = file.Economy.Plan with { Hulls = [new("sloop", "steel", new(1, 1), new(1, 1), 12, 50, "escort")] }
+            }
+        };
+        var campaign = Start(file);
+        // The second yard is told first.
+        foreach (var yard in "21") Give(campaign, $"po-a{yard}", new LayDownHull(new($"st-a{yard}"), "sloop", Own));
+        At(campaign, 4 * Day);
+        var built = campaign.Ships(Leader).Where(x => x.Hull is not null).ToList();
+        Assert.Equal(2, built.Count);
+        Assert.Single(built.Select(x => x.Day).Distinct());
+        Assert.Equal([("st-a1", "Alder"), ("st-a2", "Birch")], built.Select(x => (x.BuiltAt!.Value.Value, x.Name)).Order());
+    }
+
     // Files
+
+    /// <summary>A shipment that did not sail because of the war needs an enemy, also in a save.</summary>
+    [Fact]
+    public void A_save_with_a_shipment_that_no_war_stopped_is_refused()
+    {
+        var file = World(3) is var world ? world with { Economy = world.Economy! with { Shipments = [new("st-a1", "st-b1", "supplies", 5)] } } : null!;
+        var campaign = At(Start(file), 2 * Day);
+        Assert.Equal(OrderCodes.ForeignDestination, Assert.Single(campaign.State.Daybook.Unsent).Code);
+        Moved(campaign, file);
+        var save = JsonNode.Parse(campaign.Save())!;
+        var unsent = save["state"]!["unsent"]!.AsArray().Single()!;
+        // It names the day before the war, on which the same shipment did sail.
+        unsent["to"] = "st-a2";
+        Assert.Equal(SaveCodes.Invalid, Assert.Throws<InvalidDataException>(() => Campaign.Load(Scenario.From(file), AccessTests.Sealed(save))).Message);
+    }
 
     [Fact]
     public void What_a_war_needs_is_checked_at_loading()
@@ -497,6 +564,7 @@ public class WarTests
         Assert.Equal("CLASS", Error(file with { Economy = file.Economy! with { Plan = file.Economy.Plan with { Hulls = [.. file.Economy.Plan.Hulls.Select(x => x with { Battle = "escort" })] } } }));
         foreach (var names in new string[][] { ["Alder", "Alder"], [""], [null!] })
             Assert.Equal("SHIP_NAMES", Error(file with { Governments = [.. file.Governments.Select(x => x with { ShipNames = names })] }));
+        Assert.Equal("SHIP_NAMES", Error(file with { Governments = [.. file.Governments.Select(x => x with { ShipNames = ["Alder", file.Names["sh-a1"]] })] }));
     }
 
     [Fact]
