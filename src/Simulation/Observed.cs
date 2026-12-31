@@ -19,6 +19,9 @@ public sealed record SeenShortage(string Station, string Code, string Good, long
 /// <summary>Result is CARRIED_OUT, REPLACED, WAITING or the code of a refusal. An order that waits has no minute.</summary>
 public sealed record SeenOrder(string Office, long Number, string? InstructedBy, string? AskedLeader, string DecidedBy, string Order, long? Minute, string Result);
 
+/// <summary>One that lasts, since that minute.</summary>
+public sealed record SeenBattle(string Zone, long Since, string One, string Other);
+
 /// <summary>From is the first day that is kept, or null if nothing was cut. Limit is PERIOD or RECORDS: what cut the days before it.</summary>
 public sealed record SeenHistory(long? From, long Period, string? Limit);
 
@@ -44,6 +47,11 @@ public sealed record Observed(
     IReadOnlyList<SeenTrust> Trust,
     IReadOnlyList<SeenEntry> Journal,
     IReadOnlyList<SeenOrder> Orders,
+    IReadOnlyDictionary<string, long> HullPoints,
+    IReadOnlyList<string> Sunk,
+    IReadOnlyDictionary<string, long> Guns,
+    IReadOnlyList<SeenBattle> Battles,
+    IReadOnlyDictionary<string, string> Zones,
     IReadOnlyDictionary<string, IReadOnlyList<string>> Reports)
 {
     public static Observed Of(Campaign campaign, Scenario scenario)
@@ -82,6 +90,11 @@ public sealed record Observed(
                 .Where(x => x.Facts.Person == person && x.Kind is EventKind.Departed or EventKind.Delayed or EventKind.CommitmentJudged)
                 .Select(x => new SeenEntry(person, x.Time.Minutes, Code(x.Kind), x.Facts.Outcome, x.Reason)))],
             [.. view.Log.Select(Order).OfType<SeenOrder>(), .. view.Pending.Select(x => Order(x, null, "WAITING"))],
+            campaign.State.Fleet.Damaged.ToImmutableSortedDictionary(x => x.Key.Value, x => x.Value, StringComparer.Ordinal),
+            [.. campaign.State.Fleet.Sunk.Select(x => x.Value)],
+            campaign.State.Guns.ToImmutableSortedDictionary(x => x.Key.Value, x => x.Value, StringComparer.Ordinal),
+            campaign.State.Battles is { } battles ? [.. ZoneRules.Save(battles).Select(x => new SeenBattle(x.Zone, x.Since, x.One, x.Other))] : [],
+            campaign.State.Holders,
             observers.Select(id => (id, Lines: (IReadOnlyList<string>)[.. campaign.Reports(id).Select(Describe.Report)])).Where(x => x.Lines.Count > 0)
                 .ToImmutableSortedDictionary(x => x.id, x => x.Lines, StringComparer.Ordinal));
     }

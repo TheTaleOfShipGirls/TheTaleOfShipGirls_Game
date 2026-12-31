@@ -230,6 +230,14 @@ Minutes count from the campaign start. Fuel is in whole tonnes. Identifiers are 
 | `orders[].minute` | number | When it acted, was replaced or was refused |
 | `orders[].result` | text | `CARRIED_OUT`, `REPLACED` or the reason of a refusal from the list above |
 | `orders[].order` | text | Can change. What was ordered, in words |
+| `hullPoints{}` | number | For every damaged ship what she has left. A ship that is not listed is whole or sunk |
+| `sunk[]` | text | The ships that were sunk. They are not in `places` any more |
+| `guns{}` | number | For every station whose guns ashore are damaged what they have left, and 0 if they are silent. They are whole again when no enemy is in their zone |
+| `battles[].zone` | text | One entry for each battle that lasts now |
+| `battles[].since` | number | The minute it began |
+| `battles[].one` | text | A government that fights |
+| `battles[].other` | text | The other one |
+| `zones{}` | text | For every sea zone that is held the government that holds it. A zone that nobody holds is left out |
 | `trust[].from` | text | Can change, like all of `trust`: the numbers are provisional. A pair at its first value is left out |
 | `trust[].to` | text | Can change |
 | `trust[].value` | number | Can change. 0 to 100, 50 at the start |

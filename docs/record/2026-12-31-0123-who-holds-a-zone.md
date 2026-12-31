@@ -7,3 +7,4 @@ The second of three pull requests for the battles of [the war](../plans/war.md).
 - New in a scenario: the command `stay` in an order by date, so an enemy can come on a day.
 - The battles were to be two pull requests and are three. The last one has the trust that a loss costs, and what helps to decide.
 - What an office last heard of a zone is kept when old days are cut. Otherwise a zone that is held for long would read as not known.
+- `replay ... --state` now shows damaged ships, sunk ships, damaged guns, the battles that last and who holds each zone. The version of that output stays 2, because these fields are new. They are there, empty, without a war too.
