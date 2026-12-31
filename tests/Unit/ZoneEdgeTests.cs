@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Maritime.Desk;
 using Maritime.Simulation;
+using Maritime.Simulation.Battle;
 using Maritime.Simulation.Kernel;
 using Xunit;
 using static Maritime.Tests.ZoneTests;
@@ -75,13 +76,58 @@ public class ZoneEdgeTests
         {
             Assert.InRange(seed, 1ul, 200ul);
             var campaign = At(Give(At(Start(file, seed), 299), East, new StayAt(Ours, A, P, 9), Leader), 2800);
-            At(Give(campaign, West, InPort()), (2 * Day) + 45);
-            if (campaign.State.Fleet.Escorts.GetValueOrDefault(Lone)?.Voyage is not { Stay: { } hers }) continue;
-            // She stays, so she was not driven off. East leaves, driven off or not. If it held out, only the guns were there before it.
-            if (hers.Leaves.Minutes == campaign.Now.Minutes || !campaign.State.Fleet.Damaged.TryGetValue(ZoneTests.Escort, out var left) || left < 80) continue;
+            At(Give(campaign, West, InPort()), (2 * Day) + 44);
+            var (name, _) = Assert.Single(campaign.State.Battles!.Running);
+            var records = campaign.State.Battles.Advance(name, new((2 * Day) + 45), [], new StreamDraws(campaign.State.Random)).Result.Records;
+            // Only a battle in which nobody is sunk or driven off asks who came first.
+            if (records.OfType<UnitSunk>().Any() || records.OfType<UnitReleased>().Any(x => x.Exit is not null)) continue;
+            At(campaign, (2 * Day) + 45);
             Assert.Equal(campaign.Now, campaign.State.Fleet.Escorts[ZoneTests.Escort].Voyage!.Stay!.Leaves);
+            Assert.True(campaign.State.Fleet.Escorts[Lone].Voyage!.Stay!.Leaves > campaign.Now);
             return;
         }
+    }
+
+    /// <summary>Two equal sides come in the same minute and hold out. The one whose name comes last goes home.</summary>
+    [Fact]
+    public void Of_two_who_came_together_the_last_by_name_goes_home()
+    {
+        var file = World(0, false);
+        file = file with
+        {
+            Escorts = [.. file.Escorts.Select(x => x.Id == "sh-a1" ? x with { Fleet = "fl-d", Class = "escort" } : x)],
+            Posts = [.. file.Posts.Select(x => x.Id == East ? x with { Holder = null } : x)],
+            Battle = file.Battle! with { Rules = file.Battle.Rules with { LuckLeast = 1000, LuckMost = 1000 } }
+        };
+        var campaign = At(Give(At(Start(file), 299), East, new StayAt(Ours, A, P, 5), Leader), Met - 1);
+        At(Give(campaign, West, InPort()), Met);
+        Assert.All([ZoneTests.Escort, Lone], x => Assert.Equal(Met, campaign.State.Fleet.Escorts[x].Voyage!.Stay!.There.Minutes));
+        At(campaign, Over);
+        Assert.Equal(P, campaign.State.Fleet.Escorts[Lone].Station);
+        Assert.True(campaign.State.Fleet.Escorts[ZoneTests.Escort].Voyage!.Stay!.Leaves.Minutes > Over);
+    }
+
+    /// <summary>Without the battle on her last day she would have been in time for the meeting, so it is nobody's fault.</summary>
+    [Fact]
+    public void Nobody_is_blamed_for_what_a_battle_makes_her_miss()
+    {
+        var file = World(0, false);
+        var leaves = At(Give(Start(file), West, new StayAt(Theirs, P, P, 2)), 1).State.Fleet.Escorts[Lone].Voyage!.Stay!.Leaves.Minutes;
+        file = Meeting(file, "st-b1", (int)leaves + 5, "ch-b0", "ch-b1");
+        var campaign = At(Give(Start(file), West, new StayAt(Theirs, P, P, 2), Host), 1);
+        At(Give(At(campaign, leaves - 30 - 2400 - 1), East, new StayAt(Ours, A, P, 5)), leaves + 10);
+        Assert.Single(campaign.State.Battles!.Running);
+        var meeting = campaign.View().People.Commitments.Single(x => x.Id == "me-1");
+        Assert.Equal((Outcome.Missed, false), (meeting.Outcome, meeting.IsMakersFault));
+    }
+
+    /// <summary>The order in which a file lists the layers changes nothing, so its saves are the same.</summary>
+    [Fact]
+    public void The_order_of_layers_is_no_part_of_a_scenario()
+    {
+        static string Print(params string[] layers) => World() is var file ? StateCodec.Fingerprint(Scenario.From(file with { Battle = file.Battle! with { Rules = file.Battle.Rules with { AircraftLayers = [.. layers] } } })) : "";
+        Assert.Equal(Print("submerged", "surface"), Print("surface", "submerged"));
+        Assert.NotEqual(Print("surface"), Print("surface", "submerged"));
     }
 
     /// <summary>West comes out against the ships that silenced its guns, and their days end while they fight.</summary>
