@@ -223,7 +223,8 @@ internal static partial class StateCodec
                 OnTheWay = (saved.News ?? []).ToImmutableSortedDictionary(x => x.Event, x => new News(x.Event, x.Order,
                     [.. x.Readers.Select((id, index) => new Observer(id, x.Reasons[index]))]))
             }, (saved.Written ?? []).ToImmutableSortedSet(StringComparer.Ordinal), Wars.At(scenario.Details, now), null,
-            (saved.Guns ?? []).ToImmutableSortedDictionary(x => new StationId(x.Station), x => x.HullPoints));
+            (saved.Guns ?? []).ToImmutableSortedDictionary(x => new StationId(x.Station), x => x.HullPoints),
+            (saved.Holders ?? []).ToImmutableSortedDictionary(x => x.Zone, x => x.Government, StringComparer.Ordinal));
         state = state with { Battles = sea.Restore(state, now, saved.Battles ?? []) };
         return new HistoryRules(scenario, offices).Fits(state, now) && new PeopleCheck(scenario, offices, people, news).IsConsistent(state, now)
             && supply.Fits(state, now) && cargo.Fits(state, now) && new WrittenOrders(scenario, offices, rules, supply).Fits(state, now)

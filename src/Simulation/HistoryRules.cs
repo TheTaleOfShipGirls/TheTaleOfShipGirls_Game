@@ -136,6 +136,10 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
             numbers.UnionWith(moves.GroupBy(x => x.Facts.Ship).Select(x => x.Last().Id));
             numbers.UnionWith(moves.Where(x => x.Kind == EventKind.Departed).GroupBy(x => x.Facts.From).Select(x => x.Last().Id));
         }
+        // Whoever asks about a sea zone reads the last that she has heard of it.
+        if (!state.Wars.Since.IsEmpty)
+            numbers.UnionWith(state.Knowledge.Readers.Values.SelectMany(reader => reader.Known.TakeWhile(x => History.DayOf(x.Told) < since).Select(x => state.Events[x.Event])
+                .Where(x => x.Kind == EventKind.ZoneHeld).GroupBy(x => x.Facts.Zone).Select(x => x.Max(y => y.Id))));
         // In a look-ahead everyone counts the fuel that the last sailing she has read of left behind. Without a delay she knows the stock.
         // Where days close, she counts from a closing no older than yesterday's, so an older sailing says nothing. That spares a long search.
         if (scenario.Details is { NewsDelay: > 0 } file && (file.Economy is null || since >= History.DayOf(state.Schedule.Now)))

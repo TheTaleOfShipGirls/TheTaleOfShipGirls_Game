@@ -85,7 +85,8 @@ public sealed class Campaign
             ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
             new(),
             scenario.Details?.Battle is { } figures ? Engagements.Open(new Muster(figures).Rules) : null,
-            ImmutableSortedDictionary<StationId, long>.Empty));
+            ImmutableSortedDictionary<StationId, long>.Empty,
+            ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
         campaign.state = campaign.supply.Begin(campaign.people.Begin(campaign.state));
         return campaign;
     }
@@ -424,6 +425,9 @@ public sealed class Campaign
     public IReadOnlyList<EnemyReading> Enemies(string office) => offices.Find(office) is not { Government: var own } ? []
         : [.. scenario.Details!.Governments.Select(x => x.Id).Where(x => state.Wars.AreEnemies(own, x)).Order(StringComparer.Ordinal).Select(x => new EnemyReading(x, state.Wars.SinceDay(own, x)))];
 
+    /// <summary>Every sea zone and who holds it, by name, for all that an office has heard. Empty for an unknown office and in a scenario without battles.</summary>
+    public IReadOnlyList<ZoneReading> Zones(string office) => offices.Find(office) is null ? [] : sea.ReadZones(state, office);
+
     /// <summary>Who holds a post, for all that a leader's office has been told. Null for a vacant post and for one of another government.</summary>
     public string? HolderAsTold(string leadersOffice, string post) => offices.Find(leadersOffice) is { Kind: OfficeKind.Leader } leader
         && offices.Find(post)?.Government == leader.Government ? news.PostsAsTold(state, leadersOffice).Holders.GetValueOrDefault(post) : null;
@@ -494,9 +498,9 @@ public sealed class Campaign
             case OrdersDue:
                 // A fleet can go out into the waters of its own port, or leave some, in the minute of the order.
                 return rules.CarryOut(before, now) is var ordered && before.Waiting.Exists(x => x.Command is StayAt or RecallFleet) ? sea.LookLater(ordered, now, Phase.LateContact) : ordered;
-            case ContactDue:
+            case ContactDue { IsLate: var isLate }:
                 // Whoever thinks of an order cannot know whom a ship will meet, nor how a battle ends that lasts now.
-                return isTrial ? before : sea.Meet(before, now);
+                return isTrial ? before : sea.Meet(before, now, isLate);
             case BattleDue { Battle: var battle }:
                 return isTrial ? before : sea.Advance(before, now, battle);
             case EscortDue { Escort: var staying } when before.Fleet.Escorts[staying].Voyage!.Arrives != now:

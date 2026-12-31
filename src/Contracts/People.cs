@@ -122,7 +122,11 @@ public enum EventKind
     /// <summary>A ship was sunk, and the officer aboard was lost with her.</summary>
     ShipSunk,
     /// <summary>What the guns of a station have left after a battle. With 0 they are silent.</summary>
-    GunsReported
+    GunsReported,
+    /// <summary>Enemy warships have come to the waters of a sea zone. The subject is the side that sees them, with their classes.</summary>
+    EnemySeen,
+    /// <summary>Another government holds a sea zone from this minute on: the subject, or nobody. Against is the one that held it before.</summary>
+    ZoneHeld
 }
 
 /// <summary>The stated reason. It can differ between observers of one event.</summary>

@@ -31,17 +31,89 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
 
     /// <summary>Someone came, left or became an enemy. In this later phase of the minute it shows who meets.</summary>
     public CampaignState LookLater(CampaignState state, SimTime now, Phase phase) => muster is null || state.Wars.Since.IsEmpty || state.Schedule.Has(now, phase)
-        ? state : state with { Schedule = state.Schedule.Add(now, phase, "", new ContactDue()) };
+        ? state : state with { Schedule = state.Schedule.Add(now, phase, "", new ContactDue(phase == Phase.LateContact)) };
 
-    /// <summary>Guns that no enemy keeps silent are whole again. Then a battle begins in every zone where enemies are, unless one lasts there.</summary>
-    public CampaignState Meet(CampaignState state, SimTime now)
+    /// <summary>
+    /// Guns that no enemy keeps silent are whole again. Then a battle begins in every zone where enemies are, unless one lasts there, and what
+    /// is left says who holds a zone.
+    /// </summary>
+    public CampaignState Meet(CampaignState state, SimTime now, bool isLate)
     {
         var there = Present(state, now);
         state = state with { Guns = state.Guns.RemoveRange(state.Guns.Keys.Where(x => !IsWatched(state, there, x))) };
+        state = Sight(state, now, there, isLate);
         // The clock has no minute for a result any more.
-        if (now >= SimTime.Limit) return state;
+        if (now >= SimTime.Limit) return Hold(state, now, there);
         foreach (var (zone, one, other) in Meetings(state, there)) state = Begin(state, now, zone, one, other, there[zone]);
+        return Hold(state, now, there);
+    }
+
+    /// <summary>The offices of the stations in a zone see the enemy warships that have just come there, or that lie there when the war begins.</summary>
+    private CampaignState Sight(CampaignState state, SimTime now, ImmutableSortedDictionary<string, ImmutableArray<EscortId>> there, bool isLate)
+    {
+        foreach (var (zone, ships) in there)
+            foreach (var side in SidesIn(zone))
+                foreach (var enemy in ships.Where(x => state.Wars.AreEnemies(side, GovernmentOf(state, x)) && IsNew(x, side)).GroupBy(x => GovernmentOf(state, x)).OrderBy(x => x.Key, StringComparer.Ordinal))
+                {
+                    var classes = enemy.GroupBy(x => state.Fleet.ClassOf(x)!).Select(x => KeyValuePair.Create(x.Key, (long)x.Count()));
+                    state = people.Record(state, now, EventKind.EnemySeen, null, null, new() { Zone = zone, Subject = side, Against = enemy.Key, Enemies = new(classes) },
+                        [.. people.Desks(state, Reasons.InBattle, [.. PortsIn(zone, side), Offices.LeaderOf(side)])]);
+                }
         return state;
+
+        // Whoever goes out into the waters of her own port is there in the minute of the order.
+        bool IsNew(EscortId ship, string side) => state.Fleet.Escorts[ship].Voyage!.Stay!.There == now && (!isLate || state.Fleet.Escorts[ship].Voyage!.Departed == now)
+            || isLate && now.Minutes == (state.Wars.SinceDay(GovernmentOf(state, ship), side) - 1) * SimTime.MinutesPerDay;
+    }
+
+    // Who holds a zone
+
+    /// <summary>Outside a battle: the present holder if it still can, else whoever came first of those that can, else nobody.</summary>
+    private CampaignState Hold(CampaignState state, SimTime now, ImmutableSortedDictionary<string, ImmutableArray<EscortId>> there)
+    {
+        var busy = state.Battles!.Running.Keys.Select(Muster.ZoneOf).ToHashSet(StringComparer.Ordinal);
+        foreach (var zone in there.Keys.Union(state.Holders.Keys, StringComparer.Ordinal).Where(x => !busy.Contains(x)).Order(StringComparer.Ordinal).ToList())
+        {
+            var (able, before) = (AbleToHold(state, zone, there), state.Holders.GetValueOrDefault(zone));
+            var holder = before is not null && able.Contains(before, StringComparer.Ordinal) ? before : able.FirstOrDefault();
+            if (holder == before) continue;
+            state = state with { Holders = holder is null ? state.Holders.Remove(zone) : state.Holders.SetItem(zone, holder) };
+            string?[] sides = [holder, before];
+            var fleets = state.Fleet.Escorts.Where(x => x.Value.Voyage?.Stay is { } stay && zones[stay.Waters] == zone && sides.Contains(GovernmentOf(state, x.Key)))
+                .Select(x => offices.PostOf(state.Fleet.FleetOf(x.Key).Value));
+            var leaders = SidesIn(zone).Concat(sides.OfType<string>()).Select(Offices.LeaderOf);
+            state = people.Record(state, now, EventKind.ZoneHeld, null, null, new() { Zone = zone, Subject = holder, Against = before },
+                [.. people.Desks(state, Reasons.InBattle, [.. fleets.Concat(SidesIn(zone).SelectMany(x => PortsIn(zone, x))).Concat(leaders).Distinct(StringComparer.Ordinal)])]);
+        }
+        return state;
+    }
+
+    /// <summary>
+    /// The governments that could hold a zone, the first to come first: with warships that stay, an interest, which is a station of its own or
+    /// of an enemy, and no enemy with ships or firing guns.
+    /// </summary>
+    private List<string> AbleToHold(CampaignState state, string zone, ImmutableSortedDictionary<string, ImmutableArray<EscortId>> there)
+    {
+        if (!there.TryGetValue(zone, out var ships)) return [];
+        var armed = ships.Select(x => GovernmentOf(state, x)).Concat(Firing(state, zone).Select(offices.GovernmentOf)).ToHashSet(StringComparer.Ordinal);
+        return [.. ships.GroupBy(x => GovernmentOf(state, x)).Where(x => HasInterest(state, zone, x.Key) && !armed.Any(y => state.Wars.AreEnemies(x.Key, y)))
+            .OrderBy(x => x.Min(y => state.Fleet.Escorts[y].Voyage!.Stay!.There)).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Key)];
+    }
+
+    private bool HasInterest(CampaignState state, string zone, string side) => SidesIn(zone).Any(x => x == side || state.Wars.AreEnemies(side, x));
+
+    /// <summary>The governments with a station in a zone.</summary>
+    private IEnumerable<string> SidesIn(string zone) => zones.Where(x => x.Value == zone).Select(x => offices.GovernmentOf(x.Key)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+    private IEnumerable<string> PortsIn(string zone, string side) => zones.Where(x => x.Value == zone && offices.GovernmentOf(x.Key) == side).Select(x => offices.PostOf(x.Key.Value));
+
+    /// <summary>What an office has last heard of each zone.</summary>
+    public IReadOnlyList<ZoneReading> ReadZones(CampaignState state, string office)
+    {
+        if (muster is null) return [];
+        var heard = state.Knowledge.Of(office).Select(x => state.Events[x.Event]).Where(x => x.Kind == EventKind.ZoneHeld).GroupBy(x => x.Facts.Zone!, StringComparer.Ordinal)
+            .ToDictionary(x => x.Key, x => x.MaxBy(y => y.Id)!, StringComparer.Ordinal);
+        return [.. zones.GroupBy(x => x.Value, StringComparer.Ordinal).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x =>
+            new ZoneReading(x.Key, [.. x.Select(y => y.Key)], heard.GetValueOrDefault(x.Key)?.Facts.Subject, heard.GetValueOrDefault(x.Key)?.Time))];
     }
 
     /// <summary>The ships in each zone: from the minute they come until the one in which they leave, or as long as a battle holds them.</summary>
@@ -240,13 +312,15 @@ internal sealed class ZoneRules(Scenario scenario, Offices offices, PeopleRules 
     /// </summary>
     public bool Fits(CampaignState state, SimTime now)
     {
-        if (muster is null || state.Wars.Since.IsEmpty) return state.Fleet.Damaged.IsEmpty && state.Fleet.Sunk.IsEmpty && state.Guns.IsEmpty && state.Battles is null or { Running.IsEmpty: true };
+        if (muster is null || state.Wars.Since.IsEmpty) return state.Fleet.Damaged.IsEmpty && state.Fleet.Sunk.IsEmpty && state.Guns.IsEmpty && state.Holders.IsEmpty && state.Battles is null or { Running.IsEmpty: true };
         var there = Present(state, now);
         var ships = state.Battles!.Running.Values.SelectMany(x => ShipsOf(x.Request)).ToList();
         return ships.Distinct().Count() == ships.Count && state.Battles.Running.Keys.Select(Muster.ZoneOf).Distinct(StringComparer.Ordinal).Count() == state.Battles.Running.Count
             && (now >= SimTime.Limit || !Meetings(state, there).Any())
             && state.Fleet.Damaged.All(x => x.Value >= 1 && x.Value < MostHullPoints(state, x.Key))
             && state.Guns.All(x => armed.Contains(x.Key) && x.Value >= 0 && x.Value < muster.HullPoints(null) && IsWatched(state, there, x.Key))
+            // While a battle lasts the holder stays, even without ships. A save from before zones were held says nothing of a holder.
+            && state.Holders.All(x => state.Battles.Running.Keys.Any(y => Muster.ZoneOf(y) == x.Key) ? HasInterest(state, x.Key, x.Value) : AbleToHold(state, x.Key, there).Contains(x.Value))
             && state.Events.All.Where(x => x.Kind == EventKind.ShipSunk).Select(x => new EscortId(x.Facts.Ship!)).Order().SequenceEqual(state.Fleet.Sunk);
     }
 
