@@ -48,10 +48,10 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 | A ship released by an exit | She sails to the port where her stay began, at the pace of the slowest of those who leave. The fuel was paid when she sailed |
 | A ship released where she is | Stays on, with the hull points she has left |
 | Both sides still there | The side that came last goes home, by identifier if they came in the same minute. So two enemies never lie side by side |
-| A ship sunk | She is gone. Her officer dies, and her posts are vacant. A promise by her is missed with an outside cause, so nobody thinks less of her. One to her is closed and not judged. Her open letters close without a default. Her friends trust the leader who chose the sailing less by 6, or the commander of the fleet by 3 if she did. With neither, nothing moves |
+| A ship sunk | She is gone. Her officer dies, and her posts are vacant. A promise by her is missed with an outside cause, so nobody thinks less of her. One to her is closed and not judged. Her open letters close without a default. Her friends trust the leader who chose the sailing less by 6, or the commander of the fleet by 3 if she did, see [friends](#who-are-the-friends-of-a-lost-officer). With neither, nothing moves |
 | Guns with 0 hull points | Silent until no enemy warship stays in the zone. Then they are whole |
 
-**Who holds a zone.** Nobody at the start. A government holds it if it has warships staying there, has an interest there (a station of its own, or one of an enemy), and no enemy has ships or firing guns there. If two could, the present holder keeps it, else the first to come. During a battle nothing changes.
+**Who holds a zone.** Nobody at the start. A government holds it if it has warships staying there, has an interest there (a station of its own, or one of an enemy), and no enemy has ships or firing guns there. If two could, the present holder keeps it, else the first to come. When the last of the ships of the holder leaves, nobody holds it, or whoever else could. During a battle nothing changes.
 
 **A port is closed** while an enemy of its holder holds its zone. No cargo sails from it or to it: `ZONE_HELD_BY_ENEMY`. What arrives there is lost. **Warships may sail from it and to it,** or nobody could win the zone back. A shipment that is set waits and goes on by itself. A zone that a route only passes makes no difference.
 
@@ -164,7 +164,7 @@ Each comes with the PR that makes it true, as a question an office asks and is a
 
 ## What became different in B
 
-B is two pull requests. The first has the battle and what comes out of it. The second has who holds a zone, `stay` by date, and what is listed under "left for the second".
+B is three pull requests. The first has the battle and what comes out of it. The [second and the third](#what-the-second-and-the-third-pull-request-of-b-hold) have the rest.
 
 | Planned | Built |
 | --- | --- |
@@ -182,10 +182,44 @@ Six things the plan did not say:
 - **A new battle needs no news.** If a third side lies there too, or one comes in the minute of the end, the next battle begins in that same minute, with the hull points that are left.
 - **A leader without news counts on what was ordered.** For her, a ship in an unheard battle stays and sails home as planned, a sunk one is still there with her officer and her post, and one that docked early is still out. In the port where the leader is, she sees who lies there.
 - **A leader who has heard only of the start** cannot call the fleet back, and knows no end.
-- **A leader's picture of a ship begins with the last move she has heard of.** Some orders she hears of at once, such as her own and a recall. From that move on she counts on what was ordered, and whatever the ship did after it is news to come. A move that she has heard of says nothing of hull points or of a loss. Whoever is in the port where a ship lies sees what she has left.
+- **A leader's picture of a ship begins with the last move she has heard of.** Some orders she hears of at once, such as her own and a recall. From that move on she counts on what was ordered, and whatever the ship did after it is news to come. A move that she has heard of says nothing of hull points or of a loss. Whoever is in the port where a ship lies sees what she has left. She does not remember it: after she has left, or the ship has, she reads what she had heard until the news come.
 - **What a lost officer waited for is kept in the record** until everyone has heard of the loss, however few days are kept.
 
-Left for the second: who holds a zone and who hears of it, `stay` by date (W11), enemy warships told to the stations of a zone, trust that a loss costs among friends (the scenario has no list of friends yet), the check before a stay with the guns that would fire, the list of an office's battles as one answer, "a battle was lost" among what needs the leader, the comparison of zones with a map, a pass with another implementation of the battle, and a year of a large world with a war.
+### What the second and the third pull request of B hold
+
+The second lets the other side act and says who won. The third has what a loss costs among people, and what helps to decide.
+
+| # | What | Done when |
+| --- | --- | --- |
+| Second | Who holds a zone, with the news of it. `stay` by date. Enemy warships that come to a zone are told to its stations. What a zone looks like, as an answer to an office | W11, and "East holds the sound" in W3 and W12. A holder has no effect yet |
+| Third | Trust among friends. The check before a stay, with the guns that would fire. The list of an office's battles. "A battle was lost" among what needs the leader. Zones compared with a map. A pass with another implementation of the battle. A year of a large world with a war | The cases below, and the measurement |
+
+**The second in detail**
+
+- **A holder is worked out after enemies who meet have begun their battle,** so at the end of the Completion phase and once more after the orders. A zone in which a battle runs keeps the holder it had.
+- **To hold needs three things in every minute:** warships that stay, an interest (a station of its own in the zone, or one of an enemy), and no enemy with ships or firing guns there. If two could, the present holder keeps it, else the first to come, and by identifier if they came in the same minute.
+- **The holder loses the zone with the last of its ships,** also when their days are over. So a port is closed only as long as an enemy pays for the stay.
+- **Which ships came first is in their stays,** so a save needs no more than the holder.
+- **A save gains** the holder of each zone, left out while nobody holds any, and a new kind of event at the end of the list.
+- **Whoever has not heard reads the holder she last heard of,** or "not known" if she never heard. That is asked by an office and answered from its news.
+- **`stay` by date** is one more line in the table of orders by date. Nobody has to admit the fleet to waters, and no page of the other side tells of it before the ships are seen.
+
+### Who are the friends of a lost officer
+
+The officers of the same government whose ships were in her fleet in the minute she was sunk, and who are not lost themselves. A scenario needs no list. Named pairs can come later and would be added to these.
+
+- Each of them judges when the news reaches her. If she is lost before that, nothing moves.
+- The leader chose the sailing, or was shown the plan and did not answer: 6 less towards the leader.
+- The commander of the fleet sailed by her own order, and the leader was never shown it: 3 less towards the commander, and nothing towards the leader.
+- No sailing, as for a ship attacked in port: nothing moves. Nobody judges herself, and nothing moves towards an officer who is lost.
+- Each loss counts, within the limits of 0 and 100.
+
+| A fleet of A, who commands it, B and C. All trust with 50 | After the news |
+| --- | --- |
+| B is sunk, by the leader's order or her silence | A and C trust the leader with 44 |
+| B is sunk, A sailed by her own order | C trusts A with 47. Everybody trusts the leader with 50 |
+| A is sunk on her own order | Nothing moves |
+| B and C are sunk, by the leader's order | A trusts the leader with 38 |
 
 ## What became different in A
 

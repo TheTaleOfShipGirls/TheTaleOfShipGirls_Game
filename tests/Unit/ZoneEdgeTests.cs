@@ -411,6 +411,23 @@ public class ZoneEdgeTests
         }
     }
 
+    /// <summary>A commander at sea is in no port, so she sees nothing of a ship that was sunk before the news of it.</summary>
+    [Fact]
+    public void A_commander_at_sea_sees_no_loss()
+    {
+        var file = World(1440, false);
+        var (officer, guest) = file.Characters.Where(x => file.Escorts.Any(y => y.Fleet == "fl-e" && y.Id == x.Escort)).Select(x => (x.Id, x.Escort!)).First();
+        file = file with
+        {
+            Posts = [.. file.Posts.Select(x => x.Holder == officer ? x with { Holder = null } : x).Select(x => x.Id == "po-be" ? x with { Holder = officer } : x)],
+            Escorts = [.. file.Escorts.Select(x => x.Id == guest ? x with { Station = "st-b2" } : x)]
+        };
+        var campaign = At(Give(At(Meet(file, Fatal(file)), Over), "po-be", new DispatchEscort(new(guest), P), Host), Over + 2);
+        Assert.Null(campaign.State.Fleet.Escorts[new(guest)].Station);
+        Assert.Contains(Lone, campaign.State.Fleet.Sunk);
+        Assert.Equal(150, campaign.Ships("po-be").Single(x => x.Id == Lone).HullPoints);
+    }
+
     /// <summary>A letter and a promise of an officer who is lost stay open on the leader's pages until the news of the loss.</summary>
     [Fact]
     public void The_desk_keeps_a_letter_open_until_the_news_of_a_loss()
