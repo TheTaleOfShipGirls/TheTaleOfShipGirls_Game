@@ -87,7 +87,7 @@ public partial class Convoy
         }
         catch (Exception error) when (IsFileProblem(error))
         {
-            savedText = error.Message == SaveCodes.Missing ? "There is no save of it yet. A save belongs to the file as it was then. If you change the file, it starts without one." : Explain(error);
+            savedText = error.Message == SaveCodes.Missing ? "There is no save of it yet. If you changed the file, saves from before no longer fit it." : Explain(error);
             if (error.Message != SaveCodes.Missing) FindEarlierSave();
         }
     }
