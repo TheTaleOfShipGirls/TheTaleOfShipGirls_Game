@@ -29,8 +29,8 @@ public partial class Convoy
     /// </summary>
     private (string Marks, IReadOnlyList<RouteMark> Routes, Vector2 Size, MapLook? Look, WorldChart? Chart, Box[] Covers, PortMap Ports, MapNames Names)? named;
 
-    /// <summary>The port whose page is open.</summary>
-    private string? ChosenPort => view.Panel is { Place: Place.Station, Id: var id } ? id : null;
+    /// <summary>The port whose page is open, or for which cargo is ordered.</summary>
+    private string? ChosenPort => IsOrdering ? view.Panel!.Place == Place.SendCargo ? Draft?.From : Draft?.To : view.Panel is { Place: Place.Station, Id: var id } ? id : null;
 
     private Control MapView()
     {
@@ -97,7 +97,7 @@ public partial class Convoy
         return Needs(full, Body).Width <= width ? full : $"{missing.Count} {(missing.Count == 1 ? "port is" : "ports are")} not on this map. The lists name all.";
     }
 
-    private Act PortButton(StationMark station, string text) => Press($"station-{station.Id}", text, () => Follow(new(Place.Station, station.Id, station.Name)), "OnMap");
+    private Act PortButton(StationMark station, string text) => Press($"station-{station.Id}", text, () => OpenPort(new(Place.Station, station.Id, station.Name)), "OnMap");
 
     private static string AboutPort(StationMark station) =>
         station.Name + (station.IsYours ? $"\n{station.Commander} · {station.Fuel} t fuel\n{station.ShipsInPort} in port" : $"\n{station.Government}");
@@ -184,7 +184,7 @@ public partial class Convoy
         else names = new(map, ports, BarHeight, size.Y, covered, AboutPort, marker?.Text ?? "", x => Needs(x, Body), x => Sea.Takes(GetThemeDefaultFont(), x),
             ownChart!.Holders.Names.Select(x => new LandName(ownChart.Nations[x.Nation], x.At, x.Width, x.Nation == hers)), chosenPort);
         named = (marks, map.Routes, size, ports.Look, ownChart, covered, ports, names);
-        sea.Show(new(map, ports, Run!.Now, names, globe!.Colours, zone) { Turn = LookAt, Open = Follow, Press = Choose, Free = free, Chosen = chosenPort });
+        sea.Show(new(map, ports, Run!.Now, names, globe!.Colours, zone) { Turn = LookAt, Open = OpenPort, Press = Choose, Free = free, Chosen = chosenPort });
         foreach (var (tool, box) in tools) sea.AddChild(Put(tool, box));
         var now = map.Stations.ToDictionary(x => x.Id);
         foreach (var port in names.Ports)

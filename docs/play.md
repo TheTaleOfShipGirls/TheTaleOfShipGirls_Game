@@ -52,6 +52,7 @@ To stop on the way, save. **Resume the last save** on the first page goes on fro
 | `C` | What merchant ships carried on each day. Only in a [scenario of your own](#look-at-a-scenario-of-your-own) with an economy |
 | `M` | The whole world |
 | `V` | Whose land and seas these are. Only on a map of your own world |
+| `B` `S` | On the page of a port in a [scenario of your own](#look-at-a-scenario-of-your-own): bring cargo here, send cargo from here. `+` and `-` then change the amount |
 | `G` | Go to what the line of news is about |
 | `Esc` | Close what was opened last |
 | `Tab`, `Enter` | Reach and press any button without a mouse |
@@ -87,7 +88,7 @@ open "build/Harbor Check.app" --args -- --world /full/path/to/world.json
 
 ## Look at a scenario of your own
 
-The window can open a [scenario file](../contracts/README.md) of yours, to look on. You lead one of its nations, let days pass, and see what your stations have, what will run out and when. Nothing can be ordered, so no warship sails. The standing shipments of the file do sail, and the stocks change with them. The run cannot be saved.
+The window can open a [scenario file](../contracts/README.md) of yours. You lead one of its nations, let days pass, and see what your stations have, what will run out and when. You can send cargo between ports. Warships cannot be ordered yet.
 
 ```bash
 bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
@@ -96,6 +97,9 @@ bash tools/play.sh -- --scenario /full/path/to/scenario.json --government gov-b
 **To open it without Terminal,** put the file, named `scenario.json`, into the folder that holds the `saves` folder, beside a `world.json` of your own. On a Mac that is `~/Library/Application Support/Godot/app_userdata/Harbor Check/scenario.json`. If the folder is not there yet, start the program once. Then start the program: the first page has **Your scenario** and says where the file is. You lead the first nation in the file that has a leader. A file named with `--scenario` comes first.
 
 - `4` or **Fastest** passes two days each second, so a year takes about three minutes. `P` stops it at once.
+- **Send cargo.** Open a port and press **Bring cargo here** or `B`. The sheet is filled in with what the port lacks and with a port that can send it. Change what you like, or press another port of yours on the map. The sheet says when it lands and how long both stores then last, if nothing else changes. If it cannot be sent, it says why. The clock stands while the sheet is open.
+- **Every day or once.** What goes every day sails after each midnight until you end it. `O` or **Orders** lists it, with **Change** and **End**, and what became of your orders.
+- **Save** as in the convoy. **Resume your scenario** on the first page goes on from there. Each scenario file and each nation has a save of its own. **Start your scenario anew** begins another run, and the first time you save that one, it asks before it takes the place of your save. **If you change the scenario file,** it counts as another scenario and starts without a save. The old save stays in the `saves` folder, and it is offered again when the file is exactly as it was.
 - `C` or **Reports** lists the days on which merchant ships of yours, or for you, sailed or landed. Open a day for a line for each route, with the goods and when they are due. Only the days that are still on record are there, as a rule the last 30.
 - The first page has the button **Your scenario** above everything else. If the file cannot be used, the page says why there.
 - `--government` takes the identifier of the nation you want to lead. Without it, you lead the first one in the file that has a leader. To lead another, close the window and start it again with its identifier. The top bar says whom you lead.

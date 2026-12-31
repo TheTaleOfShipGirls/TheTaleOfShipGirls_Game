@@ -90,6 +90,21 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     /// <summary>When each good of her own station runs short, for all she has heard. It plays a year, so ask for one page. Null for another government's.</summary>
     public IReadOnlyList<ShortDay>? ShortDays(string station) => campaign.ShortDays(LeadersOffice, new(station));
 
+    /// <summary>What each of these orders for cargo would do to the stores within a year. It plays a year for each, so ask when something is chosen. Null without merchant ships.</summary>
+    public IReadOnlyList<CargoForecast>? ForecastCargo(IReadOnlyList<CargoPlan> plans) => campaign.ForecastCargo(LeadersOffice, plans);
+
+    /// <summary>The code that would refuse this order to one of her stations beside those for it that wait, or null.</summary>
+    public string? RefusalOfCargo(Command command) => InstructStation(command, 1) is { } order ? campaign.Preview(order, [.. campaign.View().Pending.Where(x => x.Issuer == order.Issuer && IsHers(x))]) : OrderCodes.NotAuthorized;
+
+    /// <summary>An order for cargo as she gives it: the sending station's office gives it on her word. Null for a station that is not hers.</summary>
+    public Order? InstructStation(Command command, long? number = null)
+    {
+        var from = command switch { SendCargo send => send.From.Value, SetShipment set => set.From.Value, _ => null };
+        if (from is null || !world.Stations.Any(x => x.Id == from) || !IsOwnStation(from)) return null;
+        var post = world.Posts.Single(x => x.Kind == Post.StationKind && x.Of == from).Id;
+        return new(post, number ?? campaign.NextNumber(post), command) { InstructedBy = LeadersOffice, DecidedBy = Decider.Player };
+    }
+
     /// <summary>The fuel of her own station as she last heard of it, and its reserve. Null for another government's.</summary>
     public StationView? Stock(string station) => !IsOwnStation(station) ? null
         : Read(station)!.Goods.Single(x => x.IsShipFuel) is var fuel ? new(new(station), fuel.Stock, fuel.Reserve) : null;
@@ -142,6 +157,9 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
     }
 
     private (SimTime At, IReadOnlyList<ShipReading> Readings, Ship[] Ships)? ships;
+
+    /// <summary>Some order of hers acts in the next minute.</summary>
+    public bool HasWaiting => campaign.View().Pending.Any(IsHers);
 
     /// <summary>Orders of hers to the fleet that act in the next minute, oldest first. A newer one can replace an older one.</summary>
     private IReadOnlyList<Order> Given => [.. Orders.Where(x => x.Entry is null && x.Order.Issuer == FleetPost.Id).Select(x => x.Order)];

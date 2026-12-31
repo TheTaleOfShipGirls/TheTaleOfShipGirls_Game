@@ -66,7 +66,7 @@ bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 
 | | Do | You should see |
 | --- | --- | --- |
-| ☐ A | Press **Your scenario** | The nation you lead, where you are and how many ships you have in the top bar. **Yours** is open at the left. No inbox, no orders and no **Save** |
+| ☐ A | Press **Your scenario** | The nation you lead, where you are and how many ships you have in the top bar. **Yours** is open at the left. No inbox |
 | ☐ B | Press `T`, one of your stations, then **Open**. Press `3` and wait for two days, then `P` | Its stocks change at the end of each day, and the clock runs without stutter |
 | ☐ C | Go on until a line of news says that something is short, then press `G` | The page of that station. What is short stands first, with a `!` and the day |
 | ☐ D | Press `4`, wait for ten seconds, then `P` | About 20 days pass, without stutter. The clock stops at once |
@@ -74,7 +74,12 @@ bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 | ☐ F | Needs a world file of your own that names the scenario's ports. Look at the map, then press `3` for a few seconds | Land in the colours of its nations under the ports, without pressing anything. Dots move along the routes. The line at the lower right goes on with the day |
 | ☐ F2 | Drag the map to the left for more than a whole world, then open and close **Yours**, **Nations** and a station | The world comes round again without an edge. No list or page moves the map or makes it smaller |
 | ☐ G | Zoom in with the wheel over your own ports, then press land, then `Esc` | The signs grow in two steps, first your ports and then all get names, and the dots become small ships. Borders are clean lines without stairs. A box says whose the land is and lists the colours, and `Esc` closes it |
-| ☐ H | Press **Menu** | The first page at once, without a question |
+| ☐ H | Open a port that will run short, then press `B` | A sheet for cargo to it, filled in. It says when it lands and how long both stores then last. The clock stands |
+| ☐ I | Press **Once**, then **Send this once**. Press `2` until the landing | The page of the port says what is on its way. After the landing it has more, and the day on which it is short is later |
+| ☐ J | Press `B`, then **Send this every day**, then `O`, then `1` | The shipment is in the list with **Change** and **End** |
+| ☐ K | Press `Cmd+S` or `Ctrl+S`, close the window, start again, press **Resume your scenario** | The same day and the same shipment, paused |
+| ☐ L | Let a day pass, then press **Menu** | It asks first, and offers **Save and leave** |
+| ☐ M | **Leave without saving**, press **Start your scenario anew**, let a day pass, press `Cmd+S` or `Ctrl+S`, then `Esc` | "Replace your save?" names the time of your save. After `Esc` nothing is saved, and the first page still offers the old run |
 
 **A world that does not say whose the land is.** On a Mac, this makes a copy of your world file without that part, beside it. Your own file stays as it is.
 
