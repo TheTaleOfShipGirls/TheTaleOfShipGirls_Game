@@ -273,6 +273,10 @@ Pull request 47, the first part of the [economy](plans/economy-wiring.md).
 - **A run with ports all over the world is crowded.** With 96 ports, 86 had no room for a name. Each sign can still be pressed, but this map needs a zoom before such a run is played. It has one now, see above.
 - The window still opens only the convoy sample. A run of another scenario needs a way to open one.
 
+## 2026-12-26 · The move order's screen is planned
+
+- A fleet, a station, the cost and any broken promise, then Confirm. The [plan](plans/move-order.md) has the draft of the command it needs. Nothing is built.
+
 ## 2026-12-26 · Leftovers on the screens
 
 - `Esc` goes back to **Send one ship** where that was open. The choice was kept beside the view and was reset on the way back. It is now part of the view.
