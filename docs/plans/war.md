@@ -48,7 +48,7 @@ A ship's speed and use of fuel stay her own. Everything else in a battle comes f
 | A ship released by an exit | She sails to the port where her stay began, at the pace of the slowest of those who leave. The fuel was paid when she sailed |
 | A ship released where she is | Stays on, with the hull points she has left |
 | Both sides still there | The side that came last goes home, by identifier if they came in the same minute. So two enemies never lie side by side |
-| A ship sunk | She is gone. Her officer dies, and her posts are vacant. A promise by her is missed with an outside cause, so nobody thinks less of her. One to her is closed and not judged. Her open letters close without a default. Her friends trust the leader who chose the sailing less by 6, or the commander of the fleet by 3 if she did, see [friends](#who-are-the-friends-of-a-lost-officer). With neither, nothing moves |
+| A ship sunk | She is gone. Her officer dies, and her posts are vacant. A promise by her is missed with an outside cause, so nobody thinks less of her. One to her is closed and not judged. Her open letters close without a default. Her friends trust the leader who chose the sailing less by 6, or the commander of the fleet by 3 if she did, see [friends](#who-are-the-friends-of-a-lost-officer). If that commander is lost too, nothing moves |
 | Guns with 0 hull points | Silent until no enemy warship stays in the zone. Then they are whole |
 
 **Who holds a zone.** Nobody at the start. A government holds it if it has warships staying there, has an interest there (a station of its own, or one of an enemy), and no enemy has ships or firing guns there. If two could, the present holder keeps it, else the first to come. When the last of the ships of the holder leaves, nobody holds it, or whoever else could. During a battle nothing changes.
@@ -211,7 +211,8 @@ The officers of the same government whose ships were in her fleet in the minute 
 - Each of them judges when the news reaches her. If she is lost before that, nothing moves.
 - The leader chose the sailing, or was shown the plan and did not answer: 6 less towards the leader.
 - The commander of the fleet sailed by her own order, and the leader was never shown it: 3 less towards the commander, and nothing towards the leader.
-- No sailing, as for a ship attacked in port: nothing moves. Nobody judges herself, and nothing moves towards an officer who is lost.
+- An order to stay in the waters of the own port counts as a sailing, as in W12 and W13. Whoever gave it answers for the loss.
+- Nobody judges herself, and nothing moves towards an officer who is lost.
 - Each loss counts, within the limits of 0 and 100.
 
 | A fleet of A, who commands it, B and C. All trust with 50 | After the news |
