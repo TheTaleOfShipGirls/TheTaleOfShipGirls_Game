@@ -86,7 +86,9 @@ public class ZoneNewsTests
         SaysTheSame(beaten, file);
         SaysTheSame(sunk, file);
         // The news change what she can expect.
+        Assert.NotNull(beaten.State.Society.Commitments["me-1"].Cause);
         Assert.NotEqual(Asks(At(alone, 4000)), Asks(At(beaten, 4000)));
+        Assert.Null(beaten.State.Society.Commitments["me-1"].Cause);
 
         string Asks(Campaign campaign) => Expected(campaign, new SetFuelReserve(P, 5), Port, Host);
 
@@ -162,7 +164,9 @@ public class ZoneNewsTests
     [Fact]
     public void A_recall_after_an_unheard_loss_is_news_too()
     {
-        var file = World(1440, false);
+        // The recall brings her home in time for a meeting that she would have missed.
+        var file = Meeting(World(1440, false), "st-a1", 7000, "ch-a0", "ch-a1");
+        string Asks(Campaign campaign) => Expected(campaign, new SetFuelReserve(A, 5), "po-a1", Leader);
         for (var seed = 1ul; ; seed++)
         {
             Assert.InRange(seed, 1ul, 400ul);
@@ -172,7 +176,10 @@ public class ZoneNewsTests
             if (!campaign.State.Battles!.Running.IsEmpty || !campaign.State.Fleet.Sunk.Contains(ZoneTests.Escort)
                 || campaign.State.Fleet.Escorts.GetValueOrDefault(Cruiser)?.Voyage is not { } voyage || voyage.Stay!.Leaves <= campaign.Now) continue;
             var byLeader = Campaign.Load(Scenario.From(file), campaign.Save());
+            var expected = Asks(campaign);
+            Assert.Contains("me-1", expected);
             At(Give(campaign, East, new RecallFleet(Ours, P)), Over + 61);
+            Assert.Equal(expected, Asks(campaign));
             Assert.Single(Told(campaign, East, EventKind.Recalled));
             Assert.Empty(Told(campaign, Leader, EventKind.Recalled));
             SaysTheSame(campaign, file);
@@ -214,28 +221,54 @@ public class ZoneNewsTests
         Assert.Contains(campaign.Ships(Host), x => x.Id == Lone);
     }
 
-    /// <summary>She sails late on day 3, the leader reads of it on day 4, she fights and sails again on day 5, and day 3 is cut at the end of it.</summary>
-    [Fact]
-    public void A_sailing_that_was_read_on_the_first_kept_day_is_kept_until_the_news_of_a_battle()
+    /// <summary>
+    /// She sails on day 4, fights on day 6 and sails again. Day 4 is cut at the end of day 6. The first sailing is held, also if the
+    /// leader ordered the second one and has read of it.
+    /// </summary>
+    [Theory]
+    [InlineData(1440, false)]
+    [InlineData(360, true)]
+    public void The_sailing_of_a_day_that_is_cut_is_held_until_the_news_of_a_battle(int delay, bool isByLeader)
     {
-        var file = Moved(World(1440, false), "ch-b0", "st-b2") with { HistoryDays = 2 };
+        var file = Moved(World(delay, false), "ch-b0", "st-b2") with { HistoryDays = 2 };
+        const long Meets = (5 * Day) + 1200;
         var campaign = First(Play, false, Lone);
-        Give(campaign, West, new StayAt(Theirs, P, Q, 3));
-        for (var minute = campaign.Now.Minutes + 1; minute < (4 * Day) + 1200 + 45 + 1439; minute += 97)
+        var sailing = campaign.State.Passages.Ships[Lone.Value].Departure;
+        Give(campaign, West, new StayAt(Theirs, P, Q, 3), isByLeader ? Host : null);
+        for (var minute = campaign.Now.Minutes + 1; minute < Meets + 45 + delay; minute += 97)
         {
-            Assert.Null(Asked(At(campaign, minute), new RecallFleet(Theirs, P), West, Host));
+            At(campaign, minute);
+            if (!isByLeader) Assert.Null(Asked(campaign, new RecallFleet(Theirs, P), West, Host));
             SaysTheSame(campaign, file);
         }
+        // Its day is gone and it is held.
+        Assert.NotEqual(sailing, campaign.State.Passages.Ships[Lone.Value].Departure);
+        Assert.DoesNotContain(campaign.State.Events.Kept, x => x.Id == sailing);
+        Assert.NotNull(campaign.State.Events.Find(sailing));
 
         Campaign Play(ulong seed)
         {
-            var campaign = At(Start(file, seed), (2 * Day) + 1300);
-            At(Give(campaign, West, InPort(9)), (4 * Day) + 1200 - 2401);
-            return At(Give(campaign, East, new StayAt(Ours, A, P, 5)), (4 * Day) + 1200 + 46);
+            var campaign = At(Start(file, seed), (3 * Day) + 200);
+            At(Give(campaign, West, InPort(9)), Meets - 2401);
+            return At(Give(campaign, East, new StayAt(Ours, A, P, 5)), Meets + 46);
         }
     }
 
-    /// <summary>A report on its way is changed in the save, with the checksum that belongs to it.</summary>
+    /// <summary>By her orders she is home in time for a meeting, and she is sunk before. Nobody is to blame, and the leader reads only that she did not come.</summary>
+    [Fact]
+    public void Nobody_is_blamed_for_the_meeting_of_an_officer_who_was_sunk_on_her_last_day()
+    {
+        var file = Meeting(World(1440, false), "st-b1", 2900, "ch-b0", "ch-b1");
+        var campaign = First(seed => At(Give(At(Give(At(Start(file, seed), 99), West, InPort(1)), 299), East, new StayAt(Ours, A, P, 5)), Over), true, Lone);
+        var due = campaign.State.Society.Commitments["me-1"].Due.Minutes;
+        Assert.InRange(due, 2880, Over + 1439);
+        var meeting = At(campaign, due).State.Society.Commitments["me-1"];
+        Assert.Equal((Outcome.Missed, false), (meeting.Outcome, meeting.IsMakersFault));
+        Assert.Equal(Reasons.NotArrived, Assert.Single(Told(campaign, "ch-b0", EventKind.CommitmentJudged)).Reason);
+        SaysTheSame(campaign, file);
+    }
+
+    /// <summary>A report on its way, or one that was read, is changed in the save, with the checksum that belongs to it.</summary>
     [Theory]
     [InlineData(EventKind.ShipSunk, null, "kind", "SHIP_REPORTED")]
     [InlineData(EventKind.ShipSunk, null, "cause", null)]
@@ -243,13 +276,14 @@ public class ZoneNewsTests
     [InlineData(EventKind.ShipReported, null, "cause", null)]
     [InlineData(EventKind.ShipReported, "facts", "ship", null)]
     [InlineData(EventKind.ShipReported, "facts", "ship", "\"sh-x\"")]
+    [InlineData(EventKind.ShipReported, "facts", "ship", "\"sh-x\"", 1500)]
     [InlineData(EventKind.ShipReported, "facts", "battle", null)]
     [InlineData(EventKind.BattleBegan, "facts", "battle", null)]
     [InlineData(EventKind.BattleEnded, "facts", "battle", null)]
-    public void A_changed_report_of_a_battle_is_refused(EventKind kind, string? part, string field, string? value)
+    public void A_changed_report_of_a_battle_is_refused(EventKind kind, string? part, string field, string? value, int later = 5)
     {
         var file = World(1440, false);
-        var campaign = First(seed => At(Meet(file, seed), Over + 5), true, Lone);
+        var campaign = First(seed => At(Meet(file, seed), Over + later), true, Lone);
         var save = JsonNode.Parse(campaign.Save())!;
         var item = save["state"]!["events"]!.AsArray().First(x => (int)x!["kind"]! == (int)kind)!;
         var place = (part is null ? item : item[part]!).AsObject();

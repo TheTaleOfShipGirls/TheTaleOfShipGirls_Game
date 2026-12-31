@@ -121,7 +121,8 @@ internal sealed class HistoryRules(Scenario scenario, Offices offices)
         }
         numbers.UnionWith(state.Society.Commitments.Values.Where(x => x.Outcome == Outcome.Open).Select(x => x.Cause?.Departure).OfType<long>());
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys);
-        // Whoever has not heard of a battle counts on the voyage as it was ordered.
+        // Whoever has not heard of a battle counts on the voyage as it was ordered. As long as news take a day at most, what the leader heard
+        // of that ship keeps the same sailing. This says it for itself, because without it a campaign would refuse its own save.
         numbers.UnionWith(state.Knowledge.OnTheWay.Keys.Select(x => state.Events.Find(x)).Where(x => x?.Kind is EventKind.ShipReported or EventKind.ShipSunk).Select(x => x!.Cause).OfType<long>().Where(x => x < first));
         // Whoever has heard that cargo sailed counts on it, until it is heard to have landed.
         numbers.UnionWith(state.Stores.Cargo.Values.Select(x => x.Voyage!.Event).Where(x => x != CargoRules.Expected));
