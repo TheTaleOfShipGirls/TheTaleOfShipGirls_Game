@@ -113,9 +113,9 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
                 && hers with { Pace = null } == theirs with { Pace = null } && state.Fleet.FleetOf(new(characters[person].Escort!)) == state.Fleet.FleetOf(new(facts.Ship!)));
     }
 
-    /// <summary>Whether news of a battle of this fleet in these waters are on the way.</summary>
+    /// <summary>Whether news of a battle of this fleet are on the way, wherever it was.</summary>
     private static bool HasUnheardBattle(CampaignState state, EventRecord recall) => state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Any(x => x.Kind is EventKind.ShipReported or EventKind.ShipSunk
-        && x.Facts.Waters == recall.Facts.Waters && state.Fleet.FleetOf(new(x.Facts.Ship!)) == state.Fleet.FleetOf(new(recall.Facts.Ship!)));
+        && state.Fleet.FleetOf(new(x.Facts.Ship!)) == state.Fleet.FleetOf(new(recall.Facts.Ship!)));
 
     /// <summary>
     /// Whoever sees that a convoy is missing need not know why yet: not that it was delayed, not who sent it, and not even
@@ -257,20 +257,22 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
     /// there and sees her. That she sailed or was called back after it says nothing of what she has left.
     /// </summary>
     /// <param name="office">Asked too, and alone if nobody holds it.</param>
-    public Dictionary<EscortId, EventRecord> UnheardBlows(CampaignState state, string? person, string? office = null) => Blows(state, person, office, x => x == EventKind.Arrived);
+    public Dictionary<EscortId, EventRecord> UnheardBlows(CampaignState state, string? person, string? office = null) => Blows(state, person, office, x => x == EventKind.Arrived, IsOfShip);
 
     /// <summary>
     /// The same, but only what happened after the last move of which she has heard. Until that move she knows where the ship was, and from then
-    /// on she counts on the voyage as it was ordered.
+    /// on she counts on the voyage as it was ordered. A recall can be news too, and changes nothing for her before.
     /// </summary>
-    private Dictionary<EscortId, EventRecord> UnheardSinceMove(CampaignState state, string person) => Blows(state, person, null, x => x is EventKind.Departed or EventKind.Arrived or EventKind.Recalled);
+    private Dictionary<EscortId, EventRecord> UnheardSinceMove(CampaignState state, string person) => Blows(state, person, null, x => x is EventKind.Departed or EventKind.Arrived or EventKind.Recalled, x => IsOfShip(x) || x == EventKind.Recalled);
+    private static bool IsOfShip(EventKind kind) => kind is EventKind.ShipReported or EventKind.ShipSunk;
 
     /// <param name="ends">The kinds of moves that make older reports needless, once she has heard of them.</param>
-    private Dictionary<EscortId, EventRecord> Blows(CampaignState state, string? person, string? office, Func<EventKind, bool> ends)
+    /// <param name="counts">The kinds of reports that are looked for.</param>
+    private Dictionary<EscortId, EventRecord> Blows(CampaignState state, string? person, string? office, Func<EventKind, bool> ends, Func<EventKind, bool> counts)
     {
         var blows = new Dictionary<EscortId, EventRecord>();
         if (Delay == 0) return blows;
-        var unheard = state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => x.Kind is EventKind.ShipReported or EventKind.ShipSunk && !IsHeard(x)).ToList();
+        var unheard = state.Knowledge.OnTheWay.Keys.Select(x => state.Events[x]).Where(x => counts(x.Kind) && !IsHeard(x)).ToList();
         if (unheard.Count == 0) return blows;
         var last = new Dictionary<EscortId, long>();
         foreach (var move in Newest(state).TakeWhile(x => x.Id > unheard[0].Id).Where(x => ends(x.Kind) && IsHeard(x)))
@@ -313,7 +315,7 @@ internal sealed class NewsRules(Scenario scenario, Offices offices)
             var there = sailed.Time.Plus(planned.Minutes - until.Minutes);
             // The report that is still to come can be of an earlier battle than the one in which she was sunk.
             var officer = state.Fleet.Sunk.Contains(ship) ? characters.Values.FirstOrDefault(x => x.Escort == ship.Value) : null;
-            state = Believe(state, ship, new(new(from), new(from), sailed.Time, planned, Stay: new(new(waters), there, until)), !begun.Contains(blow.Facts.Battle!));
+            state = Believe(state, ship, new(new(from), new(from), sailed.Time, planned, Stay: new(new(waters), there, until)), blow.Kind != EventKind.Recalled && !begun.Contains(blow.Facts.Battle!));
             // Her last voyage is the one on which she met the enemy.
             state = state with { Passages = state.Passages.With(new Passage(ship.Value, sailed.Id, sailed.Order!, sailed.DecidedBy, PeopleRules.WithoutFuel(sailed.Facts))) };
             if (officer is not null) state = Revive(state, officer.Id);

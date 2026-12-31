@@ -193,6 +193,52 @@ public class ZoneNewsTests
         }
     }
 
+    /// <summary>
+    /// East's fleet fights in its own port's waters and goes to others, or its other ship stayed in others all the time. The recall from there tells
+    /// that something happened too, so it is news, and until then the leader counts on the stay.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_recall_from_other_waters_is_news_after_an_unheard_battle(bool isOther)
+    {
+        var file = Moved(InZone(World(1440, false), "st-a1", Zone), "ch-a0", "st-a2");
+        var two = new StationId("st-a2");
+        file = file with { Escorts = [.. file.Escorts.Select(x => x with { Class = x.Id == Lone.Value ? "cruiser" : "escort" })] };
+        for (var seed = 1ul; ; seed++)
+        {
+            Assert.InRange(seed, 1ul, 400ul);
+            var campaign = At(Start(file, seed), 99);
+            if (isOther)
+            {
+                // She goes to the other port, and her stay from there is on the leader's order.
+                Give(campaign, East, new DispatchEscort(Cruiser, two), Leader);
+                while (campaign.State.Fleet.Escorts[Cruiser].Station != two) At(campaign, campaign.Now.Minutes + 1);
+                Give(campaign, East, new StayAt(Ours, two, Q, 9), Leader);
+            }
+            At(campaign, campaign.Now.Minutes + 1);
+            Give(campaign, West, InPort(9));
+            var start = Math.Max(2999, campaign.Now.Minutes + 5);
+            At(Give(At(campaign, start), East, new StayAt(Ours, A, A, 5)), start + 47);
+            var ships = campaign.State.Fleet.Escorts;
+            if (!campaign.State.Fleet.Sunk.Contains(ZoneTests.Escort) || !ships.ContainsKey(Cruiser) || !isOther && ships[Cruiser].Station != A) continue;
+            if (!isOther) At(Give(campaign, East, new StayAt(Ours, A, two, 3)), start + 60);
+            var expected = Asks();
+            var waters = isOther ? Q : two;
+            At(Give(campaign, East, new RecallFleet(Ours, waters)), campaign.Now.Minutes + 1);
+            Assert.Single(Told(campaign, East, EventKind.Recalled));
+            Assert.Empty(Told(campaign, Leader, EventKind.Recalled));
+            Assert.Equal(expected, Asks());
+            SaysTheSame(campaign, file);
+            At(campaign, campaign.Now.Minutes + 1440);
+            Assert.Single(Told(campaign, Leader, EventKind.Recalled));
+            Assert.Equal(OrderCodes.NotStaying, Asked(campaign, new RecallFleet(Ours, waters), East, Leader));
+            return;
+
+            string Asks() => string.Join('\n', new[] { A, two, Q }.Select(x => Asked(campaign, new RecallFleet(Ours, x), East, Leader) ?? "possible"));
+        }
+    }
+
     /// <summary>By her orders she is in port again. A leader who has not heard counts on her in the next minute, wherever she stands herself.</summary>
     [Theory]
     [InlineData("st-b1")]

@@ -58,7 +58,7 @@ public class ZoneSecrecyTests
                 compared++;
                 if (met.State.Battles!.Running.IsEmpty)
                 {
-                    var (office, command) = Order(random, waters);
+                    var (office, command) = Order(random, random.Next(3) == 0 ? Other : waters);
                     string? instructed = office == Leader || random.Next(2) == 0 ? null : Leader;
                     // What reaches her at once she reads in both worlds, or the order is not given.
                     var (heard, same) = (Trial(met, office, command, instructed), Trial(alone, office, command, instructed));
