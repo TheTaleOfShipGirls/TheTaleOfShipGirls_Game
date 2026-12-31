@@ -32,13 +32,13 @@ public class DeskScreenTests
         var brief = Open(change: sample => sample["historyDays"] = 2);
         foreach (var desk in new[] { whole, brief })
         {
-            Assert.DoesNotContain("not kept yet", desk.Journal.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("no longer kept", desk.Journal.Body, StringComparison.Ordinal);
             Assert.True(desk.InstructConvoy(Both).IsQueued);
             To(desk, 25000);
         }
         // Minute 25,000 is on day 18.
-        Assert.Contains("Days before Day 16 are not kept yet. Only what still matters", Flat(brief.Journal.Body), StringComparison.Ordinal);
-        Assert.DoesNotContain("not kept yet", whole.Journal.Body, StringComparison.Ordinal);
+        Assert.Contains("Days before Day 16 are no longer kept. Only what still matters", Flat(brief.Journal.Body), StringComparison.Ordinal);
+        Assert.DoesNotContain("no longer kept", whole.Journal.Body, StringComparison.Ordinal);
         // She sailed on day 11, and the convoy's voyage still matters.
         Assert.Contains("sailed from Amber Quay for Saltmere", Flat(brief.Journal.Body), StringComparison.Ordinal);
         Assert.All(brief.Journal.Body.Split('\n'), line => Assert.InRange(line.Length, 0, 79));
@@ -53,7 +53,7 @@ public class DeskScreenTests
         Assert.True(desk.InstructConvoy(Both).IsQueued);
         To(desk, 17000);
         Assert.True(desk.Campaign.View().History.IsShorter);
-        Assert.Contains("are not kept yet, because there were too many records.", Flat(desk.Journal.Body), StringComparison.Ordinal);
+        Assert.Contains("are no longer kept, because there were too many records.", Flat(desk.Journal.Body), StringComparison.Ordinal);
     }
 
     /// <summary>

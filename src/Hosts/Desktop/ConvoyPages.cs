@@ -31,8 +31,9 @@ public partial class Convoy
     {
         var list = new VBoxContainer().Wide();
         var rows = Run!.List(kind);
-        if (rows.Count == 0) list.AddChild(Say(kind == ListKind.Cargo ? "No cargo is on record." : "None.", "Quiet"));
+        if (rows.Count == 0) list.AddChild(Say(kind != ListKind.Cargo ? "None." : Watch?.Older is { CanShow: true } ? "No cargo on the newest days." : "No cargo is on record.", "Quiet"));
         AddRows(list, rows);
+        if (kind == ListKind.Cargo && Watch?.Older is { } older) AddOlder(list, older);
         return InLeftColumn(Sheet("list", kind == ListKind.Nation ? "Nations" : "Reports of cargo", height, ListWidth, list));
     }
 

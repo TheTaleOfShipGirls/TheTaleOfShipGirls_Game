@@ -322,7 +322,10 @@ public class CargoSheetTests
     public void Each_reason_that_can_refuse_cargo_has_a_text_of_its_own()
     {
         string[] codes = [EconomyCodes.NoShipping, OrderCodes.NoRoute, OrderCodes.AlreadyThere, EconomyCodes.UnknownGood, OrderCodes.Amount, EconomyCodes.ShippingCapacity,
-            EconomyCodes.ShippingBusy, OrderCodes.FuelReserve, EconomyCodes.CargoReserve];
+            EconomyCodes.ShippingBusy, OrderCodes.FuelReserve, EconomyCodes.CargoReserve,
+            OrderCodes.ForeignDestination, OrderCodes.AtWar, OrderCodes.NoStation];
+        // Cargo may go abroad, so only an enemy's port is refused.
+        Assert.Equal(("That port belongs to an enemy.", "The station belongs to another government."), (CargoDesk.Refusal(OrderCodes.ForeignDestination), Words.Refusal(OrderCodes.ForeignDestination)));
         Assert.Equal(codes.Length, codes.Select(Words.Refusal).Append(Words.Refusal("something else")).Distinct().Count() - 1);
     }
 

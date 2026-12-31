@@ -121,11 +121,14 @@ internal sealed partial class ConvoyCheck
             // Days are kept for 30 days, and the page is still open when its day goes.
             scene.Step(40 * SimTime.MinutesPerDay);
             await Frames(2);
-            Expect(Has("panel") && Says("are no longer on record") && Says("No cargo is on record."), "a page whose day is no longer kept says so");
+            Expect(Has("panel") && Says("Show older, under Reports, looks for the days before.") && Says("No cargo on the newest days."), "a page whose day is no longer kept says where it is");
             await Look("scenario-9-gone");
-            await CloseTop();
-            await CloseTop();
-            Expect(!Has("list") && !Has("panel"), "both close");
+            await OlderDays();
+            for (var i = 0; Has("list") || Has("panel"); i++)
+            {
+                Expect(i < 4, "all of them close");
+                await CloseTop();
+            }
             // Two days a second, and Pause holds on the minute at which it was pressed. This comes last, because a slow window passes any number of days meanwhile.
             await Press(Key.Key4);
             Expect(scene.Pacer.Rate == 2880 && ChosenSpeed() == "speed-4" && TextOf("speed-4") == "Fastest", "4 is the fastest speed");
@@ -222,6 +225,31 @@ internal sealed partial class ConvoyCheck
         await Look("scenario-8-near");
         await Use("map-all");
         Expect(Map.Ports.Step == MapStep.World && Map.Ports.RadiusOf(own) == small && small < 5, "and are small on the whole world");
+    }
+
+    /// <summary>What is before the days that are kept comes from the archive, a week or more with each press.</summary>
+    private async Task OlderDays()
+    {
+        string Title() => Convoy.Find<Label>(scene, "older-title")!.Text;
+        Expect(Title() == $"Before Day {scene.Run!.Now.Minutes / SimTime.MinutesPerDay - 29}", $"the reports end with the first day that is kept, not {Title()}");
+        var presses = 0;
+        for (; !IsOff("older"); presses++)
+        {
+            Expect(presses < 6, "the first day is reached");
+            var had = scene.Run.CountOf(ListKind.Cargo);
+            await Use("older");
+            Expect(scene.Run.List(ListKind.Cargo).Skip(had).FirstOrDefault() is not { } first || scene.FocusKey() == $"row-{first.Id}", $"reading goes on at the first new day, not at {scene.FocusKey()}");
+        }
+        GD.Print($"All older days took {presses} presses.");
+        Expect(Has("row-cargo-2") && Says("2 cargoes sailed.") && Says("2 cargoes sailed, 2 landed.") && Title() == "The first day", "Show older brings the first days back");
+        Expect(Says($"Harbour 4 to {LongName}: {More[0]} 1 t. Due "), "and the page that is open has its lines again");
+        await Look("scenario-9-older");
+        await Use("row-cargo-2");
+        await Use("act-cargo-2-0");
+        Expect(Says("Cargo of Day 2"), "an older day opens like any other");
+        scene.Step(SimTime.MinutesPerDay);
+        await Frames(2);
+        Expect(!Has("row-cargo-2") && !IsOff("older") && Says("looks for the days before."), "after a midnight they are asked for anew");
     }
 
     /// <summary>What sailed moves on with the clock, and the newest day can be read without a list.</summary>

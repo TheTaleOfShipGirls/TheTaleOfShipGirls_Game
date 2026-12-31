@@ -80,6 +80,7 @@ bash tools/play.sh -- --scenario "$HOME/supply-to-look-at.json"
 | ☐ K | Press `Cmd+S` or `Ctrl+S`, close the window, start again, press **Resume your scenario** | The same day and the same shipment, paused |
 | ☐ L | Let a day pass, then press **Menu** | It asks first, and offers **Save and leave** |
 | ☐ M | **Leave without saving**, press **Start your scenario anew**, let a day pass, press `Cmd+S` or `Ctrl+S`, then `Esc` | "Replace your save?" names the time of your save. After `Esc` nothing is saved, and the first page still offers the old run |
+| ☐ N | Needs a file with standing shipments. Press `4` until about Day 45, then `P`, then `C`, and go to the end of the list. Press **Show older** until it is off | Each press brings a week or more, and the list goes on at the first new day. At last it is at the first days with cargo, and "Nothing is older." |
 
 **A world that does not say whose the land is.** On a Mac, this makes a copy of your world file without that part, beside it. Your own file stays as it is.
 

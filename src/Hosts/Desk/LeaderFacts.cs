@@ -22,6 +22,9 @@ internal sealed class LeaderFacts(Campaign campaign, Demonstration demonstration
 
     public IReadOnlyList<Report> Reports => campaign.Reports(Leader);
 
+    /// <summary>One page of her reports that <see cref="Reports"/> no longer has. It reads files, so ask when somebody wants to see them.</summary>
+    public EarlierReports Earlier(IHistoryArchive archive, ReportPlace? from) => campaign.Earlier(archive, Leader, from);
+
     /// <summary>What is kept of the run's days. FromDay is null if that is everything.</summary>
     public HistoryView Kept => campaign.View().History;
     public bool IsCut => Kept.FromDay is not null;

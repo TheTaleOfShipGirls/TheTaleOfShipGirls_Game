@@ -1,7 +1,7 @@
 # ADR-0010 — How history stays bounded
 
 ## Status
-Accepted as proposed, 2026-12-25 03:00 UTC. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). The cut is built since 2026-12-26 and the archive since 2026-12-29: see the [plan](../plans/bounded-history.md), which also says where the build differs. The screens do not ask the archive yet, and nothing deletes parts.
+Accepted as proposed, 2026-12-25 03:00 UTC. Part of the module split of [ADR-0009](0009-modules-and-who-owns-what.md). The cut is built since 2026-12-26 and the archive since 2026-12-29: see the [plan](../plans/bounded-history.md), which also says where the build differs. Since 2026-12-31 the list of cargo in a scenario of one's own asks the archive for older days. No other screen does, and nothing deletes parts.
 
 **2026-12-26 03:04 UTC, a temporary departure from what was accepted.** The economy is built before the archive. Until the archive lands, records older than the period are dropped. The results of the game lose nothing by it, which a test proves, and the journal on screen says that older days are not kept yet. **The archive must land before step 5 (war and battle), and before anyone is given a scenario to play that is longer than its period.**
 
